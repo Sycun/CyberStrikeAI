@@ -254,7 +254,8 @@
     "adoptFailed": "Не удалось подключить: {{reason}}",
     "adoptedNoPreviousCommit": "Это результат подключения: до него git-истории не было, поэтому откатываться не к чему; первый откат запишет следующее обновление.",
     "resultOverwrittenTitle": "Заменённые локальные файлы (копии в overwritten/)",
-    "rollbackItems": "Файлы, которые не были откачены"
+    "rollbackItems": "Файлы, которые не были откачены",
+    "restartPending": "Требуется перезапуск"
   },
   "nav": {
     "security": "Безопасность",
@@ -851,7 +852,11 @@
     "currentVersion": "Текущая версия",
     "linkVulnerability": "Связать уязвимость",
     "createVulnerabilityDraft": "Создать черновик уязвимости",
-    "generatedFromFact": "Создано из факта проекта {{factKey}}"
+    "generatedFromFact": "Создано из факта проекта {{factKey}}",
+    "confirmationNote": "Пояснение к подтверждению",
+    "confirmationNoteRequired": "Для перевода в «подтверждено» нужно пояснение",
+    "confirmationNotePlaceholder": "Укажите, почему этот факт помечен как подтверждённый",
+    "lessonsInject": "Добавлять накопленные уроки в контекст"
   },
   "chat": {
     "chooseWorkspace": "Выберите рабочую область диалога",
@@ -1203,7 +1208,8 @@
     "pinFailed": "Не удалось закрепить диалог",
     "deleted": "Диалог удалён",
     "deleteFailed": "Не удалось удалить диалог",
-    "turnDeleted": "Ход диалога удалён"
+    "turnDeleted": "Ход диалога удалён",
+    "assistant": "Ассистент"
   },
   "toolGuard": {
     "invalidTestResponse": "Сервер вернул некорректный результат проверки",
@@ -1295,7 +1301,12 @@
     "testAllHint": "Проверяет все правила в текущем порядке и с текущим состоянием. Не сохраняет и не выполняет инструменты.",
     "singleMatched": "Это правило совпало",
     "singleNotMatched": "Это правило не совпало",
-    "singleResultHint": "Это проверка одного правила. Фактическая блокировка также зависит от глобального переключателя, включённых правил и порядка совпадения."
+    "singleResultHint": "Это проверка одного правила. Фактическая блокировка также зависит от глобального переключателя, включённых правил и порядка совпадения.",
+    "reloadTitle": "Перезагрузить настройки блокировки",
+    "reloadConfirm": "Есть несохранённые изменения; перезагрузка их отбросит. Продолжить?",
+    "noPermission": "Нет права config:read — настройки блокировки недоступны.",
+    "moveUp": "Вверх",
+    "moveDown": "Вниз"
   },
   "hitl": {
     "pageTitle": "Одобрения HITL",
@@ -1596,7 +1607,9 @@
     "updateTaskFailed": "Не удалось обновить задачу",
     "durationSeconds": "с",
     "durationMinutes": "мин",
-    "durationHours": "ч"
+    "durationHours": "ч",
+    "pageDesc": "Пакетные очереди выполняют подзадачи в пуле с ограничением параллельности; в деталях очереди видны прогресс, отдельные выполнения и результаты.",
+    "enableSchedule": "Включить расписание"
   },
   "infoCollect": {
     "enterFofaQuery": "Введите синтаксис запроса FOFA",
@@ -1650,7 +1663,11 @@
     "providerReturnedFewer": "Поставщик вернул строк {{count}}/{{expected}}",
     "parseModalCancel": "Отмена",
     "parseModalApply": "Подставить в запрос",
-    "parseModalApplyRun": "Подставить и выполнить"
+    "parseModalApplyRun": "Подставить и выполнить",
+    "permissionDenied": "Нет права fofa:execute",
+    "noImportPermission": "Нет права asset:write",
+    "permissionDeniedHint": "Нет права fofa:execute: запросы, список полей и импорт недоступны; обратитесь к администратору.",
+    "detailTitle": "Сведения о результате"
   },
   "assets": {
     "countryExample": "Китай",
@@ -1926,7 +1943,21 @@
     "mergeRequiresMultiple": "Выберите не менее двух дублирующихся активов",
     "batchDelete": "Массовое удаление…",
     "responsibilityBusiness": "Владение и бизнес-контекст",
-    "responsibilityBusinessHint": "Владение и бизнес-приоритет определяют операции и ранжирование рисков"
+    "responsibilityBusinessHint": "Владение и бизнес-приоритет определяют операции и ранжирование рисков",
+    "viewRelatedVulnerabilities": "Связанные уязвимости",
+    "viewProject": "Открыть проект",
+    "parseTarget": "Разобрать адрес актива",
+    "assetType": "Тип / протокол",
+    "merge": "Объединить",
+    "mergeHint": "Основной актив сохраняется; пустые поля и метки остальных переносятся в него, затем дубликаты удаляются. Выбранные активы должны иметь общий домен, IP или узел.",
+    "unbindProject": "Отвязать",
+    "deleted": "Актив удалён",
+    "readDenied": "Нет права asset:read — библиотека активов недоступна; обратитесь к администратору.",
+    "filterTitle": "Фильтры",
+    "exportAll": "Экспортировать все результаты фильтрации",
+    "exportAllXlsx": "Экспортировать всё в Excel",
+    "serviceTypes": "Типы сервисов",
+    "recentAssets": "Недавние активы"
   },
   "vulnerability": {
     "title": "Управление уязвимостями",
@@ -2468,7 +2499,8 @@
     "deleteItemConfirm": "Удалить этот элемент базы знаний?",
     "notEnabledTitle": "База знаний не включена",
     "notEnabledHint": "Включите извлечение из базы знаний в системных настройках.",
-    "goToSettings": "К настройкам"
+    "goToSettings": "К настройкам",
+    "retrievalLogsTitle": "История поиска"
   },
   "roles": {
     "title": "Управление ролями",
@@ -2542,7 +2574,8 @@
     "lastCallTime": "Время последнего вызова",
     "noCallRecords": "Записей вызовов навыков пока нет",
     "loadStatsErrorShort": "Не удалось загрузить статистику",
-    "loadCallStatsError": "Не удалось загрузить статистику вызовов"
+    "loadCallStatsError": "Не удалось загрузить статистику вызовов",
+    "managementTitle": "Управление навыками"
   },
   "apiDocs": {
     "pageTitle": "Документация API - CyberStrikeAI",
@@ -2957,7 +2990,11 @@
     "durationMinutes": "{{minutes}} мин {{seconds}} с",
     "durationMinutesOnly": "{{minutes}} мин",
     "durationHours": "{{hours}} ч {{minutes}} мин",
-    "durationHoursOnly": "{{hours}} ч"
+    "durationHoursOnly": "{{hours}} ч",
+    "failedColumn": "Ошибки",
+    "failedMetric": "Количество ошибок",
+    "successColumn": "Успешно",
+    "blockedColumn": "Заблокировано"
   },
   "knowledgePage": {
     "totalContent": "Всего содержимого",
@@ -6182,7 +6219,9 @@
     "saveAuditModel": "Сохранить модель аудита",
     "auditModelSaved": "Модель аудита сохранена",
     "auditSavedApplyFailed": "Модель аудита записана в конфигурацию, но применение не удалось.",
-    "windowConfigured": "Настроено вручную"
+    "windowConfigured": "Настроено вручную",
+    "visionSaved": "Настройки модели для изображений сохранены и применены",
+    "testVision": "Проверить модель для изображений"
   },
   "updateUi": {
     "containerModeHint": "Экземпляр запущен в режиме Docker-контейнера: загрузка исходного кода и пересборка внутри контейнера отключены. Для обновления загрузите новый образ или пересоберите его (например: docker compose pull && docker compose up -d); подключённые тома и конфигурация сохраняются автоматически.",
