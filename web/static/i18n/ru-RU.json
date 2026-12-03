@@ -4548,7 +4548,8 @@
     "common": {
       "justNow": "Только что",
       "minutesAgo": "{{n}} мин. назад",
-      "hoursAgo": "{{n}} ч. назад"
+      "hoursAgo": "{{n}} ч. назад",
+      "cancel": "Отмена"
     },
     "fmt": {
       "durationMs": "{{n}} мс",
@@ -4577,7 +4578,11 @@
       "open": "Открыть",
       "download": "Скачать",
       "downloadOk": "Скачано",
-      "failed": "Ошибка"
+      "failed": "Ошибка",
+      "writeRequired": "Недостаточно прав для отправки задач",
+      "go": "Перейти",
+      "filter": "Фильтр по имени",
+      "currentPath": "Текущий каталог"
     },
     "listeners": {
       "nameRequired": "Введите имя слушателя",
@@ -4641,7 +4646,15 @@
         "https_beacon": "HTTPS Beacon",
         "tcp_reverse": "TCP Reverse",
         "websocket": "WebSocket"
-      }
+      },
+      "statTotal": "Всего слушателей",
+      "pageDesc": "Создавайте и запускайте/останавливайте слушатели C2; состояние сразу синхронизируется с сервером",
+      "implantTokenTitle": "Токен импланта",
+      "close": "Закрыть",
+      "implantTokenHint": "Токен показывается только один раз — сохраните его сразу; новый можно получить, пересоздав слушатель.",
+      "save": "Сохранить",
+      "project": "Проект",
+      "projectNone": "Без привязки к проекту"
     },
     "sessions": {
       "title": "Управление сессиями",
@@ -4746,7 +4759,14 @@
       "confirmBatchDelete": "Удалить выбранные сессии ({{n}})? Связанные задачи и записи файлов будут удалены.",
       "confirmDeleteFiltered": "Удалить все сессии из текущей выборки ({{n}})?",
       "toastSelectFirst": "Выберите хотя бы одну сессию",
-      "toastBatchDeleted": "Удалено сессий: {{n}}"
+      "toastBatchDeleted": "Удалено сессий: {{n}}",
+      "pageDesc": "Просмотр подключённых сессий, отправка команд, просмотр файлов и история задач",
+      "autoRefresh": "Автообновление",
+      "listCount": "Всего: {{n}}",
+      "listener": "Слушатель",
+      "infoMetadata": "Исходные метаданные",
+      "writeRequired": "Недостаточно прав для отправки задач",
+      "commandPlaceholder": "Введите команду и нажмите Enter для отправки"
     },
     "tasks": {
       "title": "Управление задачами",
@@ -4822,7 +4842,25 @@
       "filterSession": "ID сессии",
       "filterSessionPlaceholder": "s_xxxxxxxx",
       "applyFilters": "Применить",
-      "resetFilters": "Сбросить"
+      "resetFilters": "Сбросить",
+      "close": "Закрыть",
+      "createTitle": "Отправить задачу",
+      "cancelFilters": "Отмена",
+      "createSubmit": "Отправить",
+      "labelPath": "Путь",
+      "labelTimeout": "Тайм-аут (секунды)",
+      "labelExtraPayload": "Дополнительные параметры (JSON, необязательно)",
+      "createHint": "Задачу заберёт имплант при следующем запросе; опасные типы могут требовать одобрения HITL.",
+      "toastWaited": "Получено актуальное состояние задачи",
+      "waitTimeout": "Время ожидания завершения задачи истекло",
+      "downloadOk": "Загрузка началась",
+      "toastCreated": "Задача отправлена",
+      "createFailed": "Не удалось отправить задачу",
+      "downloadResult": "Файл результата",
+      "pageDesc": "Фильтруйте задачи по статусу, типу, сессии и периоду; опрос каждые 5 секунд",
+      "filterTitle": "Фильтры",
+      "listTitle": "Список задач",
+      "waitBtn": "Дождаться завершения"
     },
     "payloads": {
       "386": "386",
@@ -4865,7 +4903,13 @@
       "buildMetaOsArch": "ОС: {{os}} | Арх.: {{arch}}",
       "buildSize": "Размер: {{bytes}} байт",
       "clickToCopyTitle": "Нажмите, чтобы скопировать",
-      "toastDownloadQueued": "Задача скачивания поставлена в очередь"
+      "toastDownloadQueued": "Задача скачивания поставлена в очередь",
+      "invalidArtifact": "Этот артефакт недоступен для скачивания",
+      "fileName": "Файл",
+      "size": "Размер",
+      "pageDesc": "Создавайте однострочные команды обратного вызова или кросс-компилируйте полный Beacon",
+      "artifacts": "Артефакты текущей сессии",
+      "noArtifacts": "Артефактов пока нет"
     },
     "events": {
       "title": "Аудит событий",
@@ -4914,7 +4958,11 @@
       "colTask": "Задача",
       "colId": "ID события",
       "detailTitle": "Сведения о событии",
-      "detailData": "Дополнительные данные"
+      "detailData": "Дополнительные данные",
+      "view": "Просмотр",
+      "pageDesc": "Журнал событий слушателей, сессий, задач и OPSEC с автообновлением каждые 5 секунд",
+      "filterTitle": "Фильтры",
+      "listTitle": "Список событий"
     },
     "profiles": {
       "title": "Malleable Profile",
@@ -4944,7 +4992,24 @@
       "toastCreated": "Профиль создан",
       "toastDeleted": "Профиль удалён",
       "confirmDelete": "Удалить этот профиль?",
-      "submitCreate": "Создать"
+      "submitCreate": "Создать",
+      "total": "Всего профилей",
+      "withJitter": "Случайная задержка включена",
+      "withUris": "Свои URI",
+      "withHeaders": "Свои заголовки ответа",
+      "toastUpdated": "Профиль обновлён",
+      "saveFailed": "Не удалось сохранить профиль",
+      "createdAt": "Создан",
+      "view": "Просмотр",
+      "edit": "Изменить",
+      "pageDesc": "Управляйте UA, URI и заголовками ответов HTTP/HTTPS Beacon",
+      "listTitle": "Список профилей",
+      "detailTitle": "Сведения о профиле",
+      "close": "Свернуть",
+      "editTitle": "Изменить профиль",
+      "save": "Сохранить",
+      "requestHeadersJson": "Свои заголовки запроса (JSON)",
+      "bodyTemplate": "Шаблон тела ответа"
     }
   },
   "rbac": {
