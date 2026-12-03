@@ -335,7 +335,10 @@
     "colDay": "Дата",
     "modelTitle": "По моделям",
     "colModel": "Модель",
-    "colTime": "Время"
+    "colTime": "Время",
+    "todayTotal": "Сегодня: {{count}} токенов",
+    "todayCalls": "Сегодня: {{count}} вызовов моделей",
+    "todayCache": "Попадания в кэш сегодня: {{rate}}"
   },
   "dashboard": {
     "title": "Обзор",
@@ -535,7 +538,10 @@
     "usageTrend": "Расход по дням",
     "usageScope": "Данные провайдера из сохранённых запусков Agent, включая субагентов. Чтение и запись кэша входят во ввод, рассуждение — в вывод; они не прибавляются к сумме повторно. Неполученные данные исключены. Это не счёт провайдера. Группировка по модели в конфигурации запуска; при переключении модели расход может быть смешан.",
     "usageFinal": "Завершено",
-    "usagePartial": "Частичный расход"
+    "usagePartial": "Частичный расход",
+    "severity": "Критичность",
+    "risk": "Риск",
+    "status": "Статус"
   },
   "projects": {
     "title": "Проекты",
@@ -1074,7 +1080,7 @@
     "agentModePiSingle": "Pi, один агент (ADK)",
     "agentModePiSingleHint": "Pi ChatModelAgent + Runner с инструментами MCP (/api/agent)",
     "agentModeDeep": "Deep (DeepAgent)",
-    "agentModeDeepHint": "Pi 多代理 для сложных проверок безопасности, многоэтапного делегирования задач и синтеза",
+    "agentModeDeepHint": "Pi мультиагент для сложных проверок безопасности, многоэтапного делегирования задач и синтеза",
     "agentModePlanExecuteLabel": "Plan-Execute",
     "agentModePlanExecuteHint": "План → выполнение → перепланирование (один исполнитель с инструментами)",
     "agentModeSupervisorLabel": "Supervisor (маршрутизация к экспертам)",
@@ -1209,7 +1215,13 @@
     "deleted": "Диалог удалён",
     "deleteFailed": "Не удалось удалить диалог",
     "turnDeleted": "Ход диалога удалён",
-    "assistant": "Ассистент"
+    "assistant": "Ассистент",
+    "planStep": "Шаг {{step}}",
+    "loadEarlierMessages": "Показать более ранние сообщения ({{count}})",
+    "showAllMessages": "Показать все ({{count}})",
+    "planSummary": "Всего шагов: {{total}}, завершено: {{completed}}",
+    "batchDeletePartial": "Не удалось удалить диалогов: {{failed}}",
+    "batchDeleted": "Удалено диалогов: {{count}}"
   },
   "toolGuard": {
     "invalidTestResponse": "Сервер вернул некорректный результат проверки",
@@ -1467,7 +1479,7 @@
     "maxIterSummary": "Достигнут предел итераций, формируется сводка...",
     "analyzingRequestShort": "Анализ запроса...",
     "analyzingRequestPlanning": "Анализ запроса и план стратегии проверки...",
-    "startingPiDeepAgent": "Запуск Pi 多代理...",
+    "startingPiDeepAgent": "Запуск Pi мультиагента…",
     "startingPiMultiAgent": "Запуск многоагентного режима Pi...",
     "agentName": "Агент Pi: {{name}}",
     "peAgentPlanner": "Планировщик",
@@ -1957,7 +1969,8 @@
     "exportAll": "Экспортировать все результаты фильтрации",
     "exportAllXlsx": "Экспортировать всё в Excel",
     "serviceTypes": "Типы сервисов",
-    "recentAssets": "Недавние активы"
+    "recentAssets": "Недавние активы",
+    "previewLimitedShort": "Показаны первые 10 строк; импорт обработает все строки"
   },
   "vulnerability": {
     "title": "Управление уязвимостями",
@@ -2459,7 +2472,11 @@
     "paramType": "Тип",
     "paramRequired": "Обязательный",
     "paramDesc": "Описание",
-    "toolSchemaJson": "Схема JSON"
+    "toolSchemaJson": "Схема JSON",
+    "lineCount": "Строк: {{count}}",
+    "permissionMissing": "Нет права {{permission}} — «{{label}}» недоступно",
+    "toolsTotal": "Всего инструментов: {{total}}, включено: {{enabled}}",
+    "toolSchemaTitle": "Параметры инструмента: {{name}}"
   },
   "auth": {
     "sessionExpired": "Сессия истекла, войдите снова",
@@ -3088,7 +3105,8 @@
     "exportCsvTitle": "Экспортировать результаты в CSV (UTF-8)",
     "exportJsonTitle": "Экспортировать результаты в JSON",
     "exportXlsxTitle": "Экспортировать результаты в Excel",
-    "batchScanTitle": "Создать очередь пакетных задач из выбранных строк"
+    "batchScanTitle": "Создать очередь пакетных задач из выбранных строк",
+    "export": "Экспортировать текущие результаты"
   },
   "chatFilesPage": {
     "title": "Управление файлами",
@@ -3582,7 +3600,7 @@
     "latestUserTailRunes": "Конец предпросмотра последнего ввода",
     "latestUserTailRunesHint": "Символы конца слишком длинного текущего ввода, видимые модели.",
     "multiAgentBatchUse": "Мультиагент для пакетных очередей задач",
-    "multiAgentBatchUseHint": "Если включено, каждая подзадача очереди в управлении задачами выполняется через Pi 多代理 (нужен мультиагент).",
+    "multiAgentBatchUseHint": "Если включено, каждая подзадача очереди в управлении задачами выполняется через Pi мультиагент (нужен мультиагент).",
     "enableKnowledge": "Включить поиск по базе знаний",
     "knowledgeBasePath": "Путь к базе знаний",
     "knowledgeBasePathPlaceholder": "knowledge_base",
