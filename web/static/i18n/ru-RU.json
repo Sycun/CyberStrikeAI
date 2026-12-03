@@ -2285,7 +2285,21 @@
     "usernameRequired": "Введите имя пользователя длиной не более 64 символов",
     "loginFailedCheck": "Вход не выполнен, проверьте имя пользователя или пароль",
     "loginFailedRetry": "Вход не выполнен, повторите позже",
-    "loggedOut": "Вы вышли"
+    "loggedOut": "Вы вышли",
+    "passwordChanged": "Пароль обновлён",
+    "changeFailed": "Не удалось изменить пароль",
+    "changePassword": "Изменить пароль",
+    "refreshSession": "Обновить права сессии",
+    "sessionRefreshed": "Права сессии обновлены",
+    "logout": "Выйти",
+    "userMenu": "Меню пользователя",
+    "currentPassword": "Текущий пароль",
+    "required": "Обязательное поле",
+    "newPassword": "Новый пароль",
+    "passwordMin": "Не менее 8 символов",
+    "confirmPassword": "Подтвердите новый пароль",
+    "passwordMismatch": "Пароли не совпадают",
+    "rbacTitle": "Права доступа"
   },
   "knowledge": {
     "title": "Управление базой знаний",
