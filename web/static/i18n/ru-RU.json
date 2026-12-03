@@ -51,7 +51,15 @@
     "justNow": "Только что",
     "minutesAgo": "{{n}} мин назад",
     "hoursAgo": "{{n}} ч назад",
-    "daysAgo": "{{n}} дн. назад"
+    "daysAgo": "{{n}} дн. назад",
+    "yes": "Да",
+    "no": "Нет",
+    "pageNotFound": "Страница не найдена",
+    "pagePending": "Страница ещё не зарегистрирована",
+    "forbidden": "Недостаточно прав для просмотра этой страницы",
+    "enabled": "Включено",
+    "disabled": "Отключено",
+    "downloadFailed": "Не удалось скачать файл"
   },
   "header": {
     "title": "CyberStrikeAI",
