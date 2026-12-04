@@ -89,12 +89,12 @@ export default function PlatformRbacPage() {
             };
             if (roleEditor.role?.id) await api.put(`/rbac/roles/${encodeURIComponent(roleEditor.role.id)}`, payload);
             else await api.post('/rbac/roles', payload);
-            toastSuccess('角色已保存');
+            toastSuccess(t('rbac.roleSaved'));
             setRoleEditor(null);
             roles.reload();
             metadata.reload();
         } catch (error) {
-            toastError(error, '保存角色失败');
+            toastError(error, t('rbac.saveRoleFailed'));
         } finally {
             setSaving(false);
         }
@@ -115,40 +115,40 @@ export default function PlatformRbacPage() {
             } else {
                 await api.post('/rbac/users', { ...payload, username: values.username.trim(), password: values.password });
             }
-            toastSuccess('用户已保存');
+            toastSuccess(t('rbac.userSaved'));
             setUserEditor(null);
             users.reload();
         } catch (error) {
-            toastError(error, '保存用户失败');
+            toastError(error, t('rbac.saveUserFailed'));
         } finally {
             setSaving(false);
         }
     };
 
     const removeRole = role => confirmAction({
-        title: `删除角色「${role.name}」？`,
+        title: t('rbac.deleteRoleByName', { name: role.name }),
         onOk: async () => {
             await api.del(`/rbac/roles/${encodeURIComponent(role.id)}`);
-            toastSuccess('已删除');
+            toastSuccess(t('agents.deleted'));
             roles.reload();
         }
     });
 
     const removeUser = user => confirmAction({
-        title: `删除用户「${user.username}」？`,
+        title: t('rbac.deleteUserByName', { name: user.username }),
         onOk: async () => {
             await api.del(`/rbac/users/${encodeURIComponent(user.id)}`);
-            toastSuccess('已删除');
+            toastSuccess(t('agents.deleted'));
             users.reload();
         }
     });
 
     const removeAssignment = row => confirmAction({
-        title: '删除该资源授权？',
+        title: t('rbac.deleteAssignmentConfirm'),
         content: `${row.resourceType || ''} ${row.resourceId || ''}`,
         onOk: async () => {
             await api.del(`/rbac/resource-assignments/${encodeURIComponent(row.id)}`);
-            toastSuccess('已删除');
+            toastSuccess(t('agents.deleted'));
             assignments.reload();
         }
     });
@@ -156,26 +156,26 @@ export default function PlatformRbacPage() {
     return (
         <div>
             <PageHeader
-                title={t('auth.rbacTitle', null, '平台权限')}
-                description="平台账号、角色与资源授权；角色决定接口权限键，资源授权决定可见数据范围。"
-                extra={<Button icon={<IconRefresh />} onClick={() => { roles.reload(); users.reload(); assignments.reload(); metadata.reload(); }}>刷新</Button>}
+                title={t('auth.rbacTitle')}
+                description={t('rbac.pageDescription')}
+                extra={<Button icon={<IconRefresh />} onClick={() => { roles.reload(); users.reload(); assignments.reload(); metadata.reload(); }}>{t('common.refresh')}</Button>}
             />
             <Tabs type="line" activeKey={tab} onChange={setTab}>
-                <Tabs.TabPane itemKey="roles" tab={`角色权限（${roleRows.length}）`}>
+                <Tabs.TabPane itemKey="roles" tab={t('rbac.rolesTab', { count: roleRows.length })}>
                     <SectionCard
-                        extra={canWrite && <Button theme="solid" type="primary" icon={<IconPlus />} onClick={() => setRoleEditor({ role: null, permissions: [], form: {} })}>新建角色</Button>}
+                        extra={canWrite && <Button theme="solid" type="primary" icon={<IconPlus />} onClick={() => setRoleEditor({ role: null, permissions: [], form: {} })}>{t('rbac.createRole')}</Button>}
                     >
                         <ErrorBanner error={roles.error} onRetry={() => roles.reload()} />
                         <DataTable
                             columns={[
-                                { title: '角色', dataIndex: 'name', render: (value, record) => <Space vertical spacing={0} align="start"><Text strong>{value}</Text><Text type="tertiary">{record.description || '—'}</Text></Space> },
-                                { title: '数据范围', dataIndex: 'scope', width: 130, render: value => (value ? <Tag size="small">{value}</Tag> : '—') },
-                                { title: '权限数', dataIndex: 'permissions', width: 100, render: value => (Array.isArray(value) ? value.length : 0) },
-                                { title: '系统内置', dataIndex: 'is_system', width: 100, render: value => (value ? <Tag size="small" color="blue">是</Tag> : '否') },
+                                { title: t('rbac.roleCol'), dataIndex: 'name', render: (value, record) => <Space vertical spacing={0} align="start"><Text strong>{value}</Text><Text type="tertiary">{record.description || '—'}</Text></Space> },
+                                { title: t('rbac.scopeCol'), dataIndex: 'scope', width: 130, render: value => (value ? <Tag size="small">{value}</Tag> : '—') },
+                                { title: t('rbac.permissionCountCol'), dataIndex: 'permissions', width: 100, render: value => (Array.isArray(value) ? value.length : 0) },
+                                { title: t('rbac.systemCol'), dataIndex: 'is_system', width: 100, render: value => (value ? <Tag size="small" color="blue">{t('common.yes')}</Tag> : t('common.no')) },
                                 {
-                                    title: '操作', width: 160, render: (_, record) => (
+                                    title: t('agents.actions'), width: 160, render: (_, record) => (
                                         <Space>
-                                            {canWrite && !record.is_system && <Button size="small" theme="borderless" icon={<IconEdit />} onClick={() => setRoleEditor({ role: record, permissions: record.permissions || [], form: {} })}>编辑</Button>}
+                                            {canWrite && !record.is_system && <Button size="small" theme="borderless" icon={<IconEdit />} onClick={() => setRoleEditor({ role: record, permissions: record.permissions || [], form: {} })}>{t('common.edit')}</Button>}
                                             {canWrite && !record.is_system && <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => removeRole(record)} />}
                                         </Space>
                                     )
@@ -188,18 +188,18 @@ export default function PlatformRbacPage() {
                         />
                     </SectionCard>
                 </Tabs.TabPane>
-                <Tabs.TabPane itemKey="users" tab={`平台用户（${userRows.length}）`}>
-                    <SectionCard extra={canWrite && <Button theme="solid" type="primary" icon={<IconPlus />} onClick={() => setUserEditor({ user: null, form: {} })}>新建用户</Button>}>
+                <Tabs.TabPane itemKey="users" tab={t('rbac.usersTab', { count: userRows.length })}>
+                    <SectionCard extra={canWrite && <Button theme="solid" type="primary" icon={<IconPlus />} onClick={() => setUserEditor({ user: null, form: {} })}>{t('rbac.createUser')}</Button>}>
                         <ErrorBanner error={users.error} onRetry={() => users.reload()} />
                         <DataTable
                             columns={[
-                                { title: '用户名', dataIndex: 'username', render: (value, record) => <Space vertical spacing={0} align="start"><Text strong>{value}</Text><Text type="tertiary">{record.display_name || '—'}</Text></Space> },
-                                { title: '角色', dataIndex: 'roles', width: 260, render: value => (Array.isArray(value) && value.length ? <Space wrap spacing={4}>{value.map(role => <Tag size="small" key={role}>{roleNames.get(role) || role}</Tag>)}</Space> : '—') },
-                                { title: '状态', dataIndex: 'enabled', width: 100, render: value => (value === false ? <Tag size="small" color="grey">停用</Tag> : <Tag size="small" color="green">启用</Tag>) },
+                                { title: t('rbac.username'), dataIndex: 'username', render: (value, record) => <Space vertical spacing={0} align="start"><Text strong>{value}</Text><Text type="tertiary">{record.display_name || '—'}</Text></Space> },
+                                { title: t('rbac.rolesCol'), dataIndex: 'roles', width: 260, render: value => (Array.isArray(value) && value.length ? <Space wrap spacing={4}>{value.map(role => <Tag size="small" key={role}>{roleNames.get(role) || role}</Tag>)}</Space> : '—') },
+                                { title: t('deepAssessments.status'), dataIndex: 'enabled', width: 100, render: value => (value === false ? <Tag size="small" color="grey">{t('rbac.statusDisabled')}</Tag> : <Tag size="small" color="green">{t('rbac.statusEnabled')}</Tag>) },
                                 {
-                                    title: '操作', width: 160, render: (_, record) => (
+                                    title: t('agents.actions'), width: 160, render: (_, record) => (
                                         <Space>
-                                            {canWrite && <Button size="small" theme="borderless" icon={<IconEdit />} onClick={() => setUserEditor({ user: record, form: {} })}>编辑</Button>}
+                                            {canWrite && <Button size="small" theme="borderless" icon={<IconEdit />} onClick={() => setUserEditor({ user: record, form: {} })}>{t('common.edit')}</Button>}
                                             {canWrite && <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => removeUser(record)} />}
                                         </Space>
                                     )
@@ -212,17 +212,17 @@ export default function PlatformRbacPage() {
                         />
                     </SectionCard>
                 </Tabs.TabPane>
-                <Tabs.TabPane itemKey="assignments" tab={`资源授权（${assignmentRows.length}）`}>
-                    <SectionCard extra={canWrite && <Button theme="solid" icon={<IconPlus />} onClick={() => setGrantOpen(true)}>新增资源授权</Button>}>
+                <Tabs.TabPane itemKey="assignments" tab={t('rbac.assignmentsTab', { count: assignmentRows.length })}>
+                    <SectionCard extra={canWrite && <Button theme="solid" icon={<IconPlus />} onClick={() => setGrantOpen(true)}>{t('rbac.addAssignment')}</Button>}>
                         <ErrorBanner error={assignments.error} onRetry={() => assignments.reload()} />
                         <DataTable
                             columns={[
-                                { title: '资源类型', dataIndex: 'resourceType', width: 140, render: value => value || '—' },
-                                { title: '资源', dataIndex: 'resourceId', render: (value, record) => record.resourceLabel || value || '—' },
-                                { title: '用户', dataIndex: 'userId', render: value => userNames.get(value) || value || '—' },
-                                { title: '创建时间', dataIndex: 'createdAt', width: 180, render: value => formatDateTime(value) },
+                                { title: t('rbac.resourceType'), dataIndex: 'resourceType', width: 140, render: value => value || '—' },
+                                { title: t('rbac.resourceCol'), dataIndex: 'resourceId', render: (value, record) => record.resourceLabel || value || '—' },
+                                { title: t('rbac.userCol'), dataIndex: 'userId', render: value => userNames.get(value) || value || '—' },
+                                { title: t('knowledge.createdAt'), dataIndex: 'createdAt', width: 180, render: value => formatDateTime(value) },
                                 {
-                                    title: '操作', width: 100, render: (_, record) => (
+                                    title: t('agents.actions'), width: 100, render: (_, record) => (
                                         canWrite && <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => removeAssignment(record)} />
                                     )
                                 }
@@ -244,7 +244,7 @@ export default function PlatformRbacPage() {
             )}
 
             <Drawer
-                title={roleEditor?.role ? '编辑角色' : '新建角色'}
+                title={roleEditor?.role ? t('rbac.editRole') : t('rbac.createRole')}
                 visible={Boolean(roleEditor)}
                 key={roleEditor?.role?.id || 'new-rbac-role'}
                 onCancel={() => setRoleEditor(null)}
@@ -261,14 +261,14 @@ export default function PlatformRbacPage() {
                             scope: roleEditor.role.scope
                         } : {}}
                     >
-                        <Form.Input field="name" label="角色名称" rules={[{ required: true, message: '请输入角色名称' }]} />
-                        <Form.Input field="description" label="描述" />
+                        <Form.Input field="name" label={t('rbac.roleName')} rules={[{ required: true, message: t('rbac.roleNameRequired') }]} />
+                        <Form.Input field="description" label={t('agents.description')} />
                         <Form.Select
                             field="scope"
-                            label="数据范围"
+                            label={t('rbac.scope')}
                             optionList={(metadata.data?.scopes || ['all', 'assigned', 'own']).map(item => ({ value: item, label: item }))}
                         />
-                        <Form.Slot label="权限">
+                        <Form.Slot label={t('rbac.permissions')}>
                             <PermissionPicker
                                 value={roleEditor.permissions}
                                 options={permissionKeys}
@@ -280,7 +280,7 @@ export default function PlatformRbacPage() {
             </Drawer>
 
             <Drawer
-                title={userEditor?.user ? '编辑用户' : '新建用户'}
+                title={userEditor?.user ? t('rbac.editUser') : t('rbac.createUser')}
                 visible={Boolean(userEditor)}
                 key={userEditor?.user?.id || 'new-rbac-user'}
                 onCancel={() => setUserEditor(null)}
@@ -298,11 +298,11 @@ export default function PlatformRbacPage() {
                             roles: userEditor.user.roles || []
                         } : { enabled: true, roles: [] }}
                     >
-                        <Form.Input field="username" label="用户名" disabled={Boolean(userEditor.user)} rules={[{ required: true, message: '请输入用户名' }]} />
-                        <Form.Input field="display_name" label="显示名称" />
-                        <Form.Input field="password" label={userEditor.user ? '重置密码（留空不修改）' : '密码'} mode="password" rules={userEditor.user ? [] : [{ required: true, min: 8, message: '至少 8 位' }]} />
-                        <Form.Select field="roles" label="角色" multiple optionList={roleOptions} />
-                        <Form.Slot label="启用"><Form.Switch field="enabled" /></Form.Slot>
+                        <Form.Input field="username" label={t('rbac.username')} disabled={Boolean(userEditor.user)} rules={[{ required: true, message: t('rbac.usernameRequired') }]} />
+                        <Form.Input field="display_name" label={t('rbac.displayName')} />
+                        <Form.Input field="password" label={userEditor.user ? t('rbac.resetPassword') : t('rbac.password')} mode="password" rules={userEditor.user ? [] : [{ required: true, min: 8, message: t('rbac.passwordMin') }]} />
+                        <Form.Select field="roles" label={t('rbac.roles')} multiple optionList={roleOptions} />
+                        <Form.Slot label={t('rbac.enabled')}><Form.Switch field="enabled" /></Form.Slot>
                     </Form>
                 )}
             </Drawer>
