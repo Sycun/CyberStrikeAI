@@ -69,7 +69,7 @@ type UpdateHandler struct {
 // compiler finishes.
 type updateJob struct {
 	ID           string         `json:"id"`
-	Kind         string         `json:"kind"`  // apply | adopt
+	Kind         string         `json:"kind"`  // apply | adopt | rollback
 	State        string         `json:"state"` // running | succeeded | failed
 	Started      string         `json:"started"`
 	Finished     string         `json:"finished,omitempty"`
@@ -362,7 +362,7 @@ func (h *UpdateHandler) Adopt(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"plan": plan})
 		return
 	}
-	job, started := h.startJob("adopt", body.Restart)
+	job, started := h.startJob("adopt", body.Restart, update.Adopt)
 	if !started {
 		c.JSON(http.StatusConflict, gin.H{"error": "已有一次更新在进行中", "job": job, "bootID": h.bootID})
 		return
@@ -395,7 +395,7 @@ func (h *UpdateHandler) Apply(c *gin.Context) {
 		return
 	}
 
-	job, started := h.startJob("apply", body.Restart)
+	job, started := h.startJob("apply", body.Restart, update.Apply)
 	if !started {
 		c.JSON(http.StatusConflict, gin.H{"error": "已有一次更新在进行中", "job": job, "bootID": h.bootID})
 		return
@@ -471,22 +471,69 @@ func (h *UpdateHandler) Rollback(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"error": "更新进行中，不能同时回滚", "job": busy})
 		return
 	}
-	res, err := update.Rollback(c.Request.Context(), h.options())
+	res, err := h.rollback(c.Request.Context(), c, h.options(), "")
 	if err != nil {
-		h.record(c, "update.rollback", "failure", "回滚失败: "+err.Error(), map[string]interface{}{"error": errMessage(err)})
 		c.JSON(statusForError(err), errorBody(err))
 		return
+	}
+	c.JSON(http.StatusOK, gin.H{"result": res})
+}
+
+// StartRollback queues the specific rollback confirmed in the console. The
+// separate route also prevents older servers from treating a confirmed target
+// as an unconditional synchronous rollback.
+func (h *UpdateHandler) StartRollback(c *gin.Context) {
+	if update.ContainerMode() {
+		err := update.ContainerModeError()
+		h.record(c, "update.rollback", "failure", err.Message, nil)
+		c.JSON(statusForError(err), errorBody(err))
+		return
+	}
+	var body struct {
+		TargetCommit string `json:"targetCommit" binding:"required,hexadecimal"`
+		Restart      bool   `json:"restart"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || (len(body.TargetCommit) != 40 && len(body.TargetCommit) != 64) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "请提供已确认的完整回滚提交"})
+		return
+	}
+	if body.Restart && h.prepareRestart == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "当前启动方式不支持自动重启"})
+		return
+	}
+	auditContext := c.Copy()
+	job, started := h.startJob("rollback", body.Restart, func(ctx context.Context, opts update.Options, _ func(update.Step)) (*update.Result, error) {
+		res, err := h.rollback(ctx, auditContext, opts, body.TargetCommit)
+		if err == nil {
+			res.NeedsRestart, _ = h.restartPending()
+		}
+		return res, err
+	})
+	if !started {
+		c.JSON(http.StatusConflict, gin.H{"error": "已有更新或回滚在进行中", "job": job, "bootID": h.bootID})
+		return
+	}
+	c.JSON(http.StatusAccepted, gin.H{"job_id": job.ID, "state": job.State, "bootID": h.bootID})
+}
+
+func (h *UpdateHandler) rollback(ctx context.Context, c *gin.Context, opts update.Options, target string) (*update.Result, error) {
+	res, err := update.RollbackTo(ctx, opts, target)
+	if err != nil {
+		h.record(c, "update.rollback", "failure", "回滚失败: "+err.Error(), map[string]interface{}{"error": errMessage(err)})
+		return nil, err
 	}
 	h.record(c, "update.rollback", "success", fmt.Sprintf("已回滚到 %s", res.ToCommit), map[string]interface{}{
 		"from": res.FromCommit, "to": res.ToCommit,
 	})
-	c.JSON(http.StatusOK, gin.H{"result": res})
+	return res, nil
 }
 
-func (h *UpdateHandler) startJob(kind string, restart bool) (*updateJob, bool) {
+func (h *UpdateHandler) startJob(kind string, restart bool, run func(context.Context, update.Options, func(update.Step)) (*update.Result, error)) (*updateJob, bool) {
 	h.mu.Lock()
 	if h.active != "" {
-		return h.jobs[h.active].view(), false
+		current := h.jobs[h.active].view()
+		h.mu.Unlock()
+		return current, false
 	}
 	job := &updateJob{
 		ID:      fmt.Sprintf("upd-%d", time.Now().UnixNano()),
@@ -525,10 +572,6 @@ func (h *UpdateHandler) startJob(kind string, restart bool) (*updateJob, bool) {
 				h.logger.Info("更新进度", zap.String("phase", s.Phase), zap.String("message", s.Message))
 			}
 		}
-		var run func(context.Context, update.Options, func(update.Step)) (*update.Result, error) = update.Apply
-		if kind == "adopt" {
-			run = update.Adopt
-		}
 		res, err := run(ctx, opts, onStep)
 		finish := "succeeded"
 		if err != nil {
@@ -544,7 +587,7 @@ func (h *UpdateHandler) startJob(kind string, restart bool) (*updateJob, bool) {
 		}
 		job.State = finish
 		job.Finished = time.Now().Format(time.RFC3339)
-		if job.Restart && finish == "succeeded" && res != nil && res.BinaryBuilt && h.prepareRestart != nil {
+		if job.Restart && finish == "succeeded" && res != nil && res.NeedsRestart && (res.BinaryBuilt || kind == "rollback") && h.prepareRestart != nil {
 			release, lockErr := update.LockInstall(opts)
 			if lockErr == nil {
 				restart, prepareErr := h.prepareRestart(job.ID)

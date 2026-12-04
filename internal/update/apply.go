@@ -919,6 +919,12 @@ func untrackedUnder(ctx context.Context, root string, willWrite map[string]bool)
 // before the swap. It refuses unless HEAD is still exactly what the update wrote, so it
 // can never discard work done after that update.
 func Rollback(ctx context.Context, opts Options) (*Result, error) {
+	return RollbackTo(ctx, opts, "")
+}
+
+// RollbackTo checks the target shown to the operator under the same install
+// lock as the rollback. An empty target retains the CLI's "last update" behavior.
+func RollbackTo(ctx context.Context, opts Options, target string) (*Result, error) {
 	if ContainerMode() {
 		return nil, ContainerModeError()
 	}
@@ -936,6 +942,17 @@ func Rollback(ctx context.Context, opts Options) (*Result, error) {
 	if err != nil {
 		return nil, &Error{Reason: "state_unreadable", Message: "无法读取回滚恢复记录：" + err.Error()}
 	}
+	st, ok, stateErr := recoveryState(root)
+	if stateErr != nil {
+		return nil, &Error{Reason: "state_unreadable", Message: "无法读取回滚状态：" + stateErr.Error()}
+	}
+	recordedTarget := st.PreviousCommit
+	if interrupted != nil {
+		recordedTarget = interrupted.State.PreviousCommit
+	}
+	if target != "" && target != recordedTarget {
+		return nil, &Error{Reason: "rollback_target_changed", Message: "可回滚版本已变化，请刷新后重新确认"}
+	}
 	if interrupted != nil {
 		if err := repositoryRoot(ctx, root); err != nil {
 			return nil, err
@@ -950,10 +967,6 @@ func Rollback(ctx context.Context, opts Options) (*Result, error) {
 		if head != interrupted.State.UpdatedCommit {
 			return nil, &Error{Reason: "moved_since_update", Message: "回滚中断后 HEAD 已经变了，拒绝覆盖后续提交"}
 		}
-	}
-	st, ok, stateErr := recoveryState(root)
-	if stateErr != nil {
-		return nil, &Error{Reason: "state_unreadable", Message: "无法读取回滚状态：" + stateErr.Error()}
 	}
 	if !ok {
 		return nil, &Error{Reason: "no_state", Message: "没有可回滚的更新记录"}

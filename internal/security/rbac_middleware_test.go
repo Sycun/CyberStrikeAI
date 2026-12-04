@@ -286,6 +286,7 @@ func TestUpdateApplyIsItsOwnPermissionFromReadingTheVersion(t *testing.T) {
 		{http.MethodPost, "/api/system/update/check", "/system/update/check", "update:apply"},
 		{http.MethodPost, "/api/system/update/apply", "/system/update/apply", "update:apply"},
 		{http.MethodPost, "/api/system/update/rollback", "/system/update/rollback", "update:apply"},
+		{http.MethodPost, "/api/system/update/rollback/job", "/system/update/rollback/job", "update:apply"},
 	}
 	for _, tc := range cases {
 		got := permissionForRequest(tc.method, tc.path)

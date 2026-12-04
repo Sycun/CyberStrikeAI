@@ -1,10 +1,13 @@
 package handler
 
 import (
+	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -48,6 +51,7 @@ func newUpdateRouterWithSource(root string, restart func(),
 	router.POST("/api/system/update/apply", h.Apply)
 	router.POST("/api/system/update/restart", h.Restart)
 	router.POST("/api/system/update/rollback", h.Rollback)
+	router.POST("/api/system/update/rollback/job", h.StartRollback)
 	router.POST("/api/system/update/adopt", h.Adopt)
 	router.POST("/api/system/update/source", h.SaveSource)
 	return router, h
@@ -191,6 +195,116 @@ func TestUpdateRollbackWithoutARecordedUpdateIsAConflict(t *testing.T) {
 	if body["reason"] != "no_state" {
 		t.Errorf("reason = %v, want no_state so the page can say there is nothing to undo", body["reason"])
 	}
+}
+
+func TestUpdateConfirmedRollbackRestoresPreviousInstall(t *testing.T) {
+	upstream, install := t.TempDir(), t.TempDir()
+	run := func(dir, name string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command(name, args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s %v: %v\n%s", name, args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	write := func(root, rel, value string) {
+		t.Helper()
+		path := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(value), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(upstream, "git", "init", "-q", "-b", "main")
+	run(upstream, "git", "config", "user.name", "Test")
+	run(upstream, "git", "config", "user.email", "test@example.com")
+	write(upstream, "go.mod", "module fixture\n\ngo 1.22\n")
+	commit := func(version string) {
+		write(upstream, "cmd/server/main.go", "package main\nfunc main() { println(\""+version+"\") }\n")
+		run(upstream, "git", "add", ".")
+		run(upstream, "git", "commit", "-qm", version)
+	}
+	commit("first")
+	run(install, "git", "clone", "-q", upstream, ".")
+	previous := run(install, "git", "rev-parse", "HEAD")
+	bin := filepath.Join(install, update.Binary)
+	run(install, "go", "build", "-o", bin, "./cmd/server")
+	binaryHash := func() [sha256.Size]byte {
+		t.Helper()
+		data, err := os.ReadFile(bin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sha256.Sum256(data)
+	}
+	before := binaryHash()
+	commit("second")
+	commit("third")
+	opts := update.Options{Root: install, Repo: upstream}
+	if _, err := update.Apply(context.Background(), opts, nil); err != nil {
+		t.Fatal(err)
+	}
+	after := binaryHash()
+	if after == before {
+		t.Fatal("update did not replace the binary")
+	}
+	write(install, "data/session.txt", "written after the update")
+	write(install, "config.yaml", "custom: true\n")
+	restarted := make(chan struct{}, 1)
+	router, h := newUpdateRouter(install, func() { restarted <- struct{}{} })
+	submit := func(target string) *updateJob {
+		t.Helper()
+		w := doUpdate(router, http.MethodPost, "/api/system/update/rollback/job", `{"targetCommit":"`+target+`","restart":true}`)
+		if w.Code != http.StatusAccepted {
+			t.Fatalf("rollback: %d %s", w.Code, w.Body)
+		}
+		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
+			if job := h.latest(); job.Kind == "rollback" && job.State != "running" {
+				return job
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatal("rollback job did not finish")
+		return nil
+	}
+	stale := submit(run(install, "git", "rev-parse", "HEAD~1"))
+	if stale.Failure == nil || stale.Failure.Reason != "rollback_target_changed" || binaryHash() != after {
+		t.Fatalf("stale confirmation: %+v", stale)
+	}
+	job := submit(previous)
+	if job.State != "succeeded" || !job.Restart || binaryHash() != before || run(install, "git", "rev-parse", "HEAD") != previous {
+		t.Fatalf("confirmed rollback: %+v", job)
+	}
+	select {
+	case <-restarted:
+	case <-time.After(10 * time.Second):
+		t.Fatal("restored binary was not scheduled for activation")
+	}
+	for rel, want := range map[string]string{"data/session.txt": "written after the update", "config.yaml": "custom: true\n"} {
+		if got, err := os.ReadFile(filepath.Join(install, rel)); err != nil || string(got) != want {
+			t.Fatalf("rollback changed %s: %q, %v", rel, got, err)
+		}
+	}
+}
+
+func TestUpdateConcurrentRollbackFollowsActiveJob(t *testing.T) {
+	router, h := newUpdateRouter(t.TempDir(), nil)
+	job := &updateJob{ID: "existing", Kind: "apply", State: "running"}
+	h.active = job.ID
+	h.jobs[job.ID] = job
+	h.order = []string{job.ID}
+	response := doUpdate(router, http.MethodPost, "/api/system/update/rollback/job", `{"targetCommit":"`+strings.Repeat("a", 40)+`"}`)
+	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), job.ID) {
+		t.Fatalf("concurrent rollback: %d %s", response.Code, response.Body)
+	}
+	if !h.mu.TryLock() {
+		t.Fatal("concurrent request left the job mutex locked")
+	}
+	h.mu.Unlock()
 }
 
 func TestUpdateSourceSaveValidatesBeforeWriting(t *testing.T) {

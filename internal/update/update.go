@@ -213,6 +213,8 @@ type Snapshot struct {
 	HasRollback bool `json:"hasRollback"`
 	// RollbackTo is the commit the previous update came from, when there is one.
 	RollbackTo string `json:"rollbackTo"`
+	// RollbackVersion is the release label saved when an update changed versions.
+	RollbackVersion string `json:"rollbackVersion,omitempty"`
 	// BuildPending says the last update moved the source but never replaced the binary (a
 	// failed compile, or a machine without a toolchain). Such a tree has nothing left to
 	// pull and still owes a build, which is why this is visible without a network round
@@ -391,6 +393,7 @@ func Status(ctx context.Context, opts Options) (*Snapshot, error) {
 		binaryAlreadyMatchesTarget := st.BinaryCommit != "" && st.BinaryCommit == st.PreviousCommit
 		snap.HasRollback = st.UpdatedCommit != "" && !st.PreviousBinaryAbsent && (binaryAlreadyMatchesTarget || fileExists(bin+".prev"))
 		snap.RollbackTo = st.PreviousCommit
+		snap.RollbackVersion = st.VersionBefore
 	}
 	if pending, err := readRollbackPending(root); err != nil {
 		snap.CheckError = "回滚恢复记录无法读取：" + err.Error()
@@ -398,6 +401,7 @@ func Status(ctx context.Context, opts Options) (*Snapshot, error) {
 		snap.HasRollback = true
 		snap.RollbackPending = true
 		snap.RollbackTo = pending.State.PreviousCommit
+		snap.RollbackVersion = pending.State.VersionBefore
 	}
 	return snap, nil
 }

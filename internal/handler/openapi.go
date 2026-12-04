@@ -6759,6 +6759,33 @@ func (h *OpenAPIHandler) GetOpenAPISpec(c *gin.Context) {
 					},
 				},
 			},
+			"/api/system/update/rollback/job": map[string]interface{}{
+				"post": map[string]interface{}{
+					"tags":        []string{"系统更新"},
+					"summary":     "回滚到用户确认的上一版本",
+					"operationId": "startRollbackJob",
+					"requestBody": map[string]interface{}{
+						"required": true,
+						"content": map[string]interface{}{
+							"application/json": map[string]interface{}{
+								"schema": map[string]interface{}{
+									"type":     "object",
+									"required": []string{"targetCommit"},
+									"properties": map[string]interface{}{
+										"targetCommit": map[string]interface{}{"type": "string", "description": "设置页确认的完整 rollbackTo 提交，任务执行时重新核对。"},
+										"restart":      map[string]interface{}{"type": "boolean", "description": "回滚后需要时自动重启，要求 targetCommit 和 canRestart。"},
+									},
+								},
+							},
+						},
+					},
+					"responses": map[string]interface{}{
+						"202": map[string]interface{}{"description": "任务已受理，返回 job_id，可通过 GET /api/system/update/job 查询进度和结果"},
+						"400": map[string]interface{}{"description": "回滚目标无效或启动方式不支持自动重启"},
+						"409": map[string]interface{}{"description": "已有任务在运行或当前为容器部署"},
+					},
+				},
+			},
 		},
 	}
 
