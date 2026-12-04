@@ -166,7 +166,7 @@ export default function QueueFormModal({ visible, onCancel, onCreated }) {
                     <Select
                         value={form.agentMode}
                         style={{ width: '100%' }}
-                        optionList={AGENT_MODES}
+                        optionList={AGENT_MODES.map(item => ({ value: item.value, label: t(item.labelKey) }))}
                         onChange={value => update({ agentMode: value })}
                     />
                     <Text type="tertiary" size="small">{t('batchImportModal.agentModeHint', null, '与对话页一致：Pi 单代理，或 Deep / Plan-Execute / Supervisor（后三种需已启用多代理）。')}</Text>
@@ -174,7 +174,7 @@ export default function QueueFormModal({ visible, onCancel, onCreated }) {
             </div>
 
             <div className="task-form-field">
-                <Text strong size="small">资产范围</Text>
+                <Text strong size="small">{t('tasks.assetScopeLabel')}</Text>
                 {collections.length ? (
                     <Select
                         value={form.collectionId}
@@ -182,18 +182,18 @@ export default function QueueFormModal({ visible, onCancel, onCreated }) {
                         disabled={!form.projectId}
                         optionList={[{
                             value: '',
-                            label: assetTotal == null ? '资产库中该项目的全部资产' : `资产库中该项目的全部资产（${assetTotal}）`
-                        }, ...collections.map(item => ({ value: item.id, label: `${item.name}（${item.member_count || 0}）` }))]}
+                            label: assetTotal == null ? t('tasks.assetScopeAll') : t('tasks.assetScopeAllCount', { count: assetTotal })
+                        }, ...collections.map(item => ({ value: item.id, label: t('tasks.assetCollectionName', { name: item.name, count: item.member_count || 0 }) }))]}
                         onChange={value => update({ collectionId: value || '' })}
                     />
                 ) : (
                     <Text type="tertiary" size="small">
                         {form.projectId
-                            ? (assetTotal == null ? '资产库中该项目的全部资产' : `资产库中该项目的全部资产（${assetTotal}）`)
-                            : '选择项目后，使用资产库里该项目的资产。'}
+                            ? (assetTotal == null ? t('tasks.assetScopeAll') : t('tasks.assetScopeAllCount', { count: assetTotal }))
+                            : t('tasks.assetScopeProjectHint')}
                     </Text>
                 )}
-                <Text type="tertiary" size="small">与对话、深度测评共用资产库。只有信息收集保存过检索结果时，才需要从中缩小范围。</Text>
+                <Text type="tertiary" size="small">{t('tasks.assetScopeHint')}</Text>
             </div>
 
             <div className="task-form-field">
@@ -213,7 +213,7 @@ export default function QueueFormModal({ visible, onCancel, onCreated }) {
                     <Select
                         value={form.hitlPolicy}
                         style={{ width: '100%' }}
-                        optionList={HITL_POLICIES}
+                        optionList={HITL_POLICIES.map(item => ({ value: item.value, label: t(item.labelKey) }))}
                         onChange={value => update({ hitlPolicy: value })}
                     />
                 </div>
@@ -236,7 +236,7 @@ export default function QueueFormModal({ visible, onCancel, onCreated }) {
                     <Select
                         value={form.scheduleMode}
                         style={{ width: '100%' }}
-                        optionList={SCHEDULE_MODES}
+                        optionList={SCHEDULE_MODES.map(item => ({ value: item.value, label: t(item.labelKey) }))}
                         onChange={value => update({ scheduleMode: value })}
                     />
                 </div>

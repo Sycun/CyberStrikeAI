@@ -12,9 +12,9 @@ import { durationText, errorProp } from './helpers';
 const { Text } = Typography;
 
 const RUN_STATUS = {
-    running: { label: '执行中', color: 'blue' },
-    cancelling: { label: '取消中', color: 'amber' },
-    cleaning: { label: '清理中', color: 'amber' }
+    running: { labelKey: 'tasks.statusRunning', color: 'blue' },
+    cancelling: { labelKey: 'tasks.statusCancelling', color: 'amber' },
+    cleaning: { labelKey: 'tasks.statusCleaning', color: 'amber' }
 };
 
 export default function LiveTasks() {
@@ -28,46 +28,46 @@ export default function LiveTasks() {
 
     const columns = [
         {
-            title: t('tasks.title', null, '任务'),
+            title: t('tasks.title'),
             dataIndex: 'title',
             render: (value, record) => (
                 <div className="task-live-title">
                     <span className="task-cell-message" title={value || record.message}>
-                        {value || record.message || t('tasks.unnamedTask', null, '未命名任务')}
+                        {value || record.message || t('tasks.unnamedTask')}
                     </span>
                     <Text type="tertiary" size="small"><code>{record.runId || '—'}</code></Text>
                 </div>
             )
         },
         {
-            title: t('projects.status', null, '状态'),
+            title: t('projects.status'),
             dataIndex: 'status',
             width: 110,
             render: value => {
-                const meta = RUN_STATUS[String(value || '')] || { label: value || '—', color: 'blue' };
-                return <Tag size="small" color={meta.color}>{meta.label}</Tag>;
+                const meta = RUN_STATUS[String(value || '')];
+                return <Tag size="small" color={meta ? meta.color : 'blue'}>{meta ? t(meta.labelKey) : (value || '—')}</Tag>;
             }
         },
         {
-            title: t('tasks.conversationIdLabel', null, '对话ID'),
+            title: t('tasks.conversationIdLabel'),
             dataIndex: 'conversationId',
             width: 230,
             render: value => <Text type="tertiary" size="small"><code>{value || '—'}</code></Text>
         },
         {
-            title: t('tasks.startedAt', null, '开始时间'),
+            title: t('tasks.startedAt'),
             dataIndex: 'startedAt',
             width: 165,
             render: value => <Text size="small">{formatDateTime(value)}</Text>
         },
         {
-            title: t('tasks.duration', null, '执行时长'),
+            title: t('tasks.duration'),
             dataIndex: 'startedAt',
             width: 110,
-            render: value => <Text size="small">{durationText(value)}</Text>
+            render: value => <Text size="small">{durationText(value, null, t)}</Text>
         },
         {
-            title: t('common.actions', null, '操作'),
+            title: t('agents.actions'),
             dataIndex: 'conversationId',
             width: 110,
             render: value => (
@@ -78,7 +78,7 @@ export default function LiveTasks() {
                         disabled={!value}
                         onClick={() => navigate(`/chat?conversation=${encodeURIComponent(value)}`)}
                     >
-                        {t('tasks.viewConversation', null, '查看对话')}
+                        {t('tasks.viewConversation')}
                     </Button>
                 </Space>
             )
@@ -87,22 +87,22 @@ export default function LiveTasks() {
 
     return (
         <SectionCard
-            title={`${t('tasks.runningLabel', null, '执行中')}任务（Agent Loop）`}
-            description="当前进程中正在执行的 Agent 任务；每 6 秒自动刷新。"
+            title={t('tasks.liveAgentLoopTitle')}
+            description={t('tasks.liveAgentLoopDesc')}
             extra={(
                 <Button icon={<IconRefresh />} theme="borderless" loading={tasks.loading} onClick={() => tasks.reload()}>
-                    {t('common.refresh', null, '刷新')}
+                    {t('common.refresh')}
                 </Button>
             )}
         >
-            <ErrorBanner error={errorProp(tasks.error)} onRetry={() => tasks.reload()} />
+            <ErrorBanner error={errorProp(tasks.error, t('common.loadFailed'))} onRetry={() => tasks.reload()} />
             <DataTable
                 columns={columns}
                 dataSource={rows}
                 rowKey={record => record.runId || record.conversationId || 'unknown-task'}
                 loading={tasks.loading}
                 pagination={{ pageSize: 10 }}
-                emptyText={t('tasks.noMatchingTasks', null, '当前没有符合条件的任务')}
+                emptyText={t('tasks.noMatchingTasks')}
             />
         </SectionCard>
     );
