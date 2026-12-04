@@ -39,43 +39,43 @@ export default function SkillsManagementPage() {
                 description: values.description.trim(),
                 content: values.content
             });
-            toastSuccess('技能已创建');
+            toastSuccess(t('skills.created'));
             setEditor(null);
             skills.reload();
         } catch (error) {
-            toastError(error, '创建技能失败');
+            toastError(error, t('skills.createFailed'));
         } finally {
             setSaving(false);
         }
     };
 
     const remove = row => confirmAction({
-        title: `删除技能「${row.name}」？`,
-        content: '该技能目录及其全部文件会被移除。',
+        title: t('skills.confirmDelete', { name: row.name }),
+        content: t('skills.deleteContent'),
         onOk: async () => {
             await api.del(`/skills/${encodeURIComponent(row.id || row.name)}`);
-            toastSuccess('已删除');
+            toastSuccess(t('agents.deleted'));
             skills.reload();
         }
     });
 
     const columns = [
         {
-            title: '技能', dataIndex: 'name', render: (value, record) => (
+            title: t('skills.skill'), dataIndex: 'name', render: (value, record) => (
                 <Space vertical spacing={0} align="start">
                     <Text strong>{value || record.id}</Text>
                     <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 420 }}>{record.description}</Text>
                 </Space>
             )
         },
-        { title: '版本', dataIndex: 'version', width: 100, render: value => value || '—' },
-        { title: '文件', dataIndex: 'file_count', width: 80, render: value => String(value ?? '—') },
-        { title: '大小', dataIndex: 'file_size', width: 100, render: value => formatBytes(value) },
-        { title: '更新时间', dataIndex: 'mod_time', width: 170, render: value => (value ? formatDateTime(value) : '—') },
+        { title: t('skills.version'), dataIndex: 'version', width: 100, render: value => value || '—' },
+        { title: t('skills.files'), dataIndex: 'file_count', width: 80, render: value => String(value ?? '—') },
+        { title: t('skills.size'), dataIndex: 'file_size', width: 100, render: value => formatBytes(value) },
+        { title: t('skills.updatedAt'), dataIndex: 'mod_time', width: 170, render: value => (value ? formatDateTime(value) : '—') },
         {
-            title: '操作', width: 140, render: (_, record) => (
+            title: t('agents.actions'), width: 140, render: (_, record) => (
                 <Space>
-                    <Button size="small" theme="borderless" onClick={() => setDetail(record)}>详情</Button>
+                    <Button size="small" theme="borderless" onClick={() => setDetail(record)}>{t('agents.details')}</Button>
                     {canDelete && <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => remove(record)} />}
                 </Space>
             )
@@ -85,16 +85,16 @@ export default function SkillsManagementPage() {
     return (
         <div>
             <PageHeader
-                title={t('skills.managementTitle', null, '技能管理')}
-                description="技能以目录形式存放在技能根目录，SKILL.md 描述触发条件与用法。"
+                title={t('skills.managementTitle')}
+                description={t('skills.pageDescription')}
                 extra={(
                     <Space>
-                        <Button icon={<IconRefresh />} onClick={() => skills.reload()} loading={skills.loading}>刷新</Button>
-                        {canWrite && <Button theme="solid" type="primary" icon={<IconPlus />} onClick={() => setEditor({ form: {} })}>新建技能</Button>}
+                        <Button icon={<IconRefresh />} onClick={() => skills.reload()} loading={skills.loading}>{t('common.refresh')}</Button>
+                        {canWrite && <Button theme="solid" type="primary" icon={<IconPlus />} onClick={() => setEditor({ form: {} })}>{t('skills.create')}</Button>}
                     </Space>
                 )}
             />
-            <SectionCard title={`技能（${total}）`}>
+            <SectionCard title={t('skills.count', { count: total })}>
                 <ErrorBanner error={skills.error} onRetry={() => skills.reload()} />
                 <DataTable
                     columns={columns}
@@ -108,15 +108,15 @@ export default function SkillsManagementPage() {
                         onPageChange: setPage,
                         onPageSizeChange: size => { setPageSize(size); setPage(1); }
                     }}
-                    toolbar={<Input prefix={<IconSearch />} value={search} onChange={value => { setSearch(value); setPage(1); }} placeholder="搜索技能名称或描述" style={{ width: 280 }} />}
+                    toolbar={<Input prefix={<IconSearch />} value={search} onChange={value => { setSearch(value); setPage(1); }} placeholder={t('skills.searchPlaceholder')} style={{ width: 280 }} />}
                 />
             </SectionCard>
 
-            <Drawer title="新建技能" visible={Boolean(editor)} key="new-skill" onCancel={() => setEditor(null)} onOk={save} confirmLoading={saving} width={720}>
+            <Drawer title={t('skills.create')} visible={Boolean(editor)} key="new-skill" onCancel={() => setEditor(null)} onOk={save} confirmLoading={saving} width={720}>
                 <Form getFormApi={form => setEditor(current => (current ? { ...current, form } : current))}>
-                    <Form.Input field="name" label="目录名" placeholder="小写字母、数字、连字符" rules={[{ required: true, message: '请输入目录名' }, { pattern: /^[a-z0-9-]+$/, message: '只允许小写字母、数字与连字符' }]} />
-                    <Form.Input field="description" label="描述" rules={[{ required: true, message: '请输入描述' }]} />
-                    <Form.TextArea field="content" label="SKILL.md 正文" rules={[{ required: true, message: '请输入正文' }]} autosize={{ minRows: 10, maxRows: 24 }} />
+                    <Form.Input field="name" label={t('skills.dirNameLabel')} placeholder={t('skills.dirNamePlaceholder')} rules={[{ required: true, message: t('skills.dirNameRequired') }, { pattern: /^[a-z0-9-]+$/, message: t('skills.dirNamePattern') }]} />
+                    <Form.Input field="description" label={t('agents.description')} rules={[{ required: true, message: t('skills.descriptionRequired') }]} />
+                    <Form.TextArea field="content" label={t('skills.contentLabel')} rules={[{ required: true, message: t('skills.contentRequired') }]} autosize={{ minRows: 10, maxRows: 24 }} />
                 </Form>
             </Drawer>
 
@@ -126,6 +126,7 @@ export default function SkillsManagementPage() {
 }
 
 function SkillDetail({ skill, onClose, canWrite }) {
+    const t = useT();
     const [files, setFiles] = useState([]);
     const [activeFile, setActiveFile] = useState('');
     const [content, setContent] = useState('');
@@ -149,7 +150,7 @@ function SkillDetail({ skill, onClose, canWrite }) {
             setActiveFile(path);
             setContent(payload?.content || '');
         } catch (error) {
-            toastError(error, '读取文件失败');
+            toastError(error, t('skills.readFileFailed'));
         } finally {
             setLoading(false);
         }
@@ -159,9 +160,9 @@ function SkillDetail({ skill, onClose, canWrite }) {
         setSaving(true);
         try {
             await api.put(`/skills/${encodeURIComponent(skill.id || skill.name)}/file`, { path: activeFile, content });
-            toastSuccess('文件已保存');
+            toastSuccess(t('skills.fileSaved'));
         } catch (error) {
-            toastError(error, '保存文件失败');
+            toastError(error, t('skills.saveFileFailed'));
         } finally {
             setSaving(false);
         }
@@ -170,16 +171,16 @@ function SkillDetail({ skill, onClose, canWrite }) {
     const fileList = files.map(item => (typeof item === 'string' ? item : item.path || item.name));
 
     return (
-        <Drawer title={skill?.name || '技能详情'} visible={Boolean(skill)} onCancel={onClose} width={860}>
+        <Drawer title={skill?.name || t('skills.detailTitle')} visible={Boolean(skill)} onCancel={onClose} width={860}>
             {skill && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     <KeyValueList items={[
-                        { label: '目录名', value: skill.id || skill.dir_name },
-                        { label: '版本', value: skill.version || '—' },
-                        { label: '路径', value: skill.path },
-                        { label: '文件数', value: skill.file_count },
-                        { label: '触发词', value: Array.isArray(skill.triggers) ? skill.triggers.join('、') : '—' },
-                        { label: '标签', value: Array.isArray(skill.tags) ? skill.tags.join('、') : '—' }
+                        { label: t('skills.dirNameLabel'), value: skill.id || skill.dir_name },
+                        { label: t('skills.version'), value: skill.version || '—' },
+                        { label: t('skills.path'), value: skill.path },
+                        { label: t('skills.fileCount'), value: skill.file_count },
+                        { label: t('skills.triggers'), value: Array.isArray(skill.triggers) ? skill.triggers.join(', ') : '—' },
+                        { label: t('skills.tags'), value: Array.isArray(skill.tags) ? skill.tags.join(', ') : '—' }
                     ]} />
                     <Text type="tertiary">{skill.description}</Text>
                     <div style={{ display: 'grid', gridTemplateColumns: '220px minmax(0, 1fr)', gap: 12 }}>
@@ -193,18 +194,18 @@ function SkillDetail({ skill, onClose, canWrite }) {
                                         style={{ cursor: 'pointer', background: item === activeFile ? 'var(--semi-color-primary-light-default)' : undefined }}
                                     />
                                 )}
-                                emptyContent="暂无文件"
+                                emptyContent={t('skills.noFiles')}
                             />
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                             <Space>
-                                <Text strong>{activeFile || '选择左侧文件查看内容'}</Text>
-                                {canWrite && activeFile && <Button size="small" loading={saving} onClick={saveFile}>保存</Button>}
+                                <Text strong>{activeFile || t('skills.selectFileHint')}</Text>
+                                {canWrite && activeFile && <Button size="small" loading={saving} onClick={saveFile}>{t('common.save')}</Button>}
                             </Space>
                             {activeFile
                                 ? <TextArea value={content} onChange={setContent} autosize={{ minRows: 20, maxRows: 30 }} disabled={!canWrite} />
                                 : <MarkdownView content={skill.description || '—'} />}
-                            {loading && <Text type="tertiary">读取中…</Text>}
+                            {loading && <Text type="tertiary">{t('skills.reading')}</Text>}
                         </div>
                     </div>
                 </div>
