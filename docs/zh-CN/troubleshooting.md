@@ -50,6 +50,10 @@ HASH=$(htpasswd -nBC 10 '' | cut -d: -f2 | tr -d '\n') && sqlite3 data/conversat
 
 ## 模型无响应
 
+CyberStrikeAI 不要求使用特定型号或经过“去拒答”（abliterated）处理的模型。**测试连接**会向配置的模型发送一句简短问候，成功表示这一次请求通过。
+
+反馈 OpenRouter 问题时，请从通道设置复制完整的 `model` 值，保留前缀和后缀，并注明 CyberStrikeAI 版本以及问题出现在连接测试还是聊天中。如果聊天请求失败或模型拒答，请贴出一条示例请求和对应的回复或报错原文，发布前请隐去密钥、令牌和私有数据。
+
 检查：
 
 - 当前对话选择的 AI 通道是否存在；为空时会使用 `ai.default_channel`。

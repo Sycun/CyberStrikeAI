@@ -1612,9 +1612,12 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 	start := time.Now()
 
 	var chatResp struct {
-		ID      string `json:"id"`
-		Object  string `json:"object"`
-		Model   string `json:"model"`
+		ID     string `json:"id"`
+		Object string `json:"object"`
+		Model  string `json:"model"`
+		Error  *struct {
+			Message string `json:"message"`
+		} `json:"error"`
 		Choices []struct {
 			Message struct {
 				Role    string `json:"role"`
@@ -1641,7 +1644,19 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 		return
 	}
 
-	// 严格校验：必须包含 choices 且有 assistant 回复
+	// A gateway can send HTTP 200 before generation fails.
+	if chatResp.Error != nil {
+		message := strings.TrimSpace(chatResp.Error.Message)
+		if message == "" {
+			message = "The provider returned an error without a message."
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"success": false,
+			"error":   fmt.Sprintf("Model %q: %s", req.Model, message),
+		})
+		return
+	}
+
 	if len(chatResp.Choices) == 0 {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,

@@ -70,6 +70,10 @@ Model fails:
 - model unavailable;
 - reasoning fields unsupported by gateway. Try `ai.channels.<id>.reasoning.mode: off`.
 
+CyberStrikeAI does not require a specific model or an “abliterated” model. **Test connection** sends a short greeting to the configured model. A successful check covers that request only.
+
+For an OpenRouter issue, copy the exact `model` value from the channel settings, including any prefix or suffix. Include your CyberStrikeAI version and where the problem appeared (connection test or chat). If a chat request failed or the model declined it, share one example prompt and the exact reply or error. Redact keys, tokens and private data before posting.
+
 Streaming stalls:
 
 - proxy buffers SSE;
