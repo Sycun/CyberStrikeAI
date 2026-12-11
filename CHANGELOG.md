@@ -1,13 +1,14 @@
 # Changelog
 
-## Unreleased · Pi 1.8.0 运行时与 MCP Go SDK v1.9.0 升级
+## 2026-12-11 · v1.8.5 全局安全治理、加密备份与证据闭环、联网研究、项目凭据库及 Pi 1.8.0 升级
 
-- **Pi SDK 升级至 `1.8.0`**：沿用现有 Worker 接口，无需代码改动；获得 Google `MALFORMED_RESPONSE`、Bedrock `Too many tokens`、网关 `upstream SSE stream failed` 自动重试，OpenAI 兼容通道 Claude thinking signature 保留、Gemini 3+ URL-safe 签名、Groq 可选参数与 DeepSeek 前缀缓存修复，同 tick 并发 `prompt()` 排队、技能 `SKILL.md` 常驻内存与 codemode `tools`/`console` 变量名修复。Go 侧 Worker 就绪校验收敛为 `agentruntime.PiSDKVersion` 常量。
-- **MCP Go SDK 升级至 `v1.9.0`**：外部 MCP 客户端获得连接泄漏 / 关闭挂死 / 畸形工具 panic / SSE 解析修复，HTTP 跨域重定向限制、stdio 帧长与缓存上限等加固，以及非 2xx JSON-RPC 错误体透出。
-- **外部 MCP 协议版本开关**：新增每服务器可选 `protocol` 字段，默认 `2025-11-25` 保持先 `initialize` 握手，避免新版 SDK 先探测 `server/discover` 时旧版服务器（如 Python `mcp<1.9.4`）无响应；设为 `2026-07-28` 可对支持的服务器启用无状态新协议。
-- **依赖安全修复（govulncheck 可达漏洞清零）**：`golang.org/x/net` `v0.53.0 → v0.60.0`、`golang.org/x/image` 2019 快照 `→ v0.45.0`、`golang.org/x/text` `v0.37.0 → v0.42.0`、`gorilla/websocket` 升级至修复弱 PRNG 掩码密钥的上游提交；前端 `dompurify` `3.4.18 → 3.5.1`（修复 `SAFE_FOR_TEMPLATES` 绕过）并重建内嵌前端产物。因修复版 `x/net` 要求，Go 最低版本提升至 `1.26`（Docker 构建镜像同步为 `golang:1.26-bookworm`）。
-- **测试修复、全库格式统一与 CI 门禁补全**：补齐前端测试 Fixture 对深度测评 `/ledger` 与 `/credentials` 的本地响应及页头刷新选择器；通过 Undici `connectionError` 事件精确记录连接建立前错误，修复 macOS / 新版 Node 下预 TLS 握手阶段 `read ECONNRESET` 未触发 IPv4 回退的问题；统一全库 Go 文件 `gofmt` 格式，并新增 `ci-quality.yml` 工作流执行全量 `gofmt`、`go vet`、`go test ./...`、`govulncheck` 与生产依赖 `npm audit` 门禁。
-- **子代理用量原生归集、安全边界测试与构建缓存淘汰**：接入 Pi `1.8.0` 原生 `SessionManager.appendUsage`，在 `task` / `transfer_to_agent` 委派返回时将子代理 Token 消耗写入父会话 `usage` 记录（不污染 LLM 上下文，自动汇总至 `session_metrics` 与会话统计）；为 `internal/authctx` 与 `internal/audit` 补齐单元测试；为 `runtime/pi/.builds` 增加自动保留策略（保留最近 3 份就绪构建并保护近期活跃构建，兼容一键回滚同时防止缓存无限膨胀）。
+- **Pi SDK `1.8.0` 与 MCP Go SDK `v1.9.0` 升级及流式韧性修复**：升级 Pi SDK 至 `1.8.0`、MCP Go SDK 至 `v1.9.0`（支持每外部 MCP 服务器可选 `protocol` 协议版本开关，默认 `2025-11-25` 兼容旧版服务），补全 Pi 原生工具桥接（`createReadTool`/`Write`/`Edit`/`Ls`/`Find`/`Grep`/`Bash` 委托宿主权限与沙箱）、子代理 `appendUsage` 原生用量归集、流式文本缺失 finish reason 时的显式 `DONE` 兼容、关停时截断 JSONL 诊断与 `.builds` 构建缓存自动淘汰。
+- **统一 HTTP / LLM 证据库、来源元数据与插件入库闭环**：新增 `internal/evidence`（AES-256-GCM 静态加密 + SHA-256 校验 + 认证头脱敏 + 漏洞绑定 + 重发器 + 报告导出），统一覆盖 `http_request`、`http-framework-test`、`web_fetch` 及模型诊断；新增 `provenance` 来源元数据（区分直连抓包、工具输出解析、外部导入与截断/脱敏状态）与 `POST /api/evidence/import` 统一入库接口，浏览器扩展与 Burp Suite 插件可直接将捕获流量写入同一证据账本。
+- **全入口统一目标范围门禁与 Go 宿主运行时节奏限速**：新增 `internal/project.TargetScopeGuard`（默认强制拦截 `exclude`/`deny` 黑名单，项目设置页可选开启 `strict_targets` 白名单严格模式），全入口覆盖普通对话、Pi 多代理、深度测评、工作流、批量任务、机器人、内置/外部 MCP、Pi 本机 `execute` 与手动重发器；新增跨会话共享的 `NoiseGovernor`（每主机令牌桶 RPS、并发上限与 `429`/`503` `Retry-After` 冷却退避），使 `quiet/balanced/aggressive` 在 Go 宿主 HTTP 请求上真正生效。
+- **加密实例备份恢复与 `data/secret.key` 隔离**：新增停机一致快照备份与离线恢复（`-restore-backup`），强制采用独立口令加密（`Argon2id` + 分块流式 `AES-256-GCM`，输出 `.csai-backup`）；导出时绝不打包明文 `data/secret.key`，仅记录 SHA-256 指纹并在恢复时保留宿主机现有 `secret.key` 并校验一致性。
+- **全局项目加密凭据库、外部 MCP 信任基线、能力巡检与统一复盘**：将加密测试凭据从深度测评扩展为全项目共享服务（`/api/projects/:id/credentials` + `project_credentials` 工具 + 项目设置页 UI，支持用途白名单、有效期、目标范围强匹配与一键撤销）；新增外部 MCP 工具描述与 Schema 规范化 SHA-256 信任基线与漂移检测（`/api/external-mcp/:name/trust` 与 `approve`）；新增跨入口能力与边界健康巡检（`GET /api/config/operations/health` 与设置页展示）以及单会话统一复盘时间线（`GET /api/evidence/review`，聚合工具执行、HITL 审批、HTTP 证据与漏洞发现）。
+- **可选任务容器、审批脚本快照与全局联网研究**：新增基于非 root 只读 Docker 容器的可选任务沙箱（失败即停不静默回退宿主，并明确 Go 宿主内置网络工具与外部 MCP 的隔离边界）、HITL 审批入口脚本快照执行绑定、全局联网搜索（`web_search`）与公开网页读取（`web_fetch`），以及项目数据/工作区永久删除；`artex.yaml` 目录插件同步切换至社区维护线 `BaaRai/ARTEX`（`ghcr.io/baarai/artex:0.7.1`）。
+- **依赖安全、HTTPS 与稳定性加固**：清零 `govulncheck` 可达漏洞（升级 `x/net`、`x/image`、`x/text`、`gorilla/websocket`、`dompurify`，Go 基线升至 `1.26`）；修复同端口 HTTP→HTTPS 复用下的 Go 1.26 HTTP/2 状态、请求头超时、跨页看板统计、模型测试错误透出、原地升级旧前端资源离线清理、预 TLS 握手 `ECONNRESET` IPv4 回退与 CI 质量门禁（`ci-quality.yml`）。
 
 ## 2026-12-05 · v1.8.4 外部攻击面测绘（ASM）全链路融合、深度测评规划账本升级与一键版本回滚
 
