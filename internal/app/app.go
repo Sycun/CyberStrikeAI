@@ -205,7 +205,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 
 	// 创建外部MCP管理器（使用与内部MCP服务器相同的存储）
 	externalMCPMgr := mcp.NewExternalMCPManagerWithStorage(log.Logger, db)
-	externalMCPMgr.SetToolAuthorizer(externalMCPToolAuthorizer())
+	externalMCPMgr.SetToolAuthorizer(externalMCPToolAuthorizer(db))
 	externalMCPMgr.SetToolGuard(toolGuard)
 	externalMCPMgr.ConfigureToolWaitTimeoutSeconds(cfg.Agent.ToolWaitTimeoutSeconds)
 	externalMCPMgr.ConfigureToolResultMaxBytes(cfg.MultiAgent.Runtime.ReductionMaxLengthForTruncEffective())
@@ -522,6 +522,8 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	agentHandler.SetHitlAuditStrategySaver(configHandler)
 	agentHandler.SetHitlDefaultReviewerSaver(configHandler)
 	externalMCPHandler := handler.NewExternalMCPHandler(externalMCPMgr, cfg, configPath, log.Logger)
+	externalMCPHandler.SetDB(db)
+	configHandler.SetExternalMCPManager(externalMCPMgr)
 	externalMCPHandler.SetAudit(auditSvc)
 	asmHandler := handler.NewASMHandler(asmService, log.Logger)
 	asmHandler.SetAudit(auditSvc)
@@ -1491,6 +1493,8 @@ func setupRoutes(
 		protected.DELETE("/external-mcp/:name", externalMCPHandler.DeleteExternalMCP)
 		protected.POST("/external-mcp/:name/start", externalMCPHandler.StartExternalMCP)
 		protected.POST("/external-mcp/:name/stop", externalMCPHandler.StopExternalMCP)
+		protected.GET("/external-mcp/:name/trust", externalMCPHandler.GetExternalMCPTrust)
+		protected.POST("/external-mcp/:name/trust/approve", externalMCPHandler.ApproveExternalMCPTrust)
 
 		// ASM 外部攻击面平台统一管理、任务中心、Agent 联动与资产/漏洞库深度导入
 		protected.GET("/asm/resources", asmHandler.List)
@@ -1706,6 +1710,11 @@ func setupRoutes(
 		protected.DELETE("/projects/:id/facts/:factId", projectHandler.DeleteFact)
 		protected.POST("/projects/:id/facts/deprecate", projectHandler.DeprecateFact)
 		protected.POST("/projects/:id/facts/restore", projectHandler.RestoreFact)
+		protected.GET("/projects/:id/credentials", projectHandler.ListCredentials)
+		protected.POST("/projects/:id/credentials", projectHandler.CreateCredential)
+		protected.PUT("/projects/:id/credentials/:credId", projectHandler.UpdateCredential)
+		protected.POST("/projects/:id/credentials/:credId/revoke", projectHandler.RevokeCredential)
+		protected.DELETE("/projects/:id/credentials/:credId", projectHandler.DeleteCredential)
 
 		// WebShell 管理（代理执行 + 连接配置存 SQLite）
 		protected.GET("/webshell/connections", webshellHandler.ListConnections)

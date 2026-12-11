@@ -146,6 +146,7 @@ function makeReads(session) {
         [`/api/projects/${PROJECT.id}`]: PROJECT,
         [`/api/projects/${PROJECT.id}/stats`]: { fact_count: 1, vuln_count: 3, conversation_count: 1, sparse_fact_count: 0 },
         [`/api/projects/${PROJECT.id}/facts`]: url => url.searchParams.has('fact_key') ? FACT : [FACT],
+        [`/api/projects/${PROJECT.id}/credentials`]: { credentials: [] },
         '/api/conversations': url => conversationListFixture([CONVERSATION], url),
         [`/api/conversations/${CONVERSATION.id}`]: CONVERSATION,
         [`/api/conversations/${CONVERSATION.id}/plan-tasks`]: { tasks: [], total: 0, completed: 0, running: false },

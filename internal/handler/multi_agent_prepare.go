@@ -182,6 +182,7 @@ func (h *AgentHandler) prepareMultiAgentSession(req *ChatRequest, c *gin.Context
 			builtin.ToolSearchProjectFacts,
 			builtin.ToolDeprecateProjectFact,
 			builtin.ToolRestoreProjectFact,
+			builtin.ToolProjectCredentials,
 			builtin.ToolListKnowledgeRiskTypes,
 			builtin.ToolSearchKnowledgeBase,
 		}

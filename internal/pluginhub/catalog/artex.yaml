@@ -4,8 +4,8 @@ metadata:
   id: artex
   title: ARTEX
   summary: AI 自主渗透测试平台（Go 后端 + Next.js 前端 + PostgreSQL），支持直接复用 CSAI 模型通道。
-  version: "1.0.0"
-  repository: https://github.com/RuoJi6/ARTEX
+  version: "0.7.1"
+  repository: https://github.com/BaaRai/ARTEX
   license: AGPL-3.0
 distribution:
   - type: container
@@ -13,7 +13,7 @@ distribution:
     services:
       - name: artex
         role: web
-        image: ruoji6/artex:latest
+        image: ghcr.io/baarai/artex:0.7.1
         containerPort: 8787
         staticEnv:
           TZ: Asia/Shanghai

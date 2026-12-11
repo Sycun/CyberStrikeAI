@@ -43,7 +43,24 @@
 
 证据绑定只接受同项目或同对话的未归档漏洞，分别标明 baseline / proof / verification / supporting。已绑定证据不自动清理；删除会话或项目清理其记录，删除漏洞解除外键绑定。默认保留七天，清理在启动和活跃记录写入期间执行。
 
-**录制覆盖边界**：本轮统一覆盖内置 `http_request`、现有主力工具 `http-framework-test` 以及 `web_fetch`。没有实现 MITM CA、透明网关或任意外部二进制扫描器的网卡级自动抓包。现有 Burp、浏览器插件仍保持各自集成方式。
+**录制覆盖边界与来源元数据**：本轮统一覆盖内置 `http_request`（直连抓包 `direct_http`）、现有主力工具 `http-framework-test`（输出解析桥接 `tool_stdout_bridge`）、`web_fetch`（公开网页抓取 `web_fetch`），并开放受 RBAC 校验的 `POST /api/evidence/import`（外部导入 `external_import`），支持浏览器扩展与 Burp Suite 插件将人工挑选的请求/响应直接写入同一 `operation_evidence` 证据库。每条记录均保留 `provenance`（采集方式、导入来源、客户端/服务端截断标记、脱敏转换标记及备注），便于区分直连包与解析/导入证据。仍未实现 MITM CA 或任意外部二进制扫描器的网卡级自动抓包。
+
+## 全入口统一目标范围门禁
+
+项目 `scope_json` 的目标边界由 `internal/project.TargetScopeGuard` 在所有主要执行入口统一强制校验，覆盖普通对话、Pi 多代理、工作流、批量任务、机器人、深度测评、直接 MCP、外部 MCP、Pi 本机 `execute` Shell 以及手动 HTTP 重发器（`POST /api/evidence/request`）：
+
+- **默认强制黑名单（`exclude` / `deny`）**：项目配置了排除域名、通配符、IP、CIDR 或 `deny` 约束后，任何命中排除目标的调用均在执行前拦截。
+- **可选白名单严格模式（`strict_targets: true`）**：可在项目设置页开启；开启且配置了 `targets` 后，除内部只读记录工具与公开检索（`web_search` / `web_fetch` 仍遵守 `exclude`）外，对不在 `targets` 内的主机或 IP 发起的工具调用将被程序拦截。
+- 深度测评任务级排除范围（`Objective` / `Scope` / 任务 `deny` 约束）与项目级范围门禁共用同一套匹配引擎。
+- 边界说明：参数层范围门禁不能替代网络层隔离，无法拦截脚本内部硬编码地址、DNS 解析后的真实 IP 或服务端 302 跳转。
+
+## 运行时节奏治理、能力巡检与统一复盘
+
+- **Go 宿主运行时节奏限速器（`NoiseGovernor`）**：`internal/project/noise_governor.go` 为所有绑定项目或深度测评的 `http_request` 与手动重发请求按目标主机共享令牌桶 RPS、在途并发上限（`quiet` 2 RPS/1 并发、`balanced` 5 RPS/2 并发、`aggressive` 20 RPS/5 并发），并在收到 `429`/`503` 时自动解析 `Retry-After`（或按指数退避）设置跨会话共享冷却窗口。
+- **跨入口能力与边界巡检（`GET /api/config/operations/health`）**：在「系统设置 → 全局能力」可一键核查当前全局开关、备份加密与 `secret.key` 姿态、Docker 沙箱可用性、限速器实时状态，以及全平台各执行入口（对话、多代理、深度测评、工作流、批量、机器人、内置/外部 MCP、重发器、插件导入）的实际控制覆盖矩阵。
+- **统一会话复盘时间线（`GET /api/evidence/review`）**：在「会话证据」视图切换至「会话复盘时间线」，按 RBAC 权限聚合展示单次会话的工具执行、HITL 审批、HTTP 原始证据与漏洞发现，并汇总是否仍有运行中任务或待审批项。
+- **全局项目加密凭据库（`/api/projects/:id/credentials` + `project_credentials` 工具）**：将加密凭据从深度测评扩展到全项目入口，支持 AES-256-GCM 静态加密、用途白名单（`allowed_purposes`）、过期时间（`expires_at`）、目标范围校验（`target_scope`）与一键撤销（`revoke`），列表与审计绝不回显明文。
+- **外部 MCP 工具变更信任管理（`/api/external-mcp/:name/trust` 与 `approve`）**：对外部 MCP 工具描述和 Schema 生成规范化 SHA-256 基线，检测新增、删除或描述/Schema 篡改漂移并在全局健康巡检中告警，需操作员显式复核批准后更新基线。
 
 ## 深度测评适配
 
@@ -67,17 +84,17 @@
 
 容器与会话工作区对齐，命令通过已有 ShellSession 进入 Docker，原生文件工具通过宿主受限 operations 访问相同挂载目录。使用非 root 用户、只读根文件系统、独立 tmpfs、drop ALL capabilities、no-new-privileges、内存/CPU/PID 限额。文件操作用 `os.Root` 阻止越界符号链接。
 
-默认网络 `none` 禁止联网；`bridge` 为容器直接联网，自定义网络由管理员预先配置。当前没有实现 ARTEX 的 TUN/gVisor 全协议透明网关，不能宣称配置 bridge 后存在强制代理出口。已有 `http-framework-test` 的独立代理配置会显式传递给容器工具。
+默认网络 `none` 禁止联网；`bridge` 为容器直接联网，自定义网络由管理员预先配置。当前没有实现 ARTEX 的 TUN/gVisor 全协议透明网关，不能宣称配置 bridge 后存在强制代理出口。已有 `http-framework-test` 的独立代理配置会显式传递给容器工具。**网络隔离边界**：即使开启任务容器且 `network: none`，Go 宿主内置网络工具（`http_request`、`web_fetch`、`web_search`）、独立外部 MCP 服务与受限宿主机 `pi_native_grep` 仍在宿主机进程运行，不受容器网络命名空间隔离。
 
 单条命令超时或取消仅终止容器内对应执行进程（保留当前会话容器与 `/tmp`），任务结束或整体取消时删除受管容器；启动在数据库实例锁内核对并清理本安装遗留容器（Docker 离线时仅记录告警，不阻塞主服务启动），使用安装标签隔离不同实例。Docker 或镜像不可用时任务明确失败，不静默退回宿主执行。容器覆盖 Agent 的本地文件（`skills/` 只读）、Shell 和 YAML 命令；独立外部 MCP 服务与管理员维护终端不自动迁入容器。
 
 ## 备份恢复
 
-备份包含当前配置的 data、独立知识库数据库、Pi 会话、工作区、知识库、技能、角色、Agent 定义、上传、C2 产物、兼容 checkpoint 及 reduction 目录。SQLite 使用 `VACUUM INTO` 快照，跳过 WAL/SHM、实例锁、符号链接和特殊文件。每个普通文件均有大小和 SHA-256 清单。外部 `CSAI_SECRET_KEY` 不进入备份，记录指纹并在恢复时校验。
+备份包含当前配置的 data、独立知识库数据库、Pi 会话、工作区、知识库、技能、角色、Agent 定义、上传、C2 产物、兼容 checkpoint 及 reduction 目录。SQLite 使用 `VACUUM INTO` 快照，跳过 WAL/SHM、实例锁、符号链接、特殊文件以及本地明文 `data/secret.key`。每个普通文件均有大小和 SHA-256 清单。**备份归档强制使用独立口令加密**（Argon2id 派生密钥 + 流式分块 AES-256-GCM，输出 `.csai-backup`，防止备份文件落地后明文泄露 `config.yaml` 与业务数据）。无论使用外部 `CSAI_SECRET_KEY` 还是本地 `data/secret.key`，主密钥均**绝不打包进备份**，仅记录 SHA-256 指纹并在离线恢复时校验。
 
-导出需要实例空闲和定时任务停止。维护门禁阻止新的 Agent、MCP 工具和 HTTP 写操作，后台存储清理也遵守门禁。上传仅校验和暂存，**不会在线替换数据库**。
+导出需要实例空闲和定时任务停止。维护门禁阻止新的 Agent、MCP 工具和 HTTP 写操作，后台存储清理也遵守门禁。上传校验需提供备份口令，仅校验和暂存，**不会在线替换数据库**。
 
-停机后运行页面给出的 `-restore-backup` 命令。恢复取得同一数据库实例锁，验证归档路径、类型、重复条目、总大小、哈希和 SQLite 完整性；任务保持暂停，定时任务关闭，C2 保持禁用以避免恢复后自动拉起监听器。按目标实例存储路径恢复，保留目标监听、数据库路径、Pi Node/worker 路径和工具目录，重定位 Pi 运行根、已知文件索引和会话 header；历史消息/回执保留原文。
+停机后运行页面给出的 `-restore-backup` 命令（交互式终端会无回显提示输入备份口令，非交互环境可通过环境变量 `CSAI_BACKUP_PASSPHRASE` 传入）。恢复取得同一数据库实例锁，解密并验证归档路径、类型、重复条目、总大小、哈希、主密钥指纹和 SQLite 完整性，且**不会删除目标目录既有的 `data/secret.key`**；任务保持暂停，定时任务关闭，C2 保持禁用以避免恢复后自动拉起监听器。按目标实例存储路径恢复，保留目标监听、数据库路径、Pi Node/worker 路径和工具目录，重定位 Pi 运行根、已知文件索引和会话 header；历史消息/回执保留原文。
 
 恢复使用 `os.Root` 限制写入位置，原文件留在各存储区的 `.restore-previous-*`，新文件同步后原子替换；持久日志支持启动前回滚中断恢复。data / sessions / workspace / knowledge / uploads / reduction / C2 / 兼容 checkpoint 按快照恢复，skills / roles / agents 合并以保留目标版本新内置资源。
 

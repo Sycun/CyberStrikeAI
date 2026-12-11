@@ -5,6 +5,7 @@ import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
 import { SectionCard, confirmAction, toastError, toastSuccess } from '../../components/ui';
 import { PROJECT_STATUS, errText } from './helpers';
+import ProjectCredentialsSection from './credentials-section';
 
 const { Text } = Typography;
 
@@ -258,6 +259,19 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
                                 {noiseProfiles.map(({ value, label }) => <Radio key={value} value={value}>{label}</Radio>)}
                             </RadioGroup>
                         </div>
+                        <div className="project-switch-row">
+                            <Switch
+                                aria-labelledby={`${labelId}-strict-targets`}
+                                checked={Boolean(scope.strict_targets)}
+                                disabled={!canWrite}
+                                onChange={checked => updateScope({ strict_targets: checked })}
+                            />
+                            <Text size="small">
+                                <span id={`${labelId}-strict-targets`}>
+                                    {t('projects.strictTargets', null, '开启目标白名单严格模式（除默认拦截 exclude 外，全入口同时拦截不在 targets 内的目标）')}
+                                </span>
+                            </Text>
+                        </div>
                     </>
                 )}
             </div>
@@ -282,6 +296,8 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
                     </>
                 ) : null}
             </div>
+
+            <ProjectCredentialsSection projectId={project?.id} canWrite={canWrite} />
 
             <Divider margin="12px" />
             <div className="project-danger-zone">

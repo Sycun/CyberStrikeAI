@@ -71,6 +71,10 @@ func recordHTTPFrameworkEvidence(ctx context.Context, toolName string, args map[
 		URL:        rawURL,
 		Status:     status,
 		DurationMS: time.Since(started).Milliseconds(),
+		Provenance: &evidence.Provenance{
+			CaptureMode: evidence.CaptureModeStdoutBridge,
+			Transforms:  []string{"stdout_parsed"},
+		},
 	}, evidence.Payload{
 		RequestHeaders:  reqHeaders,
 		Request:         []byte(reqBody),

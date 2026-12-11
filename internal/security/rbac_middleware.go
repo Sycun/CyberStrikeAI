@@ -91,7 +91,7 @@ func permissionAlternativesForRequest(method, path string) []string {
 func permissionForRequest(method, fullPath string) string {
 	path := strings.TrimPrefix(fullPath, "/api")
 	switch {
-	case path == "/evidence/request":
+	case path == "/evidence/request", path == "/evidence/import":
 		return "agent:execute"
 	case path == "/evidence/:id/bind":
 		return "vulnerability:write"

@@ -39,12 +39,19 @@ type Response struct {
 	DurationMS int64       `json:"duration_ms"`
 	Notice     string      `json:"notice,omitempty"`
 }
+type TargetGovernor interface {
+	Acquire(ctx context.Context, host, profile string) (release func(), waited time.Duration, err error)
+	ObserveResponse(host string, statusCode int, retryAfterHeader string)
+}
+
 type Service struct {
-	TestProxy func(context.Context) config.ProxyConfig
-	routes    proxyRouter
-	Store     *evidence.Store
-	Proxy     func() string
-	Resolve   func(context.Context, string) ([]net.IPAddr, error)
+	TestProxy   func(context.Context) config.ProxyConfig
+	NoisePolicy func(context.Context) string
+	Governor    TargetGovernor
+	routes      proxyRouter
+	Store       *evidence.Store
+	Proxy       func() string
+	Resolve     func(context.Context, string) ([]net.IPAddr, error)
 }
 
 func blockedHostname(host string) bool {
@@ -169,13 +176,27 @@ func (s *Service) Send(ctx context.Context, in Request, fetch bool) (*Response, 
 		if e != nil {
 			return nil, e
 		}
+		releaseThrottle := func() {}
+		if !fetch && s.Governor != nil {
+			profile := ""
+			if s.NoisePolicy != nil {
+				profile = s.NoisePolicy(ctx)
+			}
+			var throttleErr error
+			releaseThrottle, _, throttleErr = s.Governor.Acquire(ctx, u.Hostname(), profile)
+			if throttleErr != nil {
+				return nil, fmt.Errorf("目标节奏限速等待取消或超时: %w", throttleErr)
+			}
+		}
 		tr, e := transportFor(u, addresses, proxyURL, !fetch && in.Insecure)
 		if e != nil {
+			releaseThrottle()
 			return nil, e
 		}
 		client := &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 		req, e := http.NewRequestWithContext(ctx, in.Method, u.String(), strings.NewReader(in.Body))
 		if e != nil {
+			releaseThrottle()
 			return nil, errors.New("请求格式无效")
 		}
 		req.Host = u.Host
@@ -191,6 +212,7 @@ func (s *Service) Send(ctx context.Context, in Request, fetch bool) (*Response, 
 		}
 		resp, e := client.Do(req)
 		if e != nil {
+			releaseThrottle()
 			reportRoute(false)
 			tr.CloseIdleConnections()
 			if ctx.Err() != nil {
@@ -198,17 +220,34 @@ func (s *Service) Send(ctx context.Context, in Request, fetch bool) (*Response, 
 			}
 			return nil, errors.New("HTTP 请求未收到完整响应，请检查目标、证书或出口代理；写入类请求结果可能不明，请勿盲目重发")
 		}
+		if !fetch && s.Governor != nil {
+			s.Governor.ObserveResponse(u.Hostname(), resp.StatusCode, resp.Header.Get("Retry-After"))
+		}
 		body, readErr := io.ReadAll(io.LimitReader(resp.Body, int64(cfg.MaxBodyBytes)+1))
 		resp.Body.Close()
+		releaseThrottle()
 		reportRoute(readErr == nil)
 		tr.CloseIdleConnections()
 		truncated := len(body) > cfg.MaxBodyBytes
 		if truncated {
 			body = body[:cfg.MaxBodyBytes]
 		}
-		record := evidence.Record{Identity: evidence.IdentityFrom(ctx), Kind: "http", Source: "http_request", Method: in.Method, URL: u.String(), Status: resp.StatusCode, DurationMS: time.Since(start).Milliseconds(), Truncated: truncated}
+		captureMode := evidence.CaptureModeDirectHTTP
+		source := "http_request"
 		if fetch {
-			record.Source = "web_fetch"
+			captureMode = evidence.CaptureModeWebFetch
+			source = "web_fetch"
+		}
+		record := evidence.Record{
+			Identity:   evidence.IdentityFrom(ctx),
+			Kind:       "http",
+			Source:     source,
+			Method:     in.Method,
+			URL:        u.String(),
+			Status:     resp.StatusCode,
+			DurationMS: time.Since(start).Milliseconds(),
+			Truncated:  truncated,
+			Provenance: &evidence.Provenance{CaptureMode: captureMode},
 		}
 		id, saveErr := s.Store.Save(ctx, record, evidence.Payload{RequestHeaders: req.Header, Request: []byte(in.Body), ResponseHeaders: resp.Header, Response: body})
 		if saveErr != nil {

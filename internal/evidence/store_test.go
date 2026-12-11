@@ -76,3 +76,48 @@ func TestModelCredentialsRedacted(t *testing.T) {
 		t.Fatalf("LLM token metrics were mistakenly redacted: req=%s resp=%s", r.Payload.Request, r.Payload.Response)
 	}
 }
+
+func TestProvenanceAndExplicitImport(t *testing.T) {
+	db, e := sql.Open("sqlite3", ":memory:")
+	if e != nil {
+		t.Fatal(e)
+	}
+	db.SetMaxOpenConns(1)
+	defer db.Close()
+	db.Exec(`CREATE TABLE vulnerabilities(id TEXT PRIMARY KEY);`)
+	// Passive RecordHTTP is false; SaveExplicit must still persist operator-imported evidence.
+	s, e := New(db, []byte(strings.Repeat("k", 32)), config.OperationsConfig{RecordHTTP: false, RecordLLM: false, MaxBodyBytes: 4096})
+	if e != nil {
+		t.Fatal(e)
+	}
+	id, e := s.SaveExplicit(context.Background(), Record{
+		Kind:   "http",
+		Source: "browser_extension",
+		Method: "POST",
+		URL:    "https://target.example.com/api/login",
+		Status: 200,
+		Provenance: &Provenance{
+			CaptureMode:     CaptureModeExternalImport,
+			Importer:        "browser_extension",
+			ClientTruncated: true,
+			Note:            "captured from devtools",
+		},
+	}, Payload{
+		RequestHeaders: http.Header{"Cookie": {"sid=secret"}, "Content-Type": {"application/json"}},
+		Request:        []byte(`{"user":"alice"}`),
+		Response:       []byte(`{"ok":true}`),
+	})
+	if e != nil || id == "" {
+		t.Fatalf("SaveExplicit failed: id=%q err=%v", id, e)
+	}
+	rec, e := s.Get(context.Background(), id, true)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if !rec.Truncated || rec.Provenance == nil || rec.Provenance.CaptureMode != CaptureModeExternalImport || !rec.Provenance.ClientTruncated || !rec.Provenance.HeadersRedacted {
+		t.Fatalf("unexpected provenance: %+v", rec.Provenance)
+	}
+	if rec.Payload.RequestHeaders.Get("Cookie") != "[REDACTED]" {
+		t.Fatalf("expected Cookie header to be redacted, got %q", rec.Payload.RequestHeaders.Get("Cookie"))
+	}
+}

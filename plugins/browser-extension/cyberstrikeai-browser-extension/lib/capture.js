@@ -69,6 +69,11 @@ function summarizeHarEntry(harEntry, responseBody, resourceType) {
   const shortPath = path.length > 80 ? path.slice(0, 77) + '...' : path;
   const title = `${req.method || 'GET'} ${shortPath}`;
 
+  const rawReqBody = (req.postData && req.postData.text) || '';
+  const rawRespBody = responseBody || '';
+  const requestTruncated = rawReqBody.length > CSAI_LIMITS.MAX_REQUEST_BODY;
+  const responseTruncated = rawRespBody.length > CSAI_LIMITS.MAX_RESPONSE_BODY;
+
   return {
     id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     title,
@@ -76,10 +81,12 @@ function summarizeHarEntry(harEntry, responseBody, resourceType) {
     url,
     resourceType: resourceType || 'other',
     requestHeaders: headerLines(req.headers),
-    requestBody: truncate((req.postData && req.postData.text) || '', CSAI_LIMITS.MAX_REQUEST_BODY),
+    requestBody: truncate(rawReqBody, CSAI_LIMITS.MAX_REQUEST_BODY),
+    requestTruncated,
     responseStatus: res.status,
     responseHeaders: headerLines(res.headers),
-    responseBody: truncate(responseBody || '', CSAI_LIMITS.MAX_RESPONSE_BODY),
+    responseBody: truncate(rawRespBody, CSAI_LIMITS.MAX_RESPONSE_BODY),
+    responseTruncated,
     capturedAt: Date.now(),
   };
 }

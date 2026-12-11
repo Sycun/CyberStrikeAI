@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -424,6 +425,53 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 			conf = "tentative"
 		}
 		return textResult(fmt.Sprintf("事实已恢复为 %s: %s", conf, key), false), nil
+	})
+
+	credTool := mcp.Tool{
+		Name: builtin.ToolProjectCredentials,
+		Description: "查询或提取当前绑定项目的加密测试凭据（受有效期、撤销状态、用途限制和目标范围强校验）。" +
+			"action=list 仅返回脱敏摘要与状态；action=reveal 时传 credential_id（及匹配的 target_url / purpose）获取解密后的凭据。严禁将明文凭据写入摘要或报告。",
+		ShortDescription: "列出或按范围提取项目加密测试凭据",
+		Annotations:      map[string]bool{"readOnlyHint": true},
+		InputSchema: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"action":        map[string]interface{}{"type": "string", "enum": []string{"list", "reveal"}, "description": "list 返回脱敏摘要；reveal 按范围/用途/有效期校验后返回明文凭据"},
+				"credential_id": map[string]interface{}{"type": "string", "description": "action=reveal 时必填的凭据 ID"},
+				"target_url":    map[string]interface{}{"type": "string", "description": "即将使用该凭据的目标 URL 或主机，用于核对凭据 target_scope"},
+				"purpose":       map[string]interface{}{"type": "string", "description": "使用用途（如 http_auth / idor_compare / login），当凭据配置了 allowed_purposes 时必填"},
+			},
+			"required": []string{"action"},
+		},
+	}
+	mcpServer.RegisterTool(credTool, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
+		projectID, err := projectIDFromConversation(db, ctx)
+		if err != nil {
+			return textResult("错误: "+err.Error(), true), nil
+		}
+		action := strings.ToLower(strings.TrimSpace(strArg(args, "action")))
+		switch action {
+		case "list", "":
+			items, err := db.ListProjectCredentials(projectID)
+			if err != nil {
+				return textResult("错误: "+err.Error(), true), nil
+			}
+			b, _ := json.Marshal(map[string]any{"credentials": items})
+			return textResult(string(b), false), nil
+		case "reveal":
+			credID := strings.TrimSpace(strArg(args, "credential_id"))
+			if credID == "" {
+				return textResult("错误: reveal 需要提供 credential_id", true), nil
+			}
+			rev, err := db.RevealProjectCredential(projectID, credID, strArg(args, "target_url"), strArg(args, "purpose"))
+			if err != nil {
+				return textResult("错误: "+err.Error(), true), nil
+			}
+			b, _ := json.Marshal(rev)
+			return textResult(string(b), false), nil
+		default:
+			return textResult("错误: action 仅支持 list 或 reveal", true), nil
+		}
 	})
 
 	if logger != nil {

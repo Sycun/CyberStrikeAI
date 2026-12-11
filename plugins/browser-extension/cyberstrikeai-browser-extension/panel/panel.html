@@ -48,6 +48,7 @@
     <div class="toolbar-row toolbar-row--bottom">
       <div class="action-group">
         <button id="btn-send" type="button" class="btn btn--primary" disabled>Send</button>
+        <button id="btn-save-evidence" type="button" class="btn btn--secondary" disabled>Save Evidence</button>
         <button id="btn-latest-xhr" type="button" class="btn btn--secondary" disabled>Latest XHR</button>
         <button id="btn-stop" type="button" class="btn btn--danger">Stop</button>
         <span class="action-divider"></span>
@@ -152,7 +153,7 @@
           <div class="cs-select" data-cs-select="dlg-agent">
             <input type="hidden" id="dlg-agent" value="">
             <button type="button" class="cs-select-trigger" aria-haspopup="listbox" aria-expanded="false">
-              <span class="cs-select-value">Eino Single (ADK)</span>
+              <span class="cs-select-value">Pi Single</span>
               <svg class="cs-select-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
@@ -163,6 +164,10 @@
       </div>
       <label class="field block">Test instruction (editable for this request)
         <textarea id="dlg-instruction" rows="6"></textarea>
+      </label>
+      <label class="toggle-pill" style="margin-top: 8px; display: inline-flex;">
+        <input id="dlg-save-evidence" type="checkbox" checked>
+        <span>Also save HTTP exchange to CSAI Evidence Ledger</span>
       </label>
       <div class="dialog-actions">
         <button type="button" id="dlg-cancel" class="btn btn--ghost">Cancel</button>

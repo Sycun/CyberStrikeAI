@@ -1,6 +1,6 @@
 /* global chrome, loadConfig, saveConfig, baseUrlFrom, ensureHostPermission,
    loginAndValidate, validateTokenSession, fetchCatalogCached, invalidateCatalogCache, streamTest,
-   cancelByConversationId, extractConversationId, AGENT_MODES, toPrompt,
+   cancelByConversationId, importEvidence, extractConversationId, AGENT_MODES, toPrompt,
    defaultInstruction, markdownToHtml, CSAI_LIMITS, isExtensionContextError */
 
 let config = {};
@@ -419,8 +419,76 @@ function updateRequestSelection() {
 
 function updateSendButtons() {
   const ok = !!token;
+  const entry = selectedEntry();
   $('btn-send').disabled = !selectedEntryId || !ok;
+  if ($('btn-save-evidence')) {
+    $('btn-save-evidence').disabled = !entry || entry.isPageContext || !ok;
+  }
   $('btn-latest-xhr').disabled = !ok;
+}
+
+function parseHeaderLinesToMap(raw) {
+  const out = {};
+  if (!raw) return out;
+  for (const line of String(raw).split(/\r?\n/)) {
+    const idx = line.indexOf(':');
+    if (idx <= 0) continue;
+    const key = line.slice(0, idx).trim();
+    const val = line.slice(idx + 1).trim();
+    if (!key || key.startsWith(':')) continue;
+    if (!out[key]) out[key] = [];
+    out[key].push(val);
+  }
+  return out;
+}
+
+function buildEvidenceImportPayload(entry, projectId, note) {
+  const reqBody = entry.requestBody || '';
+  const respBody = entry.responseBody || '';
+  const truncated = Boolean(
+    entry.requestTruncated ||
+    entry.responseTruncated ||
+    reqBody.endsWith('\n… [truncated]') ||
+    respBody.endsWith('\n… [truncated]')
+  );
+  const payload = {
+    source: 'browser_extension',
+    method: entry.method || 'GET',
+    url: entry.url || '',
+    status: Number(entry.responseStatus) || 0,
+    request_headers: parseHeaderLinesToMap(entry.requestHeaders),
+    request_body: reqBody,
+    response_headers: parseHeaderLinesToMap(entry.responseHeaders),
+    response_body: respBody,
+    truncated,
+  };
+  if (projectId) payload.project_id = projectId;
+  if (note) payload.note = note;
+  return payload;
+}
+
+async function onSaveEvidenceOnly() {
+  const e = selectedEntry();
+  if (!e || e.isPageContext) return;
+  if (!(await ensureAuthReady())) return;
+  const cfg = await loadConfig();
+  const baseUrl = baseUrlFrom(cfg);
+  const btn = $('btn-save-evidence');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await importEvidence(
+      baseUrl,
+      token,
+      buildEvidenceImportPayload(e, cfg.lastProjectId || '', 'Captured via CyberStrikeAI Browser Extension')
+    );
+    const id = (res && res.evidence_id) || '';
+    setStatus(id ? `Saved evidence ${id.slice(0, 8)}` : 'Saved evidence', 'ok');
+  } catch (err) {
+    if (await handleAuthFailure(err, 'Token invalid or expired — please Validate again')) return;
+    setStatus(`Save evidence failed: ${err.message || err}`, 'error');
+  } finally {
+    updateSendButtons();
+  }
 }
 
 function selectEntry(id) {
@@ -934,9 +1002,24 @@ async function onSendConfirmed() {
   selectRun(run.id);
 
   const baseUrl = baseUrlFrom(await loadConfig());
-  const prompt = toPrompt(e, instruction);
+  let prompt = toPrompt(e, instruction);
   appendToRun(run.id, 'progress', `[*] ${e.title}\n[server] ${baseUrl}\n[mode] ${modeLabel}\n`);
   if (projectId) appendToRun(run.id, 'progress', `[project] ${projectId}\n`);
+  if ($('dlg-save-evidence') && $('dlg-save-evidence').checked && !e.isPageContext) {
+    try {
+      const saved = await importEvidence(
+        baseUrl,
+        token,
+        buildEvidenceImportPayload(e, projectId, 'Imported from Browser Extension during Send')
+      );
+      if (saved && saved.evidence_id) {
+        appendToRun(run.id, 'progress', `[evidence] ${saved.evidence_id}\n`);
+        prompt += `\n\n[HTTP Evidence ID: ${saved.evidence_id}]`;
+      }
+    } catch (impErr) {
+      appendToRun(run.id, 'progress', `[evidence warning] failed to save: ${impErr.message || impErr}\n`);
+    }
+  }
   appendToRun(run.id, 'progress', '\n');
 
   try {
@@ -1225,6 +1308,9 @@ for (const id of ['host', 'port', 'https', 'username', 'password']) {
   });
 }
 $('btn-send').addEventListener('click', () => openSendDialog());
+if ($('btn-save-evidence')) {
+  $('btn-save-evidence').addEventListener('click', onSaveEvidenceOnly);
+}
 $('btn-latest-xhr').addEventListener('click', sendLatestXhr);
 $('btn-stop').addEventListener('click', onStop);
 $('btn-copy').addEventListener('click', onCopyOutput);

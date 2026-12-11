@@ -406,6 +406,91 @@ final class CyberStrikeAIClient {
         }
     }
 
+    String importEvidence(
+            Config cfg,
+            String token,
+            String method,
+            String targetUrl,
+            int status,
+            Map<String, List<String>> reqHeaders,
+            String reqBody,
+            Map<String, List<String>> respHeaders,
+            String respBody,
+            String projectId,
+            String note
+    ) throws IOException {
+        URL url = new URL(cfg.baseUrl + "/api/evidence/import");
+        HttpURLConnection conn = SslTrustAll.open(url, AUTH_CONNECT_TIMEOUT_MS, DEFAULT_READ_TIMEOUT_MS);
+        try {
+            conn.setRequestMethod("POST");
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("Authorization", "Bearer " + token);
+
+            StringBuilder sb = new StringBuilder();
+            sb.append("{");
+            sb.append("\"source\":\"burp_suite\",");
+            sb.append("\"method\":\"").append(escapeJson(method == null || method.isEmpty() ? "GET" : method)).append("\",");
+            sb.append("\"url\":\"").append(escapeJson(targetUrl)).append("\",");
+            sb.append("\"status\":").append(status).append(",");
+            sb.append("\"request_headers\":").append(headerMapToJson(reqHeaders)).append(",");
+            sb.append("\"request_body\":\"").append(escapeJson(reqBody)).append("\",");
+            sb.append("\"response_headers\":").append(headerMapToJson(respHeaders)).append(",");
+            sb.append("\"response_body\":\"").append(escapeJson(respBody)).append("\",");
+            sb.append("\"truncated\":false");
+            if (projectId != null && !projectId.trim().isEmpty()) {
+                sb.append(",\"project_id\":\"").append(escapeJson(projectId.trim())).append("\"");
+            }
+            if (note != null && !note.trim().isEmpty()) {
+                sb.append(",\"note\":\"").append(escapeJson(note.trim())).append("\"");
+            }
+            sb.append("}");
+
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+            }
+
+            int code = conn.getResponseCode();
+            String resp = readAll(code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream());
+            if (code < 200 || code >= 300) {
+                String serverError = SimpleJson.extractStringField(resp, "error");
+                if (!serverError.isEmpty()) {
+                    throw new IOException("Import evidence failed (" + code + "): " + serverError);
+                }
+                throw new IOException("Import evidence failed (" + code + ").");
+            }
+            return SimpleJson.extractStringField(resp, "evidence_id");
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    private static String headerMapToJson(Map<String, List<String>> headers) {
+        if (headers == null || headers.isEmpty()) {
+            return "{}";
+        }
+        StringBuilder sb = new StringBuilder("{");
+        boolean firstKey = true;
+        for (Map.Entry<String, List<String>> entry : headers.entrySet()) {
+            String key = entry.getKey();
+            if (key == null || key.trim().isEmpty()) continue;
+            if (!firstKey) sb.append(",");
+            firstKey = false;
+            sb.append("\"").append(escapeJson(key.trim())).append("\":[");
+            List<String> vals = entry.getValue();
+            if (vals != null) {
+                for (int i = 0; i < vals.size(); i++) {
+                    if (i > 0) sb.append(",");
+                    sb.append("\"").append(escapeJson(vals.get(i))).append("\"");
+                }
+            }
+            sb.append("]");
+        }
+        sb.append("}");
+        return sb.toString();
+    }
+
     private static String toJson(Map<String, Object> payload) {
         String message = payload.get("message") != null ? String.valueOf(payload.get("message")) : "";
         String conversationId = payload.get("conversationId") != null ? String.valueOf(payload.get("conversationId")) : "";

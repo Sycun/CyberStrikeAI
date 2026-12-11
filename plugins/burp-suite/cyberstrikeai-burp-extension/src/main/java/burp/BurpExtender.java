@@ -1,8 +1,13 @@
 package burp;
 
 import javax.swing.*;
+import java.awt.*;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class BurpExtender implements IBurpExtender, IContextMenuFactory {
     private IBurpExtenderCallbacks callbacks;
@@ -40,7 +45,17 @@ public class BurpExtender implements IBurpExtender, IContextMenuFactory {
             sendMessage(selected[0]);
         });
 
+        JMenuItem saveEvidenceItem = new JMenuItem("Save to CyberStrikeAI Evidence Ledger");
+        saveEvidenceItem.addActionListener(e -> {
+            IHttpRequestResponse[] selected = invocation.getSelectedMessages();
+            if (selected == null || selected.length == 0) {
+                return;
+            }
+            saveEvidence(selected[0]);
+        });
+
         items.add(sendItem);
+        items.add(saveEvidenceItem);
         return items;
     }
 
@@ -199,6 +214,118 @@ public class BurpExtender implements IBurpExtender, IContextMenuFactory {
                 tab.setRunStatus(runId, "done");
             }
         });
+    }
+
+    private void saveEvidence(IHttpRequestResponse msg) {
+        if (msg == null || msg.getRequest() == null) return;
+        CyberStrikeAIClient.Config cfg = tab.currentConfig();
+        String token = tab.getToken();
+        if (token == null || token.trim().isEmpty()) {
+            JOptionPane.showMessageDialog(tab.getUiComponent(),
+                    "Please click Validate first to obtain a token.",
+                    "CyberStrikeAI", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        List<CyberStrikeAIClient.ProjectOption> projects;
+        try {
+            projects = client.fetchProjects(cfg, token);
+        } catch (Exception ex) {
+            projects = new ArrayList<>();
+            projects.add(new CyberStrikeAIClient.ProjectOption("", "(无)"));
+        }
+
+        JComboBox<CyberStrikeAIClient.ProjectOption> projectBox = new JComboBox<>(projects.toArray(new CyberStrikeAIClient.ProjectOption[0]));
+        JTextField noteField = new JTextField("Imported from Burp Suite", 28);
+        JPanel panel = new JPanel(new GridLayout(0, 1, 4, 4));
+        panel.add(new JLabel("Target Project:"));
+        panel.add(projectBox);
+        panel.add(new JLabel("Evidence Note (optional):"));
+        panel.add(noteField);
+
+        int res = JOptionPane.showConfirmDialog(
+                tab.getUiComponent(),
+                panel,
+                "Save HTTP Evidence to CyberStrikeAI",
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
+        );
+        if (res != JOptionPane.OK_OPTION) {
+            return;
+        }
+        CyberStrikeAIClient.ProjectOption selectedProject = (CyberStrikeAIClient.ProjectOption) projectBox.getSelectedItem();
+        String projectId = selectedProject != null ? selectedProject.id : "";
+        String note = noteField.getText();
+
+        byte[] reqBytes = msg.getRequest();
+        IRequestInfo reqInfo = helpers.analyzeRequest(msg);
+        String method = reqInfo.getMethod();
+        String targetUrl = reqInfo.getUrl() != null ? reqInfo.getUrl().toString() : "";
+        Map<String, List<String>> reqHeaders = parseBurpHeaders(reqInfo.getHeaders());
+        int reqBodyOffset = reqInfo.getBodyOffset();
+        String reqBody = reqBodyOffset < reqBytes.length
+                ? new String(Arrays.copyOfRange(reqBytes, reqBodyOffset, reqBytes.length), StandardCharsets.UTF_8)
+                : "";
+
+        int status = 0;
+        Map<String, List<String>> respHeaders = new LinkedHashMap<>();
+        String respBody = "";
+        byte[] respBytes = msg.getResponse();
+        if (respBytes != null && respBytes.length > 0) {
+            IResponseInfo respInfo = helpers.analyzeResponse(respBytes);
+            status = respInfo.getStatusCode();
+            respHeaders = parseBurpHeaders(respInfo.getHeaders());
+            int respBodyOffset = respInfo.getBodyOffset();
+            if (respBodyOffset < respBytes.length) {
+                respBody = new String(Arrays.copyOfRange(respBytes, respBodyOffset, respBytes.length), StandardCharsets.UTF_8);
+            }
+        }
+
+        final int finalStatus = status;
+        final Map<String, List<String>> finalRespHeaders = respHeaders;
+        final String finalRespBody = respBody;
+        Thread worker = new Thread(() -> {
+            try {
+                String evidenceId = client.importEvidence(
+                        cfg, token, method, targetUrl, finalStatus,
+                        reqHeaders, reqBody, finalRespHeaders, finalRespBody,
+                        projectId, note
+                );
+                callbacks.printOutput("Saved Burp HTTP evidence to CyberStrikeAI: " + evidenceId);
+                SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+                        tab.getUiComponent(),
+                        "Saved to CyberStrikeAI Evidence Ledger.\nEvidence ID: " + evidenceId,
+                        "CyberStrikeAI",
+                        JOptionPane.INFORMATION_MESSAGE
+                ));
+            } catch (Exception ex) {
+                callbacks.printError("Failed to import Burp evidence: " + ex.getMessage());
+                SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+                        tab.getUiComponent(),
+                        "Failed to save evidence: " + ex.getMessage(),
+                        "CyberStrikeAI",
+                        JOptionPane.ERROR_MESSAGE
+                ));
+            }
+        }, "CyberStrikeAI-ImportEvidence");
+        worker.start();
+    }
+
+    private static Map<String, List<String>> parseBurpHeaders(List<String> headerLines) {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        if (headerLines == null) return out;
+        // Skip index 0 (request/status line)
+        for (int i = 1; i < headerLines.size(); i++) {
+            String line = headerLines.get(i);
+            if (line == null) continue;
+            int idx = line.indexOf(':');
+            if (idx <= 0) continue;
+            String key = line.substring(0, idx).trim();
+            String val = line.substring(idx + 1).trim();
+            if (key.isEmpty()) continue;
+            out.computeIfAbsent(key, k -> new ArrayList<>()).add(val);
+        }
+        return out;
     }
 }
 

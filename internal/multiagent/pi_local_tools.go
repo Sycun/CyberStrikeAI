@@ -25,6 +25,7 @@ import (
 	"cyberstrike-ai/internal/agentruntime"
 	"cyberstrike-ai/internal/authctx"
 	"cyberstrike-ai/internal/mcp"
+	"cyberstrike-ai/internal/project"
 	"cyberstrike-ai/internal/sandbox"
 	"cyberstrike-ai/internal/security"
 	"cyberstrike-ai/internal/skillpackage"
@@ -208,6 +209,9 @@ func (r *piRun) executePiLocal(ctx context.Context, call agentruntime.ToolCall) 
 	case "execute":
 		if arg("command") == "" {
 			return result, fmt.Errorf("command is required")
+		}
+		if err := project.EvaluateProjectScope(r.db, ctx, r.projectID, r.conversationID, "execute", call.Arguments); err != nil {
+			return result, err
 		}
 		timeout := time.Duration(agentToolTimeoutMinutes(r.cfg)) * time.Minute
 		if requested, ok := call.Arguments["timeout"].(float64); ok && requested > 0 {

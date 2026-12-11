@@ -1,6 +1,10 @@
 package project
 
-import "fmt"
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+)
 
 type noiseSpec struct {
 	rps        int
@@ -33,6 +37,35 @@ func ValidNoiseProfile(profile string) bool {
 	}
 	_, ok := noiseSpecs[profile]
 	return ok
+}
+
+// NoiseLimits returns the per-host RPS and concurrency cap for a named profile.
+func NoiseLimits(profile string) (rps int, concurrent int, ok bool) {
+	spec, exists := noiseSpecs[strings.ToLower(strings.TrimSpace(profile))]
+	if !exists {
+		return 0, 0, false
+	}
+	return spec.rps, spec.concurrent, true
+}
+
+// ProjectNoiseProfile extracts a validated noise_profile from project scope_json.
+func ProjectNoiseProfile(scopeJSON string) string {
+	raw := strings.TrimSpace(scopeJSON)
+	if raw == "" {
+		return ""
+	}
+	var payload projectScopePayload
+	if json.Unmarshal([]byte(raw), &payload) != nil {
+		return ""
+	}
+	p := strings.ToLower(strings.TrimSpace(payload.NoiseProfile))
+	if p == "" || p == "off" {
+		return ""
+	}
+	if _, ok := noiseSpecs[p]; ok {
+		return p
+	}
+	return ""
 }
 
 // BuildNoiseProfileBlock renders deterministic rate and concurrency flags for supported scanners.

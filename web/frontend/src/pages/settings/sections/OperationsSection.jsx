@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Banner, Button, Input, Space, Switch, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Input, Space, Switch, Table, Tag, Typography } from '@douyinfe/semi-ui';
 import { api } from '../../../lib/http';
 import { useAuth } from '../../../lib/auth';
 import { useT } from '../../../lib/i18n';
@@ -12,7 +12,7 @@ export default function OperationsSection() {
     const { hasPermission } = useAuth();
     const canRead = hasPermission('config:read'), canWrite = hasPermission('config:write');
     const resource = useResource(() => api.get('/config/operations'), [], { skip: !canRead });
-    const [form, setForm] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState(null), [status, setStatus] = useState(null);
+    const [form, setForm] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState(null), [status, setStatus] = useState(null), [health, setHealth] = useState(null), [healthBusy, setHealthBusy] = useState(false);
     useEffect(() => { if (resource.data) setForm(resource.data); }, [resource.data]);
     if (!canRead) return <PermissionBanner permission="config:read" />;
     if (resource.loading) return <LoadingBlock />;
@@ -118,6 +118,78 @@ export default function OperationsSection() {
                     {' · '}
                     {t('operations.managedContainers', { count: status.instances?.length || 0 }, `当前受管容器 ${status.instances?.length || 0} 个`)}
                 </Typography.Paragraph>
+            )}
+        </SectionCard>
+        <SectionCard
+            title={t('operations.healthTitle', null, '跨入口能力与边界巡检')}
+            description={t('operations.healthDesc', null, '核查当前开关、备份加密姿态、运行时限速器状态，以及各执行入口实际落地的安全与证据控制边界。')}
+        >
+            <Button
+                loading={healthBusy}
+                onClick={async () => {
+                    setHealthBusy(true);
+                    setError(null);
+                    try {
+                        setHealth(await api.get('/config/operations/health'));
+                    } catch (e) {
+                        setError(e);
+                    } finally {
+                        setHealthBusy(false);
+                    }
+                }}
+            >
+                {t('operations.runHealthCheck', null, '运行能力与边界巡检')}
+            </Button>
+            {health && (
+                <div style={{ marginTop: 16 }}>
+                    <Space wrap style={{ marginBottom: 12 }}>
+                        <Tag color="green">{t('operations.healthBackupEnc', null, '备份强制口令加密')}</Tag>
+                        <Tag color="green">{t('operations.healthKeyExcluded', null, '备份排除 secret.key')}</Tag>
+                        <Tag color={health.backup_posture?.external_secret_key ? 'blue' : 'amber'}>
+                            {health.backup_posture?.external_secret_key
+                                ? t('operations.healthExtKey', null, '使用外部 CSAI_SECRET_KEY')
+                                : t('operations.healthLocalKey', null, '使用本地 data/secret.key')}
+                        </Tag>
+                        <Tag color={health.sandbox?.available ? 'green' : 'grey'}>
+                            {health.sandbox?.available ? 'Docker 可用' : 'Docker 不可用'} ({health.sandbox?.network_mode || 'none'})
+                        </Tag>
+                        <Tag color="indigo">
+                            {t('operations.healthNoise', null, `限速跟踪主机 ${health.noise_governor?.active_hosts || 0} · 活跃退避 ${health.noise_governor?.active_backoffs || 0} · 累计限速 ${health.noise_governor?.total_throttled || 0}`)}
+                        </Tag>
+                        {health.external_mcp_trust && (
+                            <Tag color={(health.external_mcp_trust.drifted || 0) > 0 ? 'red' : 'blue'}>
+                                {t('operations.healthExtMCP', null, `外部 MCP 信任：已批准 ${health.external_mcp_trust.trusted || 0} / 漂移 ${health.external_mcp_trust.drifted || 0} / 待审 ${health.external_mcp_trust.unreviewed || 0}`)}
+                            </Tag>
+                        )}
+                    </Space>
+                    {(health.external_mcp_trust?.drifted || 0) > 0 && (
+                        <Banner
+                            type="danger"
+                            closeIcon={null}
+                            style={{ marginBottom: 12 }}
+                            description={`检测到外部 MCP 工具定义或 Schema 发生漂移：${(health.external_mcp_trust.drifted_servers || []).join(', ')}。请通过 /api/external-mcp/:name/trust 复核差异后再重新批准。`}
+                        />
+                    )}
+                    {health.sandbox?.host_bypass_note && (
+                        <Banner type="warning" closeIcon={null} style={{ marginBottom: 12 }} description={health.sandbox.host_bypass_note} />
+                    )}
+                    <Table
+                        size="small"
+                        pagination={false}
+                        scroll={{ x: 960 }}
+                        rowKey="entry"
+                        dataSource={health.entry_matrix || []}
+                        columns={[
+                            { title: '执行入口', dataIndex: 'label', width: 130 },
+                            { title: 'RBAC', dataIndex: 'rbac', width: 110 },
+                            { title: '排除门禁', dataIndex: 'scope_exclude', width: 150 },
+                            { title: '白名单严格模式', dataIndex: 'strict_targets', width: 130 },
+                            { title: '节奏治理', dataIndex: 'noise_governor', width: 170 },
+                            { title: 'HTTP 证据', dataIndex: 'http_evidence', width: 170 },
+                            { title: '容器/网络边界', dataIndex: 'sandbox', width: 150 }
+                        ]}
+                    />
+                </div>
             )}
         </SectionCard>
         <ErrorBanner error={error} />

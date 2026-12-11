@@ -45,6 +45,46 @@ type Manifest struct {
 	Entries              []Entry           `json:"entries"`
 	Skipped              []string          `json:"skipped"`
 	ExternalSecretKey    bool              `json:"external_secret_key"`
+	SecretKeyExcluded    bool              `json:"secret_key_excluded,omitempty"`
+	Encrypted            bool              `json:"encrypted,omitempty"`
+}
+
+func localSecretKeyPath(cfg *config.Config) string {
+	db := absoluteRuntime(cfg.Database.Path, "data/conversations.db")
+	return filepath.Join(filepath.Dir(db), "secret.key")
+}
+
+func isLocalSecretKeyFile(cfg *config.Config, path string) bool {
+	abs, _ := filepath.Abs(path)
+	if abs == localSecretKeyPath(cfg) {
+		return true
+	}
+	dataRoot := filepath.Dir(absoluteRuntime(cfg.Database.Path, "data/conversations.db"))
+	return filepath.Dir(abs) == dataRoot && filepath.Base(abs) == "secret.key"
+}
+
+func secretKeyFingerprint(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(trimmed))
+	return hex.EncodeToString(sum[:])
+}
+
+// IsEncryptedFile peeks the leading bytes of path to determine whether it is a CSAI encrypted backup.
+func IsEncryptedFile(path string) (bool, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	var head [8]byte
+	n, err := io.ReadFull(f, head[:])
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return false, err
+	}
+	return IsEncryptedArchive(head[:n]), nil
 }
 
 func absoluteRuntime(path, fallback string) string {
@@ -82,11 +122,43 @@ func extraFiles(cfg *config.Config) map[string]string {
 	return files
 }
 
+// ExportEncrypted writes a passphrase-encrypted (AES-256-GCM + Argon2id) backup archive.
+func ExportEncrypted(ctx context.Context, cfg *config.Config, configPath string, dst io.Writer, passphrase string) (Manifest, error) {
+	enc, err := NewEncryptingWriter(dst, passphrase)
+	if err != nil {
+		return Manifest{}, err
+	}
+	manifest, err := exportArchive(ctx, cfg, configPath, enc, true)
+	if err != nil {
+		return manifest, err
+	}
+	if err := enc.Close(); err != nil {
+		return manifest, err
+	}
+	return manifest, nil
+}
+
 func Export(ctx context.Context, cfg *config.Config, configPath string, dst io.Writer) (Manifest, error) {
-	manifest := Manifest{MainDatabase: "data/" + filepath.Base(absoluteRuntime(cfg.Database.Path, "data/conversations.db")), Roots: Roots(cfg, configPath), Format: 1, Version: cfg.Version, CreatedAt: time.Now().UTC(), Entries: []Entry{}, Skipped: []string{}, ExternalSecretKey: os.Getenv("CSAI_SECRET_KEY") != ""}
+	return exportArchive(ctx, cfg, configPath, dst, false)
+}
+
+func exportArchive(ctx context.Context, cfg *config.Config, configPath string, dst io.Writer, encrypted bool) (Manifest, error) {
+	manifest := Manifest{
+		MainDatabase:      "data/" + filepath.Base(absoluteRuntime(cfg.Database.Path, "data/conversations.db")),
+		Roots:             Roots(cfg, configPath),
+		Format:            1,
+		Version:           cfg.Version,
+		CreatedAt:         time.Now().UTC(),
+		Entries:           []Entry{},
+		Skipped:           []string{},
+		ExternalSecretKey: strings.TrimSpace(os.Getenv("CSAI_SECRET_KEY")) != "",
+		SecretKeyExcluded: true,
+		Encrypted:         encrypted,
+	}
 	if manifest.ExternalSecretKey {
-		sum := sha256.Sum256([]byte(strings.TrimSpace(os.Getenv("CSAI_SECRET_KEY"))))
-		manifest.SecretKeyFingerprint = hex.EncodeToString(sum[:])
+		manifest.SecretKeyFingerprint = secretKeyFingerprint(os.Getenv("CSAI_SECRET_KEY"))
+	} else if rawKey, err := os.ReadFile(localSecretKeyPath(cfg)); err == nil {
+		manifest.SecretKeyFingerprint = secretKeyFingerprint(string(rawKey))
 	}
 	temp, e := os.MkdirTemp("", "csai-backup-")
 	if e != nil {
@@ -164,7 +236,7 @@ func Export(ctx context.Context, cfg *config.Config, configPath string, dst io.W
 			if e != nil {
 				return e
 			}
-			if !info.Mode().IsRegular() || strings.HasSuffix(path, "-wal") || strings.HasSuffix(path, "-shm") || strings.HasSuffix(path, ".instance.lock") {
+			if !info.Mode().IsRegular() || strings.HasSuffix(path, "-wal") || strings.HasSuffix(path, "-shm") || strings.HasSuffix(path, ".instance.lock") || isLocalSecretKeyFile(cfg, path) {
 				manifest.Skipped = append(manifest.Skipped, name)
 				return nil
 			}
@@ -243,6 +315,15 @@ func Export(ctx context.Context, cfg *config.Config, configPath string, dst io.W
 	}
 	return manifest, gz.Close()
 }
+// StageEncrypted decrypts an encrypted backup archive with passphrase and validates its contents into dir.
+func StageEncrypted(ctx context.Context, input io.Reader, dir, passphrase string) (Manifest, error) {
+	dec, err := NewDecryptingReader(input, passphrase)
+	if err != nil {
+		return Manifest{}, err
+	}
+	return Stage(ctx, dec, dir)
+}
+
 func Stage(ctx context.Context, input io.Reader, dir string) (Manifest, error) {
 	var manifest Manifest
 	if e := os.MkdirAll(dir, 0700); e != nil {
@@ -275,6 +356,9 @@ func Stage(ctx context.Context, input io.Reader, dir string) (Manifest, error) {
 		name := filepath.ToSlash(h.Name)
 		if h.Typeflag != tar.TypeReg || !fs.ValidPath(name) || strings.Contains(name, "\\") || h.Size < 0 || h.Size > maxArchiveBytes || len(found) >= maxFiles {
 			return manifest, errors.New("备份含不允许的路径或文件类型")
+		}
+		if name == "data/secret.key" {
+			return manifest, errors.New("备份不允许包含明文 secret.key")
 		}
 		if _, ok := found[name]; ok {
 			return manifest, errors.New("备份包含重复条目")
@@ -329,7 +413,16 @@ func Stage(ctx context.Context, input io.Reader, dir string) (Manifest, error) {
 // Restore must be called while the instance lock is held and before opening any
 // application database or starting agents. A rollback journal preserves originals.
 func Restore(ctx context.Context, cfg *config.Config, configPath, archive string) error {
+	return RestoreWithPassphrase(ctx, cfg, configPath, archive, "")
+}
+
+// RestoreWithPassphrase restores either an encrypted (.csai-backup) or legacy tar.gz archive.
+func RestoreWithPassphrase(ctx context.Context, cfg *config.Config, configPath, archive, passphrase string) error {
 	if e := RecoverInterrupted(cfg, configPath); e != nil {
+		return e
+	}
+	encrypted, e := IsEncryptedFile(archive)
+	if e != nil {
 		return e
 	}
 	temp, e := os.MkdirTemp(filepath.Dir(configPath), ".restore-stage-")
@@ -341,18 +434,35 @@ func Restore(ctx context.Context, cfg *config.Config, configPath, archive string
 	if e != nil {
 		return e
 	}
-	manifest, e := Stage(ctx, input, temp)
+	var manifest Manifest
+	if encrypted {
+		manifest, e = StageEncrypted(ctx, input, temp, passphrase)
+	} else {
+		manifest, e = Stage(ctx, input, temp)
+	}
 	input.Close()
 	if e != nil {
 		return e
 	}
-	if manifest.ExternalSecretKey && os.Getenv("CSAI_SECRET_KEY") == "" {
+	if manifest.ExternalSecretKey && strings.TrimSpace(os.Getenv("CSAI_SECRET_KEY")) == "" {
 		return errors.New("备份使用外部 CSAI_SECRET_KEY，恢复前必须提供原密钥")
 	}
 	if manifest.ExternalSecretKey && manifest.SecretKeyFingerprint != "" {
-		sum := sha256.Sum256([]byte(strings.TrimSpace(os.Getenv("CSAI_SECRET_KEY"))))
-		if hex.EncodeToString(sum[:]) != manifest.SecretKeyFingerprint {
+		if secretKeyFingerprint(os.Getenv("CSAI_SECRET_KEY")) != manifest.SecretKeyFingerprint {
 			return errors.New("外部凭据加密密钥与备份不一致")
+		}
+	} else if !manifest.ExternalSecretKey && manifest.SecretKeyExcluded && manifest.SecretKeyFingerprint != "" {
+		candidate := strings.TrimSpace(os.Getenv("CSAI_SECRET_KEY"))
+		if candidate == "" {
+			if rawKey, err := os.ReadFile(localSecretKeyPath(cfg)); err == nil {
+				candidate = string(rawKey)
+			}
+		}
+		if strings.TrimSpace(candidate) == "" {
+			return errors.New("备份不包含 data/secret.key；恢复前请先将原 secret.key 放回目标 data 目录，或通过环境变量 CSAI_SECRET_KEY 提供原密钥")
+		}
+		if secretKeyFingerprint(candidate) != manifest.SecretKeyFingerprint {
+			return errors.New("目标凭据加密密钥与备份不一致（请核对 CSAI_SECRET_KEY 或 data/secret.key）")
 		}
 	}
 	rawConfig, e := os.ReadFile(filepath.Join(temp, "configuration", "config.yaml"))
@@ -572,6 +682,7 @@ func Restore(ctx context.Context, cfg *config.Config, configPath, archive string
 	keep[configAbs] = true
 	journalAbs, _ := filepath.Abs(journalPath(configPath))
 	keep[journalAbs] = true
+	keep[localSecretKeyPath(cfg)] = true
 	visited := map[string]bool{}
 	for _, key := range []string{"data", "sessions", "workspace", "knowledge", "uploads", "reduction", "c2", "legacy_checkpoints"} {
 		root := roots[key]
