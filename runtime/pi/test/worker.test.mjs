@@ -94,6 +94,24 @@ function userTexts(body) {
     typeof m.content === "string" ? m.content : m.content.map(block => block.text).join(""));
 }
 
+test("OpenAI-compatible text streams ending with DONE do not require finish_reason", { timeout: 30000 }, async t => {
+  const fixture = await startFixture(t, (_body, res) => {
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    res.write('data: {"id":"done-only","choices":[{"index":0,"delta":{"content":"完整回复"},"finish_reason":null}]}\n\n');
+    res.write('data: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":3,"total_tokens":8}}\n\n');
+    res.end("data: [DONE]\n\n");
+  });
+  for (const generateOnly of [false, true]) {
+    const req = { ...request(fixture.url), tools: [], generateOnly, retryMax: 1 };
+    const { result, records } = await invoke(t, req);
+    assert.equal(result.status, "completed", result.error);
+    assert.equal(result.response, "完整回复");
+    assert.equal(result.totalTokens, 8);
+    assert.ok(!records.some(record => record.event?.type === "auto_retry_start"));
+  }
+  assert.equal(fixture.requests.length, 2);
+});
+
 test("split and legacy requests send the same system text", { timeout: 30000 }, async t => {
   const fixture = await startFixture(t, (_body, res) => sse(res, { content: "done" }, "stop"));
   const dir = await mkdtemp(join(tmpdir(), "csai-pi-prompt-test-"));

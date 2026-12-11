@@ -11,6 +11,7 @@ import { PROTOCOL_VERSION, RecordReader, send } from "./protocol.js";
 import { nativeHostTool, schemaTool } from "./native-tools.js";
 import { createProviderDiagnostics } from "./diagnostics.js";
 import { installModelFetchPolicy } from "./network.js";
+import { withOpenAITextStreamCompatibility } from "./openai-stream.js";
 import { compactToolJSON } from "./tool-output.js";
 
 installModelFetchPolicy();
@@ -341,6 +342,9 @@ async function run(req: RunRequest, current: ActiveRun): Promise<void> {
       return streamSimple(m, { ...context, messages }, {
         ...options,
         transport: "sse",
+        ...(m.api === "openai-completions" ? {
+          fetch: withOpenAITextStreamCompatibility(options?.fetch ?? globalThis.fetch),
+        } : {}),
         onPayload: async (original, currentModel) => {
           const transformed = (await options?.onPayload?.(original, currentModel)) ?? original;
           if (!transformed || typeof transformed !== "object") return transformed;

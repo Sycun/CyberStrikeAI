@@ -25,6 +25,8 @@ Chat Completions channels outside the native OpenAI service send instructions wi
 
 The model worker uses HTTP/1.1 and respects the service's `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` environment variables. Model redirects stay on the original origin to protect credentials.
 
+For Chat Completions gateways that omit `finish_reason`, the worker adds a text completion event only after receiving text and an explicit SSE `[DONE]` marker. The added event carries `_cyberstrike_compat: done_without_finish_reason` for diagnostics. Bare EOF, empty or reasoning-only responses, refusals, tool calls and error events do not qualify. Existing finish reasons such as `length` and `content_filter` are preserved. If `Stream ended without finish_reason` persists, inspect the actual stream; a successful non-streaming API check does not establish stream completeness.
+
 Deleting a conversation turn removes all of its persisted Pi mode/child sessions and advances a database revision; the next request imports the remaining database history. A running conversation must be stopped before deleting a turn. Session roots are retained in the database across configuration changes and restarts so deletion cleans both old and new locations.
 
 Pi's `SessionManager` opens `session.jsonl` directly for new conversations. Existing conversations keep using the file referenced by their `current-session` pointer, preserving saved evidence paths. If rolled back to an older worker, it rebuilds the context for new-format sessions from the history supplied by the host without loading their Pi compaction records.
