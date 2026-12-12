@@ -336,7 +336,7 @@ func (db *DB) SyncProjectPrecipitatedAssets(projectID, ownerUserID string, allow
 	if allowGlobal || ownerUserID == "" {
 		adoptRes, _ = db.Exec(
 			`UPDATE assets SET project_id = ?, updated_at = ?
-			 WHERE COALESCE(project_id, '') = '' AND COALESCE(last_scan_conversation_id, '') <> ''
+			 WHERE COALESCE(project_id, '') = '' AND manually_unbound = 0 AND COALESCE(last_scan_conversation_id, '') <> ''
 			   AND EXISTS (SELECT 1 FROM conversations c WHERE c.id = assets.last_scan_conversation_id AND c.project_id = ?)
 			   AND NOT EXISTS (SELECT 1 FROM asset_suppressions s WHERE s.dedup_key = assets.dedup_key AND s.scope_project_id = ?)`,
 			projectID, now, projectID, projectID,
@@ -344,7 +344,7 @@ func (db *DB) SyncProjectPrecipitatedAssets(projectID, ownerUserID string, allow
 	} else {
 		adoptRes, _ = db.Exec(
 			`UPDATE assets SET project_id = ?, updated_at = ?
-			 WHERE COALESCE(project_id, '') = '' AND COALESCE(owner_user_id, '') = ?
+			 WHERE COALESCE(project_id, '') = '' AND manually_unbound = 0 AND COALESCE(owner_user_id, '') = ?
 			   AND COALESCE(last_scan_conversation_id, '') <> ''
 			   AND EXISTS (SELECT 1 FROM conversations c WHERE c.id = assets.last_scan_conversation_id AND c.project_id = ?)
 			   AND NOT EXISTS (SELECT 1 FROM asset_suppressions s WHERE s.dedup_key = assets.dedup_key AND s.scope_project_id = ?)`,

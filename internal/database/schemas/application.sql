@@ -4,6 +4,7 @@ CREATE TABLE assets (
     id TEXT PRIMARY KEY,
     dedup_key TEXT NOT NULL UNIQUE,
     project_id TEXT,
+    manually_unbound INTEGER NOT NULL DEFAULT 0,
     host TEXT NOT NULL DEFAULT '',
     ip TEXT NOT NULL DEFAULT '',
     port INTEGER NOT NULL DEFAULT 0,

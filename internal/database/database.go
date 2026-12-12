@@ -240,6 +240,15 @@ func (db *DB) initTables() error {
 		return err
 	}
 	// Data migrations are separate from schema repair.
+	// Older unbinds wrote a project suppression and the asset in the same
+	// transaction with the same timestamp. A stale move alone is ambiguous.
+	if _, err := db.Exec(`UPDATE assets SET manually_unbound = 1
+		WHERE manually_unbound = 0 AND COALESCE(project_id, '') = '' AND id IN (
+			SELECT a.id FROM asset_suppressions s JOIN assets a ON a.dedup_key = s.dedup_key
+			WHERE s.reason = 'reassigned' AND s.scope_project_id <> '' AND s.updated_at = a.updated_at
+		)`); err != nil {
+		return fmt.Errorf("回填资产手动解绑状态失败: %w", err)
+	}
 	if _, err := db.Exec("UPDATE messages SET updated_at = created_at WHERE updated_at IS NULL OR updated_at = ''"); err != nil {
 		return fmt.Errorf("回填消息更新时间失败: %w", err)
 	}
