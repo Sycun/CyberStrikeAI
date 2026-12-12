@@ -113,6 +113,18 @@ func isEndpointValidationError(err error) bool {
 	return strings.Contains(text, "invalid HTTP method") || strings.Contains(text, "endpoint path")
 }
 
+func shouldSkipSurfaceIngestTool(toolName string) bool {
+	tool := strings.ToLower(strings.TrimSpace(toolName))
+	switch tool {
+	case "create_asset", "update_asset", "delete_asset", "query_assets", "get_asset", "web_search", "web_fetch":
+		return true
+	}
+	if strings.HasPrefix(tool, "asm_") && tool != "asm_list_assets" {
+		return true
+	}
+	return false
+}
+
 // CountSharedProjectFacts counts non-deprecated project facts excluding automatic session checkpoints.
 func (db *DB) CountSharedProjectFacts(projectID string) (int, error) {
 	projectID = strings.TrimSpace(projectID)
@@ -150,7 +162,7 @@ func (db *DB) applyProjectSurfaceHits(projectID, source, sourceQuery, ownerUserI
 			SourceQuery: clipSurfaceSource(sourceQuery, 500),
 			Status:      "active",
 		}
-		res, err := db.UpsertAssetsInProject([]*Asset{asset}, ownerUserID, allowGlobal, projectID)
+		res, err := db.UpsertAutomatedAssetsInProject([]*Asset{asset}, ownerUserID, allowGlobal, projectID)
 		if err != nil {
 			var invalid *AssetValidationError
 			if errors.As(err, &invalid) {
@@ -232,7 +244,7 @@ func (db *DB) SyncVulnerabilityTargetToAssets(projectID, target, ownerUserID str
 // into the bound project's shared asset library.
 func (db *DB) IngestBoundConversationSurface(conversationID, toolName, content, ownerUserID string, allowGlobal bool) (int, error) {
 	conversationID = strings.TrimSpace(conversationID)
-	if db == nil || conversationID == "" || strings.TrimSpace(content) == "" {
+	if db == nil || conversationID == "" || strings.TrimSpace(content) == "" || shouldSkipSurfaceIngestTool(toolName) {
 		return 0, nil
 	}
 	projectID, err := db.GetConversationProjectID(conversationID)
@@ -317,23 +329,26 @@ func (db *DB) SyncProjectPrecipitatedAssets(projectID, ownerUserID string, allow
 	ownerUserID = strings.TrimSpace(ownerUserID)
 	adopted := 0
 
-	// 1. Adopt unassigned assets that were scanned in conversations bound to this project.
-	now := time.Now()
+	// 1. Adopt unassigned assets that were scanned in conversations bound to this project
+	//    (unless previously deleted or explicitly unbound/reassigned from this project).
+	now := time.Now().UTC()
 	var adoptRes sql.Result
 	if allowGlobal || ownerUserID == "" {
 		adoptRes, _ = db.Exec(
 			`UPDATE assets SET project_id = ?, updated_at = ?
 			 WHERE COALESCE(project_id, '') = '' AND COALESCE(last_scan_conversation_id, '') <> ''
-			   AND EXISTS (SELECT 1 FROM conversations c WHERE c.id = assets.last_scan_conversation_id AND c.project_id = ?)`,
-			projectID, now, projectID,
+			   AND EXISTS (SELECT 1 FROM conversations c WHERE c.id = assets.last_scan_conversation_id AND c.project_id = ?)
+			   AND NOT EXISTS (SELECT 1 FROM asset_suppressions s WHERE s.dedup_key = assets.dedup_key AND s.scope_project_id = ?)`,
+			projectID, now, projectID, projectID,
 		)
 	} else {
 		adoptRes, _ = db.Exec(
 			`UPDATE assets SET project_id = ?, updated_at = ?
 			 WHERE COALESCE(project_id, '') = '' AND COALESCE(owner_user_id, '') = ?
 			   AND COALESCE(last_scan_conversation_id, '') <> ''
-			   AND EXISTS (SELECT 1 FROM conversations c WHERE c.id = assets.last_scan_conversation_id AND c.project_id = ?)`,
-			projectID, now, ownerUserID, projectID,
+			   AND EXISTS (SELECT 1 FROM conversations c WHERE c.id = assets.last_scan_conversation_id AND c.project_id = ?)
+			   AND NOT EXISTS (SELECT 1 FROM asset_suppressions s WHERE s.dedup_key = assets.dedup_key AND s.scope_project_id = ?)`,
+			projectID, now, ownerUserID, projectID, projectID,
 		)
 	}
 	if adoptRes != nil {
@@ -345,6 +360,7 @@ func (db *DB) SyncProjectPrecipitatedAssets(projectID, ownerUserID string, allow
 	seeds, excluded, scopeTargets := db.projectSeedsAndExclusions(projectID)
 	var structuredTexts []string
 	var proseTexts []string
+	var scopedOutputs []string
 	if scopeTargets != "" {
 		structuredTexts = append(structuredTexts, scopeTargets)
 	}
@@ -415,7 +431,7 @@ func (db *DB) SyncProjectPrecipitatedAssets(projectID, ownerUserID string, allow
 			}
 			if IsContextCheckpointKey(key) {
 				if strings.TrimSpace(body) != "" {
-					proseTexts = append(proseTexts, body)
+					scopedOutputs = append(scopedOutputs, body)
 				}
 				continue
 			}
@@ -455,7 +471,7 @@ func (db *DB) SyncProjectPrecipitatedAssets(projectID, ownerUserID string, allow
 	}
 
 	execRows, err := db.Query(
-		`SELECT COALESCE(te.result, '')
+		`SELECT COALESCE(te.tool_name, ''), COALESCE(te.result, '')
 		 FROM tool_executions te
 		 INNER JOIN conversations c ON c.id = te.conversation_id
 		 WHERE c.project_id = ? AND te.status = 'completed' AND COALESCE(te.result, '') <> ''
@@ -465,17 +481,17 @@ func (db *DB) SyncProjectPrecipitatedAssets(projectID, ownerUserID string, allow
 	)
 	if err == nil {
 		for execRows.Next() {
-			var raw string
-			if execRows.Scan(&raw) == nil {
+			var toolName, raw string
+			if execRows.Scan(&toolName, &raw) == nil && !shouldSkipSurfaceIngestTool(toolName) {
 				if text := unwrapStoredToolExecutionText(raw); text != "" {
-					proseTexts = append(proseTexts, text)
+					scopedOutputs = append(scopedOutputs, text)
 				}
 			}
 		}
 		_ = execRows.Close()
 	}
 
-	hits := surfaceingest.ExtractPrecipitatedTargets(structuredTexts, proseTexts, seeds, excluded)
+	hits := surfaceingest.ExtractPrecipitatedTargetsWithScopedOutputs(structuredTexts, proseTexts, scopedOutputs, seeds, excluded)
 	applied, err := db.applyProjectSurfaceHits(projectID, "project_sync", "project_precipitation", ownerUserID, allowGlobal, hits)
 	if err != nil {
 		return adopted + len(applied), err

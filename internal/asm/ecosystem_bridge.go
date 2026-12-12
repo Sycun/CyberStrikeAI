@@ -195,19 +195,153 @@ type ImportTaskAssetsRequest struct {
 	OwnerUserID      string   `json:"-"`
 	AllowGlobal      bool     `json:"-"`
 	SkipSyncTrigger  bool     `json:"-"`
+	Automated        bool     `json:"-"`
 }
 
 type ImportTaskAssetsResult struct {
-	TaskID          string                    `json:"task_id"`
-	Provider        string                    `json:"provider"`
-	ProjectID       string                    `json:"project_id,omitempty"`
-	QueriedTypes    []string                  `json:"queried_types"`
-	TotalCandidates int                       `json:"total_candidates"`
-	Created         int                       `json:"created"`
-	Updated         int                       `json:"updated"`
-	Skipped         int                       `json:"skipped"`
-	AppliedIDs      []string                  `json:"applied_ids,omitempty"`
-	Collection      *database.AssetCollection `json:"collection,omitempty"`
+	TaskID           string                    `json:"task_id"`
+	Provider         string                    `json:"provider"`
+	ProjectID        string                    `json:"project_id,omitempty"`
+	QueriedTypes     []string                  `json:"queried_types"`
+	TotalCandidates  int                       `json:"total_candidates"`
+	FilteredOutScope int                       `json:"filtered_out_scope,omitempty"`
+	Created          int                       `json:"created"`
+	Updated          int                       `json:"updated"`
+	Skipped          int                       `json:"skipped"`
+	ProjectConflicts int                       `json:"project_conflicts,omitempty"`
+	AppliedIDs       []string                  `json:"applied_ids,omitempty"`
+	Collection       *database.AssetCollection `json:"collection,omitempty"`
+}
+
+type asmImportScopeGuard struct {
+	projExcludes       []scopeMatcher
+	projAllows         []scopeMatcher
+	taskAllows         []scopeMatcher
+	resolvedInScopeIPs map[string]bool
+}
+
+func (s *Service) newASMImportScopeGuard(task *database.ASMTask, proj *database.Project) *asmImportScopeGuard {
+	g := &asmImportScopeGuard{resolvedInScopeIPs: map[string]bool{}}
+	if proj != nil {
+		if rawScope := strings.TrimSpace(proj.ScopeJSON); rawScope != "" {
+			var doc projectScopeDoc
+			if json.Unmarshal([]byte(rawScope), &doc) == nil {
+				g.projExcludes = parseScopeMatchers(doc.Exclude)
+				for _, c := range doc.Constraints {
+					if strings.EqualFold(strings.TrimSpace(c.Kind), "deny") {
+						g.projExcludes = append(g.projExcludes, parseScopeMatchers([]string{c.Text})...)
+					}
+				}
+				g.projAllows = parseScopeMatchers(doc.Targets)
+			}
+		}
+		if len(g.projAllows) > 0 && s != nil && s.db != nil {
+			if seeds, err := s.db.ListAssetScopeSeeds(5000, database.AssetListFilter{ProjectID: proj.ID}, database.RBACListAccess{Scope: database.RBACScopeAll}); err == nil {
+				entries := make([]string, 0, len(seeds)*3)
+				for _, seed := range seeds {
+					if seed.Domain != "" {
+						entries = append(entries, seed.Domain)
+					}
+					if seed.IP != "" {
+						entries = append(entries, seed.IP)
+					}
+					if seed.Host != "" {
+						entries = append(entries, seed.Host)
+					}
+				}
+				g.projAllows = append(g.projAllows, parseScopeMatchers(entries)...)
+			}
+		}
+	}
+	if task != nil && strings.TrimSpace(task.Target) != "" {
+		targetSource := ""
+		if rawOpts := strings.TrimSpace(task.OptionsJSON); rawOpts != "" && strings.HasPrefix(rawOpts, "{") {
+			var opts map[string]interface{}
+			if json.Unmarshal([]byte(rawOpts), &opts) == nil {
+				targetSource = strings.ToLower(strings.TrimSpace(meaningfulString(opts["target_source"])))
+			}
+		}
+		if targetSource == "" || targetSource == "general" {
+			for _, m := range parseScopeMatchers([]string{task.Target}) {
+				if m.ip != nil || m.cidr != nil || strings.Contains(m.domain, ".") {
+					g.taskAllows = append(g.taskAllows, m)
+				}
+			}
+		}
+	}
+	return g
+}
+
+func (g *asmImportScopeGuard) active() bool {
+	return g != nil && (len(g.projExcludes) > 0 || len(g.projAllows) > 0 || len(g.taskAllows) > 0)
+}
+
+func extractCandidateIdentity(domain, host, ip string) (string, net.IP) {
+	candDomain := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(domain), "."))
+	var candIP net.IP
+	if trimmedIP := strings.Trim(strings.TrimSpace(ip), "[]"); trimmedIP != "" {
+		candIP = net.ParseIP(trimmedIP)
+	}
+	if candDomain == "" || candIP == nil {
+		hDomain, hIP, _ := normalizeScopeCandidate(host)
+		if candDomain == "" && hDomain != "" && strings.Contains(hDomain, ".") {
+			candDomain = hDomain
+		}
+		if candIP == nil && hIP != nil {
+			candIP = hIP
+		}
+	}
+	return candDomain, candIP
+}
+
+func matchAnyScopeMatcher(matchers []scopeMatcher, candDomain string, candIP net.IP) bool {
+	for _, m := range matchers {
+		if m.matches(candDomain, candIP, nil) {
+			return true
+		}
+	}
+	return false
+}
+
+func (g *asmImportScopeGuard) registerResolvedIP(domain, host, ip string) {
+	if !g.active() {
+		return
+	}
+	candDomain, candIP := extractCandidateIdentity(domain, host, ip)
+	if candDomain == "" || candIP == nil {
+		return
+	}
+	if len(g.projExcludes) > 0 && matchAnyScopeMatcher(g.projExcludes, candDomain, candIP) {
+		return
+	}
+	if len(g.taskAllows) > 0 && !matchAnyScopeMatcher(g.taskAllows, candDomain, candIP) {
+		return
+	}
+	if len(g.projAllows) > 0 && !matchAnyScopeMatcher(g.projAllows, candDomain, candIP) {
+		return
+	}
+	g.resolvedInScopeIPs[candIP.String()] = true
+}
+
+func (g *asmImportScopeGuard) allows(domain, host, ip string) bool {
+	if !g.active() {
+		return true
+	}
+	candDomain, candIP := extractCandidateIdentity(domain, host, ip)
+	if candDomain == "" && candIP == nil {
+		return len(g.projAllows) == 0 && len(g.taskAllows) == 0
+	}
+	if len(g.projExcludes) > 0 && matchAnyScopeMatcher(g.projExcludes, candDomain, candIP) {
+		return false
+	}
+	resolvedIPAllowed := candDomain == "" && candIP != nil && g.resolvedInScopeIPs[candIP.String()]
+	if len(g.taskAllows) > 0 && !matchAnyScopeMatcher(g.taskAllows, candDomain, candIP) && !resolvedIPAllowed {
+		return false
+	}
+	if len(g.projAllows) > 0 && !matchAnyScopeMatcher(g.projAllows, candDomain, candIP) && !resolvedIPAllowed {
+		return false
+	}
+	return true
 }
 
 func (s *Service) resolveLocalASMTask(resourceID, taskID string) (*database.ASMTask, error) {
@@ -273,8 +407,10 @@ func (s *Service) ImportTaskAssets(ctx context.Context, req ImportTaskAssetsRequ
 		return ImportTaskAssetsResult{}, err
 	}
 	projectID := strings.TrimSpace(req.ProjectID)
+	var proj *database.Project
 	if projectID != "" {
-		proj, projErr := s.db.GetProject(projectID)
+		var projErr error
+		proj, projErr = s.db.GetProject(projectID)
 		if projErr != nil {
 			return ImportTaskAssetsResult{}, fmt.Errorf("目标项目不存在: %w", projErr)
 		}
@@ -282,6 +418,7 @@ func (s *Service) ImportTaskAssets(ctx context.Context, req ImportTaskAssetsRequ
 			return ImportTaskAssetsResult{}, fmt.Errorf("项目 %s 已归档，无法导入资产", proj.Name)
 		}
 	}
+	scopeGuard := s.newASMImportScopeGuard(task, proj)
 
 	types := normalizeImportAssetTypes(task.Provider, req.AssetTypes)
 	if len(types) == 0 {
@@ -312,22 +449,52 @@ func (s *Service) ImportTaskAssets(ctx context.Context, req ImportTaskAssetsRequ
 		}
 	}
 
+	filteredOutScope := 0
+	if scopeGuard.active() && len(candidates) > 0 {
+		for _, cand := range candidates {
+			if cand != nil {
+				scopeGuard.registerResolvedIP(cand.Domain, cand.Host, cand.IP)
+			}
+		}
+		kept := make([]*database.Asset, 0, len(candidates))
+		for _, cand := range candidates {
+			if cand == nil {
+				continue
+			}
+			if !scopeGuard.allows(cand.Domain, cand.Host, cand.IP) {
+				filteredOutScope++
+				continue
+			}
+			kept = append(kept, cand)
+		}
+		candidates = kept
+	}
+
 	out := ImportTaskAssetsResult{
-		TaskID:          task.ID,
-		Provider:        task.Provider,
-		ProjectID:       projectID,
-		QueriedTypes:    types,
-		TotalCandidates: len(candidates),
+		TaskID:           task.ID,
+		Provider:         task.Provider,
+		ProjectID:        projectID,
+		QueriedTypes:     types,
+		TotalCandidates:  len(candidates),
+		FilteredOutScope: filteredOutScope,
 	}
 	if len(candidates) == 0 {
 		return out, nil
 	}
 
 	var upsertRes database.AssetImportResult
-	if projectID != "" {
-		upsertRes, err = s.db.UpsertAssetsInProject(candidates, req.OwnerUserID, req.AllowGlobal, projectID)
+	if req.Automated {
+		if projectID != "" {
+			upsertRes, err = s.db.UpsertAutomatedAssetsInProject(candidates, req.OwnerUserID, req.AllowGlobal, projectID)
+		} else {
+			upsertRes, err = s.db.UpsertAutomatedAssets(candidates, req.OwnerUserID, req.AllowGlobal)
+		}
 	} else {
-		upsertRes, err = s.db.UpsertAssets(candidates, req.OwnerUserID, req.AllowGlobal)
+		if projectID != "" {
+			upsertRes, err = s.db.UpsertAssetsInProject(candidates, req.OwnerUserID, req.AllowGlobal, projectID)
+		} else {
+			upsertRes, err = s.db.UpsertAssets(candidates, req.OwnerUserID, req.AllowGlobal)
+		}
 	}
 	if err != nil {
 		return out, err
@@ -335,6 +502,7 @@ func (s *Service) ImportTaskAssets(ctx context.Context, req ImportTaskAssetsRequ
 	out.Created = upsertRes.Created
 	out.Updated = upsertRes.Updated
 	out.Skipped = upsertRes.Skipped
+	out.ProjectConflicts = upsertRes.ProjectConflicts
 	out.AppliedIDs = upsertRes.AppliedIDs
 
 	scannedAt := time.Now().UTC()
@@ -600,13 +768,31 @@ func (s *Service) ImportTaskVulnerabilities(ctx context.Context, req ImportTaskV
 		return ImportTaskVulnerabilitiesResult{}, err
 	}
 	projectID := strings.TrimSpace(req.ProjectID)
+	var proj *database.Project
 	if projectID != "" {
-		proj, projErr := s.db.GetProject(projectID)
+		var projErr error
+		proj, projErr = s.db.GetProject(projectID)
 		if projErr != nil {
 			return ImportTaskVulnerabilitiesResult{}, fmt.Errorf("目标项目不存在: %w", projErr)
 		}
 		if proj.Status == database.ProjectStatusArchived {
 			return ImportTaskVulnerabilitiesResult{}, fmt.Errorf("项目 %s 已归档，无法导入漏洞", proj.Name)
+		}
+	}
+	scopeGuard := s.newASMImportScopeGuard(task, proj)
+	if scopeGuard.active() {
+		for _, seedType := range []string{"site", "domain"} {
+			if !providerSupportsResultType(task.Provider, seedType) {
+				continue
+			}
+			seedRows, _ := s.loadLocalizedTaskItems(ctx, task, seedType, nil, true)
+			for _, row := range seedRows {
+				for _, cand := range mapASMRowToAssets(task.Provider, seedType, row, projectID, "", "") {
+					if cand != nil {
+						scopeGuard.registerResolvedIP(cand.Domain, cand.Host, cand.IP)
+					}
+				}
+			}
 		}
 	}
 
@@ -648,6 +834,9 @@ func (s *Service) ImportTaskVulnerabilities(ctx context.Context, req ImportTaskV
 		for _, row := range rows {
 			v := mapASMRowToVulnerability(task, rType, row, projectID, convID, taskTag)
 			if v == nil {
+				continue
+			}
+			if scopeGuard.active() && !scopeGuard.allows("", v.Target, "") {
 				continue
 			}
 			out.TotalCandidates++
@@ -718,6 +907,7 @@ func (s *Service) autoIngestLocalizedTaskToEcosystem(ctx context.Context, item *
 		OwnerUserID:      owner,
 		AllowGlobal:      allowGlobal,
 		SkipSyncTrigger:  true,
+		Automated:        true,
 	}); err != nil && s.logger != nil {
 		s.logger.Warn("ASM 完成自动沉淀统一资产库失败", zap.String("task_id", item.ID), zap.Error(err))
 	}

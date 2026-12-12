@@ -118,6 +118,7 @@ DELETE FROM hitl_interrupts WHERE conversation_id IN (SELECT id FROM project_del
 DELETE FROM asm_agent_continuations WHERE conversation_id IN (SELECT id FROM project_delete_scope WHERE kind='conversation');
 DELETE FROM tool_executions WHERE conversation_id IN (SELECT id FROM project_delete_scope WHERE kind='conversation');
 DELETE FROM conversations WHERE id IN (SELECT id FROM project_delete_scope WHERE kind='conversation');
+DELETE FROM asset_suppressions WHERE scope_project_id IN (SELECT id FROM project_delete_scope WHERE kind='project');
 DELETE FROM projects WHERE id IN (SELECT id FROM project_delete_scope WHERE kind='project');
 UPDATE assets SET vulnerability_count=` + assetVulnerabilityCountExpr + `, risk_score=` + assetRiskScoreQueryExpr + `, risk_level=` + assetRiskLevelQueryExpr + `
  WHERE id IN (SELECT id FROM project_delete_scope WHERE kind='refresh_asset');

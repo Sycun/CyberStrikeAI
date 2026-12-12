@@ -311,29 +311,121 @@ func appendAssetAccess(query string, args []interface{}, access RBACListAccess, 
 }
 
 func (db *DB) UpsertAssets(assets []*Asset, ownerUserID string, allowGlobal ...bool) (AssetImportResult, error) {
-	return db.upsertAssets(assets, ownerUserID, len(allowGlobal) > 0 && allowGlobal[0], nil)
+	return db.upsertAssets(assets, ownerUserID, len(allowGlobal) > 0 && allowGlobal[0], upsertAssetOptions{})
 }
 
 // UpsertAssetsInProject enforces the caller's project boundary inside the same
 // transaction that resolves deduplication, including for globally scoped users.
 func (db *DB) UpsertAssetsInProject(assets []*Asset, ownerUserID string, global bool, projectID string) (AssetImportResult, error) {
-	return db.upsertAssets(assets, ownerUserID, global, &projectID)
+	return db.upsertAssets(assets, ownerUserID, global, upsertAssetOptions{projectBoundary: &projectID})
 }
-func (db *DB) upsertAssets(assets []*Asset, ownerUserID string, global bool, projectBoundary *string) (AssetImportResult, error) {
+
+// UpsertAutomatedAssets applies background or passive asset discovery without
+// resurrecting user-deleted assets or churning timestamps on unchanged records.
+func (db *DB) UpsertAutomatedAssets(assets []*Asset, ownerUserID string, global bool) (AssetImportResult, error) {
+	return db.upsertAssets(assets, ownerUserID, global, upsertAssetOptions{automated: true})
+}
+
+// UpsertAutomatedAssetsInProject applies project-scoped background precipitation
+// or ASM auto-ingest while respecting user deletions, project unbindings, and
+// existing asset source/timestamp stability.
+func (db *DB) UpsertAutomatedAssetsInProject(assets []*Asset, ownerUserID string, global bool, projectID string) (AssetImportResult, error) {
+	return db.upsertAssets(assets, ownerUserID, global, upsertAssetOptions{projectBoundary: &projectID, automated: true})
+}
+
+type upsertAssetOptions struct {
+	projectBoundary *string
+	automated       bool
+}
+
+func recordAssetSuppressionTx(tx *sql.Tx, projectID, dedupKey, reason string, now time.Time) error {
+	dedupKey = strings.TrimSpace(dedupKey)
+	if dedupKey == "" || dedupKey == "|0|" {
+		return nil
+	}
+	_, err := tx.Exec(
+		`INSERT INTO asset_suppressions (scope_project_id, dedup_key, reason, updated_at)
+		 VALUES (?, ?, ?, ?)
+		 ON CONFLICT(scope_project_id, dedup_key) DO UPDATE SET reason = excluded.reason, updated_at = excluded.updated_at`,
+		strings.TrimSpace(projectID), dedupKey, reason, now,
+	)
+	return err
+}
+
+func clearAssetSuppressionTx(tx *sql.Tx, projectID, dedupKey string) error {
+	dedupKey = strings.TrimSpace(dedupKey)
+	if dedupKey == "" {
+		return nil
+	}
+	projectID = strings.TrimSpace(projectID)
+	if projectID != "" {
+		_, err := tx.Exec(`DELETE FROM asset_suppressions WHERE dedup_key = ? AND scope_project_id IN (?, '')`, dedupKey, projectID)
+		return err
+	}
+	_, err := tx.Exec(`DELETE FROM asset_suppressions WHERE dedup_key = ? AND scope_project_id = ''`, dedupKey)
+	return err
+}
+
+func isAssetSuppressedTx(tx *sql.Tx, projectID, dedupKey string) bool {
+	dedupKey = strings.TrimSpace(dedupKey)
+	if dedupKey == "" {
+		return false
+	}
+	projectID = strings.TrimSpace(projectID)
+	var suppressed int
+	err := tx.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM asset_suppressions WHERE dedup_key = ? AND scope_project_id = ?)`,
+		dedupKey, projectID,
+	).Scan(&suppressed)
+	return err == nil && suppressed != 0
+}
+
+func canAutomatedSyncAdoptUnassignedTx(tx *sql.Tx, assetID, targetProjectID string) bool {
+	var scanConvID, scanTaskID string
+	if err := tx.QueryRow(
+		`SELECT COALESCE(last_scan_conversation_id, ''), COALESCE(last_scan_task_id, '') FROM assets WHERE id = ?`,
+		assetID,
+	).Scan(&scanConvID, &scanTaskID); err != nil {
+		return false
+	}
+	scanConvID = strings.TrimSpace(scanConvID)
+	scanTaskID = strings.TrimSpace(scanTaskID)
+	if scanConvID != "" {
+		var convProj string
+		if err := tx.QueryRow(`SELECT COALESCE(project_id, '') FROM conversations WHERE id = ?`, scanConvID).Scan(&convProj); err == nil {
+			convProj = strings.TrimSpace(convProj)
+			if convProj != "" && convProj != targetProjectID {
+				return false
+			}
+		}
+	}
+	if scanTaskID != "" {
+		var asmProj string
+		if err := tx.QueryRow(`SELECT COALESCE(project_id, '') FROM asm_tasks WHERE id = ?`, scanTaskID).Scan(&asmProj); err == nil {
+			asmProj = strings.TrimSpace(asmProj)
+			if asmProj != "" && asmProj != targetProjectID {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (db *DB) upsertAssets(assets []*Asset, ownerUserID string, global bool, opts upsertAssetOptions) (AssetImportResult, error) {
 	result := AssetImportResult{}
 	tx, err := db.Begin()
 	if err != nil {
 		return result, err
 	}
 	defer tx.Rollback()
-	now := time.Now()
+	now := time.Now().UTC()
 	for _, asset := range assets {
 		if asset == nil {
 			result.Skipped++
 			continue
 		}
 		normalizeAsset(asset)
-		if projectBoundary != nil && asset.ProjectID != *projectBoundary {
+		if opts.projectBoundary != nil && asset.ProjectID != *opts.projectBoundary {
 			return result, fmt.Errorf("asset is outside the current project")
 		}
 		if err := validateAsset(asset); err != nil {
@@ -344,11 +436,20 @@ func (db *DB) upsertAssets(assets []*Asset, ownerUserID string, global bool, pro
 			result.Skipped++
 			continue
 		}
+		if opts.automated && isAssetSuppressedTx(tx, asset.ProjectID, key) {
+			result.Skipped++
+			continue
+		}
 		var existingID string
 		var existingOwner, existingProject sql.NullString
 		err := tx.QueryRow(`SELECT id,owner_user_id,project_id FROM assets WHERE dedup_key = ?`, key).Scan(&existingID, &existingOwner, &existingProject)
 		tagsJSON, _ := json.Marshal(asset.Tags)
 		if err == sql.ErrNoRows {
+			if !opts.automated {
+				if err := clearAssetSuppressionTx(tx, asset.ProjectID, key); err != nil {
+					return result, fmt.Errorf("清理资产抑制标记失败: %w", err)
+				}
+			}
 			asset.ID = uuid.NewString()
 			asset.FirstSeenAt, asset.LastSeenAt, asset.CreatedAt, asset.UpdatedAt = now, now, now, now
 			_, err = tx.Exec(`INSERT INTO assets (
@@ -387,6 +488,56 @@ func (db *DB) upsertAssets(assets []*Asset, ownerUserID string, global bool, pro
 				result.ProjectConflicts++
 				continue
 			}
+			if opts.automated && !canAutomatedSyncAdoptUnassignedTx(tx, existingID, asset.ProjectID) {
+				result.Skipped++
+				result.ProjectConflicts++
+				continue
+			}
+		}
+		if !opts.automated {
+			if err := clearAssetSuppressionTx(tx, asset.ProjectID, key); err != nil {
+				return result, fmt.Errorf("清理资产抑制标记失败: %w", err)
+			}
+		}
+		if opts.automated {
+			// Passive/background sync must not clobber an existing asset's user-entered
+			// Host/Source or churn LastSeenAt/UpdatedAt on read-triggered refreshes.
+			adoptProject := existingProj == "" && asset.ProjectID != ""
+			hasEnrichment := asset.Title != "" || asset.Server != "" || asset.Country != "" ||
+				asset.Province != "" || asset.City != "" || len(asset.Tags) > 0
+			if adoptProject || hasEnrichment {
+				_, err = tx.Exec(`UPDATE assets SET
+					project_id=CASE WHEN COALESCE(project_id, '')='' AND ?<>'' THEN ? ELSE project_id END,
+					host=CASE WHEN COALESCE(host, '')='' AND ?<>'' THEN ? ELSE host END,
+					ip=CASE WHEN COALESCE(ip, '')='' AND ?<>'' THEN ? ELSE ip END,
+					domain=CASE WHEN COALESCE(domain, '')='' AND ?<>'' THEN ? ELSE domain END,
+					protocol=CASE WHEN COALESCE(protocol, '')='' AND ?<>'' THEN ? ELSE protocol END,
+					title=CASE WHEN COALESCE(title, '')='' AND ?<>'' THEN ? ELSE title END,
+					server=CASE WHEN COALESCE(server, '')='' AND ?<>'' THEN ? ELSE server END,
+					country=CASE WHEN COALESCE(country, '')='' AND ?<>'' THEN ? ELSE country END,
+					province=CASE WHEN COALESCE(province, '')='' AND ?<>'' THEN ? ELSE province END,
+					city=CASE WHEN COALESCE(city, '')='' AND ?<>'' THEN ? ELSE city END,
+					tags_json=CASE WHEN (COALESCE(tags_json, '')='' OR tags_json='[]') AND ?<>'[]' THEN ? ELSE tags_json END
+					WHERE id=?`,
+					asset.ProjectID, asset.ProjectID,
+					asset.Host, asset.Host, asset.IP, asset.IP, asset.Domain, asset.Domain, asset.Protocol, asset.Protocol,
+					asset.Title, asset.Title, asset.Server, asset.Server, asset.Country, asset.Country,
+					asset.Province, asset.Province, asset.City, asset.City, string(tagsJSON), string(tagsJSON),
+					existingID)
+				if err != nil {
+					return result, fmt.Errorf("更新资产失败: %w", err)
+				}
+				if adoptProject {
+					result.Updated++
+				}
+			}
+			if ownerUserID != "" && (!existingOwner.Valid || strings.TrimSpace(existingOwner.String) == ownerUserID) {
+				if _, err := tx.Exec(`INSERT OR IGNORE INTO rbac_resource_assignments (id,user_id,resource_type,resource_id,created_at) SELECT ?,id,?,?,? FROM rbac_users WHERE id=?`, uuid.NewString(), "asset", existingID, now, ownerUserID); err != nil {
+					return result, fmt.Errorf("授权资产失败: %w", err)
+				}
+			}
+			result.AppliedIDs = append(result.AppliedIDs, existingID)
+			continue
 		}
 		_, err = tx.Exec(`UPDATE assets SET
 			project_id=CASE WHEN COALESCE(project_id, '')='' AND ?<>'' THEN ? ELSE project_id END,
@@ -666,9 +817,10 @@ const assetSelectColumns = `assets.id,COALESCE(assets.project_id,''),COALESCE(p.
 // MarkAssetScanned links an asset to the conversation or batch subtask created from it.
 // The link lets the asset list show the latest scan time and vulnerabilities produced by that scan.
 func (db *DB) MarkAssetScanned(id, conversationID, queueID, taskID string, access RBACListAccess) error {
+	now := time.Now().UTC()
 	where, args := appendAssetAccess(" WHERE id = ?", []interface{}{strings.TrimSpace(id)}, access, "assets")
 	res, err := db.Exec(`UPDATE assets SET last_scan_at=?,last_scan_conversation_id=?,last_scan_queue_id=?,last_scan_task_id=?,updated_at=?`+where,
-		append([]interface{}{time.Now(), strings.TrimSpace(conversationID), strings.TrimSpace(queueID), strings.TrimSpace(taskID), time.Now()}, args...)...)
+		append([]interface{}{now, strings.TrimSpace(conversationID), strings.TrimSpace(queueID), strings.TrimSpace(taskID), now}, args...)...)
 	if err != nil {
 		return err
 	}
@@ -693,7 +845,7 @@ func (db *DB) CompleteAssetScan(id, conversationID string, access RBACListAccess
 		return fmt.Errorf("扫描对话不能为空")
 	}
 	where, args := appendAssetAccess(" WHERE id = ?", []interface{}{id}, access, "assets")
-	now := time.Now()
+	now := time.Now().UTC()
 	res, err := db.Exec(`UPDATE assets SET
 		last_scan_at=?,last_scan_conversation_id=?,
 		last_scan_queue_id=CASE WHEN EXISTS (SELECT 1 FROM batch_tasks bt WHERE bt.id=assets.last_scan_task_id AND bt.conversation_id=?) THEN last_scan_queue_id ELSE '' END,
@@ -856,6 +1008,8 @@ func (db *DB) RecordASMTaskAssetScans(assetIDs []string, asmTaskID, conversation
 	conversationID = strings.TrimSpace(conversationID)
 	if scannedAt.IsZero() {
 		scannedAt = time.Now().UTC()
+	} else {
+		scannedAt = scannedAt.UTC()
 	}
 	now := time.Now().UTC()
 	for _, id := range assetIDs {
@@ -864,11 +1018,15 @@ func (db *DB) RecordASMTaskAssetScans(assetIDs []string, asmTaskID, conversation
 			continue
 		}
 		if conversationID != "" {
-			_, _ = db.Exec(`UPDATE assets SET last_scan_at=?, last_scan_task_id=?, last_scan_conversation_id=?, updated_at=? WHERE id=?`,
-				scannedAt, asmTaskID, conversationID, now, id)
+			_, _ = db.Exec(`UPDATE assets SET last_scan_at=?, last_scan_task_id=?, last_scan_conversation_id=?,
+				updated_at=CASE WHEN COALESCE(last_scan_task_id,'')=? AND COALESCE(last_scan_conversation_id,'')=? THEN updated_at ELSE ? END
+				WHERE id=?`,
+				scannedAt, asmTaskID, conversationID, asmTaskID, conversationID, now, id)
 		} else {
-			_, _ = db.Exec(`UPDATE assets SET last_scan_at=?, last_scan_task_id=?, updated_at=? WHERE id=?`,
-				scannedAt, asmTaskID, now, id)
+			_, _ = db.Exec(`UPDATE assets SET last_scan_at=?, last_scan_task_id=?,
+				updated_at=CASE WHEN COALESCE(last_scan_task_id,'')=? THEN updated_at ELSE ? END
+				WHERE id=?`,
+				scannedAt, asmTaskID, asmTaskID, now, id)
 		}
 		if err := db.RefreshAssetRiskCache(id); err != nil {
 			return err
@@ -1062,24 +1220,25 @@ func assetOrderBy(sortBy, sortOrder string) string {
 	if strings.EqualFold(strings.TrimSpace(sortOrder), "asc") {
 		direction = "ASC"
 	}
+	const stableTieBreaker = "LOWER(COALESCE(NULLIF(assets.host,''), NULLIF(assets.domain,''), assets.ip)) ASC, assets.port ASC, assets.id ASC"
 	var expression string
 	switch strings.ToLower(strings.TrimSpace(sortBy)) {
 	case "last_scan_at":
-		expression = assetEffectiveLastScanExpr
+		expression = "COALESCE(julianday(" + assetEffectiveLastScanExpr + "), 0)"
 		// For oldest-first queries, assets that have never been scanned are the
 		// most overdue and intentionally appear first. NULLs stay last for DESC.
 		if direction == "ASC" {
-			return "CASE WHEN " + expression + " IS NULL THEN 0 ELSE 1 END ASC, " + expression + " ASC, assets.id ASC"
+			return "CASE WHEN " + assetEffectiveLastScanExpr + " IS NULL THEN 0 ELSE 1 END ASC, " + expression + " ASC, " + stableTieBreaker
 		}
-		return "CASE WHEN " + expression + " IS NULL THEN 1 ELSE 0 END ASC, " + expression + " DESC, assets.id ASC"
+		return "CASE WHEN " + assetEffectiveLastScanExpr + " IS NULL THEN 1 ELSE 0 END ASC, " + expression + " DESC, " + stableTieBreaker
 	case "first_seen_at":
-		expression = "assets.first_seen_at"
+		expression = "COALESCE(julianday(assets.first_seen_at), 0)"
 	case "created_at":
-		expression = "assets.created_at"
+		expression = "COALESCE(julianday(assets.created_at), 0)"
 	case "updated_at":
-		expression = "assets.updated_at"
+		expression = "COALESCE(julianday(assets.updated_at), 0)"
 	case "host":
-		expression = "LOWER(assets.host)"
+		return "LOWER(COALESCE(NULLIF(assets.host,''), NULLIF(assets.domain,''), assets.ip)) " + direction + ", assets.port ASC, assets.id ASC"
 	case "port":
 		expression = "assets.port"
 	case "vulnerability_count":
@@ -1087,9 +1246,9 @@ func assetOrderBy(sortBy, sortOrder string) string {
 	case "risk_level":
 		expression = assetRiskScoreCachedExpr
 	default:
-		expression = "assets.last_seen_at"
+		expression = "COALESCE(julianday(assets.last_seen_at), 0)"
 	}
-	return expression + " " + direction + ", assets.id ASC"
+	return expression + " " + direction + ", " + stableTieBreaker
 }
 
 func (db *DB) GetAsset(id string, access RBACListAccess) (*Asset, error) {
@@ -1106,12 +1265,25 @@ func (db *DB) UpdateAsset(id string, a *Asset, access RBACListAccess) error {
 	if key == "|0|" {
 		return fmt.Errorf("资产目标不能为空")
 	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	selectQuery, selectArgs := appendAssetAccess("SELECT COALESCE(project_id,''), dedup_key FROM assets WHERE id = ?", []interface{}{id}, access, "assets")
+	var oldProjectID, oldKey string
+	if err := tx.QueryRow(selectQuery, selectArgs...).Scan(&oldProjectID, &oldKey); err != nil {
+		return err
+	}
+	oldProjectID = strings.TrimSpace(oldProjectID)
+	now := time.Now().UTC()
 	tags, _ := json.Marshal(a.Tags)
 	where, args := appendAssetAccess(" WHERE id = ?", []interface{}{id}, access, "assets")
-	res, err := db.Exec(`UPDATE assets SET dedup_key=?,project_id=?,host=?,ip=?,port=?,domain=?,protocol=?,title=?,server=?,country=?,province=?,city=?,
+	res, err := tx.Exec(`UPDATE assets SET dedup_key=?,project_id=?,host=?,ip=?,port=?,domain=?,protocol=?,title=?,server=?,country=?,province=?,city=?,
 		responsible_person=?,department=?,business_system=?,environment=?,criticality=?,source=?,source_query=?,status=?,tags_json=?,updated_at=?`+where,
 		append([]interface{}{key, nullIfEmpty(a.ProjectID), a.Host, a.IP, a.Port, a.Domain, a.Protocol, a.Title, a.Server, a.Country, a.Province, a.City,
-			a.ResponsiblePerson, a.Department, a.BusinessSystem, a.Environment, a.Criticality, a.Source, a.SourceQuery, a.Status, string(tags), time.Now()}, args...)...)
+			a.ResponsiblePerson, a.Department, a.BusinessSystem, a.Environment, a.Criticality, a.Source, a.SourceQuery, a.Status, string(tags), now}, args...)...)
 	if err != nil {
 		return err
 	}
@@ -1119,7 +1291,22 @@ func (db *DB) UpdateAsset(id string, a *Asset, access RBACListAccess) error {
 	if n == 0 {
 		return sql.ErrNoRows
 	}
-	return nil
+	if oldProjectID != "" && oldProjectID != a.ProjectID {
+		if err := recordAssetSuppressionTx(tx, oldProjectID, oldKey, "reassigned", now); err != nil {
+			return err
+		}
+		if key != oldKey {
+			if err := recordAssetSuppressionTx(tx, oldProjectID, key, "reassigned", now); err != nil {
+				return err
+			}
+		}
+	}
+	if a.ProjectID != "" {
+		if err := clearAssetSuppressionTx(tx, a.ProjectID, key); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 type AssetBulkPatch struct {
@@ -1265,7 +1452,7 @@ func (db *DB) UpdateAssetsBulk(ids []string, patch AssetBulkPatch, access RBACLi
 			patch.BusinessSystem != nil, valueOrEmpty(patch.BusinessSystem),
 			patch.Environment != nil, valueOrEmpty(patch.Environment),
 			patch.Criticality != nil, valueOrEmpty(patch.Criticality),
-			string(tagsJSON), time.Now(), id)
+			string(tagsJSON), time.Now().UTC(), id)
 		if err != nil {
 			return 0, err
 		}
@@ -1305,6 +1492,35 @@ func (db *DB) DeleteAssets(ids []string, access RBACListAccess) (int, error) {
 	}
 	if accessible != len(unique) {
 		return 0, fmt.Errorf("部分资产不存在或无权删除")
+	}
+	selectQuery, selectArgs := appendAssetAccess("SELECT COALESCE(project_id,''), dedup_key FROM assets WHERE id IN ("+placeholders+")", args, access, "assets")
+	rows, err := tx.Query(selectQuery, selectArgs...)
+	if err != nil {
+		return 0, err
+	}
+	type suppressionPair struct{ projectID, dedupKey string }
+	toSuppress := make([]suppressionPair, 0, len(unique))
+	for rows.Next() {
+		var pid, dkey string
+		if err := rows.Scan(&pid, &dkey); err != nil {
+			_ = rows.Close()
+			return 0, err
+		}
+		toSuppress = append(toSuppress, suppressionPair{projectID: strings.TrimSpace(pid), dedupKey: strings.TrimSpace(dkey)})
+	}
+	if err := rows.Close(); err != nil {
+		return 0, err
+	}
+	now := time.Now().UTC()
+	for _, item := range toSuppress {
+		if item.projectID != "" {
+			if err := recordAssetSuppressionTx(tx, item.projectID, item.dedupKey, "deleted", now); err != nil {
+				return 0, err
+			}
+		}
+		if err := recordAssetSuppressionTx(tx, "", item.dedupKey, "deleted", now); err != nil {
+			return 0, err
+		}
 	}
 	deleteQuery, deleteArgs := appendAssetAccess("DELETE FROM assets WHERE id IN ("+placeholders+")", args, access, "assets")
 	result, err := tx.Exec(deleteQuery, deleteArgs...)
@@ -1381,7 +1597,7 @@ func (db *DB) MergeAssets(primary *Asset, duplicateIDs []string, writeAccess, de
 		responsible_person=?,department=?,business_system=?,environment=?,criticality=?,source=?,source_query=?,status=?,tags_json=?,updated_at=? WHERE id=?`,
 		[]interface{}{key, nullIfEmpty(primary.ProjectID), primary.Host, primary.IP, primary.Port, primary.Domain, primary.Protocol, primary.Title, primary.Server,
 			primary.Country, primary.Province, primary.City, primary.ResponsiblePerson, primary.Department, primary.BusinessSystem, primary.Environment,
-			primary.Criticality, primary.Source, primary.SourceQuery, primary.Status, string(tagsJSON), time.Now(), primary.ID}, writeAccess, "assets")
+			primary.Criticality, primary.Source, primary.SourceQuery, primary.Status, string(tagsJSON), time.Now().UTC(), primary.ID}, writeAccess, "assets")
 	result, err := tx.Exec(updateQuery, updateScopeArgs...)
 	if err != nil {
 		return 0, err
@@ -1424,7 +1640,28 @@ func (db *DB) UpdateAssetsProject(ids []string, projectID string, access RBACLis
 		return 0, fmt.Errorf("部分资产不存在或无权更新")
 	}
 
-	updateArgs := []interface{}{nullIfEmpty(strings.TrimSpace(projectID)), time.Now()}
+	targetProj := strings.TrimSpace(projectID)
+	selectQuery, selectArgs := appendAssetAccess("SELECT COALESCE(project_id,''), dedup_key FROM assets WHERE id IN ("+placeholders+")", idArgs, access, "assets")
+	rows, err := tx.Query(selectQuery, selectArgs...)
+	if err != nil {
+		return 0, err
+	}
+	type bindingRow struct{ oldProj, dedupKey string }
+	bindings := make([]bindingRow, 0, len(unique))
+	for rows.Next() {
+		var oldProj, dkey string
+		if err := rows.Scan(&oldProj, &dkey); err != nil {
+			_ = rows.Close()
+			return 0, err
+		}
+		bindings = append(bindings, bindingRow{oldProj: strings.TrimSpace(oldProj), dedupKey: strings.TrimSpace(dkey)})
+	}
+	if err := rows.Close(); err != nil {
+		return 0, err
+	}
+
+	now := time.Now().UTC()
+	updateArgs := []interface{}{nullIfEmpty(targetProj), now}
 	updateArgs = append(updateArgs, idArgs...)
 	updateQuery, updateArgs := appendAssetAccess("UPDATE assets SET project_id=?,updated_at=? WHERE id IN ("+placeholders+")", updateArgs, access, "assets")
 	result, err := tx.Exec(updateQuery, updateArgs...)
@@ -1438,6 +1675,18 @@ func (db *DB) UpdateAssetsProject(ids []string, projectID string, access RBACLis
 	if int(updated) != len(unique) {
 		return 0, fmt.Errorf("批量更新资产失败")
 	}
+	for _, b := range bindings {
+		if b.oldProj != "" && b.oldProj != targetProj {
+			if err := recordAssetSuppressionTx(tx, b.oldProj, b.dedupKey, "reassigned", now); err != nil {
+				return 0, err
+			}
+		}
+		if targetProj != "" {
+			if err := clearAssetSuppressionTx(tx, targetProj, b.dedupKey); err != nil {
+				return 0, err
+			}
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return 0, err
 	}
@@ -1445,8 +1694,28 @@ func (db *DB) UpdateAssetsProject(ids []string, projectID string, access RBACLis
 }
 
 func (db *DB) DeleteAsset(id string, access RBACListAccess) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	selectQuery, selectArgs := appendAssetAccess("SELECT COALESCE(project_id,''), dedup_key FROM assets WHERE id = ?", []interface{}{id}, access, "assets")
+	var projectID, dedupKey string
+	if err := tx.QueryRow(selectQuery, selectArgs...).Scan(&projectID, &dedupKey); err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	if pid := strings.TrimSpace(projectID); pid != "" {
+		if err := recordAssetSuppressionTx(tx, pid, dedupKey, "deleted", now); err != nil {
+			return err
+		}
+	}
+	if err := recordAssetSuppressionTx(tx, "", dedupKey, "deleted", now); err != nil {
+		return err
+	}
 	where, args := appendAssetAccess(" WHERE id = ?", []interface{}{id}, access, "assets")
-	res, err := db.Exec("DELETE FROM assets"+where, args...)
+	res, err := tx.Exec("DELETE FROM assets"+where, args...)
 	if err != nil {
 		return err
 	}
@@ -1454,7 +1723,7 @@ func (db *DB) DeleteAsset(id string, access RBACListAccess) error {
 	if n == 0 {
 		return sql.ErrNoRows
 	}
-	return nil
+	return tx.Commit()
 }
 
 func (db *DB) GetAssetStats(access RBACListAccess, requestedDays ...int) (map[string]interface{}, error) {

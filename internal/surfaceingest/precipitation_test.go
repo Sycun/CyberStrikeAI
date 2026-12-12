@@ -54,3 +54,38 @@ func TestExtractPrecipitatedTargetsFiltersNoiseAndKeepsProjectAssets(t *testing.
 		}
 	}
 }
+
+func TestExtractPrecipitatedTargetsHandlesLargeSingleLineBatchDeterministically(t *testing.T) {
+	targets := make([]string, 0, 45)
+	for i := 1; i <= 45; i++ {
+		targets = append(targets, "https://asset-"+itoaPort(i)+".alpha.example/login")
+	}
+	singleLineScopeJSON := `{"targets":["` + joinStrings(targets, `","`) + `"]}`
+
+	first := ExtractPrecipitatedTargets([]string{singleLineScopeJSON}, nil, nil, nil)
+	if len(first) != 45 {
+		t.Fatalf("expected all 45 targets from single-line scope_json, got %d", len(first))
+	}
+	for attempt := 0; attempt < 10; attempt++ {
+		again := ExtractPrecipitatedTargets([]string{singleLineScopeJSON}, nil, nil, nil)
+		if len(again) != len(first) {
+			t.Fatalf("attempt %d length drift: got %d want %d", attempt, len(again), len(first))
+		}
+		for i := range first {
+			if again[i].key() != first[i].key() {
+				t.Fatalf("attempt %d order drift at %d: got %s want %s", attempt, i, again[i].key(), first[i].key())
+			}
+		}
+	}
+}
+
+func joinStrings(items []string, sep string) string {
+	if len(items) == 0 {
+		return ""
+	}
+	out := items[0]
+	for _, s := range items[1:] {
+		out += sep + s
+	}
+	return out
+}

@@ -3,6 +3,7 @@ package surfaceingest
 import (
 	"net"
 	"net/url"
+	"sort"
 	"strings"
 
 	"golang.org/x/net/publicsuffix"
@@ -146,7 +147,12 @@ func extractExplicitServiceTokens(text string) []SurfaceHit {
 		text = text[:surfaceTextLimit]
 	}
 	text = strings.ReplaceAll(text, "\r\n", "\n")
-	builder := &surfaceBuilder{scope: newSurfaceScope(nil, true), hits: map[string]*SurfaceHit{}}
+	builder := &surfaceBuilder{
+		scope:         newSurfaceScope(nil, true),
+		hits:          map[string]*SurfaceHit{},
+		hostLimit:     declaredHostLimit,
+		endpointLimit: declaredEndpointLimit,
+	}
 	lines := strings.Split(text, "\n")
 	if len(lines) > surfaceLineLimit {
 		lines = lines[:surfaceLineLimit]
@@ -156,7 +162,7 @@ func extractExplicitServiceTokens(text string) []SurfaceHit {
 			line = line[:4000]
 		}
 		method := surfaceLineMethod(line)
-		urls := surfaceURLPattern.FindAllString(line, 20)
+		urls := surfaceURLPattern.FindAllString(line, surfaceLineMatchLimit)
 		for _, raw := range urls {
 			raw = strings.TrimRight(raw, ".,;:")
 			parsed, err := url.Parse(raw)
@@ -181,7 +187,7 @@ func extractExplicitServiceTokens(text string) []SurfaceHit {
 			}
 		}
 		stripped := surfaceURLPattern.ReplaceAllString(line, " ")
-		for _, match := range surfaceHostPattern.FindAllStringSubmatch(stripped, 20) {
+		for _, match := range surfaceHostPattern.FindAllStringSubmatch(stripped, surfaceLineMatchLimit) {
 			ip, domain, ok := classifySurfaceHost(match[1])
 			if !ok || IsNoiseTarget(ip, domain) {
 				continue
@@ -242,6 +248,14 @@ func filterStructuredHits(hits []SurfaceHit) []SurfaceHit {
 // and endpoints across prose bodies and tool outputs without adopting unrelated
 // external hosts or filename tokens.
 func ExtractPrecipitatedTargets(structuredTexts, proseTexts []string, seeds, excluded []ScopeSeed) []SurfaceHit {
+	return ExtractPrecipitatedTargetsWithScopedOutputs(structuredTexts, proseTexts, nil, seeds, excluded)
+}
+
+// ExtractPrecipitatedTargetsWithScopedOutputs behaves like ExtractPrecipitatedTargets,
+// while restricting scopedOutputs (such as raw tool execution outputs and automatic
+// context checkpoints) strictly to hosts/IPs/subdomains matching the project's seeds
+// so foreign targets mentioned in tool outputs never promote themselves into seeds.
+func ExtractPrecipitatedTargetsWithScopedOutputs(structuredTexts, proseTexts, scopedOutputs []string, seeds, excluded []ScopeSeed) []SurfaceHit {
 	merged := map[string]*SurfaceHit{}
 	mergeHits := func(items []SurfaceHit) {
 		for _, item := range items {
@@ -276,25 +290,52 @@ func ExtractPrecipitatedTargets(structuredTexts, proseTexts []string, seeds, exc
 		mergeHits(extractExplicitServiceTokens(text))
 	}
 
-	allSeeds := make([]ScopeSeed, 0, len(seeds)+len(merged))
+	mergedKeys := make([]string, 0, len(merged))
+	for k := range merged {
+		mergedKeys = append(mergedKeys, k)
+	}
+	sort.Strings(mergedKeys)
+
+	allSeeds := make([]ScopeSeed, 0, len(seeds)+len(mergedKeys))
 	allSeeds = append(allSeeds, seeds...)
-	for _, hit := range merged {
+	for _, k := range mergedKeys {
+		hit := merged[k]
 		allSeeds = append(allSeeds, ScopeSeed{IP: hit.IP, Domain: hit.Domain})
 	}
 	if len(allSeeds) > 0 {
+		scope := newSurfaceScope(allSeeds, false)
 		for _, text := range proseTexts {
 			if strings.TrimSpace(text) == "" {
 				continue
 			}
-			inScope, _ := ExtractSurface(text, allSeeds)
+			inScope, _ := extractSurfaceWithLimits(text, scope, declaredHostLimit, declaredEndpointLimit)
+			mergeHits(inScope)
+		}
+		for _, text := range scopedOutputs {
+			if strings.TrimSpace(text) == "" {
+				continue
+			}
+			inScope, _ := extractSurfaceWithLimits(text, scope, declaredHostLimit, declaredEndpointLimit)
 			mergeHits(inScope)
 		}
 	}
 
-	// Re-run builder.finish()-style specificity collapsing: if host:443 exists,
-	// fold bare host:0 into host:443 so we don't create duplicate port=0 rows.
-	collapsed := &surfaceBuilder{scope: newSurfaceScope(nil, true), hits: map[string]*SurfaceHit{}}
-	for _, hit := range merged {
+	// Re-run builder.finish()-style specificity collapsing in deterministic key order:
+	// if host:443 exists, fold bare host:0 into host:443 so we don't create duplicate port=0 rows.
+	orderedKeys := make([]string, 0, len(merged))
+	for k := range merged {
+		orderedKeys = append(orderedKeys, k)
+	}
+	sort.Strings(orderedKeys)
+
+	collapsed := &surfaceBuilder{
+		scope:         newSurfaceScope(nil, true),
+		hits:          map[string]*SurfaceHit{},
+		hostLimit:     declaredHostLimit,
+		endpointLimit: declaredEndpointLimit,
+	}
+	for _, k := range orderedKeys {
+		hit := merged[k]
 		added := collapsed.add(hit.IP, hit.Domain, hit.Protocol, hit.Port)
 		for _, ep := range hit.Endpoints {
 			collapsed.addEndpoint(added, ep.Method, ep.Path)

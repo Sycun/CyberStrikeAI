@@ -172,3 +172,159 @@ func TestValidateProjectTargetScopeAndEcosystemImports(t *testing.T) {
 		t.Fatalf("expected asset risk_level to drop to normal after fixing vulnerability, got %q", refreshedAsset.RiskLevel)
 	}
 }
+
+func TestASMImportIsolatesProjectTargetsAndSuppressesDeletedAssetsOnResync(t *testing.T) {
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "issue-16-asm.db")
+	db, err := database.NewDB(dbPath, zap.NewNop())
+	if err != nil {
+		t.Fatalf("NewDB: %v", err)
+	}
+	defer db.Close()
+
+	svc, err := NewService(db, dbPath, zap.NewNop())
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+
+	projectA, err := db.CreateProject(&database.Project{
+		Name:      "Project A",
+		ScopeJSON: `{"targets":["alpha.example"]}`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	projectB, err := db.CreateProject(&database.Project{
+		Name:      "Project B",
+		ScopeJSON: `{"targets":["beta.example"]}`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = projectA
+
+	// Legacy remote tasks discovered by ListTasks must not auto-ingest into a clean workspace.
+	svc.recordListedTasks(&Connection{Resource: &database.ASMResource{
+		ID: "asmres_ss", Name: "ScopeSentry", Provider: ProviderScopeSentry,
+	}}, map[string]interface{}{
+		"tasks": map[string]interface{}{
+			"data": map[string]interface{}{
+				"list": []interface{}{
+					map[string]interface{}{
+						"id": "64b000000000000000000099", "name": "Old Project A Scan",
+						"target": "alpha.example", "status": 3, "progress": 100,
+					},
+				},
+			},
+		},
+	})
+	legacyTask, err := db.FindASMTask("asmres_ss", "64b000000000000000000099")
+	if err != nil || legacyTask == nil {
+		t.Fatalf("expected legacy task recorded, err=%v", err)
+	}
+	if legacyTask.AutoIngest {
+		t.Fatalf("legacy discovered remote task must default AutoIngest=false, got true")
+	}
+
+	// Project B runs a ScopeSentry scan for beta.example (25 beta assets + 1 leaked alpha asset from upstream fuzzy match).
+	now := time.Now().UTC()
+	taskB := &database.ASMTask{
+		ID:             "asmtask_projb_25",
+		ResourceID:     "asmres_ss",
+		ResourceName:   "ScopeSentry",
+		Provider:       ProviderScopeSentry,
+		ProjectID:      projectB.ID,
+		AutoIngest:     true,
+		CreationSource: "task_center",
+		RemoteTaskID:   "64b000000000000000000100",
+		Name:           "Project B Scan",
+		Target:         "beta.example",
+		OptionsJSON:    "{}",
+		Status:         "completed",
+		Progress:       100,
+		SummaryJSON:    "{}",
+		DetailJSON:     "{}",
+		CreatedAt:      now,
+		UpdatedAt:      now,
+	}
+	if err := db.CreateASMTask(taskB); err != nil {
+		t.Fatal(err)
+	}
+
+	items := make([]database.ASMResultItem, 0, 26)
+	for i := 1; i <= 25; i++ {
+		host := "https://sub" + strconvItoa(i) + ".beta.example"
+		items = append(items, database.ASMResultItem{
+			TaskID:      taskB.ID,
+			AssetType:   "site",
+			ItemKey:     "beta-" + strconvItoa(i),
+			ProviderKey: host,
+			PayloadJSON: `{"url":"` + host + `","ip":"10.88.0.` + strconvItoa(i) + `","title":"Beta"}`,
+			SearchText:  host,
+			SortOrder:   i,
+		})
+	}
+	// Upstream leaked asset from Project A
+	items = append(items, database.ASMResultItem{
+		TaskID:      taskB.ID,
+		AssetType:   "site",
+		ItemKey:     "leaked-alpha-6",
+		ProviderKey: "https://asset6.alpha.example",
+		PayloadJSON: `{"url":"https://asset6.alpha.example","ip":"10.77.0.6","title":"Project A Asset 6"}`,
+		SearchText:  "asset6.alpha.example",
+		SortOrder:   26,
+	})
+	if err := db.ReplaceASMResultItems(taskB.ID, "site", items); err != nil {
+		t.Fatal(err)
+	}
+	for _, rt := range []string{"site", "domain", "ip", "service", "takeover", "vulnerability"} {
+		count := 0
+		if rt == "site" {
+			count = len(items)
+		}
+		_ = db.UpsertASMResultSyncState(database.ASMResultSyncState{
+			TaskID: taskB.ID, AssetType: rt, Status: "completed", ItemCount: count, SyncedAt: &now,
+		})
+	}
+
+	svc.autoIngestLocalizedTaskToEcosystem(context.Background(), taskB)
+
+	access := database.RBACListAccess{Scope: database.RBACScopeAll}
+	assetsB, totalB, err := db.ListAssets(50, 0, database.AssetListFilter{ProjectID: projectB.ID}, access)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if totalB != 25 {
+		t.Fatalf("expected 25 beta assets in Project B without leaked alpha asset, got total=%d", totalB)
+	}
+	for _, a := range assetsB {
+		if a.Domain == "asset6.alpha.example" {
+			t.Fatalf("Project A asset leaked into Project B via ASM auto-ingest: %+v", a)
+		}
+	}
+
+	// Deleting one asset and unbinding another in Project B must NOT repopulate when auto-ingest runs again!
+	if err := db.DeleteAsset(assetsB[5].ID, access); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.UpdateAssetsProject([]string{assetsB[6].ID}, "", access); err != nil {
+		t.Fatal(err)
+	}
+
+	svc.autoIngestLocalizedTaskToEcosystem(context.Background(), taskB)
+
+	_, totalAfterResync, err := db.ListAssets(50, 0, database.AssetListFilter{ProjectID: projectB.ID}, access)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if totalAfterResync != 23 {
+		t.Fatalf("deleted/unbound ASM assets repopulated on background auto-ingest: got %d want 23", totalAfterResync)
+	}
+}
+
+func strconvItoa(n int) string {
+	if n < 10 {
+		return "0" + string(rune('0'+n))
+	}
+	return string([]rune{rune('0' + n/10), rune('0' + n%10)})
+}

@@ -450,8 +450,10 @@ func (db *DB) SetConversationProjectID(conversationID, projectID string) error {
 	if oldProjectID != projectID {
 		if oldProjectID == "" && projectID != "" {
 			_, _ = tx.Exec(
-				`UPDATE assets SET project_id = ?, updated_at = ? WHERE last_scan_conversation_id = ? AND COALESCE(project_id, '') = ''`,
-				projectID, time.Now(), conversationID,
+				`UPDATE assets SET project_id = ?, updated_at = ?
+				 WHERE last_scan_conversation_id = ? AND COALESCE(project_id, '') = ''
+				   AND NOT EXISTS (SELECT 1 FROM asset_suppressions s WHERE s.dedup_key = assets.dedup_key AND s.scope_project_id = ?)`,
+				projectID, time.Now().UTC(), conversationID, projectID,
 			)
 		}
 		rows, err := tx.Query(`SELECT id FROM vulnerabilities WHERE conversation_id = ? AND COALESCE(project_id, '') = ?`, conversationID, oldProjectID)

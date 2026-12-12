@@ -38,6 +38,14 @@ CREATE TABLE assets (
     FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS asset_suppressions (
+    scope_project_id TEXT NOT NULL DEFAULT '',
+    dedup_key TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT 'deleted',
+    updated_at DATETIME NOT NULL,
+    PRIMARY KEY (scope_project_id, dedup_key)
+);
+
 CREATE TABLE attack_chain_edges (
     id TEXT PRIMARY KEY,
     conversation_id TEXT NOT NULL,

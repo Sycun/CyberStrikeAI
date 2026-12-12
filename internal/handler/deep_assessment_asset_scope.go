@@ -317,7 +317,7 @@ func (h *AgentHandler) applySurfaceHits(actor assessmentAssetActor, t *deepasses
 			SourceQuery: deepassessment.Clip(source, 500),
 			Status:      "active",
 		}
-		result, err := h.db.UpsertAssetsInProject([]*database.Asset{asset}, actor.userID, global, t.ProjectID)
+		result, err := h.db.UpsertAutomatedAssetsInProject([]*database.Asset{asset}, actor.userID, global, strings.TrimSpace(t.ProjectID))
 		if err != nil {
 			var invalid *database.AssetValidationError
 			if errors.As(err, &invalid) {

@@ -684,7 +684,7 @@ func (s *Service) recordListedTasks(conn *Connection, payload interface{}) {
 		}
 		item := &database.ASMTask{
 			ID:         "asmtask_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:20],
-			AutoIngest: true,
+			AutoIngest: false,
 			ResourceID: conn.Resource.ID, ResourceName: conn.Resource.Name,
 			Provider: normalizeProvider(conn.Resource.Provider), CreationSource: "legacy", RemoteTaskID: remoteID,
 			Name:        meaningfulString(mapValue(task, "name", "taskName")),

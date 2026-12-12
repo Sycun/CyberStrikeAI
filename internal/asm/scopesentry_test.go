@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"cyberstrike-ai/internal/database"
 )
@@ -468,5 +469,88 @@ func writeScopeSentryTestJSON(t *testing.T, w http.ResponseWriter, value interfa
 	t.Helper()
 	if err := json.NewEncoder(w).Encode(value); err != nil {
 		t.Errorf("encode response: %v", err)
+	}
+}
+
+func TestScopeSentryListAssetsFiltersFuzzyTaskCollisionAndRejectsUnnamedTask(t *testing.T) {
+	const (
+		validTaskID   = "64b0000000000000000000aa"
+		unnamedTaskID = "64b0000000000000000000bb"
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/user/login":
+			writeScopeSentryTestJSON(t, w, map[string]interface{}{"code": 200, "data": map[string]interface{}{"access_token": "tok"}})
+		case "/api/task/detail":
+			var body map[string]interface{}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if body["id"] == unnamedTaskID {
+				writeScopeSentryTestJSON(t, w, map[string]interface{}{"code": 200, "data": map[string]interface{}{"id": unnamedTaskID, "name": ""}})
+				return
+			}
+			writeScopeSentryTestJSON(t, w, map[string]interface{}{"code": 200, "data": map[string]interface{}{"id": validTaskID, "name": "Project"}})
+		case "/api/assets/asset":
+			writeScopeSentryTestJSON(t, w, map[string]interface{}{
+				"code": 200,
+				"data": map[string]interface{}{
+					"list": []interface{}{
+						map[string]interface{}{"url": "https://own.projb.example", "taskName": []interface{}{"Project"}},
+						map[string]interface{}{"url": "https://shared.projb.example", "taskName": []interface{}{"Project Alpha", "Project"}},
+						map[string]interface{}{"url": "https://leak.proja.example", "taskName": []interface{}{"Project Alpha"}},
+					},
+					"total": 3,
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	adapter := NewScopeSentryAdapter()
+	conn := &Connection{
+		Resource: &database.ASMResource{
+			ID: "asm_ss_filter", Provider: ProviderScopeSentry, BaseURL: server.URL,
+			Username: "admin", AuthType: "password", Enabled: true,
+		},
+		Secret: "pw",
+	}
+
+	if _, err := adapter.ListAssets(context.Background(), conn, AssetFilter{TaskID: unnamedTaskID, Type: "site"}); err == nil {
+		t.Fatal("expected unnamed ScopeSentry task to reject unfiltered ListAssets")
+	}
+
+	res, err := adapter.ListAssets(context.Background(), conn, AssetFilter{TaskID: validTaskID, Type: "site"})
+	if err != nil {
+		t.Fatalf("ListAssets: %v", err)
+	}
+	rows, _ := findResultRows(res, 0)
+	if len(rows) != 2 {
+		t.Fatalf("expected 2 exact-matching rows after filtering fuzzy taskName collision, got %d: %#v", len(rows), rows)
+	}
+	if total, ok := findResultTotal(res, 0); !ok || total != 2 {
+		t.Fatalf("expected adjusted single-page total=2, got total=%d ok=%v", total, ok)
+	}
+}
+
+func TestShouldAutoReconcileResultSyncThrottlesPartialAndFailed(t *testing.T) {
+	now := time.Now().UTC()
+	recent := now.Add(-1 * time.Minute)
+	stale := now.Add(-15 * time.Minute)
+
+	if !shouldAutoReconcileResultSync(ResultSyncView{Status: "pending"}, now) {
+		t.Fatal("pending view must auto-reconcile immediately")
+	}
+	if shouldAutoReconcileResultSync(ResultSyncView{
+		Status: "partial",
+		Types:  []database.ASMResultSyncState{{AssetType: "url", Status: "failed", UpdatedAt: recent}},
+	}, now) {
+		t.Fatal("recently failed partial view must not loop every 30s")
+	}
+	if !shouldAutoReconcileResultSync(ResultSyncView{
+		Status: "partial",
+		Types:  []database.ASMResultSyncState{{AssetType: "url", Status: "failed", UpdatedAt: stale}},
+	}, now) {
+		t.Fatal("stale partial view must retry after backoff")
 	}
 }

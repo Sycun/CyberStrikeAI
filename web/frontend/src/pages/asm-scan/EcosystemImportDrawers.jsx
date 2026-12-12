@@ -45,6 +45,7 @@ export function ImportAssetsDrawer({ visible, task, projects, itemKeys = [], onC
     useEffect(() => {
         if (!visible || !task) return;
         setLastResult(null);
+        setProjectId(task.project_id || '');
         const providerLabel = providerMeta(task.provider).label;
         const title = task.name || task.target || task.id;
         setCollectionName(`ASM · ${providerLabel} · ${title}`);
@@ -188,6 +189,7 @@ export function ImportVulnerabilitiesDrawer({ visible, task, projects, itemKeys 
     useEffect(() => {
         if (!visible) return;
         setLastResult(null);
+        setProjectId(task?.project_id || '');
     }, [visible, task]);
 
     const toggleExposures = checked => {
