@@ -333,7 +333,8 @@ export async function ready(page) {
     const main = page.locator('#main-content');
     await expect(main).toBeVisible();
     await expect(main.locator('.cs-page-loading')).toHaveCount(0);
-    await expect(main.locator('.cs-page-title, .chat-header-title')).toBeVisible();
+    // 对话页的落地视图（项目列表 + 会话列表）没有页面标题，用容器本身判定就绪
+    await expect(main.locator('.cs-page-title, .chat-header-title, .chat-landing')).toBeVisible();
     // Wait for actual data loading indicators, not just the always-present layout main.
     await expect(main.locator('.semi-spin:not(.semi-spin-hidden):visible')).toHaveCount(0);
     await expect(main.locator('[aria-busy="true"]:visible')).toHaveCount(0);

@@ -13,6 +13,7 @@ import { NAV_SECTIONS, NAV_TREE, findPage } from '../lib/nav';
 import { api } from '../lib/http';
 import { Drawer, toastError, toastSuccess } from '../components/ui';
 import RobotAlerts from '../components/RobotAlerts';
+import PageTabs from './PageTabs';
 import { formatDateTime } from '../lib/format';
 import { useInterval } from '../components/hooks';
 
@@ -360,11 +361,16 @@ export default function AppLayout() {
             </div>
             {!mobile && (
                 <div className="cs-nav-footer">
-                    <Button theme="borderless" type="tertiary" block icon={compact ? <IconChevronRight /> : <IconChevronLeft />}
+                    <div className="cs-nav-footer-actions">
+                        <NotificationsBell navigate={navigate} />
+                        <LanguageMenu />
+                        <ThemeMenu />
+                        <UserMenu navigate={navigate} />
+                    </div>
+                    <Button className="cs-nav-collapse" theme="borderless" type="tertiary"
+                        icon={compact ? <IconChevronRight /> : <IconChevronLeft />}
                         aria-label={t(compact ? 'nav.expand' : 'nav.collapse', null, compact ? '展开菜单' : '收起菜单')}
-                        onClick={toggleCollapsed}>
-                        {!compact && t('nav.collapse', null, '收起菜单')}
-                    </Button>
+                        onClick={toggleCollapsed} />
                 </div>
             )}
         </div>
@@ -391,6 +397,7 @@ export default function AppLayout() {
                 </SideSheet>
             )}
             <div className="cs-main">
+                {mobile && (
                 <header className="cs-header">
                     <div className="cs-header-left">
                         {mobile && (
@@ -403,12 +410,18 @@ export default function AppLayout() {
                         </Breadcrumb>
                     </div>
                     <Space className="cs-header-actions" spacing={4}>
-                        <NotificationsBell navigate={navigate} />
-                        <LanguageMenu />
-                        <ThemeMenu />
-                        <UserMenu navigate={navigate} />
+                        {mobile && (
+                            <>
+                                <NotificationsBell navigate={navigate} />
+                                <LanguageMenu />
+                                <ThemeMenu />
+                                <UserMenu navigate={navigate} />
+                            </>
+                        )}
                     </Space>
                 </header>
+                )}
+                {pageId === 'chat' && <PageTabs />}
                 <main className={`cs-content ${pageId === 'chat' ? 'cs-content-workspace' : ''}`} id="main-content">
                     <Outlet context={{ navigate, pageId, mobile }} />
                 </main>
