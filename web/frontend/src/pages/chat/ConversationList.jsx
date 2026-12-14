@@ -6,6 +6,7 @@ import {
 import { IconChevronDown, IconDelete, IconDownload, IconEdit, IconFolder, IconPlus, IconRefresh, IconSearch, IconStar } from '@douyinfe/semi-icons';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
+import { request } from '../../lib/http';
 import ConversationGraph from './ConversationGraph';
 import { ErrorBanner, toastError } from '../../components/ui';
 import { useI18n, useT } from '../../lib/i18n';
@@ -15,9 +16,36 @@ import { downloadConversationMarkdown } from './conversation-markdown';
 
 const { Text } = Typography;
 
+// 已读基线：每条会话最后被打开时的时间戳，按浏览器本地保存
+const SEEN_KEY = 'csai-chat-seen';
+const SEEN_AT_KEY = 'csai-chat-seen-at';
+function readSeen() {
+    try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '{}') || {}; } catch (error) { return {}; }
+}
+function writeSeen(map) {
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(map)); } catch (error) { /* 忽略配额异常 */ }
+}
+function readSeenAt() {
+    try { return localStorage.getItem(SEEN_AT_KEY) || ''; } catch (error) { return ''; }
+}
+function isUnread(item, seen, baseline) {
+    const at = item.updatedAt || item.createdAt;
+    if (!at) return false;
+    const last = seen[item.id] || baseline;
+    if (!last) return false;
+    return new Date(at).getTime() > new Date(last).getTime();
+}
+
+// 运行中的会话即使 updatedAt 还没推进，也算有新内容待看
+function isUnreadRow(item, active, running, seen, baseline) {
+    if (active) return false;
+    return running || isUnread(item, seen, baseline);
+}
+
 function ConversationRow({
     item, active, editing, editingTitle, onStartEdit, onEditingTitle, onCommitEdit, onCancelEdit,
-    onSelect, onPin, onDelete, canWrite, canDelete, selected, onToggleSelect, batchMode
+    onSelect, onPin, onDelete, canWrite, canDelete, selected, onToggleSelect, batchMode,
+    running, unread
 }) {
     const navigate = useNavigate();
     const { hasPermission } = useAuth();
@@ -85,6 +113,12 @@ function ConversationRow({
                         </span>
                         <span className="chat-conv-meta">
                             {formatDateTime(item.updatedAt || item.createdAt)}
+                            {(running || unread) && (
+                                <span className="chat-conv-badges">
+                                    {running && <span className="chat-conv-badge chat-conv-badge--running" title={t('chat.runningBadge', null, '正在运行')}>运行中</span>}
+                                    {unread && <span className="chat-conv-badge chat-conv-badge--unread" title={t('chat.unreadBadge', null, '有未读更新')}>未读</span>}
+                                </span>
+                            )}
                         </span>
                     </button>
                     {!batchMode && (
@@ -149,7 +183,7 @@ export default function ConversationList({
     page, pageSize, onPageChange,
     selectedId, onSelect, onCreate,
     onRename, onPin, onDelete, onBatchDelete,
-    canWrite, canDelete
+    canWrite, canDelete, hideProjectFilter = false
 }) {
     const t = useT();
     const list = items;
@@ -159,13 +193,103 @@ export default function ConversationList({
     const [editingTitle, setEditingTitle] = useState('');
     const [batchMode, setBatchMode] = useState(false);
     const [selectedIds, setSelectedIds] = useState([]);
+    const [runningIds, setRunningIds] = useState([]);
+    const [convMeta, setConvMeta] = useState(() => new Map());
+    const [seen, setSeen] = useState(() => readSeen());
+    const [seenAt, setSeenAt] = useState(() => readSeenAt());
     const allSelected = list.length > 0 && list.every(item => selectedIds.includes(item.id));
     const partiallySelected = !allSelected && list.some(item => selectedIds.includes(item.id));
+
+    // 运行中的会话：轮询 agent-loop 任务表
+    useEffect(() => {
+        let alive = true;
+        const poll = async () => {
+            try {
+                const data = await request('/agent-loop/tasks');
+                if (!alive) return;
+                setRunningIds((data?.tasks || [])
+                    .filter(task => task && task.status !== 'completed')
+                    .map(task => task.conversationId)
+                    .filter(Boolean));
+            } catch (error) {
+                /* 轮询失败静默，下一轮再试 */
+            }
+        };
+        poll();
+        const timer = setInterval(poll, 5000);
+        return () => { alive = false; clearInterval(timer); };
+    }, []);
+
+    // 全会话索引：分组标题上的「运行中/未读」计数需要知道每条会话属于哪个项目
+    useEffect(() => {
+        let alive = true;
+        const poll = async () => {
+            try {
+                const data = await request('/conversations', { query: { limit: 1000, offset: 0 } });
+                if (!alive) return;
+                const map = new Map();
+                (data?.conversations || []).forEach(item => {
+                    if (item?.id) map.set(item.id, { projectId: item.projectId || '', updatedAt: item.updatedAt || item.createdAt || '' });
+                });
+                setConvMeta(map);
+            } catch (error) {
+                /* 轮询失败静默 */
+            }
+        };
+        poll();
+        const timer = setInterval(poll, 60000);
+        return () => { alive = false; clearInterval(timer); };
+    }, []);
+
+    // 首次使用给当前列表打基线，避免历史会话全被标成未读
+    useEffect(() => {
+        if (!list.length) return;
+        const storedAt = readSeenAt();
+        if (storedAt) return;
+        const now = new Date().toISOString();
+        try { localStorage.setItem(SEEN_AT_KEY, now); } catch (error) { /* 忽略 */ }
+        setSeenAt(now);
+        const seed = {};
+        list.forEach(item => { seed[item.id] = item.updatedAt || item.createdAt || ''; });
+        writeSeen(seed);
+        setSeen(seed);
+    }, [list]);
+
+    // 打开某个会话即视为已读（记“现在”，这样之后的新输出还能再标未读）
+    useEffect(() => {
+        if (!selectedId) return;
+        const current = list.find(item => item.id === selectedId);
+        if (!current) return;
+        const at = current.updatedAt || current.createdAt || '';
+        const now = new Date().toISOString();
+        const stamp = at && new Date(at).getTime() > new Date(now).getTime() ? at : now;
+        const stored = readSeen();
+        const next = { ...stored, [current.id]: stamp };
+        writeSeen(next);
+        setSeen(next);
+    }, [selectedId, list]);
 
     useEffect(() => {
         setSelectedIds([]);
         setBatchMode(false);
     }, [page, projectId, search, expandedGroup]);
+
+    // 每个分组的「运行中 / 未读」计数（会话可能还没加载出来，用全会话索引算）
+    const groupStats = useMemo(() => {
+        const stats = new Map();
+        const runningSet = new Set(runningIds);
+        convMeta.forEach((meta, id) => {
+            const key = meta.projectId || '__none__';
+            const entry = stats.get(key) || { running: 0, unread: 0 };
+            const isRunning = runningSet.has(id);
+            if (isRunning) entry.running += 1;
+            const last = seen[id] || seenAt;
+            const newer = Boolean(last && meta.updatedAt && new Date(meta.updatedAt).getTime() > new Date(last).getTime());
+            if (id !== selectedId && (isRunning || newer)) entry.unread += 1;
+            stats.set(key, entry);
+        });
+        return stats;
+    }, [convMeta, runningIds, seen, seenAt, selectedId]);
 
     const projectOptions = useMemo(() => ([
         { value: '', label: t('chat.filterAllProjects', null, '全部项目') },
@@ -210,6 +334,8 @@ export default function ConversationList({
                         key={item.id}
                         item={item}
                         active={item.id === selectedId}
+                        running={runningIds.includes(item.id)}
+                        unread={isUnreadRow(item, item.id === selectedId, runningIds.includes(item.id), seen, seenAt)}
                         editing={editingId === item.id}
                         editingTitle={editingTitle}
                         onStartEdit={startEdit}
@@ -247,15 +373,19 @@ export default function ConversationList({
                     onChange={onSearch}
                     showClear
                 />
-                <span id={filterProjectLabelId} hidden>{t('chat.filterByProject', null, '按项目过滤')}</span>
-                <Select
-                    value={projectId}
-                    optionList={projectOptions}
-                    onChange={onProjectChange}
-                    className="chat-sidebar-project"
-                    aria-labelledby={filterProjectLabelId}
-                    placeholder={t('chat.filterByProject', null, '按项目过滤')}
-                />
+                {!hideProjectFilter && (
+                    <>
+                        <span id={filterProjectLabelId} hidden>{t('chat.filterByProject', null, '按项目过滤')}</span>
+                        <Select
+                            value={projectId}
+                            optionList={projectOptions}
+                            onChange={onProjectChange}
+                            className="chat-sidebar-project"
+                            aria-labelledby={filterProjectLabelId}
+                            placeholder={t('chat.filterByProject', null, '按项目过滤')}
+                        />
+                    </>
+                )}
             </div>
             <div className="chat-sidebar-tools">
                 <Text type="tertiary" size="small">{t('chat.recentConversations', null, '最近对话')} · {groups.reduce((total, group) => total + group.total, 0)}</Text>
@@ -308,6 +438,9 @@ export default function ConversationList({
                     </Button>
                 </div>
             )}
+            {hideProjectFilter && groups.length === 1 ? (
+                <div className="chat-conv-list">{groupContents}</div>
+            ) : (
             <div className="chat-conv-list">
                 <ErrorBanner error={error} onRetry={onRetry} />
                 {!groups.length && !loading && !error && (
@@ -328,6 +461,16 @@ export default function ConversationList({
                             >
                                 <IconFolder aria-hidden="true" />
                                 <span className="chat-conv-group-name">{group.title}</span>
+                                {(() => {
+                                    const stat = groupStats.get(group.projectId || '__none__');
+                                    if (!stat || (!stat.running && !stat.unread)) return null;
+                                    return (
+                                        <span className="chat-conv-badges chat-conv-badges--group">
+                                            {stat.running > 0 && <span className="chat-conv-badge chat-conv-badge--running">{`运行中 ${stat.running}`}</span>}
+                                            {stat.unread > 0 && <span className="chat-conv-badge chat-conv-badge--unread">{`未读 ${stat.unread}`}</span>}
+                                        </span>
+                                    );
+                                })()}
                                 <span className="chat-conv-group-count">{group.total}</span>
                                 <IconChevronDown aria-hidden="true" className="chat-conv-group-chevron" />
                             </button>
@@ -338,6 +481,7 @@ export default function ConversationList({
                     );
                 })}
             </div>
+            )}
             {expandedGroup && groupTotal > pageSize && (
                 <div className="chat-sidebar-pager">
                     <Pagination

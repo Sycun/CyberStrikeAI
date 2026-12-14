@@ -110,6 +110,7 @@ export default function Page() {
     const [plan, setPlan] = useState(EMPTY_PLAN);
     const [planLoading, setPlanLoading] = useState(false);
     const [planOpen, setPlanOpen] = useState(false);
+    const [draftChat, setDraftChat] = useState(false);   // 新建对话但还没发消息：不落库
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const narrow = useMediaQuery('(max-width: 900px)');
 
@@ -288,6 +289,7 @@ export default function Page() {
     }, []);
 
     const bindConversation = useCallback(id => {
+        setDraftChat(false);
         setDraftHitl(null);
         boundByRun.current = id;
         conversationRef.current = id;
@@ -452,6 +454,13 @@ export default function Page() {
     };
 
     const clearSelection = useCallback(() => setDetail(EMPTY_DETAIL), []);
+
+    // 新建对话只在本地进入草稿态，发出第一条消息时由后端建库
+    const startNewChat = useCallback(() => {
+        setDraftChat(true);
+        clearSelection();
+        setSearchParams({}, { replace: true });
+    }, [clearSelection, setSearchParams]);
 
     const {
         createConversation, renameConversation, togglePin, deleteConversation, batchDelete, deleteTurn
@@ -723,20 +732,29 @@ export default function Page() {
     }, [conversation, conversationId, groupOpen, openGroup, projectFilter, projectGroup]);
 
     const defaultTotal = groups.find(group => !group.projectId)?.total || 0;
-    const workspaceGroups = [
-        { id: DEFAULT_WORKSPACE, title: t('chat.defaultWorkspace', null, '默认工作区'), total: defaultTotal },
-        ...groups.filter(group => group.projectId).map(group => ({
-            id: group.projectId,
-            title: projects.find(project => project.id === group.projectId)?.name || t('chat.boundProject', null, '已绑定项目'),
-            total: group.total,
-            projectId: group.projectId
-        }))
-    ];
+    // 分组顺序直接用后端返回（后端按组内最新对话 MAX(updated_at) 倒序），
+    // 默认工作区也参与排序，不再固定置顶。
+    const workspaceGroups = groups.map(group => (group.projectId ? {
+        id: group.projectId,
+        title: projects.find(project => project.id === group.projectId)?.name || t('chat.boundProject', null, '已绑定项目'),
+        total: group.total,
+        projectId: group.projectId
+    } : {
+        id: DEFAULT_WORKSPACE,
+        title: t('chat.defaultWorkspace', null, '默认工作区'),
+        total: group.total
+    }));
+    if (!groups.some(group => !group.projectId)) {
+        workspaceGroups.unshift({ id: DEFAULT_WORKSPACE, title: t('chat.defaultWorkspace', null, '默认工作区'), total: defaultTotal });
+    }
+
+    // 「默认工作区」（未归属项目的会话）只在真的有条目时显示，否则隐藏
+    const visibleGroups = workspaceGroups.filter(group => group.id !== DEFAULT_WORKSPACE || group.total > 0);
 
     const sidebar = (
         <ConversationList
             items={groupOpen ? listItems : []}
-            groups={workspaceGroups.filter(group => !projectFilter || group.id === projectFilter)}
+            groups={visibleGroups.filter(group => !projectFilter || group.id === projectFilter)}
             expandedGroup={groupOpen ? projectGroup : ''}
             groupTotal={groupTotal}
             onToggleGroup={id => {
@@ -757,15 +775,75 @@ export default function Page() {
             onPageChange={setPage}
             selectedId={conversationId}
             onSelect={selectConversation}
-            onCreate={createConversation}
+            onCreate={startNewChat}
             onRename={renameConversation}
             onPin={togglePin}
             onDelete={deleteConversation}
             onBatchDelete={batchDelete}
             canWrite={canWrite}
             canDelete={canDelete}
+            hideProjectFilter={Boolean(projectFilter)}
         />
     );
+
+    const conversationProjectName = projects.find(project => project.id === conversation?.projectId)?.name || '';
+
+    // 项目列表上的「运行中 / 未读」：与左侧会话列表同源（任务表 + 全会话索引 + localStorage 已读基线）
+    const [activity, setActivity] = useState({ running: [], index: new Map() });
+    useEffect(() => {
+        let alive = true;
+        const pollTasks = async () => {
+            try {
+                const data = await api.get('/agent-loop/tasks');
+                if (!alive) return;
+                const running = (data?.tasks || [])
+                    .filter(task => task && task.conversationId && task.status !== 'completed')
+                    .map(task => task.conversationId);
+                setActivity(previous => ({ ...previous, running }));
+            } catch (error) { /* 静默 */ }
+        };
+        pollTasks();
+        const timer = setInterval(pollTasks, 5000);
+        return () => { alive = false; clearInterval(timer); };
+    }, []);
+    useEffect(() => {
+        let alive = true;
+        const pollIndex = async () => {
+            try {
+                const data = await api.get('/conversations', { limit: 1000, offset: 0 });
+                if (!alive) return;
+                const index = new Map();
+                (data?.conversations || []).forEach(item => {
+                    if (item?.id) index.set(item.id, { projectId: item.projectId || '', updatedAt: item.updatedAt || item.createdAt || '' });
+                });
+                setActivity(previous => ({ ...previous, index }));
+                // 顺带刷新会话分组，让“最近活动在前”的顺序跟得上（
+                reloadConversations.current?.({ silent: true });
+            } catch (error) { /* 静默 */ }
+        };
+        pollIndex();
+        const timer = setInterval(pollIndex, 30000);
+        return () => { alive = false; clearInterval(timer); };
+    }, []);
+    const projectStats = (() => {
+        let seen = {};
+        let seenAt = '';
+        try { seen = JSON.parse(localStorage.getItem('csai-chat-seen') || '{}') || {}; } catch (error) { seen = {}; }
+        try { seenAt = localStorage.getItem('csai-chat-seen-at') || ''; } catch (error) { seenAt = ''; }
+        const runningSet = new Set(activity.running);
+        const stats = new Map();
+        activity.index.forEach((meta, id) => {
+            const key = meta.projectId || DEFAULT_WORKSPACE;
+            const entry = stats.get(key) || { running: 0, unread: 0 };
+            const isRunning = runningSet.has(id);
+            if (isRunning) entry.running += 1;
+            const last = seen[id] || seenAt;
+            const newer = Boolean(last && meta.updatedAt && new Date(meta.updatedAt).getTime() > new Date(last).getTime());
+            if (isRunning || newer) entry.unread += 1;
+            stats.set(key, entry);
+        });
+        return stats;
+    })();
 
     const retryDetail = useCallback(() => (
         conversationId ? loadDetail(conversationId, { force: true }) : null
@@ -776,6 +854,7 @@ export default function Page() {
             {!narrow && <aside className="chat-sidebar">{sidebar}</aside>}
             <section className="chat-main">
                 <ChatHeader
+                    projectName={conversationProjectName}
                     conversation={conversation}
                     mode={mode}
                     hitlCount={hitlPending.length}
@@ -812,27 +891,29 @@ export default function Page() {
                     />
                     {plan.running && plan.total > 0 && (
                         <div className="chat-plan-strip">
-                            <Text size="small">{t('chat.planTasks', null, '执行计划')}</Text>
-                            <Progress
-                                percent={Math.round((Number(plan.completed || 0) / Math.max(1, Number(plan.total))) * 100)}
-                                showInfo={false}
-                                size="small"
-                                className="chat-plan-strip-bar"
-                            />
-                            <Text size="small" type="tertiary">
-                                {plan.completed}/{plan.total}
-                                {plan.activeStep ? ` · ${t('chat.planStep', { step: plan.activeStep }, `第 ${plan.activeStep} 步`)}` : ''}
-                            </Text>
-                            <Button
-                                size="small"
-                                theme="borderless"
-                                onClick={() => {
-                                    refreshPlan();
-                                    setPlanOpen(true);
-                                }}
-                            >
-                                {t('chat.planDetails', null, '详情')}
-                            </Button>
+                            <div className="chat-plan-pill">
+                                <span className="chat-plan-dot" aria-hidden="true" />
+                                <span className="chat-plan-text">
+                                    {t('chat.planTasks', null, '执行计划')} {plan.completed}/{plan.total}
+                                    {plan.activeStep ? ` · ${t('chat.planStep', { step: plan.activeStep }, `第 ${plan.activeStep} 步`)}` : ''}
+                                </span>
+                                <Progress
+                                    percent={Math.round((Number(plan.completed || 0) / Math.max(1, Number(plan.total))) * 100)}
+                                    showInfo={false}
+                                    size="small"
+                                    className="chat-plan-strip-bar"
+                                />
+                                <button
+                                    type="button"
+                                    className="chat-plan-detail"
+                                    onClick={() => {
+                                        refreshPlan();
+                                        setPlanOpen(true);
+                                    }}
+                                >
+                                    {t('chat.planDetails', null, '详情')}
+                                </button>
+                            </div>
                         </div>
                     )}
                     {lastEvents.length > 0 && !live && (

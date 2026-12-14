@@ -105,6 +105,12 @@
 .chat-conv-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-conv-pin { color: var(--semi-color-warning); flex: 0 0 auto; }
 .chat-conv-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; line-height: 1.6; color: var(--semi-color-text-2); overflow-wrap: anywhere; }
+.chat-conv-badges { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex: 0 0 auto; }
+.chat-conv-badge { display: inline-flex; align-items: center; gap: 4px; padding: 0 5px; border-radius: 4px; font-size: 10px; line-height: 16px; font-weight: 500; white-space: nowrap; }
+.chat-conv-badge--running { color: #14ae5c; background: rgba(20, 174, 92, .14); }
+.chat-conv-badge--running::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: csai-conv-pulse 1.4s ease-in-out infinite; }
+.chat-conv-badge--unread { color: var(--semi-color-primary); background: var(--semi-color-primary-light-default); }
+@keyframes csai-conv-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
 .chat-conv-group + .chat-conv-group { margin-top: 4px; }
 .chat-conv-group-toggle {
     display: flex;
@@ -668,11 +674,31 @@
 
 .chat-plan-strip {
     display: flex;
+    justify-content: center;
+    padding: 2px 14px 6px;
+    background: transparent;
+    border: 0;
+    flex: 0 0 auto;
+}
+/* 输入框上方的小胶囊：● 执行计划 6/10 · 第7步 —— 详情 */
+.chat-plan-pill {
+    display: inline-flex;
     align-items: center;
-    gap: 10px;
-    padding: 6px 14px;
-    border-top: 1px solid var(--semi-color-border);
-    background: var(--semi-color-bg-2);
+    gap: 8px;
+    max-width: 100%;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--semi-color-fill-0);
+    color: var(--semi-color-text-2);
+    font-size: 12px;
+    line-height: 18px;
+}
+.chat-plan-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--semi-color-primary); flex: 0 0 auto; animation: csai-tab-pulse 1.6s ease-in-out infinite; }
+.chat-plan-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-plan-pill .chat-plan-strip-bar { flex: 0 0 84px; width: 84px; margin: 0; }
+.chat-plan-detail { border: 0; background: transparent; padding: 0 2px; color: var(--semi-color-primary); font-size: 12px; cursor: pointer; }
+.chat-plan-detail:hover { text-decoration: underline; }
+.chat-plan-strip-legacy {
 }
 .chat-plan-strip-bar { flex: 1 1 auto; margin: 0; min-width: 80px; }
 
@@ -752,4 +778,27 @@
     .chat-composer-box { transition: none; }
     .chat-reasoning-picker.is-max:not(.is-disabled) .semi-slider-track,
     .chat-reasoning-picker.is-max:not(.is-disabled) .semi-slider-track::after { animation: none; }
+}
+
+/* 分组标题上的运行中/未读计数 */
+.chat-conv-group-name { min-width: 0; }
+.chat-conv-badges--group { margin-left: 6px; flex: 0 0 auto; }
+.chat-conv-group-toggle .chat-conv-badges--group { order: 2; }
+
+/* 会话标题：项目 / 标题 的单行路径样式（OpenCode 风） */
+.chat-header-path { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; font-size: 14px; line-height: 22px; }
+.chat-header-path-icon { flex: 0 0 auto; color: var(--semi-color-text-3); }
+.chat-header-project { flex: 0 1 auto; color: var(--semi-color-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%; }
+.chat-header-sep { flex: 0 0 auto; color: var(--semi-color-text-3); }
+.chat-header-title-text {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0 !important;
+    font-size: 14px !important;
+    line-height: 22px !important;
+    font-weight: 600 !important;
+    color: var(--semi-color-text-0);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

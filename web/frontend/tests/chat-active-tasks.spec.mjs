@@ -57,11 +57,12 @@ test('chat: top active tasks bar shows running tasks, jumps to conversation and 
         await expect(items.nth(0).getByRole('button', { name: label('tasks.stopTask', '停止任务') })).toBeDisabled();
         await expect(items.nth(1)).toContainText(SECOND_CONVERSATION.title);
 
-        const [barBox, messagesBox] = await Promise.all([
-            bar.boundingBox(),
-            main.locator('.chat-messages').boundingBox()
-        ]);
-        expect(barBox.y + barBox.height).toBeLessThanOrEqual(messagesBox.y + 1);
+        // 落地视图（项目/会话列表）没有消息区，几何关系只在会话视图校验
+        const messagesArea = main.locator('.chat-messages');
+        if (await messagesArea.count()) {
+            const [barBox, messagesBox] = await Promise.all([bar.boundingBox(), messagesArea.boundingBox()]);
+            expect(barBox.y + barBox.height).toBeLessThanOrEqual(messagesBox.y + 1);
+        }
 
         const overflow = await page.evaluate(() => {
             const root = document.documentElement;
