@@ -6010,7 +6010,8 @@
     "stepChanged": "此步骤在核对期间发生了新的执行，请重新查看最新回执后确认。",
     "noMatchingSteps": "没有符合当前筛选条件的意图。",
     "noBlockedIntents": "没有单条意图被标记为受阻；整条测评的原因见上方。",
-    "viewBlocker": "查看受阻原因"
+    "viewBlocker": "查看受阻原因",
+    "outputLanguage": "输出语言"
   },
   "assessmentFindingLinks": {
     "source": "来源深度测评",

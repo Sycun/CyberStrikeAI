@@ -24,7 +24,7 @@
 
 ## 持续执行
 
-新建填写名称和目标即可。「补充限制与排除项」「验收条件」均为选填，留空或仅有空白字符时沿用目标；填写的补充内容会独立保留。表单提供简短说明与填写示例。模型、角色、项目、并行步骤和重启恢复也可选配。保存为草稿，点击「开始 / 继续」才执行。
+新建填写名称和目标即可。「补充限制与排除项」「验收条件」均为选填，留空或仅有空白字符时沿用目标；填写的补充内容会独立保留。表单提供简短说明与填写示例。模型、角色、项目、并行步骤和重启恢复也可选配。保存为草稿，点击「开始 / 继续」才执行。 输出语言可选简体中文、English、Русский、العربية，新建时默认跟随当前界面语言，并可在运行时配置中切换。所选语言以最高优先级要求注入规划、复核、执行、目标拆解、AI 案件归并、只读问答与自动关联等模型调用；宿主写入探索图的假设、能力、归档摘要和会话压缩摘要标签也按任务语言呈现。未选择语言的旧任务保留原有中文标签，切换语言不回溯改写已写入的节点。
 
 关联项目后，资产范围就是资产库里该项目的可读资产。对话、批量任务和深度测评使用同一批记录，新建时不再要求选择资产集合。目标或项目授权范围里写明的地址也会写入资产库。补充限制和项目排除名单中的地址不会自动加入。任务中发现的同范围服务和端点写回资产库，并出现在攻击面图、项目黑板和后续规划中。信息收集可以另存一份命名检索结果，只在需要缩小范围时使用。
 
@@ -192,7 +192,7 @@ Pi `SessionManager` 管理会话上下文、原生压缩、工具搜索、Skills
 | `GET / POST /api/deep-assessments` | 查询列表（`archived=true` 查看归档）/ 创建草稿 |
 | `GET / DELETE /api/deep-assessments/:id` | 详情 / 删除非活动测评 |
 | `GET /api/deep-assessments/:id?step_limit=50&step_offset=0&runtime=true` | 分页详情与运行概览；`step_order=queue&step_status=needs_review` 定位待核对步骤 |
-| `POST /api/deep-assessments/:id/control/:action` | start、continue-stopped、reopen（终态原地重开并追加目标/验收/意图）、runtime-config（热调并发 1–16、备用模型链、能力门禁、无成果止损与出口代理）、pause、cancel、guidance、answer、retry、reconcile、archive、restore，以及 intent-pause、intent-resume、intent-priority、intent-guidance |
+| `POST /api/deep-assessments/:id/control/:action` | start、continue-stopped、reopen（终态原地重开并追加目标/验收/意图）、runtime-config（热调并发 1–16、备用模型链、输出语言、能力门禁、无成果止损与出口代理）、pause、cancel、guidance、answer、retry、reconcile、archive、restore，以及 intent-pause、intent-resume、intent-priority、intent-guidance |
 | `GET / POST /api/deep-assessments/:id/assets` | 查看共享/关联攻击面图，或关联资产；`asset_id` 查询服务端点；关联视图支持 `observation=observed` 或 `observation=missing` |
 | `GET /api/deep-assessments/:id/intents?status=&offset=0` | 优先级队列和状态计数 |
 | `GET /api/deep-assessments/:id/facts?confidence=&offset=0` | 分页读取观察/推断事实，可用 `asset_id` 按可读的关联资产筛选 |

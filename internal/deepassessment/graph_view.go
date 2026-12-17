@@ -117,7 +117,7 @@ func (s *Store) LineageVisible(id string, allow func(Node) bool) (Graph, error) 
 	return Graph{View: "lineage", Nodes: nodes, Edges: edges, Total: len(nodes), PrimaryCount: len(nodes)}, nil
 }
 
-func projectGraph(nodes []Node, edges []Edge, scope, view string, coldEligible map[string]bool) ([]Node, []Edge, map[string]Node, int, int, error) {
+func projectGraph(nodes []Node, edges []Edge, scope, view string, coldEligible map[string]bool, language string) ([]Node, []Edge, map[string]Node, int, int, error) {
 	byID := map[string]Node{}
 	for _, n := range nodes {
 		byID[n.ID] = n
@@ -186,12 +186,13 @@ func projectGraph(nodes []Node, edges []Edge, scope, view string, coldEligible m
 	}
 	allVisible := map[string]Node{}
 	primary := []Node{}
+	labels := graphLabelsFor(language)
 	for _, n := range nodes {
 		if representative(n.ID) != n.ID {
 			continue
 		}
 		if n.Kind == "digest" && n.ID != scope {
-			n.Title = fmt.Sprintf("历史分支 · %d", digestCounts[n.ID])
+			n.Title = fmt.Sprintf(labels.digestTitle, digestCounts[n.ID])
 		}
 		n.DetailCount = detailCounts[n.ID]
 		allVisible[n.ID] = n
@@ -244,6 +245,10 @@ func (s *Store) GraphViewVisible(id, scope, view string, limit, offset int, allo
 	if err := s.PrepareGraph(id); err != nil {
 		return Graph{}, err
 	}
+	var language string
+	if err := s.DB.QueryRow(`SELECT COALESCE(json_extract(payload,'$.language'),'') FROM deep_assessments WHERE id=?`, id).Scan(&language); err != nil {
+		return Graph{}, err
+	}
 	nodes, edges, err := readGraph(s.DB, id)
 	if err != nil {
 		return Graph{}, err
@@ -267,7 +272,7 @@ func (s *Store) GraphViewVisible(id, scope, view string, limit, offset int, allo
 	if err != nil {
 		return Graph{}, err
 	}
-	primary, links, byID, folded, hidden, err := projectGraph(nodes, edges, scope, view, eligible)
+	primary, links, byID, folded, hidden, err := projectGraph(nodes, edges, scope, view, eligible, language)
 	if err != nil {
 		return Graph{}, err
 	}

@@ -295,7 +295,7 @@ func (s *Store) PrepareGraph(id string) error {
 		sum := sha256.Sum256([]byte("branch-v2\x00" + strings.Join(ids, "\x00")))
 		digest := fmt.Sprintf("digest:%x", sum[:12])
 		src, _ := json.Marshal(map[string]any{"archive_version": 2, "members": ids, "member_count": len(ids), "provenance": "connected-branch reference index; original records and Pi summaries retained"})
-		if err = graphNode(tx, id, Node{ID: digest, Kind: "digest", State: "folded", Title: fmt.Sprintf("历史分支 · %d", len(ids)), Body: summary.String(), Source: src, Round: task.Rounds}); err != nil {
+		if err = graphNode(tx, id, Node{ID: digest, Kind: "digest", State: "folded", Title: fmt.Sprintf(graphLabelsFor(task.Language).digestTitle, len(ids)), Body: summary.String(), Source: src, Round: task.Rounds}); err != nil {
 			return err
 		}
 		if err = graphEdge(tx, id, "goal", digest, "archives"); err != nil {
@@ -432,7 +432,7 @@ func (s *Store) SavePiSummary(task, step, sessionFile, entryID, summary string) 
 	if err = syncGraph(tx, &t, "", "", "", 0); err != nil {
 		return err
 	}
-	if err = graphNode(tx, task, Node{ID: id, StepID: step, Kind: "memory", State: "summary", Title: "Pi 会话压缩摘要", Body: summary, Source: source, Round: t.Rounds}); err != nil {
+	if err = graphNode(tx, task, Node{ID: id, StepID: step, Kind: "memory", State: "summary", Title: graphLabelsFor(t.Language).memoryTitle, Body: summary, Source: source, Round: t.Rounds}); err != nil {
 		return err
 	}
 	parent := "goal"

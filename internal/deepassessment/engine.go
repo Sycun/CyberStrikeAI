@@ -61,6 +61,7 @@ type RuntimeConfigUpdate struct {
 	NoYieldMinSeverity *string
 	ProxyMode          *string
 	ProxyPolicy        *config.ProxyConfig
+	Language           *string
 }
 
 func isStoppedStatus(status string) bool {
@@ -217,6 +218,9 @@ func (e *Engine) UpdateRuntimeConfig(id string, revision int64, upd RuntimeConfi
 			cp := *upd.ProxyPolicy
 			cp.Mode = t.ProxyMode
 			t.ProxyPolicy = &cp
+		}
+		if upd.Language != nil {
+			t.Language = strings.TrimSpace(*upd.Language)
 		}
 		return t.Validate()
 	})

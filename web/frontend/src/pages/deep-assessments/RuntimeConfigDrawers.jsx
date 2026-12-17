@@ -2,10 +2,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Form, Spin, Typography } from '@douyinfe/semi-ui';
 import { api } from '../../lib/http';
+import { LANGUAGES } from '../../lib/i18n';
 import { modelChannelOptions, selectedModelChannelName } from '../../lib/model-channel';
 import { Drawer, ErrorBanner, toastError, toastSuccess } from '../../components/ui';
 
 const { Text } = Typography;
+const LANGUAGE_OPTIONS = LANGUAGES.map(item => ({ value: item.id, label: item.label }));
 
 export const CAPABILITY_POLICY_OPTIONS = [
     { value: 'shadow', label: 'Shadow 告警引导（默认 · 提示缺项不阻断）' },
@@ -78,6 +80,7 @@ export function RuntimeConfigDrawer({ visible, task, onCancel, onSaved }) {
                 fallback_models: Array.isArray(values.fallback_models) ? values.fallback_models : [],
                 capability_policy: values.capability_policy || 'shadow',
                 noise_profile: values.noise_profile || '',
+                language: values.language || task.language || '',
                 no_yield_minutes: Math.max(0, Number(values.no_yield_minutes) || 0),
                 no_yield_min_severity: values.no_yield_min_severity || 'medium',
                 proxy_mode: pMode,
@@ -98,6 +101,7 @@ export function RuntimeConfigDrawer({ visible, task, onCancel, onSaved }) {
         fallback_models: task.fallback_models || [],
         capability_policy: task.capability_policy || 'shadow',
         noise_profile: task.noise_profile || '',
+        language: task.language || '',
         no_yield_minutes: task.no_yield_minutes || 0,
         no_yield_min_severity: task.no_yield_min_severity || 'medium',
         proxy_mode: task.proxy_mode || 'inherit',
@@ -145,6 +149,13 @@ export function RuntimeConfigDrawer({ visible, task, onCancel, onSaved }) {
                             label="并行 Worker 上限（1–16）"
                             min={1}
                             max={16}
+                            style={{ width: '100%' }}
+                        />
+                        <Form.Select
+                            field="language"
+                            label="输出语言"
+                            optionList={LANGUAGE_OPTIONS}
+                            placeholder="沿用任务创建时的语言"
                             style={{ width: '100%' }}
                         />
                         <Form.Select

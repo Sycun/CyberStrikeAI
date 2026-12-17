@@ -161,6 +161,7 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 				"scope":             map[string]interface{}{"type": "string", "description": "补充限制与排除范围"},
 				"criteria":          map[string]interface{}{"type": "string", "description": "验收条件（建议每行一条；留空则沿用目标）"},
 				"project_id":        map[string]interface{}{"type": "string", "description": "可选：关联项目 ID"},
+				"language":          map[string]interface{}{"type": "string", "enum": []string{"zh-CN", "en-US", "ru-RU", "ar-SA"}, "description": "可选：输出语言（提示词与探索图文本的语言）；留空保持历史默认行为"},
 				"concurrency":       map[string]interface{}{"type": "integer", "description": "Worker 并发数（1..16，默认 2）"},
 				"capability_policy": map[string]interface{}{"type": "string", "enum": []string{"shadow", "strict"}, "description": "能力账本门禁策略（默认 shadow）"},
 				"no_yield_minutes":  map[string]interface{}{"type": "integer", "description": "可选无成果止损分钟数（0 关闭）"},
@@ -204,6 +205,11 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 			conc = 2
 		}
 		criteria := strings.TrimSpace(mcpArgString(args, "criteria"))
+		languageRaw := strings.TrimSpace(mcpArgString(args, "language"))
+		language := deepassessment.NormalizeLanguage(languageRaw)
+		if languageRaw != "" && language == "" {
+			return batchMCPTextResult("不支持的输出语言（可选：zh-CN、en-US、ru-RU、ar-SA）", true), nil
+		}
 		mode := ""
 		if criteria == "" {
 			criteria = objective
@@ -228,6 +234,7 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 			Objective:        objective,
 			Scope:            strings.TrimSpace(mcpArgString(args, "scope")),
 			Criteria:         criteria,
+			Language:         language,
 			AcceptanceMode:   mode,
 			Concurrency:      conc,
 			AutoResume:       true,
@@ -278,6 +285,7 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 				"proxy_mode":         map[string]interface{}{"type": "string", "enum": []string{"inherit", "direct", "fixed", "pool"}, "description": "runtime_config 时切换任务出口代理模式"},
 				"proxy_url":          map[string]interface{}{"type": "string", "description": "proxy_mode=fixed 时的代理地址"},
 				"no_yield_minutes":   map[string]interface{}{"type": "integer", "description": "runtime_config 时调整无成果止损分钟数（0 关闭）"},
+				"language":           map[string]interface{}{"type": "string", "description": "runtime_config 时切换输出语言（zh-CN、en-US、ru-RU、ar-SA；空字符串清除）"},
 			},
 			"required": []string{"assessment_id", "action"},
 		},
@@ -390,6 +398,10 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 				if pm == "fixed" {
 					upd.ProxyPolicy = &config.ProxyConfig{Mode: "fixed", URL: strings.TrimSpace(mcpArgString(args, "proxy_url"))}
 				}
+			}
+			if _, ok := args["language"]; ok {
+				lang := strings.TrimSpace(mcpArgString(args, "language"))
+				upd.Language = &lang
 			}
 			err = h.deepAssessments.UpdateRuntimeConfig(id, t.Revision, upd)
 		default:

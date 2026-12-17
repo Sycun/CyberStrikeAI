@@ -4,7 +4,7 @@ import { Banner, Button, Form, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import { IconPlus } from '@douyinfe/semi-icons';
 import { useAuth } from '../../lib/auth';
 import { api } from '../../lib/http';
-import { useT } from '../../lib/i18n';
+import { LANGUAGES, useI18n, useT } from '../../lib/i18n';
 import { modelChannelOptions, selectedModelChannelName } from '../../lib/model-channel';
 import { useResource } from '../../components/hooks';
 import { Drawer, ErrorBanner, toastError, toastSuccess } from '../../components/ui';
@@ -26,6 +26,7 @@ const NOISE_PROFILE_OPTIONS = [
     { value: 'aggressive', label: '维护窗口高吞吐（aggressive · 20 RPS）' }
 ];
 const DEFAULT_ROLE = '默认';
+const LANGUAGE_OPTIONS = LANGUAGES.map(item => ({ value: item.id, label: item.label }));
 
 function assessmentRoleRecord(item) {
     if (typeof item === 'string') return { name: item.trim(), icon: '' };
@@ -117,6 +118,7 @@ function ProjectAssetScope({ projectId }) {
 
 export default function CreateAssessmentDrawer({ visible, initialProjectId = '', onCancel, onCreated }) {
     const t = useT();
+    const { lang } = useI18n();
     const title = t('deepAssessments.create', null, '新建测评');
     const { hasPermission } = useAuth();
     const canCreateProject = hasPermission('project:read') && hasPermission('project:write');
@@ -167,6 +169,7 @@ export default function CreateAssessmentDrawer({ visible, initialProjectId = '',
                 project_id: values.project_id || '',
                 role: values.role || '',
                 model: values.model || '',
+                language: values.language || lang,
                 fallback_models: Array.isArray(values.fallback_models) ? values.fallback_models : [],
                 hitl_policy: values.hitl_policy || '',
                 noise_profile: values.noise_profile || '',
@@ -240,7 +243,7 @@ export default function CreateAssessmentDrawer({ visible, initialProjectId = '',
                 <Form
                     id={formId}
                     getFormApi={instance => { formApi.current = instance; }}
-                    initValues={{ concurrency: 2, auto_resume: true, hitl_policy: '', noise_profile: '', capability_policy: 'shadow', proxy_mode: 'inherit', no_yield_minutes: 0, no_yield_min_severity: 'medium', role: '', project_id: initialProjectId || '' }}
+                    initValues={{ concurrency: 2, auto_resume: true, hitl_policy: '', noise_profile: '', capability_policy: 'shadow', proxy_mode: 'inherit', no_yield_minutes: 0, no_yield_min_severity: 'medium', role: '', language: lang, project_id: initialProjectId || '' }}
                     labelPosition="top"
                     autoScrollToError
                     onSubmit={submit}
@@ -274,6 +277,12 @@ export default function CreateAssessmentDrawer({ visible, initialProjectId = '',
                         placeholder="每行一条验收条件，例如：确认的漏洞附复现步骤和原始证据。留空沿用目标。"
                     />
                     <div className="assessment-form-grid">
+                        <Form.Select
+                            field="language"
+                            label={t('deepAssessments.outputLanguage', null, '输出语言')}
+                            optionList={LANGUAGE_OPTIONS}
+                            style={{ width: '100%' }}
+                        />
                         <Form.Select
                             field="model"
                             label={t('deepAssessments.model', null, '模型渠道')}

@@ -213,6 +213,9 @@ func (r *deepAssessmentRuntime) runDecomposeOnce(ctx context.Context, cfg anyCon
 			}
 		}
 	}
+	if requirement := deepassessment.LanguageRequirement(t.Language); requirement != "" {
+		contextBlock = requirement + "\n\n" + contextBlock
+	}
 
 	var metricsErr error
 	var res *agentruntime.Result

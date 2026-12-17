@@ -553,15 +553,16 @@ func (s *Store) UpsertHypothesis(taskID string, in HypothesisInput) (*Hypothesis
 	}
 
 	src, _ := json.Marshal(map[string]any{"direction": h.Direction, "close_reason": h.CloseReason, "new_evidence": h.NewEvidence, "reopen_reason": h.ReopenReason})
+	labels := graphLabelsFor(t.Language)
 	body := h.Hypothesis
 	if h.Direction != "" {
-		body += "\n方向特征: " + h.Direction
+		body += "\n" + labels.hypothesisDirection + h.Direction
 	}
 	if h.CloseReason != "" {
-		body += "\n关闭原因: " + h.CloseReason
+		body += "\n" + labels.hypothesisCloseReason + h.CloseReason
 	}
 	if h.ReopenReason != "" {
-		body += "\n重开依据: " + h.ReopenReason + " (" + h.NewEvidence + ")"
+		body += "\n" + labels.hypothesisReopen + h.ReopenReason + " (" + h.NewEvidence + ")"
 	}
 	if err = graphNode(tx, taskID, Node{ID: h.ID, Kind: "hypothesis", State: h.Status, Title: Clip(h.Hypothesis, 120), Body: body, Source: src, Round: t.Rounds}); err != nil {
 		return nil, err
@@ -781,12 +782,13 @@ func (s *Store) RecordCapability(taskID, stepID string, in CapabilityInput) (*Ca
 		nodeState = "unverified"
 	}
 	src, _ := json.Marshal(map[string]any{"verified": capItem.Verified, "confidence": capItem.Confidence, "proving_ids": validProving, "asset_ids": cleanAssets})
-	body := fmt.Sprintf("主体: %s\n动作: %s\n客体: %s\n状态: %s (verified=%t)\n依据: %s", capItem.Holder, capItem.Verb, capItem.Object, capItem.Status, capItem.Verified, capItem.EvidenceNote)
+	labels := graphLabelsFor(t.Language)
+	body := fmt.Sprintf(labels.capabilitySummary, capItem.Holder, capItem.Verb, capItem.Object, capItem.Status, capItem.Verified, capItem.EvidenceNote)
 	if capItem.Precondition != "" {
-		body += "\n前置条件: " + capItem.Precondition
+		body += "\n" + labels.capabilityPrecondition + capItem.Precondition
 	}
 	if capItem.CloseReason != "" {
-		body += "\n不可达原因: " + capItem.CloseReason
+		body += "\n" + labels.capabilityCloseReason + capItem.CloseReason
 	}
 	if err = graphNode(tx, taskID, Node{ID: capItem.ID, StepID: stepID, Kind: "capability", State: nodeState, Title: Clip(capItem.Holder+" · "+capItem.Verb+" → "+capItem.Object, 120), Body: body, Source: src, Round: t.Rounds}); err != nil {
 		return nil, err

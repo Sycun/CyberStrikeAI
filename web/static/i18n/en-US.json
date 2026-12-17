@@ -6108,7 +6108,8 @@
     "stepChanged": "This step executed again during review. Check its latest receipts before confirming.",
     "noMatchingSteps": "No intents match the current filters.",
     "noBlockedIntents": "No individual intent is blocked. See the assessment-level reason above.",
-    "viewBlocker": "View blocking reason"
+    "viewBlocker": "View blocking reason",
+    "outputLanguage": "Output language"
   },
   "assessmentFindingLinks": {
     "source": "Source assessment",

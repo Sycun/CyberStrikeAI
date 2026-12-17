@@ -162,6 +162,7 @@ func (h *AgentHandler) CreateDeepAssessment(c *gin.Context) {
 		CollectionID       string              `json:"collection_id"`
 		Role               string              `json:"role"`
 		Model              string              `json:"model"`
+		Language           string              `json:"language"`
 		FallbackModels     []string            `json:"fallback_models"`
 		HITLPolicy         string              `json:"hitl_policy"`
 		NoiseProfile       string              `json:"noise_profile"`
@@ -186,6 +187,11 @@ func (h *AgentHandler) CreateDeepAssessment(c *gin.Context) {
 	req.Objective = strings.TrimSpace(req.Objective)
 	if req.Name == "" {
 		req.Name = deepassessment.Clip(req.Objective, 80)
+	}
+	language := deepassessment.NormalizeLanguage(req.Language)
+	if strings.TrimSpace(req.Language) != "" && language == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "不支持的输出语言（可选：zh-CN、en-US、ru-RU、ar-SA）"})
+		return
 	}
 	if req.Concurrency == 0 {
 		req.Concurrency = 2
@@ -253,6 +259,7 @@ func (h *AgentHandler) CreateDeepAssessment(c *gin.Context) {
 		CollectionID:       strings.TrimSpace(req.CollectionID),
 		Role:               req.Role,
 		Model:              req.Model,
+		Language:           language,
 		HITLPolicy:         req.HITLPolicy,
 		Concurrency:        req.Concurrency,
 		Status:             "draft",
@@ -487,6 +494,7 @@ func (h *AgentHandler) ControlDeepAssessment(c *gin.Context) {
 		NewStep            *deepassessment.Step `json:"new_step"`
 		Concurrency        *int                 `json:"concurrency"`
 		Model              *string              `json:"model"`
+		Language           *string              `json:"language"`
 		FallbackModels     *[]string            `json:"fallback_models"`
 		NoiseProfile       *string              `json:"noise_profile"`
 		CapabilityPolicy   *string              `json:"capability_policy"`
@@ -628,6 +636,7 @@ func (h *AgentHandler) ControlDeepAssessment(c *gin.Context) {
 		upd := deepassessment.RuntimeConfigUpdate{
 			Concurrency:        req.Concurrency,
 			Model:              req.Model,
+			Language:           req.Language,
 			NoiseProfile:       req.NoiseProfile,
 			CapabilityPolicy:   req.CapabilityPolicy,
 			NoYieldMinutes:     req.NoYieldMinutes,

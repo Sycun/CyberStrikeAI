@@ -186,6 +186,9 @@ func (h *AgentHandler) runAICaseConsolidation(
 
 	env := promptguard.NewEnvelope()
 	contextBlock := env.Intro() + "\n" + env.Wrap("assessment_findings", "本次待整理同根因漏洞范围（仅允许在此 ID 集合内归并，保留原始记录不篡改）：\n"+digestLines.String())
+	if requirement := deepassessment.LanguageRequirement(t.Language); requirement != "" {
+		contextBlock = requirement + "\n\n" + contextBlock
+	}
 
 	completionTool := "complete_finding_case_review"
 	defs := []agentruntime.Tool{

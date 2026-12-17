@@ -53,6 +53,7 @@ type Task struct {
 	GoalsDecomposed        bool                `json:"goals_decomposed,omitempty"`
 	Role                   string              `json:"role"`
 	Model                  string              `json:"model"`
+	Language               string              `json:"language,omitempty"`
 	HITLPolicy             string              `json:"hitl_policy"`
 	Concurrency            int                 `json:"concurrency"`
 	MaxRounds              int                 `json:"max_rounds,omitempty"`
@@ -218,6 +219,13 @@ func (t *Task) Validate() error {
 	}
 	if t.Concurrency < 1 || t.Concurrency > 16 {
 		return fmt.Errorf("invalid concurrency (must be 1..16)")
+	}
+	if t.Language != "" {
+		normalized := NormalizeLanguage(t.Language)
+		if normalized == "" {
+			return fmt.Errorf("invalid language (must be zh-CN, en-US, ru-RU, or ar-SA)")
+		}
+		t.Language = normalized
 	}
 	switch strings.TrimSpace(t.NoiseProfile) {
 	case "", "off", "quiet", "balanced", "aggressive":

@@ -103,6 +103,10 @@ func (r *deepAssessmentRuntime) SyncAssets(t *deepassessment.Task) error {
 // negative results. Full process details remain searchable by the worker.
 func deepAssessmentContext(t *deepassessment.Task) string {
 	var b strings.Builder
+	if requirement := deepassessment.LanguageRequirement(t.Language); requirement != "" {
+		b.WriteString(requirement)
+		b.WriteString("\n\n")
+	}
 	scopeText := t.EffectiveScope()
 	if scopeText == "" {
 		scopeText = "无额外限制"
