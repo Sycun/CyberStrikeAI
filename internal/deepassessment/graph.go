@@ -61,7 +61,13 @@ func stepNode(id string) string { return "step:" + id }
 // This projection commits in the same transaction as its business state. Source
 // observations and Pi summaries have independent immutable IDs and remain queryable.
 func syncGraph(tx *sql.Tx, t *Task, step, kind, message string, eventID int64) error {
-	if err := graphNode(tx, t.ID, Node{ID: "goal", Kind: "goal", State: t.Status, Title: t.Name, Body: t.Objective + "\nScope: " + t.Scope + "\nAcceptance: " + t.Criteria, Round: t.Rounds}); err != nil {
+	// Unconfigured tasks historically used English field headings.
+	labels := graphLabelsFor(t.Language)
+	if t.Language == "" {
+		labels = graphLabelsFor(LanguageEnglish)
+	}
+	goalBody := t.Objective + "\n" + labels.scope + ": " + t.Scope + "\n" + labels.acceptance + ": " + t.Criteria
+	if err := graphNode(tx, t.ID, Node{ID: "goal", Kind: "goal", State: t.Status, Title: t.Name, Body: goalBody, Round: t.Rounds}); err != nil {
 		return err
 	}
 	for i, g := range t.Guidance {
@@ -81,7 +87,7 @@ func syncGraph(tx *sql.Tx, t *Task, step, kind, message string, eventID int64) e
 				return err
 			}
 		}
-		if err := graphNode(tx, t.ID, Node{ID: stepNode(st.ID), StepID: st.ID, Kind: "step", State: st.Status, Title: st.Title, Body: st.Summary + "\n\nInstruction: " + st.Instruction, Source: source, Round: t.Rounds}); err != nil {
+		if err := graphNode(tx, t.ID, Node{ID: stepNode(st.ID), StepID: st.ID, Kind: "step", State: st.Status, Title: st.Title, Body: st.Summary + "\n\n" + labels.instruction + ": " + st.Instruction, Source: source, Round: t.Rounds}); err != nil {
 			return err
 		}
 		parents := st.DependsOn
@@ -398,6 +404,13 @@ func (s *Store) Node(id, nodeID string, offset int) (map[string]any, error) {
 		return nil, err
 	}
 	n.Source = json.RawMessage(src)
+	if n.Kind == "digest" {
+		language, err := s.graphLanguage(id)
+		if err != nil {
+			return nil, err
+		}
+		n.renderDigestTitle(graphLabelsFor(language), 0)
+	}
 	var size int
 	if err = s.DB.QueryRow(`SELECT length(body) FROM deep_assessment_nodes WHERE task_id=? AND id=?`, id, nodeID).Scan(&size); err != nil {
 		return nil, err
@@ -464,7 +477,13 @@ func (s *Store) SearchNodes(task, query, step string, offset int) ([]Node, error
 		n.Source = json.RawMessage(src)
 		out = append(out, n)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := s.renderArchiveTitles(task, out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 func (s *Store) ValidateSources(task string, steps []Step) error {
 	for _, st := range steps {

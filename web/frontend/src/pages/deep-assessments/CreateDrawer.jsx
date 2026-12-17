@@ -4,12 +4,12 @@ import { Banner, Button, Form, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import { IconPlus } from '@douyinfe/semi-icons';
 import { useAuth } from '../../lib/auth';
 import { api } from '../../lib/http';
-import { LANGUAGES, useI18n, useT } from '../../lib/i18n';
+import { useI18n, useT } from '../../lib/i18n';
 import { modelChannelOptions, selectedModelChannelName } from '../../lib/model-channel';
 import { useResource } from '../../components/hooks';
 import { Drawer, ErrorBanner, toastError, toastSuccess } from '../../components/ui';
 import ProjectFormModal from '../projects/project-form';
-import { CAPABILITY_POLICY_OPTIONS, NO_YIELD_SEVERITY_OPTIONS, PROXY_MODE_OPTIONS } from './RuntimeConfigDrawers';
+import { CAPABILITY_POLICY_OPTIONS, NO_YIELD_SEVERITY_OPTIONS, OutputLanguageField, PROXY_MODE_OPTIONS } from './RuntimeConfigDrawers';
 
 const HITL_OPTIONS = [
     { value: '', label: '系统默认' },
@@ -26,7 +26,6 @@ const NOISE_PROFILE_OPTIONS = [
     { value: 'aggressive', label: '维护窗口高吞吐（aggressive · 20 RPS）' }
 ];
 const DEFAULT_ROLE = '默认';
-const LANGUAGE_OPTIONS = LANGUAGES.map(item => ({ value: item.id, label: item.label }));
 
 function assessmentRoleRecord(item) {
     if (typeof item === 'string') return { name: item.trim(), icon: '' };
@@ -277,12 +276,7 @@ export default function CreateAssessmentDrawer({ visible, initialProjectId = '',
                         placeholder="每行一条验收条件，例如：确认的漏洞附复现步骤和原始证据。留空沿用目标。"
                     />
                     <div className="assessment-form-grid">
-                        <Form.Select
-                            field="language"
-                            label={t('deepAssessments.outputLanguage', null, '输出语言')}
-                            optionList={LANGUAGE_OPTIONS}
-                            style={{ width: '100%' }}
-                        />
+                        <OutputLanguageField formApi={formApi} />
                         <Form.Select
                             field="model"
                             label={t('deepAssessments.model', null, '模型渠道')}

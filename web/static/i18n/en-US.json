@@ -5734,7 +5734,8 @@
       "reconciled": "Reconciled",
       "yielded": "Segment saved",
       "waiting_progress": "Waiting for progress",
-      "archived": "Archived"
+      "archived": "Archived",
+      "stopped_no_yield": "Stopped due to inactivity"
     },
     "contextUsage": "Context / window",
     "toolDefinitions": "Tool definitions",
@@ -5837,7 +5838,30 @@
       "note": "Recorded observation",
       "user": "User supplied",
       "folded": "Folded",
-      "superseded": "Superseded archive"
+      "superseded": "Superseded archive",
+      "observed": "Observed",
+      "inferred": "Inferred",
+      "reported": "Awaiting independent review",
+      "confirmed": "Confirmed",
+      "refuted": "Refuted",
+      "inconclusive": "Inconclusive",
+      "unreviewed": "Unreviewed record",
+      "completed": "Completed",
+      "running": "Running",
+      "failed": "Failed",
+      "uncertain": "Outcome unknown",
+      "cancelled": "Cancelled",
+      "reconciled": "Reconciled",
+      "interrupted": "Interrupted",
+      "error": "Execution failed",
+      "missing": "Missing evidence",
+      "needs_review": "Needs review",
+      "has_evidence": "Evidence available",
+      "open": "Open",
+      "closed": "Closed",
+      "held": "Held",
+      "required": "Required",
+      "unverified": "Unverified"
     },
     "findings": "Findings",
     "noFindings": "No registered findings yet.",
@@ -5955,7 +5979,8 @@
       "associated_with": "associated with",
       "serves": "serves",
       "via_archive": "via archive",
-      "via_details": "via execution records"
+      "via_details": "via execution records",
+      "hypothesizes": "hypothesizes"
     },
     "scopeOptional": "Additional restrictions and exclusions (optional)",
     "criteriaOptional": "Acceptance criteria (optional)",
@@ -6109,7 +6134,16 @@
     "noMatchingSteps": "No intents match the current filters.",
     "noBlockedIntents": "No individual intent is blocked. See the assessment-level reason above.",
     "viewBlocker": "View blocking reason",
-    "outputLanguage": "Output language"
+    "outputLanguage": "Output language",
+    "runtime": {
+      "open": "Runtime settings",
+      "title": "Runtime settings",
+      "save": "Save and apply",
+      "saved": "Runtime settings updated",
+      "failed": "Could not update runtime settings",
+      "changed": "Runtime settings have changed. Reopen the panel to edit the latest settings.",
+      "languageUnset": "Unspecified (keep existing behavior)"
+    }
   },
   "assessmentFindingLinks": {
     "source": "Source assessment",
@@ -6545,7 +6579,9 @@
       "contains": "contains",
       "part_of": "part of",
       "links_vuln": "links finding",
-      "related": "related"
+      "related": "related",
+      "archives": "archives",
+      "hypothesizes": "hypothesizes"
     }
   }
 }

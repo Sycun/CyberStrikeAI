@@ -1,6 +1,9 @@
 package deepassessment
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 // Supported output language identifiers. They mirror the web interface locales
 // so the client can forward the active interface language unchanged.
@@ -61,6 +64,19 @@ func LanguageRequirement(language string) string {
 // They follow the task output language so an English task no longer receives
 // Chinese structural labels mixed with model-authored English content.
 type graphLabelSet struct {
+	scope                  string
+	acceptance             string
+	instruction            string
+	sessionCreated         string
+	segmentSaved           string
+	noResult               string
+	reviewPending          string
+	reviewCount            string
+	missingEvidence        string
+	pendingAcceptance      string
+	missingCoverage        string
+	reviewGap              string
+	waitingForReview       string
 	hypothesisDirection    string
 	hypothesisCloseReason  string
 	hypothesisReopen       string
@@ -73,6 +89,19 @@ type graphLabelSet struct {
 
 var graphLabelSets = map[string]graphLabelSet{
 	LanguageChinese: {
+		scope:                  "范围",
+		acceptance:             "验收条件",
+		instruction:            "说明",
+		sessionCreated:         "已创建执行会话，准备执行。",
+		segmentSaved:           "Pi 已保存本段工具交互，将从原会话继续。",
+		noResult:               "执行未提交有效结果。",
+		reviewPending:          "漏洞独立复核尚未完成。",
+		reviewCount:            "%d 条已登记漏洞需要另一条意图实际复现，提交 assessment_review_finding（confirmed/refuted）；仅阅读报告或状态完成不构成复核。",
+		missingEvidence:        "仍有必验项没有对应证据",
+		pendingAcceptance:      "仍有必验项待复核",
+		missingCoverage:        "仍有拆解目标的必测风险类别缺少有效覆盖证据: ",
+		reviewGap:              "验收缺口: ",
+		waitingForReview:       "验收仍有缺口，已保存证据，稍后继续评估: ",
 		hypothesisDirection:    "方向特征: ",
 		hypothesisCloseReason:  "关闭原因: ",
 		hypothesisReopen:       "重开依据: ",
@@ -83,6 +112,19 @@ var graphLabelSets = map[string]graphLabelSet{
 		memoryTitle:            "Pi 会话压缩摘要",
 	},
 	LanguageEnglish: {
+		scope:                  "Scope",
+		acceptance:             "Acceptance",
+		instruction:            "Instruction",
+		sessionCreated:         "Session created. Ready to start.",
+		segmentSaved:           "Pi saved this segment. Work will resume in the same session.",
+		noResult:               "No valid result was submitted.",
+		reviewPending:          "Independent review is incomplete.",
+		reviewCount:            "Findings awaiting independent review: %d. A report or a completed status alone is insufficient.",
+		missingEvidence:        "Some required items lack evidence",
+		pendingAcceptance:      "Some required items are awaiting review",
+		missingCoverage:        "Coverage evidence is missing for these required categories: ",
+		reviewGap:              "Acceptance gap: ",
+		waitingForReview:       "Evidence saved. Review will resume later. Outstanding items: ",
 		hypothesisDirection:    "Direction: ",
 		hypothesisCloseReason:  "Close reason: ",
 		hypothesisReopen:       "Reopen basis: ",
@@ -93,6 +135,19 @@ var graphLabelSets = map[string]graphLabelSet{
 		memoryTitle:            "Pi session compaction summary",
 	},
 	LanguageRussian: {
+		scope:                  "Область",
+		acceptance:             "Критерии приёмки",
+		instruction:            "Инструкция",
+		sessionCreated:         "Сеанс создан и готов к работе.",
+		segmentSaved:           "Pi сохранил этот этап. Работа продолжится в том же сеансе.",
+		noResult:               "Нет корректного результата.",
+		reviewPending:          "Независимая проверка не завершена.",
+		reviewCount:            "Ожидают независимой проверки: %d. Одного отчёта или статуса завершения недостаточно.",
+		missingEvidence:        "Для части обязательных пунктов нет подтверждений",
+		pendingAcceptance:      "Часть обязательных пунктов ожидает проверки",
+		missingCoverage:        "Нет подтверждения охвата обязательных категорий: ",
+		reviewGap:              "Не выполнены критерии приёмки: ",
+		waitingForReview:       "Материалы сохранены. Проверка продолжится позже. Осталось проверить: ",
 		hypothesisDirection:    "Признак направления: ",
 		hypothesisCloseReason:  "Причина закрытия: ",
 		hypothesisReopen:       "Основание переоткрытия: ",
@@ -103,6 +158,19 @@ var graphLabelSets = map[string]graphLabelSet{
 		memoryTitle:            "Сводка сжатия сеанса Pi",
 	},
 	LanguageArabic: {
+		scope:                  "النطاق",
+		acceptance:             "معايير القبول",
+		instruction:            "التعليمات",
+		sessionCreated:         "أُنشئت الجلسة وهي جاهزة للبدء.",
+		segmentSaved:           "حفظ Pi هذه المرحلة. سيُستأنف العمل في الجلسة نفسها.",
+		noResult:               "لم تُقدَّم نتيجة صالحة.",
+		reviewPending:          "لم تكتمل المراجعة المستقلة.",
+		reviewCount:            "عدد النتائج التي تنتظر مراجعة مستقلة: %d. لا يكفي التقرير أو وضع علامة الاكتمال وحده.",
+		missingEvidence:        "تفتقر بعض البنود الإلزامية إلى أدلة",
+		pendingAcceptance:      "بعض البنود الإلزامية بانتظار المراجعة",
+		missingCoverage:        "لا يوجد دليل على تغطية الفئات الإلزامية التالية: ",
+		reviewGap:              "معايير القبول غير المستوفاة: ",
+		waitingForReview:       "حُفظت الأدلة وستُستأنف المراجعة لاحقاً. ما تبقى للمراجعة: ",
 		hypothesisDirection:    "سمة الاتجاه: ",
 		hypothesisCloseReason:  "سبب الإغلاق: ",
 		hypothesisReopen:       "أساس إعادة الفتح: ",
@@ -121,4 +189,13 @@ func graphLabelsFor(language string) graphLabelSet {
 		return set
 	}
 	return graphLabelSets[LanguageChinese]
+}
+
+// These notices become observation titles, even when no model text is present.
+func (t *Task) SessionCreatedText() string { return graphLabelsFor(t.Language).sessionCreated }
+func (t *Task) SegmentSavedText() string   { return graphLabelsFor(t.Language).segmentSaved }
+
+func (t *Task) PendingReviewText(count int) (string, string) {
+	labels := graphLabelsFor(t.Language)
+	return labels.reviewPending, fmt.Sprintf(labels.reviewCount, count)
 }

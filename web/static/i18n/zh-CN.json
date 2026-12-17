@@ -5680,7 +5680,8 @@
       "reconciled": "已核对",
       "yielded": "分段完成",
       "waiting_progress": "等待新进展",
-      "archived": "已归档"
+      "archived": "已归档",
+      "stopped_no_yield": "无成果止损"
     },
     "contextUsage": "上下文 / 窗口",
     "toolDefinitions": "工具定义",
@@ -5783,7 +5784,30 @@
       "note": "观察记录",
       "user": "用户提供",
       "folded": "已折叠",
-      "superseded": "已替代的归档"
+      "superseded": "已替代的归档",
+      "observed": "直接观察",
+      "inferred": "推断待证",
+      "reported": "待独立复核",
+      "confirmed": "复核确认",
+      "refuted": "复核否定",
+      "inconclusive": "复核未定",
+      "unreviewed": "历史记录待核对",
+      "completed": "已完成",
+      "running": "处理中",
+      "failed": "失败",
+      "uncertain": "结果待核对",
+      "cancelled": "已取消",
+      "reconciled": "已核对",
+      "interrupted": "已中断",
+      "error": "执行失败",
+      "missing": "缺证据",
+      "needs_review": "待复核",
+      "has_evidence": "已有证据",
+      "open": "开启中",
+      "closed": "已关闭",
+      "held": "已持有",
+      "required": "待获取",
+      "unverified": "持有待验证"
     },
     "findings": "关联漏洞",
     "noFindings": "暂未登记漏洞。",
@@ -5999,7 +6023,21 @@
     },
     "graphRelations": {
       "via_archive": "经归档",
-      "via_details": "经执行记录"
+      "via_details": "经执行记录",
+      "plans": "规划",
+      "guides": "指引",
+      "depends_on": "依赖",
+      "produces": "产出",
+      "supports": "支持",
+      "derives": "派生",
+      "reviews": "复核",
+      "informs": "提供依据",
+      "executes": "执行",
+      "records": "记录",
+      "summarizes": "归纳",
+      "contains": "包含",
+      "archives": "归档",
+      "hypothesizes": "提出假设"
     },
     "liveUpdates": "有更新，查看最新",
     "continueStopped": "继续测评",
@@ -6011,7 +6049,16 @@
     "noMatchingSteps": "没有符合当前筛选条件的意图。",
     "noBlockedIntents": "没有单条意图被标记为受阻；整条测评的原因见上方。",
     "viewBlocker": "查看受阻原因",
-    "outputLanguage": "输出语言"
+    "outputLanguage": "输出语言",
+    "runtime": {
+      "open": "运行配置",
+      "title": "运行配置热调优",
+      "save": "保存并立即生效",
+      "saved": "运行配置已热更新",
+      "failed": "更新运行配置失败",
+      "changed": "运行配置已更改，请重新打开后再编辑。",
+      "languageUnset": "未指定（沿用原有行为）"
+    }
   },
   "assessmentFindingLinks": {
     "source": "来源深度测评",
@@ -6441,7 +6488,9 @@
       "contains": "包含",
       "part_of": "属于",
       "links_vuln": "关联漏洞",
-      "related": "关联"
+      "related": "关联",
+      "archives": "归档",
+      "hypothesizes": "提出假设"
     }
   }
 }

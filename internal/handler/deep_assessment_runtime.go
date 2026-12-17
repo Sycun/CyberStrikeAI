@@ -749,7 +749,8 @@ func (r *deepAssessmentRuntime) Review(ctx context.Context, t *deepassessment.Ta
 		return v, err
 	}
 	if pending > 0 {
-		return deepassessment.Verdict{Complete: false, Summary: "漏洞独立复核尚未完成。", Missing: fmt.Sprintf("%d 条已登记漏洞需要另一条意图实际复现，提交 assessment_review_finding（confirmed/refuted）；仅阅读报告或状态完成不构成复核。", pending)}, nil
+		summary, missing := t.PendingReviewText(pending)
+		return deepassessment.Verdict{Complete: false, Summary: summary, Missing: missing}, nil
 	}
 	evidence, err := r.reviewEvidence(t)
 	if err != nil {
@@ -804,7 +805,7 @@ func (r *deepAssessmentRuntime) Run(ctx context.Context, t *deepassessment.Task,
 	}
 	initialSummary := ""
 	if step.ConversationID == "" {
-		initialSummary = "已创建执行会话，准备执行。"
+		initialSummary = t.SessionCreatedText()
 	}
 	if err = checkpoint(conv.ID, initialSummary); err != nil {
 		return out, err
@@ -1182,7 +1183,7 @@ func (r *deepAssessmentRuntime) Run(ctx context.Context, t *deepassessment.Task,
 			out.Summary = current.Step(step.ID).Summary
 		}
 		if out.Summary == "" {
-			out.Summary = "Pi 已保存本段工具交互，将从原会话继续。"
+			out.Summary = t.SegmentSavedText()
 		}
 		finishStatus = "completed"
 		if err = h.db.UpdateAssistantMessageFinalize(assistant.ID, out.Summary, res.MCPExecutionIDs, ""); err != nil {

@@ -1,9 +1,33 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { KIND_LABEL, STATE_LABEL, STATUS_LABEL } from '../src/pages/deep-assessments/labels.js';
 import { installDomMutationSafety } from '../src/lib/dom-safety.js';
 import { foldDagRecords, groupDagRecords, layoutDag } from '../src/pages/graph/dagLayout.js';
 import { buildGraphSvg, cleanXmlText, wrapCardLines } from '../src/pages/graph/graphExport.js';
 import { makeLineage, readLineage } from '../src/pages/graph/lineage.js';
+
+test('graph labels and controls have translations without falling back to another locale', () => {
+    const load = locale => JSON.parse(readFileSync(new URL(`../../static/i18n/${locale}.json`, import.meta.url), 'utf8'));
+    const reference = load('en-US');
+    for (const locale of ['zh-CN', 'en-US', 'ru-RU', 'ar-SA']) {
+        const { deepAssessments: d, graph } = load(locale);
+        for (const [labels, expected] of [
+            [d.graphKinds, KIND_LABEL], [d.graphStates, STATE_LABEL], [d.states, STATUS_LABEL],
+            [d.graphPanel, reference.deepAssessments.graphPanel], [d.graphView, reference.deepAssessments.graphView],
+            [graph, reference.graph], [graph.relations, reference.graph.relations], [graph.verdicts, reference.graph.verdicts]
+        ]) {
+            for (const [key, value] of Object.entries(expected)) {
+                if (typeof value !== 'string') continue;
+                const label = labels[key];
+                assert.ok(label?.trim(), `${locale} missing ${key}`);
+                if (locale !== 'zh-CN') assert.doesNotMatch(label, /\p{Script=Han}/u);
+                const vars = text => (text.match(/\{\{\w+\}\}/g) || []).sort();
+                assert.deepEqual(vars(label), vars(value), `${locale} placeholders for ${key}`);
+            }
+        }
+    }
+});
 
 test('historical discovered_on links retain the originating asset in the results reader', () => {
     const nodes = [{id:'asset',type:'target'}, {id:'record',type:'finding'}, {id:'result',type:'vulnerability'}];

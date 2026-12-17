@@ -696,7 +696,7 @@ func (e *Engine) run(parent context.Context, id string) {
 							s.Status = out.Status
 						} else {
 							s.Status = "failed"
-							s.Summary = "执行未提交有效结果。"
+							s.Summary = graphLabelsFor(current.Language).noResult
 						}
 						return nil
 					})
@@ -944,11 +944,11 @@ func (e *Engine) run(parent context.Context, id string) {
 				}
 				noProgress++
 				if noProgress >= 2 {
-					waitForProgress("验收仍有缺口，已保存证据，稍后继续评估: " + r.verdict.Missing)
+					waitForProgress(graphLabelsFor(current.Language).waitingForReview + r.verdict.Missing)
 					return
 				}
 				if err = e.Store.Change(id, "", "review_gap", r.verdict.Missing, func(latest *Task) error {
-					latest.Summary = "验收缺口: " + Clip(r.verdict.Missing, 12000)
+					latest.Summary = graphLabelsFor(latest.Language).reviewGap + Clip(r.verdict.Missing, 12000)
 					return nil
 				}); err != nil {
 					return

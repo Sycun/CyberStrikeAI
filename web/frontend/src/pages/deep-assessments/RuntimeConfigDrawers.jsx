@@ -1,13 +1,29 @@
 /** 深度测评运行期热调优抽屉与终态原地重开（Reopen / Retarget）抽屉。 */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { Button, Form, Spin, Typography } from '@douyinfe/semi-ui';
 import { api } from '../../lib/http';
-import { LANGUAGES } from '../../lib/i18n';
+import { LANGUAGES, useT } from '../../lib/i18n';
 import { modelChannelOptions, selectedModelChannelName } from '../../lib/model-channel';
 import { Drawer, ErrorBanner, toastError, toastSuccess } from '../../components/ui';
 
 const { Text } = Typography;
 const LANGUAGE_OPTIONS = LANGUAGES.map(item => ({ value: item.id, label: item.label }));
+
+export function OutputLanguageField({ formApi }) {
+    const t = useT();
+    // Semi defers onChange until the menu finishes closing. A quick submit
+    // must see the choice immediately, including keyboard selections.
+    return (
+        <Form.Select
+            field="language"
+            label={t('deepAssessments.outputLanguage', null, '输出语言')}
+            optionList={LANGUAGE_OPTIONS}
+            onSelect={value => formApi.current?.setValue('language', value)}
+            placeholder={t('deepAssessments.runtime.languageUnset', null, '未指定（沿用原有行为）')}
+            style={{ width: '100%' }}
+        />
+    );
+}
 
 export const CAPABILITY_POLICY_OPTIONS = [
     { value: 'shadow', label: 'Shadow 告警引导（默认 · 提示缺项不阻断）' },
@@ -36,7 +52,28 @@ export const NOISE_PROFILE_OPTIONS = [
     { value: 'aggressive', label: '维护窗口高吞吐（aggressive · 20 RPS）' }
 ];
 
+function runtimeFormValues(task) {
+    return {
+        concurrency: task.concurrency || 2,
+        model: task.model || '',
+        fallback_models: task.fallback_models || [],
+        capability_policy: task.capability_policy || 'shadow',
+        noise_profile: task.noise_profile || '',
+        language: task.language || '',
+        no_yield_minutes: task.no_yield_minutes || 0,
+        no_yield_min_severity: task.no_yield_min_severity || 'medium',
+        proxy_mode: task.proxy_mode || 'inherit',
+        proxy_url: task.proxy_policy?.proxy_url || '',
+        proxy_pool: task.proxy_policy?.proxy_pool || '',
+        proxy_strategy: task.proxy_policy?.strategy || 'round_robin'
+    };
+}
+
 export function RuntimeConfigDrawer({ visible, task, onCancel, onSaved }) {
+    const t = useT();
+    const title = t('deepAssessments.runtime.title', null, '运行配置热调优');
+    const taskId = task?.id;
+    const [initValues, setInitValues] = useState(null);
     const formId = useId();
     const formApi = useRef(null);
     const [options, setOptions] = useState(null);
@@ -45,21 +82,37 @@ export function RuntimeConfigDrawer({ visible, task, onCancel, onSaved }) {
     const [error, setError] = useState(null);
     const [proxyMode, setProxyMode] = useState('inherit');
 
-    useEffect(() => {
-        if (!visible || !task) return;
+    // Snapshot the form on open. Polling replaces the task object every 10 seconds.
+    const openForm = useEffectEvent(() => {
+        setInitValues(runtimeFormValues(task));
         setProxyMode(task.proxy_mode || 'inherit');
+    });
+    useEffect(() => {
+        if (!visible || !taskId) {
+            setInitValues(null);
+            return;
+        }
+        let cancelled = false;
+        openForm();
         setLoading(true);
         setError(null);
+        setOptions(null);
         api.get('/deep-assessments/options')
-            .then(data => setOptions(data || {}))
-            .catch(err => setError(err))
-            .finally(() => setLoading(false));
-    }, [visible, task]);
+            .then(data => { if (!cancelled) setOptions(data || {}); })
+            .catch(err => { if (!cancelled) setError(err); })
+            .finally(() => { if (!cancelled) setLoading(false); });
+        return () => { cancelled = true; };
+    }, [visible, taskId]);
 
     const models = modelChannelOptions((options?.models || []).map(item => [item.id, item]));
 
     const submit = async values => {
-        if (!task || saving) return;
+        if (!task || !initValues || saving) return;
+        // Progress updates may advance the revision. Do not overwrite a concurrent edit.
+        if (JSON.stringify(runtimeFormValues(task)) !== JSON.stringify(initValues)) {
+            setError(new Error(t('deepAssessments.runtime.changed', null, '运行配置已更改，请重新打开后再编辑。')));
+            return;
+        }
         setSaving(true);
         try {
             const pMode = values.proxy_mode || 'inherit';
@@ -86,35 +139,20 @@ export function RuntimeConfigDrawer({ visible, task, onCancel, onSaved }) {
                 proxy_mode: pMode,
                 proxy_policy: proxyPolicy
             });
-            toastSuccess('运行配置已热更新');
+            toastSuccess(t('deepAssessments.runtime.saved', null, '运行配置已热更新'));
             onSaved?.(data?.task);
         } catch (err) {
-            toastError(err, '更新运行配置失败');
+            toastError(err, t('deepAssessments.runtime.failed', null, '更新运行配置失败'));
         } finally {
             setSaving(false);
         }
     };
 
-    const initValues = task ? {
-        concurrency: task.concurrency || 2,
-        model: task.model || '',
-        fallback_models: task.fallback_models || [],
-        capability_policy: task.capability_policy || 'shadow',
-        noise_profile: task.noise_profile || '',
-        language: task.language || '',
-        no_yield_minutes: task.no_yield_minutes || 0,
-        no_yield_min_severity: task.no_yield_min_severity || 'medium',
-        proxy_mode: task.proxy_mode || 'inherit',
-        proxy_url: task.proxy_policy?.proxy_url || '',
-        proxy_pool: task.proxy_policy?.proxy_pool || '',
-        proxy_strategy: task.proxy_policy?.strategy || 'round_robin'
-    } : {};
-
     return (
         <Drawer
             visible={visible}
-            title="运行配置热调优"
-            aria-label="运行配置热调优"
+            title={title}
+            aria-label={title}
             onCancel={onCancel}
             width={620}
             closable={!saving}
@@ -122,9 +160,9 @@ export function RuntimeConfigDrawer({ visible, task, onCancel, onSaved }) {
             maskClosable={!saving}
             footer={(
                 <div className="assessment-form-actions">
-                    <Button onClick={onCancel} disabled={saving}>取消</Button>
+                    <Button onClick={onCancel} disabled={saving}>{t('common.cancel', null, '取消')}</Button>
                     <Button htmlType="submit" form={formId} theme="solid" type="primary" loading={saving} disabled={saving || loading}>
-                        保存并立即生效
+                        {t('deepAssessments.runtime.save', null, '保存并立即生效')}
                     </Button>
                 </div>
             )}
@@ -133,7 +171,7 @@ export function RuntimeConfigDrawer({ visible, task, onCancel, onSaved }) {
                 扩容立即拉起待办意图；缩容或切换模型不中断正在执行的分段，当前分段收尾后平滑切换。
             </Text>
             <ErrorBanner error={error} />
-            {loading ? (
+            {loading || !initValues ? (
                 <div className="assessment-loading"><Spin /></div>
             ) : (
                 <Form
@@ -151,13 +189,7 @@ export function RuntimeConfigDrawer({ visible, task, onCancel, onSaved }) {
                             max={16}
                             style={{ width: '100%' }}
                         />
-                        <Form.Select
-                            field="language"
-                            label="输出语言"
-                            optionList={LANGUAGE_OPTIONS}
-                            placeholder="沿用任务创建时的语言"
-                            style={{ width: '100%' }}
-                        />
+                        <OutputLanguageField formApi={formApi} />
                         <Form.Select
                             field="capability_policy"
                             label="利用能力账本门禁"

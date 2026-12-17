@@ -181,16 +181,17 @@ func acceptanceGate(db acceptanceQueryer, t *Task) (AcceptanceGate, error) {
 	if gate.Legacy {
 		return gate, nil
 	}
+	labels := graphLabelsFor(t.Language)
 	if t.AcceptanceMode == AcceptanceModePerItem || manualSaved > 0 {
 		for _, row := range matrix {
 			switch row.Status {
 			case "missing":
 				gate.Blocking = true
-				gate.Reason = "仍有必验项没有对应证据"
+				gate.Reason = labels.missingEvidence
 			case "needs_review":
 				gate.Blocking = true
 				if gate.Reason == "" {
-					gate.Reason = "仍有必验项待复核"
+					gate.Reason = labels.pendingAcceptance
 				}
 			}
 		}
@@ -198,7 +199,7 @@ func acceptanceGate(db acceptanceQueryer, t *Task) (AcceptanceGate, error) {
 	if len(missingGoals) > 0 {
 		gate.Blocking = true
 		if gate.Reason == "" {
-			gate.Reason = "仍有拆解目标的必测风险类别缺少有效覆盖证据: " + strings.Join(missingGoals, ", ")
+			gate.Reason = labels.missingCoverage + strings.Join(missingGoals, ", ")
 		}
 	}
 	return gate, nil

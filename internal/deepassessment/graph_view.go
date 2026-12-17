@@ -191,8 +191,8 @@ func projectGraph(nodes []Node, edges []Edge, scope, view string, coldEligible m
 		if representative(n.ID) != n.ID {
 			continue
 		}
-		if n.Kind == "digest" && n.ID != scope {
-			n.Title = fmt.Sprintf(labels.digestTitle, digestCounts[n.ID])
+		if n.Kind == "digest" {
+			n.renderDigestTitle(labels, digestCounts[n.ID])
 		}
 		n.DetailCount = detailCounts[n.ID]
 		allVisible[n.ID] = n
@@ -245,8 +245,8 @@ func (s *Store) GraphViewVisible(id, scope, view string, limit, offset int, allo
 	if err := s.PrepareGraph(id); err != nil {
 		return Graph{}, err
 	}
-	var language string
-	if err := s.DB.QueryRow(`SELECT COALESCE(json_extract(payload,'$.language'),'') FROM deep_assessments WHERE id=?`, id).Scan(&language); err != nil {
+	language, err := s.graphLanguage(id)
+	if err != nil {
 		return Graph{}, err
 	}
 	nodes, edges, err := readGraph(s.DB, id)
@@ -375,6 +375,46 @@ type RelationReference struct {
 	Node      Node   `json:"node"`
 }
 
+func (s *Store) graphLanguage(id string) (string, error) {
+	var language string
+	err := s.DB.QueryRow(`SELECT COALESCE(json_extract(payload,'$.language'),'') FROM deep_assessments WHERE id=?`, id).Scan(&language)
+	return language, err
+}
+
+// A collapsed branch counts only the currently visible folded members. An
+// expanded branch or a detail link refers to the original archive as a whole.
+func (n *Node) renderDigestTitle(labels graphLabelSet, count int) {
+	if count == 0 {
+		var archive struct {
+			Count int `json:"member_count"`
+		}
+		if json.Unmarshal(n.Source, &archive) != nil || archive.Count < 1 {
+			return // Older archives may have a custom title and no member count.
+		}
+		count = archive.Count
+	}
+	n.Title = fmt.Sprintf(labels.digestTitle, count)
+}
+
+// Only rewrite the returned title. Source, content and timestamps stay intact.
+func (s *Store) renderArchiveTitles(task string, nodes []Node) error {
+	var labels graphLabelSet
+	for i := range nodes {
+		if nodes[i].Kind != "digest" {
+			continue
+		}
+		if labels.digestTitle == "" {
+			language, err := s.graphLanguage(task)
+			if err != nil {
+				return err
+			}
+			labels = graphLabelsFor(language)
+		}
+		nodes[i].renderDigestTitle(labels, 0)
+	}
+	return nil
+}
+
 func (s *Store) RelationsVisible(task, node string, offset int, allow func(Node) bool) (map[string]any, error) {
 	if offset < 0 {
 		return nil, fmt.Errorf("invalid offset")
@@ -384,6 +424,9 @@ func (s *Store) RelationsVisible(task, node string, offset int, allow func(Node)
 		return nil, err
 	}
 	nodes, edges = visibleGraph(nodes, edges, allow)
+	if err := s.renderArchiveTitles(task, nodes); err != nil {
+		return nil, err
+	}
 	byID := map[string]Node{}
 	for _, n := range nodes {
 		n.Body = Clip(n.Body, 160)

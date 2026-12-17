@@ -110,6 +110,19 @@ func TestDeepAssessmentLanguageSelectionEndToEnd(t *testing.T) {
 	if !strings.Contains(w.Body.String(), `"language":"ru-RU"`) {
 		t.Fatalf("runtime-config didn't update language: %s", w.Body.String())
 	}
+	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	w = deepAssessmentLanguageJSON(t, router, http.MethodPost, "/api/deep-assessments/"+created.Task.ID+"/control/runtime-config", map[string]any{
+		"revision": created.Task.Revision, "language": "de-DE",
+	})
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("invalid runtime language should be 400, got %d", w.Code)
+	}
+	w = deepAssessmentLanguageJSON(t, router, http.MethodGet, "/api/deep-assessments/"+created.Task.ID, nil)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"language":"ru-RU"`) {
+		t.Fatal("invalid change must leave the previously saved language intact")
+	}
 
 	// Unsupported language is rejected at create and runtime-config.
 	w = deepAssessmentLanguageJSON(t, router, http.MethodPost, "/api/deep-assessments", map[string]any{
@@ -125,6 +138,45 @@ func TestDeepAssessmentLanguageSelectionEndToEnd(t *testing.T) {
 	if w.Code != http.StatusCreated {
 		t.Fatalf("legacy create failed (%d): %s", w.Code, w.Body.String())
 	}
+}
+
+func TestDeepAssessmentLanguageReviewObservation(t *testing.T) {
+	h, router := newDeepAssessmentLanguageTestRouter(t)
+	w := deepAssessmentLanguageJSON(t, router, http.MethodPost, "/api/deep-assessments", map[string]any{
+		"name": "Example", "objective": "Read a sample record", "language": "en-US",
+	})
+	var data struct {
+		Task deepassessment.Task `json:"task"`
+	}
+	if w.Code != http.StatusCreated || json.Unmarshal(w.Body.Bytes(), &data) != nil {
+		t.Fatalf("could not create sample task (%d)", w.Code)
+	}
+	id := data.Task.ID
+	if _, err := h.db.Exec(`INSERT INTO deep_assessment_nodes(task_id,id,kind,state,title,updated_at)
+		VALUES(?, 'finding:example', 'finding', 'reported', 'Example', CURRENT_TIMESTAMP)`, id); err != nil {
+		t.Fatal(err)
+	}
+	v, err := h.deepAssessmentRuntime.Review(t.Context(), &data.Task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := h.deepAssessments.Store
+	if err := s.Change(id, "", "review_gap", v.Missing, func(*deepassessment.Task) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	graph, err := s.LineageVisible(id, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range graph.Nodes {
+		if n.Kind == "observation" {
+			if !strings.Contains(n.Title, "independent review") || !strings.Contains(n.Title, "1") {
+				t.Errorf("expected an English review notice, got %q", n.Title)
+			}
+			return
+		}
+	}
+	t.Fatal("expected a review observation")
 }
 
 func TestDeepAssessmentContextInjectsLanguageRequirement(t *testing.T) {

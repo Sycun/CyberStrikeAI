@@ -175,12 +175,12 @@ func TestDigestTitleFollowsTaskLanguage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	archives := 0
+	var archive string
 	for _, n := range g.Nodes {
 		if n.Kind != "digest" {
 			continue
 		}
-		archives++
+		archive = n.ID
 		if !strings.HasPrefix(n.Title, "Historical branch · ") {
 			t.Fatalf("English digest title = %q", n.Title)
 		}
@@ -188,7 +188,111 @@ func TestDigestTitleFollowsTaskLanguage(t *testing.T) {
 			t.Fatalf("English digest title leaked Chinese: %q", n.Title)
 		}
 	}
-	if archives == 0 {
+	if archive == "" {
 		t.Fatal("expected at least one folded digest node")
+	}
+	before, err := store.Node(task.ID, archive, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := before["node"].(Node)
+	if err := store.Change(task.ID, "", "runtime_config", "", func(v *Task) error {
+		v.Language = LanguageRussian
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	check := func(where string, nodes []Node) {
+		t.Helper()
+		for _, n := range nodes {
+			if n.ID == archive {
+				if n.Title != "Историческая ветвь · 2" {
+					t.Errorf("%s: got title %q", where, n.Title)
+				}
+				return
+			}
+		}
+		t.Errorf("%s: missing archive", where)
+	}
+	for _, scope := range []string{"", archive} {
+		graph, err := store.GraphViewVisible(task.ID, scope, "full", 80, 0, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		check("graph "+scope, graph.Nodes)
+	}
+	after, err := store.Node(task.ID, archive, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	detail := after["node"].(Node)
+	check("detail", []Node{detail})
+	if detail.Body != original.Body || !detail.UpdatedAt.Equal(original.UpdatedAt) {
+		t.Fatal("a language switch must not rewrite the archived record")
+	}
+	related, err := store.RelationsVisible(task.ID, "step:a", 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var refs []Node
+	for _, ref := range related["relations"].([]RelationReference) {
+		refs = append(refs, ref.Node)
+	}
+	check("relations", refs)
+	matches, err := store.SearchNodes(task.ID, "branch A", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("search result", matches)
+}
+
+func TestGraphLanguageKeepsOriginalText(t *testing.T) {
+	s, task := fixture(t)
+	const original = "原始内容 — example"
+	for lang, want := range map[string]string{
+		LanguageChinese: "范围", LanguageEnglish: "Scope", LanguageRussian: "Область", LanguageArabic: "النطاق",
+	} {
+		if err := s.Change(task.ID, "", "runtime_config", "", func(v *Task) error {
+			v.Language, v.Scope = lang, original
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		item, err := s.Node(task.ID, "goal", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if body := item["node"].(Node).Body; !strings.Contains(body, want) || !strings.Contains(body, original) {
+			t.Errorf("%s: %q", lang, body)
+		}
+	}
+}
+
+func TestGraphLanguageAcceptanceMessage(t *testing.T) {
+	s, task := perItemTask(t)
+	if err := s.Change(task.ID, "", "runtime_config", "", func(v *Task) error {
+		v.Language = LanguageEnglish
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	gate := mustGate(t, s, task.ID)
+	if !gate.Blocking || !strings.Contains(gate.Reason, "evidence") {
+		t.Fatalf("English acceptance message: %q", gate.Reason)
+	}
+}
+
+func TestSessionNoticesFollowLanguage(t *testing.T) {
+	for lang, want := range map[string][2]string{
+		"":              {"已创建执行会话", "Pi 已保存"},
+		LanguageChinese: {"已创建执行会话", "Pi 已保存"},
+		LanguageEnglish: {"Session created", "Pi saved"},
+		LanguageRussian: {"Сеанс создан", "Pi сохранил"},
+		LanguageArabic:  {"أُنشئت الجلسة", "حفظ Pi"},
+	} {
+		task := Task{Language: lang}
+		if !strings.HasPrefix(task.SessionCreatedText(), want[0]) || !strings.HasPrefix(task.SegmentSavedText(), want[1]) {
+			t.Errorf("unexpected notices for %q: %q / %q", lang, task.SessionCreatedText(), task.SegmentSavedText())
+		}
 	}
 }

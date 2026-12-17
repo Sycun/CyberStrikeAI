@@ -250,7 +250,7 @@ export default function Workbench({ id, tab, criterion, evidencePath, evidenceSt
         ) : null,
         task && !task.archived ? (
             <Button key="runtime-cfg" disabled={!canWrite || Boolean(busy)} onClick={() => setConfigOpen(true)}>
-                运行配置
+                {t('deepAssessments.runtime.open', null, '运行配置')}
             </Button>
         ) : null,
         <Button

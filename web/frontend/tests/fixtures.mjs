@@ -19,7 +19,7 @@ export const UI_PERMISSIONS = [
     'assessments:write', 'project:write', 'vulnerability:write'
 ];
 
-const translations = new Map(['zh-CN', 'en-US'].map(lang => [
+const translations = new Map(['zh-CN', 'en-US', 'ru-RU', 'ar-SA'].map(lang => [
     lang, JSON.parse(readFileSync(new URL(`../../static/i18n/${lang}.json`, import.meta.url), 'utf8'))
 ]));
 // Use the real dictionaries, not stubbed translations that hide localization changes.
@@ -276,8 +276,8 @@ class MockApi {
             entry.status = response.status ?? 200;
             return;
         }
-        const language = /^\/static\/i18n\/(zh-CN|en-US)\.json$/.exec(url.pathname)?.[1];
-        if (method === 'GET' && language) return route.fulfill({ json: translations.get(language) });
+        const language = /^\/static\/i18n\/([a-z]{2}-[A-Z]{2})\.json$/.exec(url.pathname)?.[1];
+        if (method === 'GET' && translations.has(language)) return route.fulfill({ json: translations.get(language) });
         // Only local Vite modules/documents and static visual assets may reach the dev server.
         // fetch/XHR outside the explicitly mocked endpoints is never passed through.
         const staticPath = url.pathname.startsWith('/static/app/')

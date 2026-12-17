@@ -1,5 +1,5 @@
 /** 探索图：cytoscape 渲染、节点下钻与证据路径。 */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Button, Empty, RadioGroup, Select, Space, Switch, Tag, Typography } from '@douyinfe/semi-ui';
 import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
@@ -109,6 +109,13 @@ export default function GraphTab({
             if (request === nodeRequest.current) setNodeLoading(false);
         }
     }, [id, bodyOffset, linksOffset, t]);
+
+    const refreshSelection = useEffectEvent(() => {
+        if (selectedId) selectNode(selectedId);
+    });
+    useEffect(() => {
+        refreshSelection();
+    }, [task.language]);
 
     const loadPath = async () => {
         if (!node) return;
