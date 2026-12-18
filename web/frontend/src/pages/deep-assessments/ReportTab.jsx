@@ -2,26 +2,29 @@
 import { useState } from 'react';
 import { Button, Empty, Space } from '@douyinfe/semi-ui';
 import { api, downloadFile } from '../../lib/http';
-import { useT } from '../../lib/i18n';
+import { useI18n } from '../../lib/i18n';
 import { useResource } from '../../components/hooks';
 import {
     SectionCard, ErrorBanner, MarkdownView, CopyButton, toastError, toastSuccess
 } from '../../components/ui';
 
 export default function ReportTab({ id, task, reloadToken }) {
-    const t = useT();
+    const { t, lang } = useI18n();
+    const path = `/deep-assessments/${id}/report`;
     const [downloading, setDownloading] = useState(false);
     const resource = useResource(
-        () => api.get(`/deep-assessments/${id}/report`),
-        [id, reloadToken]
+        async () => ({ path, lang, markdown: await api.get(path, { lang }) }),
+        [path, lang, reloadToken]
     );
-    const content = typeof resource.data === 'string' ? resource.data : '';
+    const report = resource.data;
+    const content = report?.path === path && report.lang === lang && typeof report.markdown === 'string' ? report.markdown : '';
     const fileLabel = String(task?.name || id).replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60) || id;
 
     const download = async () => {
         setDownloading(true);
         try {
-            const name = await downloadFile(`/deep-assessments/${id}/report`, {
+            const name = await downloadFile(path, {
+                query: { lang },
                 filename: `assessment-${fileLabel}.md`
             });
             toastSuccess(t('deepAssessments.reportPage.downloaded', { name }, `已下载 ${name}`));

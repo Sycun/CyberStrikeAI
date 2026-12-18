@@ -74,3 +74,13 @@ export function singleRuleConfig(rule) {
         rules: [{ id: rule.id, name: rule.name, enabled: true, pattern: rule.pattern, message: rule.message }]
     };
 }
+
+// Translate only unchanged defaults for the corresponding rule ID. Keep the
+// raw configuration for comparisons, validation, tests and PUT requests.
+export function ruleName(t, rule) {
+    return t.stored('toolGuard.defaultNames', rule.name, rule.id || '');
+}
+
+export function ruleMessage(t, rule) {
+    return t.stored('toolGuard.defaultMessages', rule.message, rule.id || '');
+}

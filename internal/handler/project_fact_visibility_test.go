@@ -177,4 +177,13 @@ func TestReadableProjectHidesUnreadableFactSources(t *testing.T) {
 	if strings.Contains(report, secret.ID) || strings.Contains(report, secretExecution) {
 		t.Fatalf("report exposed an unreadable source: %s", report)
 	}
+	en := request(http.MethodGet, "/deep-assessments/"+task.ID+"/report?lang=en-US", "", http.StatusOK)
+	for _, want := range []string{"Retest: Fix verified", "No retest recorded", "Evidence pending review", "Source session " + bare.ID, "Marked as fixed"} {
+		if !strings.Contains(en, want) {
+			t.Fatalf("localized report missing %q", want)
+		}
+	}
+	if strings.Contains(en, secret.ID) || strings.Contains(en, secretExecution) {
+		t.Fatal("localized report exposed an unreadable source")
+	}
 }

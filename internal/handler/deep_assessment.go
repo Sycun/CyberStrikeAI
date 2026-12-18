@@ -737,45 +737,55 @@ func (h *AgentHandler) DeepAssessmentReport(c *gin.Context) {
 		deepAssessmentError(c, err)
 		return
 	}
+	// The UI selects the language of the report template. A direct API
+	// request without a supported locale inherits the task's output language.
+	lang := deepassessment.NormalizeLanguage(c.Query("lang"))
+	if lang == "" {
+		lang = deepassessment.NormalizeLanguage(t.Language)
+	}
+	if lang == "" {
+		lang = deepassessment.LanguageChinese
+	}
+	labels := assessmentReportLocales[lang]
 	var b strings.Builder
-	fmt.Fprintf(&b, "生成时间：%s\n\n[打开本次测评](%s)\n\n", time.Now().UTC().Format(time.RFC3339), assessmentReportLink(c, t.ID, "", "overview"))
+	fmt.Fprintf(&b, labels.header, time.Now().UTC().Format(time.RFC3339), assessmentReportLink(c, t.ID, "", "overview"))
 	scopeReport := t.EffectiveScope()
 	if scopeReport == "" {
-		scopeReport = "无额外限制"
+		scopeReport = labels.unrestricted
 	}
-	fmt.Fprintf(&b, "# %s\n\n状态：%s\n\n## 目标\n%s\n\n## 范围\n%s\n\n## 验收条件\n%s\n\n## 当前结论\n%s\n\n## 路线\n%s\n", t.Name, t.Status, t.Objective, scopeReport, t.Criteria, t.Summary, t.Strategy)
-	fmt.Fprintf(&b, "\n## 运行记录\n\n类型：长程测评（当前状态见上方）\n\n累计规划：%d\n\n累计 Token：%d\n", t.Rounds, t.TokensUsed)
-	if err = h.appendAssessmentCoverageReport(c, t, &b); err != nil {
+	fmt.Fprintf(&b, labels.overview, t.Name, t.Status, t.Objective, scopeReport, t.Criteria, t.Summary, t.Strategy)
+	fmt.Fprintf(&b, labels.activity, t.Rounds, t.TokensUsed)
+	if err = h.appendAssessmentCoverageReport(c, t, &b, labels); err != nil {
 		deepAssessmentError(c, err)
 		return
 	}
-	if err = h.appendCoverageLedgerReport(t.ID, &b); err != nil {
+	if err = h.appendCoverageLedgerReport(t.ID, &b, labels); err != nil {
 		deepAssessmentError(c, err)
 		return
 	}
-	if err = h.appendAcceptanceReport(c, t, &b); err != nil {
+	if err = h.appendAcceptanceReport(c, t, &b, labels); err != nil {
 		deepAssessmentError(c, err)
 		return
 	}
-	if err = h.appendEvidenceComparisonReport(c, t, &b); err != nil {
+	if err = h.appendEvidenceComparisonReport(c, t, &b, labels); err != nil {
 		deepAssessmentError(c, err)
 		return
 	}
 	if len(t.Guidance) > 0 {
-		b.WriteString("\n## 人工补充\n")
+		b.WriteString(labels.guidance)
 		for _, note := range t.Guidance {
 			reportLiteral(&b, note)
 		}
 	}
 	for _, s := range t.Steps {
-		fmt.Fprintf(&b, "\n## %s · %s [%s]\n\n%s\n\n前置：%s\n\n%s\n\n执行会话：%s\n\n证据回执：%s\n", s.ID, s.Title, s.Status, s.Instruction, strings.Join(s.DependsOn, ", "), s.Summary, s.ConversationID, strings.Join(s.Evidence, ", "))
+		fmt.Fprintf(&b, labels.step, s.ID, s.Title, s.Status, s.Instruction, strings.Join(s.DependsOn, ", "), s.Summary, s.ConversationID, strings.Join(s.Evidence, ", "))
 		priority := s.Priority
 		if priority == 0 {
 			priority = 100
 		}
-		fmt.Fprintf(&b, "\n优先级：%d · 用户暂停：%t\n\n[打开来源意图与回执](%s)\n", priority, s.UserPaused, assessmentReportLink(c, t.ID, s.ID, "evidence"))
+		fmt.Fprintf(&b, labels.priority, priority, s.UserPaused, assessmentReportLink(c, t.ID, s.ID, "evidence"))
 		if len(s.Guidance) > 0 {
-			b.WriteString("\n### 对此意图的人工补充\n")
+			b.WriteString(labels.stepGuidance)
 			for _, note := range s.Guidance {
 				reportLiteral(&b, note)
 			}
@@ -788,16 +798,17 @@ func (h *AgentHandler) DeepAssessmentReport(c *gin.Context) {
 			return
 		}
 		for _, fact := range facts {
-			fmt.Fprintf(&b, "\n## 事实 %s · %s [%s]\n\n%s\n\n来源意图：%s\n\n原始回执：%s\n", fact.ID, fact.Summary, fact.Confidence, fact.Body, fact.StepID, strings.Join(fact.Evidence, ", "))
+			fmt.Fprintf(&b, labels.fact, fact.ID, fact.Summary, fact.Confidence, fact.Body, fact.StepID, strings.Join(fact.Evidence, ", "))
 		}
 		if len(facts) < 20 {
 			break
 		}
 	}
-	if err = h.appendAssessmentFindingsReport(c, t, &b); err != nil {
+	if err = h.appendAssessmentFindingsReport(c, t, &b, labels); err != nil {
 		deepAssessmentError(c, err)
 		return
 	}
+	c.Header("Content-Language", lang)
 	c.Header("Content-Disposition", `attachment; filename="task-`+t.ID+`.md"`)
 	c.Data(200, "text/markdown; charset=utf-8", []byte(b.String()))
 }

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, ready, test, UI_PERMISSIONS, visit } from './fixtures.mjs';
+import { ASSESSMENT, expect, ready, test, UI_PERMISSIONS, visit } from './fixtures.mjs';
 
 const locales = ['zh-CN', 'en-US', 'ru-RU', 'ar-SA'];
 const catalog = lang => JSON.parse(readFileSync(new URL(`../../static/i18n/${lang}.json`, import.meta.url), 'utf8'));
@@ -129,6 +129,66 @@ for (const lang of locales) {
                 return box && box.x >= -1 && box.x + box.width <= 391;
             }).toBe(true);
             await checkCopy(dialog, lang);
+            expect(mockApi.writes()).toEqual([]);
+        });
+
+        test('stored assessment activity and report use the interface language', async ({ page, mockApi }) => {
+            const base = `/api/deep-assessments/${ASSESSMENT.id}`;
+            const events = [
+                ['planning', '根据最新结果更新计划。'],
+                ['goals_decomposed', '已完成验收子目标与任务操作边界拆解。'],
+                ['started', '开始/继续任务'],
+                ['settled', '本轮调度结束，进度已保存。'],
+                ['stop_requested', '停止派发新步骤，等待执行资源收尾。'],
+                ['guidance', '根据最新结果更新计划。']
+            ].map(([kind, message], id) => ({ kind, message, id: id + 1 }));
+            mockApi.respond('GET', `${base}/events`, { json: { events } });
+            mockApi.respond('GET', `${base}/report`, (_, url) => ({
+                contentType: 'text/markdown', body: `## ${url.searchParams.get('lang') || '未指定'}`
+            }));
+            const main = await visit(page, `deep-assessments?id=${ASSESSMENT.id}`);
+            const activity = main.locator('.assessment-timeline');
+            await expect(activity.locator('.assessment-event-message')).toHaveCount(events.length);
+            const rows = activity.locator('.assessment-event-message');
+            await expect(rows.first()).toHaveText(events.at(-1).message);
+            for (const [index, event] of events.slice(0, -1).entries()) {
+                const row = rows.nth(events.length - 1 - index);
+                await checkCopy(row, lang);
+                await expect(row).toHaveText(DA.eventMessages[event.kind]);
+            }
+            await expect(activity).toContainText(DA.workbench.events.goals_decomposed);
+            await main.getByRole('tab', { name: DA.reportTab, exact: true }).click();
+            await expect(main.locator('.assessment-report h2')).toHaveText(lang);
+            await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+                value: { writeText: async text => { window.copiedReport = text; } }
+            }));
+            await main.getByRole('button', { name: DA.reportPage.copyMarkdown, exact: true }).click();
+            expect(await page.evaluate(() => window.copiedReport)).toBe(`## ${lang}`);
+            const download = page.waitForEvent('download');
+            await main.getByRole('button', { name: DA.report, exact: true }).click();
+            expect(readFileSync(await (await download).path(), 'utf8')).toBe(`## ${lang}`);
+            expect(mockApi.writes()).toEqual([]);
+        });
+
+        test('stored audit messages in list and detail preserve unknown text', async ({ page, mockApi }) => {
+            const logs = [
+                { id: 'a', category: 'conversation', action: 'create', message: '创建对话' },
+                { id: 'b', category: 'task', action: 'deep_assessment_start', message: '更新深度测评' },
+                { id: 'c', category: 'conversation', action: 'create', message: '自定义说明' }
+            ];
+            mockApi.respond('GET', '/api/audit/meta', { json: { enabled: true } });
+            mockApi.respond('GET', '/api/audit/summary', { json: { total: logs.length } });
+            mockApi.respond('GET', '/api/audit/logs', { json: { logs, total: logs.length } });
+            mockApi.respond('GET', '/api/audit/logs/a', { json: { log: logs[0] } });
+            const main = await visit(page, 'settings?section=audit');
+            const rows = main.locator('tbody tr');
+            await expect(rows).toHaveCount(3);
+            await checkCopy(rows.nth(0), lang);
+            await checkCopy(rows.nth(1), lang);
+            await expect(rows.nth(1)).toContainText(messages.settingsAudit.messages.updateAssessment);
+            await expect(rows.nth(2)).toContainText('自定义说明');
+            await rows.first().getByText(messages.settingsAudit.messages.createConversation, { exact: true }).click();
+            await expect(page.locator('.settings-audit-message-block')).toContainText(messages.settingsAudit.messages.createConversation);
             expect(mockApi.writes()).toEqual([]);
         });
 
@@ -268,5 +328,20 @@ test('a temporary language file error uses English and does not poison subsequen
         await expect(page.locator('html')).toHaveAttribute('lang', selected);
         await expect(main.locator('.cs-page-title')).toHaveText(catalog(displayed).nav.knowledgeRetrievalLogs);
     }
+    expect(mockApi.writes()).toEqual([]);
+});
+
+test('open report is fetched again when switching languages', async ({ page, mockApi }) => {
+    const base = `/api/deep-assessments/${ASSESSMENT.id}`;
+    mockApi.respond('GET', `${base}/events`, { json: { events: [] } });
+    mockApi.respond('GET', `${base}/report`, (_, url) => ({
+        contentType: 'text/markdown', body: `## ${url.searchParams.get('lang')}`
+    }));
+    const main = await visit(page, `deep-assessments?id=${ASSESSMENT.id}`);
+    await main.getByRole('tab', { name: catalog('zh-CN').deepAssessments.reportTab, exact: true }).click();
+    await expect(main.locator('.assessment-report h2')).toHaveText('zh-CN');
+    await page.getByRole('button', { name: 'zh-CN', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'English', exact: true }).click();
+    await expect(main.locator('.assessment-report h2')).toHaveText('en-US');
     expect(mockApi.writes()).toEqual([]);
 });

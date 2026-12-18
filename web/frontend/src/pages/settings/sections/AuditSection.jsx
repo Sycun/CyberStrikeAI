@@ -164,16 +164,19 @@ export default function AuditSection() {
         {
             title: t('settingsAudit.colMessage', null, '说明'),
             dataIndex: 'message',
-            render: (value, row) => (
-                <Tooltip content={value || '—'} position="topLeft">
-                    <Space spacing={6}>
-                        {row.level && row.level !== 'info' && (
-                            <Tag size="small" color={row.level === 'error' ? 'red' : 'amber'}>{row.level}</Tag>
-                        )}
-                        <Text>{truncate(value || '—', 68)}</Text>
-                    </Space>
-                </Tooltip>
-            )
+            render: (raw, row) => {
+                const value = t.stored('settingsAudit.messages', raw);
+                return (
+                    <Tooltip content={value || '—'} position="topLeft">
+                        <Space spacing={6}>
+                            {row.level && row.level !== 'info' && (
+                                <Tag size="small" color={row.level === 'error' ? 'red' : 'amber'}>{row.level}</Tag>
+                            )}
+                            <Text>{truncate(value || '—', 68)}</Text>
+                        </Space>
+                    </Tooltip>
+                );
+            }
         },
         {
             title: t('settingsAudit.colCategory', null, '类别'),
@@ -387,7 +390,7 @@ function AuditDetail({ id, categoryLabel, actionLabel, resultLabel }) {
             />
             <div className="settings-audit-message-block">
                 <Text type="tertiary" size="small">{t('settingsAudit.detailMessage', null, '说明')}</Text>
-                <Text>{log.message || '—'}</Text>
+                <Text>{t.stored('settingsAudit.messages', log.message) || '—'}</Text>
             </div>
             {log.detail && <JsonViewer value={log.detail} collapsed title={t('settingsDisplay.details', null, '详情')} />}
         </div>

@@ -5,7 +5,7 @@ import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
 import { Drawer, ErrorBanner } from '../../components/ui';
 import { describePattern } from './patterns';
-import { requestConfig, singleRuleConfig } from './utils';
+import { requestConfig, ruleName, ruleMessage, singleRuleConfig } from './utils';
 
 const { Text } = Typography;
 const DEFAULT_TOOL = 'http_request';
@@ -54,6 +54,9 @@ export default function TestPanel({ config, rule, validation, disabled, draft, o
     const snapshot = JSON.stringify([rule, format, plain ? text : [toolName, json], validation]);
     const { result, error } = outcome?.snapshot === snapshot ? outcome : {};
     const match = result?.match;
+    const matchedRule = match && (rule || config.rules.find(item => item.id === match.ruleId));
+    const message = matchedRule && matchedRule.message.replaceAll('{match}', () => match.matchedText) === match.message
+        ? ruleMessage(t, matchedRule).replaceAll('{match}', () => match.matchedText) : match?.message;
     const off = !rule && !config.enabled;
 
     const run = async () => {
@@ -127,9 +130,9 @@ export default function TestPanel({ config, rule, validation, disabled, draft, o
                     )}
                     {result.blocked && match && (
                         <dl>
-                            <dt>{t('toolGuard.matchedRule')}</dt><dd>{match.ruleName || match.ruleId}</dd>
+                            <dt>{t('toolGuard.matchedRule')}</dt><dd>{ruleName(t, { id: match.ruleId, name: match.ruleName }) || match.ruleId}</dd>
                             <dt>{t('toolGuard.matchedText')}</dt><dd><code>{match.matchedText}</code></dd>
-                            <dt>{t('toolGuard.matchedMessage')}</dt><dd>{match.message}</dd>
+                            <dt>{t('toolGuard.matchedMessage')}</dt><dd>{message}</dd>
                         </dl>
                     )}
                 </div>

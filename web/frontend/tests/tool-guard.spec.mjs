@@ -166,7 +166,7 @@ test.describe('tool-guard narrow editor', () => {
             await page.addInitScript(locale => localStorage.setItem('csai_lang', locale), lang);
             seed(mockApi);
             const main = await visit(page, 'tool-guard');
-            await main.getByRole('button', { name: common.edit + ' ' + rules[0].name }).click();
+            await main.getByRole('button', { name: common.edit + ' ' + toolGuard.defaultNames[rules[0].id] }).click();
             const editor = page.getByRole('dialog');
             await expect(editor.getByText(toolGuard.government)).toBeVisible();
             await screenshot(page, testInfo, 'editor-' + lang);
@@ -286,5 +286,57 @@ test.describe('tool-guard roles without auth:self', () => {
         await expect(main.getByRole('button', { name: '编辑 政府网站保护' })).toBeEnabled();
         expect(mockApi.calls('GET', '/api/rbac/me')).toHaveLength(0);
         expect(mockApi.writes()).toHaveLength(0);
+    });
+});
+
+for (const lang of ['en-US', 'ru-RU', 'ar-SA']) {
+    test(`built-in names and messages follow ${lang} without changing custom rules`, async ({ page, mockApi }) => {
+        await page.addInitScript(value => localStorage.setItem('csai_lang', value), lang);
+        const { toolGuard } = JSON.parse(readFileSync(new URL(`../../static/i18n/${lang}.json`, import.meta.url)));
+        const custom = { ...rules[0], id: 'custom' };
+        seed(mockApi, { enabled: true, rules: [...rules, custom] });
+        const main = await visit(page, 'tool-guard');
+        const names = main.locator('.tool-guard-name strong');
+        await expect(names).toHaveCount(4);
+        await expect(names).toHaveText([...rules.map(rule => toolGuard.defaultNames[rule.id]), custom.name]);
+        await main.locator('tbody tr').first().getByRole('button').click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog.locator('input[type="text"]').first()).toHaveValue(await names.first().innerText());
+        await expect(dialog.locator('textarea').first()).toHaveValue(/\{match\}/);
+        const { name, message, id } = rules[0];
+        const matchedText = 'example.gov';
+        mockApi.respond('POST', dryRun, { json: { blocked: true, match: {
+            ruleId: id, ruleName: name, matchedText, message: message.replace('{match}', matchedText)
+        } } });
+        await dialog.getByRole('button', { name: toolGuard.singleTestTitle }).click();
+        await dialog.getByRole('button', { name: toolGuard.test, exact: true }).click();
+        await expect(dialog.locator('.tool-guard-test-result dd')).toHaveText([
+            toolGuard.defaultNames[id], matchedText, toolGuard.defaultMessages[id].replace('{match}', matchedText)
+        ]);
+        expect(mockApi.calls('POST', dryRun)[0].body.config.rules).toEqual([rules[0]]);
+        expect(mockApi.calls('PUT', path)).toEqual([]);
+    });
+}
+
+test.describe('localized rule edits', () => {
+    test.use({ appPermissions: [...UI_PERMISSIONS, 'config:write'] });
+    test('only edited fields are saved when working in English', async ({ page, mockApi }) => {
+        await page.addInitScript(() => localStorage.setItem('csai_lang', 'en-US'));
+        seed(mockApi);
+        const main = await visit(page, 'tool-guard');
+        const editor = page.getByRole('dialog');
+        const edit = main.getByRole('button', { name: 'Edit Government website protection' });
+        const apply = editor.getByRole('button', { name: 'Update list' });
+        const save = main.getByRole('button', { name: 'Save and apply' });
+        await edit.click();
+        await apply.click();
+        await expect(save).toBeDisabled();
+        await edit.click();
+        await editor.locator('input[type="text"]').first().fill('内部规则');
+        await apply.click();
+        await expect(main.getByText('内部规则', { exact: true })).toBeVisible();
+        await save.click();
+        await expect(save).toBeDisabled();
+        expect(mockApi.calls('PUT', path)[0].body.rules).toEqual([{ ...rules[0], name: '内部规则' }, ...rules.slice(1)]);
     });
 });

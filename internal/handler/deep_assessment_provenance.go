@@ -173,7 +173,7 @@ func (h *AgentHandler) DeepAssessmentEvidenceHistory(c *gin.Context) {
 	c.JSON(200, history)
 }
 
-func (h *AgentHandler) appendEvidenceComparisonReport(c *gin.Context, task *deepassessment.Task, b *strings.Builder) error {
+func (h *AgentHandler) appendEvidenceComparisonReport(c *gin.Context, task *deepassessment.Task, b *strings.Builder, labels *assessmentReportLabels) error {
 	access := assessmentEvidenceAssetAccess(c)
 	if access.UserID == "" {
 		return nil
@@ -182,7 +182,7 @@ func (h *AgentHandler) appendEvidenceComparisonReport(c *gin.Context, task *deep
 	historyAccess := database.RBACListAccess{UserID: session.UserID, Scope: session.ScopeFor("assessments:read")}
 	store := h.deepAssessments.Store
 	const page = 50
-	b.WriteString("\n## 端点证据与历次测评对照\n\n按明确关联的事实统计端点。历史差异基于最近一条可读的较早测评记录及当前已保存的证据。新增观察按事实摘要与正文的原文比对。\n")
+	b.WriteString(labels.comparison)
 	for offset := 0; ; offset += page {
 		assets, total, err := h.db.ListAssets(page, offset, database.AssetListFilter{AssessmentID: task.ID, ProjectID: task.ProjectID}, access)
 		if err != nil {
@@ -203,18 +203,18 @@ func (h *AgentHandler) appendEvidenceComparisonReport(c *gin.Context, task *deep
 			}
 			reportLiteral(b, title)
 			suffix := "&asset_id=" + url.QueryEscape(asset.ID)
-			fmt.Fprintf(b, "- 已有观察证据 %d 个端点，待人工复核 %d 个，缺证据 %d 个。[端点缺口](%s%s&endpoint_state=missing)\n",
+			fmt.Fprintf(b, labels.endpointCounts,
 				counts["observed"], counts["needs_review"], counts["missing"], assessmentReportLink(c, task.ID, "", "endpoint-review"), suffix)
-			fmt.Fprintf(b, "- 本次已保存有效观察 %d 条。[历次测评](%s%s)\n", history.Current.ObservedFacts, assessmentReportLink(c, task.ID, "", "asset-history"), suffix)
+			fmt.Fprintf(b, labels.observations, history.Current.ObservedFacts, assessmentReportLink(c, task.ID, "", "asset-history"), suffix)
 			for _, number := range history.Current.PendingCriteria {
-				fmt.Fprintf(b, "- [待人工复核的验收项 %d](%s&criterion=%d)\n", number, assessmentReportLink(c, task.ID, "", "acceptance"), number)
+				fmt.Fprintf(b, labels.pendingCriterion, number, assessmentReportLink(c, task.ID, "", "acceptance"), number)
 			}
 			if len(history.Prior) > 0 {
 				prior := history.Prior[0]
 				if prior.Comparable {
-					fmt.Fprintf(b, "- 对照前次记录，本次新增观察文本 %d 条，新增证据端点 %d 个，前次有证据而本次暂缺记录 %d 个。\n", prior.NewObservations, prior.NewEndpoints, prior.UnseenNow)
+					fmt.Fprintf(b, labels.changes, prior.NewObservations, prior.NewEndpoints, prior.UnseenNow)
 				} else {
-					b.WriteString("- 前次测评范围或项目口径不同，无法直接比较。\n")
+					b.WriteString(labels.incomparable)
 				}
 			}
 		}

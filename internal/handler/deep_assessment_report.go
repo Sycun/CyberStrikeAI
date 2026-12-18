@@ -15,18 +15,18 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func vulnerabilityDisposition(status string) string {
+func (labels *assessmentReportLabels) vulnerabilityDisposition(status string) string {
 	switch strings.TrimSpace(status) {
 	case "fixed":
-		return "已标记修复"
+		return labels.markedFixed
 	case "confirmed":
-		return "已确认"
+		return labels.confirmed
 	case "false_positive":
-		return "误报"
+		return labels.falsePositive
 	case "ignored":
-		return "已忽略"
+		return labels.ignored
 	default:
-		return "待处置"
+		return labels.pending
 	}
 }
 
@@ -41,7 +41,7 @@ func assessmentReportLink(c *gin.Context, task, step, tab string) string {
 	}
 	return scheme + "://" + c.Request.Host + "/#deep-assessments?" + q.Encode()
 }
-func appendBoundHTTPEvidenceReport(ctx context.Context, b *strings.Builder, heading, vulnerabilityID string) {
+func (labels *assessmentReportLabels) appendBoundHTTPEvidenceReport(ctx context.Context, b *strings.Builder, heading, vulnerabilityID string) {
 	store := evidence.Default()
 	if store == nil || vulnerabilityID == "" {
 		return
@@ -64,10 +64,10 @@ func appendBoundHTTPEvidenceReport(ctx context.Context, b *strings.Builder, head
 		if roleText == "" {
 			roleText = "supporting"
 		}
-		fmt.Fprintf(b, "\n**HTTP 证据 `%s`** · 用途 `%s` · 来源 `%s` · `%s %s` → HTTP `%d`（%d ms，SHA-256 `%s`）\n",
+		fmt.Fprintf(b, labels.httpEvidence,
 			item.ID, roleText, item.Source, item.Method, item.URL, item.Status, item.DurationMS, item.SHA256)
 		if len(notes) > 0 {
-			fmt.Fprintf(b, "\n备注：%s\n", strings.Join(notes, "；"))
+			fmt.Fprintf(b, labels.notes, strings.Join(notes, labels.separator))
 		}
 		full, getErr := store.Get(ctx, item.ID, true)
 		if getErr != nil || full.Payload == nil {
@@ -86,7 +86,7 @@ func appendBoundHTTPEvidenceReport(ctx context.Context, b *strings.Builder, head
 			packet.WriteString("\n" + database.ClipString(string(full.Payload.Response), 2000))
 		}
 		if full.Truncated {
-			packet.WriteString("\n[正文达到保存上限，已截断]")
+			packet.WriteString(labels.truncated)
 		}
 		reportLiteral(b, strings.TrimSpace(packet.String()))
 	}
@@ -108,47 +108,47 @@ func reportLiteral(b *strings.Builder, text string) {
 	fmt.Fprintf(b, "\n%s\n%s\n%s\n", fence, text, fence)
 }
 
-func (h *AgentHandler) appendCoverageLedgerReport(task string, b *strings.Builder) error {
+func (h *AgentHandler) appendCoverageLedgerReport(task string, b *strings.Builder, labels *assessmentReportLabels) error {
 	ledger, err := h.deepAssessments.Store.Coverage(task)
 	if err != nil {
 		return err
 	}
 	outcomes := []struct{ key, label string }{
-		{"reported", "已报告"},
-		{"no_issue_found", "未发现问题"},
-		{"ruled_out", "已排除"},
-		{"not_applicable", "不适用"},
-		{"needs_follow_up", "待跟进"},
+		{"reported", labels.reported},
+		{"no_issue_found", labels.noIssue},
+		{"ruled_out", labels.ruledOut},
+		{"not_applicable", labels.notApplicable},
+		{"needs_follow_up", labels.needsFollowUp},
 	}
-	b.WriteString("\n## 覆盖账本与待补缺口\n\n")
-	fmt.Fprintf(b, "覆盖记录 %d 条，待补缺口 %d 项。缺口表示仍需补齐记录、证据或理由。\n\n", len(ledger.Records), len(ledger.Gaps))
+	b.WriteString(labels.ledger)
+	fmt.Fprintf(b, labels.totals, len(ledger.Records), len(ledger.Gaps))
 	if len(ledger.Records) > 0 {
-		labels := make(map[string]string, len(outcomes))
+		outcomeNames := make(map[string]string, len(outcomes))
 		for _, outcome := range outcomes {
-			labels[outcome.key] = outcome.label
-			fmt.Fprintf(b, "- %s %d 条\n", outcome.label, ledger.Counts[outcome.key])
+			outcomeNames[outcome.key] = outcome.label
+			fmt.Fprintf(b, labels.outcomeCount, outcome.label, ledger.Counts[outcome.key])
 		}
 		for _, record := range ledger.Records {
-			text := fmt.Sprintf("检查范围：%s\n风险域：%s\n结果：%s", record.Surface, record.RiskArea, labels[record.Outcome])
+			text := fmt.Sprintf(labels.record, record.Surface, record.RiskArea, outcomeNames[record.Outcome])
 			if record.Evidence != "" {
-				text += "\n证据引用：" + record.Evidence
+				text += labels.reference + record.Evidence
 			}
 			if record.Reason != "" {
-				text += "\n说明：" + record.Reason
+				text += labels.reason + record.Reason
 			}
 			reportLiteral(b, text)
 		}
 	}
 	if len(ledger.Gaps) > 0 {
-		b.WriteString("\n### 待补缺口\n")
-		labels := map[string]string{
-			"needs_follow_up": "需要跟进", "missing_risk_class": "子目标的风险类别缺少覆盖记录",
-			"missing_evidence": "缺少有效原始回执或观察事实", "missing_reason": "缺少排除或不适用理由",
+		b.WriteString(labels.gaps)
+		gapNames := map[string]string{
+			"needs_follow_up": labels.followUp, "missing_risk_class": labels.missingRisk,
+			"missing_evidence": labels.missingEvidence, "missing_reason": labels.missingReason,
 		}
 		for _, gap := range ledger.Gaps {
-			text := fmt.Sprintf("%s · %s", labels[gap.Kind], gap.RiskArea)
+			text := fmt.Sprintf("%s · %s", gapNames[gap.Kind], gap.RiskArea)
 			if gap.GoalID != "" {
-				text += " · 子目标 " + gap.GoalID
+				text += labels.subgoal + gap.GoalID
 			} else {
 				text += " · " + gap.Surface
 			}
@@ -158,7 +158,7 @@ func (h *AgentHandler) appendCoverageLedgerReport(task string, b *strings.Builde
 	return nil
 }
 
-func (h *AgentHandler) appendAssessmentCoverageReport(c *gin.Context, t *deepassessment.Task, b *strings.Builder) error {
+func (h *AgentHandler) appendAssessmentCoverageReport(c *gin.Context, t *deepassessment.Task, b *strings.Builder, labels *assessmentReportLabels) error {
 	if !security.SessionHasPermission(c, "asset:read") {
 		return nil
 	}
@@ -168,25 +168,25 @@ func (h *AgentHandler) appendAssessmentCoverageReport(c *gin.Context, t *deepass
 		return err
 	}
 	linked, observed := coverage["linked"], coverage["with_observed_evidence"]
-	fmt.Fprintf(b, "\n## 本次范围\n\n")
+	b.WriteString(labels.scope)
 	if t.CollectionID != "" {
 		if !security.SessionHasPermission(c, "project:read") || !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("project:read"), "project", t.ProjectID) {
-			fmt.Fprintf(b, "本次确认的资产集合当前不可读取。\n\n")
+			b.WriteString(labels.collectionHidden)
 		} else if item, err := h.db.GetAssetCollection(t.CollectionID); err == nil && item.ProjectID == t.ProjectID {
-			fmt.Fprintf(b, "本次确认的资产集合：%s（%s）。\n\n", item.Name, item.ID)
+			fmt.Fprintf(b, labels.collection, item.Name, item.ID)
 		} else {
-			fmt.Fprintf(b, "本次确认的资产集合 %s 当前不可读取。\n\n", t.CollectionID)
+			fmt.Fprintf(b, labels.collectionUnavailable, t.CollectionID)
 		}
 	} else if strings.TrimSpace(t.ProjectID) != "" {
-		b.WriteString("资产范围是资产库中该项目的可读资产，与对话和批量任务使用同一批记录。\n\n")
+		b.WriteString(labels.projectScope)
 	} else {
-		b.WriteString("未关联项目，范围以目标和补充限制为准。\n\n")
+		b.WriteString(labels.noProject)
 	}
 	reportLiteral(b, t.Scope)
 	vis, _ := h.db.FactVisibilityFor(session.UserID)
 	histTotal, histObserved, _ := h.db.ObservationCoverageVisible(database.RBACListAccess{UserID: session.UserID, Scope: session.ScopeFor("asset:read")}, vis, t.CollectionID)
-	fmt.Fprintf(b, "\n## 项目历史观察\n\n当前账号能读取的项目事实里，已确认且有成功回执的资产 %d / %d。未审核的观察引用不会升为已确认。\n", histObserved, histTotal)
-	fmt.Fprintf(b, "\n## 本次覆盖\n\n可读的关联资产 %d 项，本次已有观察事实 %d 项，暂无观察事实 %d 项。\n\n这是本次测评覆盖，不是扫描覆盖，也不表示目标已经完成。\n\n[查看当前缺证据清单](%s&observation=missing)\n", linked, observed, linked-observed, assessmentReportLink(c, t.ID, "", "assets"))
+	fmt.Fprintf(b, labels.history, histObserved, histTotal)
+	fmt.Fprintf(b, labels.coverage, linked, observed, linked-observed, assessmentReportLink(c, t.ID, "", "assets"))
 	return nil
 }
 func (h *AgentHandler) reportReviews(task, finding string) ([]database.AssessmentFindingReview, error) {
@@ -209,22 +209,22 @@ func (h *AgentHandler) reportReviews(task, finding string) ([]database.Assessmen
 	}
 	return out, rows.Err()
 }
-func (h *AgentHandler) reportReceipt(b *strings.Builder, c *gin.Context, task, step, ref string) error {
+func (h *AgentHandler) reportReceipt(b *strings.Builder, c *gin.Context, task, step, ref string, labels *assessmentReportLabels) error {
 	var id, tool, state, result, execution string
 	err := h.db.QueryRow("SELECT id,tool,status,result,execution_id FROM deep_assessment_calls WHERE task_id=? AND step_id=? AND (id=? OR execution_id=?)", task, step, ref, ref).Scan(&id, &tool, &state, &result, &execution)
 	if err != nil {
-		fmt.Fprintf(b, "\n证据不可用：引用 %s 不是本意图可读取的测评回执，其余内容仍导出。\n", ref)
+		fmt.Fprintf(b, labels.receiptUnavailable, ref)
 		return nil
 	}
-	fmt.Fprintf(b, "\n**回执 %s** · %s · %s\n\n[回到来源步骤与回执](%s)\n\n执行记录：%s\n\n已保存的回执摘录（完整执行过程请打开来源会话）：\n", id, tool, state, assessmentReportLink(c, task, step, "evidence"), execution)
+	fmt.Fprintf(b, labels.receipt, id, tool, state, assessmentReportLink(c, task, step, "evidence"), execution)
 	reportLiteral(b, result)
 	return nil
 }
 
-func (h *AgentHandler) appendAssessmentFindingsReport(c *gin.Context, t *deepassessment.Task, b *strings.Builder) error {
-	b.WriteString("\n## 关联漏洞与复核\n\n以下仅包含当前账号有权查看的关联漏洞；已登记不等于已确认，复核结论单独列出。\n")
+func (h *AgentHandler) appendAssessmentFindingsReport(c *gin.Context, t *deepassessment.Task, b *strings.Builder, labels *assessmentReportLabels) error {
+	b.WriteString(labels.findings)
 	if !security.SessionHasPermission(c, "vulnerability:read") {
-		b.WriteString("\n当前账号没有漏洞读取权限，未导出漏洞详情。\n")
+		b.WriteString(labels.findingsHidden)
 		return nil
 	}
 	session, _ := security.CurrentSession(c)
@@ -256,43 +256,44 @@ func (h *AgentHandler) appendAssessmentFindingsReport(c *gin.Context, t *deepass
 			if visErr != nil {
 				vis = database.FactVisibility{}
 			}
-			conclusion, hint, err := h.db.RetestConclusion(vis, v.ID)
+			status, source, err := h.db.RetestConclusion(vis, v.ID)
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(b, "\n### %d. %s\n\n漏洞 ID：%s · 严重程度：%s · 状态：%s · 处置：%s · 复测：%s\n\n来源意图：%s · %s\n\n[测评中的漏洞与证据](%s)\n", count, strings.ReplaceAll(v.Title, "\n", " "), v.ID, v.Severity, v.Status, vulnerabilityDisposition(v.Status), conclusion, v.AssessmentStepID, v.AssessmentStepTitle, assessmentReportLink(c, t.ID, v.AssessmentStepID, "evidence")+"&vulnerability_id="+url.QueryEscape(v.ID))
+			conclusion, hint := labels.retestConclusion(status, source)
+			fmt.Fprintf(b, labels.finding, count, strings.ReplaceAll(v.Title, "\n", " "), v.ID, v.Severity, v.Status, labels.vulnerabilityDisposition(v.Status), conclusion, v.AssessmentStepID, v.AssessmentStepTitle, assessmentReportLink(c, t.ID, v.AssessmentStepID, "evidence")+"&vulnerability_id="+url.QueryEscape(v.ID))
 			if hint != "" {
 				fmt.Fprintf(b, "\n%s\n", hint)
 			}
-			for _, field := range []struct{ name, text string }{{"目标", v.Target}, {"说明", v.Description}, {"前置条件", v.Preconditions}, {"复现步骤", v.ReproSteps}, {"复现证据", v.Evidence}, {"影响", v.Impact}, {"修复建议", v.Recommendation}, {"复测说明", v.RetestNotes}, {"复测历史", v.RetestLog}} {
+			for _, field := range []struct{ name, text string }{{labels.target, v.Target}, {labels.description, v.Description}, {labels.preconditions, v.Preconditions}, {labels.steps, v.ReproSteps}, {labels.proof, v.Evidence}, {labels.impact, v.Impact}, {labels.recommendation, v.Recommendation}, {labels.retestNotes, v.RetestNotes}, {labels.retestHistory, v.RetestLog}} {
 				if field.text != "" {
 					fmt.Fprintf(b, "\n#### %s\n", field.name)
 					reportLiteral(b, field.text)
 				}
 			}
 			if security.SessionHasPermission(c, "monitor:read") {
-				appendBoundHTTPEvidenceReport(c.Request.Context(), b, "#### 关联 HTTP 原始证据", v.ID)
+				labels.appendBoundHTTPEvidenceReport(c.Request.Context(), b, labels.httpHeading, v.ID)
 			}
 			independent := false
 			for _, review := range v.AssessmentReviews {
 				independent = independent || review.Verdict != "reported"
 			}
 			if !independent {
-				b.WriteString("\n尚无独立复核记录。\n")
+				b.WriteString(labels.noReviews)
 			}
 			for _, review := range v.AssessmentReviews {
-				label := "发现复核"
+				label := labels.review
 				switch review.Verdict {
 				case "reported":
-					label = "首次登记"
+					label = labels.registration
 				case "inconclusive":
-					label = "无法确认"
+					label = labels.inconclusive
 				}
-				fmt.Fprintf(b, "\n#### %s · %s\n\n意图：%s · 时间：%s\n\n[查看复核步骤与原始回执](%s)\n", label, review.Verdict, review.StepID, review.CreatedAt.Format("2006-01-02T15:04:05Z07:00"), assessmentReportLink(c, t.ID, review.StepID, "evidence"))
+				fmt.Fprintf(b, labels.reviewDetails, label, review.Verdict, review.StepID, review.CreatedAt.Format("2006-01-02T15:04:05Z07:00"), assessmentReportLink(c, t.ID, review.StepID, "evidence"))
 				reportLiteral(b, review.Reason)
 				for _, ref := range review.Evidence {
-					if err := h.reportReceipt(b, c, t.ID, review.StepID, ref); err != nil {
-						return fmt.Errorf("读取关联复核回执失败: %w", err)
+					if err := h.reportReceipt(b, c, t.ID, review.StepID, ref, labels); err != nil {
+						return fmt.Errorf(labels.receiptError, err)
 					}
 				}
 			}
@@ -302,7 +303,23 @@ func (h *AgentHandler) appendAssessmentFindingsReport(c *gin.Context, t *deepass
 		}
 	}
 	if count == 0 {
-		b.WriteString("\n当前账号可见的关联漏洞为 0；这不代表全部资产不存在漏洞。\n")
+		b.WriteString(labels.noFindings)
 	}
 	return nil
+}
+
+func (labels *assessmentReportLabels) retestConclusion(status database.RetestStatus, source string) (string, string) {
+	switch status {
+	case database.RetestNotRecorded:
+		return labels.noRetest, ""
+	case database.RetestVerified:
+		return labels.verified, ""
+	case database.RetestPendingReview:
+		if source != "" {
+			return labels.checkEvidence, fmt.Sprintf(labels.missingRetestSource, source)
+		}
+		return labels.checkEvidence, labels.missingRetestData
+	default:
+		return labels.unverified, ""
+	}
 }

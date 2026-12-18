@@ -11,7 +11,7 @@ import {
 import RuleEditor from './RuleEditor';
 import RuleList from './RuleList';
 import { TestDrawer } from './TestPanel';
-import { MAX_RULES, configWriteScope, isDirty, newRuleId, normalizeConfig, requestConfig } from './utils';
+import { MAX_RULES, configWriteScope, isDirty, newRuleId, normalizeConfig, requestConfig, ruleName } from './utils';
 import './page.css';
 
 const { Text } = Typography;
@@ -96,7 +96,7 @@ export default function ToolGuardPage() {
 
     const deleteRule = index => {
         confirmAction({
-            title: t('toolGuard.deleteTitle', { name: config.rules[index].name }),
+            title: t('toolGuard.deleteTitle', { name: ruleName(t, config.rules[index]) }),
             content: t('toolGuard.deleteHint'),
             okText: t('toolGuard.deleteRule'),
             cancelText: t('common.cancel'),

@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -188,5 +191,76 @@ func TestDeepAssessmentContextInjectsLanguageRequirement(t *testing.T) {
 	ctx := deepAssessmentContext(task)
 	if strings.Contains(ctx, "Output language requirement") || strings.Contains(ctx, "输出语言要求") {
 		t.Fatalf("legacy task context must not gain a language requirement: %s", ctx)
+	}
+}
+
+func TestDeepAssessmentReportLanguage(t *testing.T) {
+	h, task := deepAssessmentFixture(t)
+	router := assessmentFindingRouter(h, task.OwnerID, map[string]bool{"assessments:read": true, "asset:read": true})
+	router.GET("/api/deep-assessments/:id/report", h.DeepAssessmentReport)
+	const path = "/api/deep-assessments/task/report"
+	const note = "## 目标\n原始记录 %s"
+	han := regexp.MustCompile(`\p{Han}`)
+	report := func(query string) string {
+		t.Helper()
+		w := deepAssessmentLanguageJSON(t, router, http.MethodGet, path+query, nil)
+		if w.Code != http.StatusOK || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/markdown") {
+			t.Fatalf("%s: %d %s", query, w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	if !strings.Contains(report(""), "生成时间") {
+		t.Fatal("legacy report should default to Chinese")
+	}
+	if err := h.deepAssessments.Store.Change(task.ID, "", "", "", func(v *deepassessment.Task) error {
+		v.Language = "en-US"
+		v.Scope = ""
+		v.Guidance = []string{note}
+		v.Steps = []deepassessment.Step{{ID: "step1", Title: "Review", Status: "pending", Guidance: []string{"Original"}}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.deepAssessments.Store.SaveCoverage(task.ID, deepassessment.CoverageRecord{
+		Surface: "Fixture", RiskArea: "Example", Outcome: "no_issue_found", Reason: "Sample",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ query, heading string }{
+		{"", "## Objective"}, {"?lang=unsupported", "## Objective"}, {"?lang=en-GB", "## Objective"},
+		{"?lang=ru-RU", "## Цель"}, {"?lang=ar-SA", "## الهدف"}, {"?lang=zh-CN", "## 目标"},
+	} {
+		body := report(tc.query)
+		for _, want := range []string{tc.heading + "\n" + task.Objective, note, "tab=overview", "step_id=step1", "Original"} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("%s missing %q in %s", tc.query, want, body)
+			}
+		}
+		if strings.Contains(body, "%!") || (tc.query != "?lang=zh-CN" && han.MatchString(strings.ReplaceAll(body, note, ""))) {
+			t.Errorf("%s unexpected report text: %s", tc.query, body)
+		}
+	}
+}
+
+func TestDeepAssessmentReportTemplates(t *testing.T) {
+	base := reflect.ValueOf(assessmentReportLocales[deepassessment.LanguageChinese]).Elem()
+	placeholder := regexp.MustCompile(`%[a-zA-Z%]`)
+	han := regexp.MustCompile(`\p{Han}`)
+	for _, lang := range deepassessment.SupportedLanguages() {
+		if assessmentReportLocales[lang] == nil {
+			t.Fatalf("missing %s report templates", lang)
+		}
+		labels := reflect.ValueOf(assessmentReportLocales[lang]).Elem()
+		for i := 0; i < base.NumField(); i++ {
+			key := base.Type().Field(i).Name
+			text := labels.Field(i).String()
+			if strings.TrimSpace(text) == "" || (lang != deepassessment.LanguageChinese && han.MatchString(text)) {
+				t.Errorf("%s: invalid %s template: %q", lang, key, text)
+			}
+			want := placeholder.FindAllString(base.Field(i).String(), -1)
+			if got := placeholder.FindAllString(text, -1); !slices.Equal(got, want) {
+				t.Errorf("%s: %s placeholders %v, want %v", lang, key, got, want)
+			}
+		}
 	}
 }

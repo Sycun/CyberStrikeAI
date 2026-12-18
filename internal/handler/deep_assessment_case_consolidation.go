@@ -463,7 +463,7 @@ func buildSingleVulnerabilityMarkdown(db *database.DB, v *database.Vulnerability
 	fmt.Fprintf(&b, "# #%s %s\n\n", v.ID, strings.ReplaceAll(v.Title, "\n", " "))
 	fmt.Fprintf(&b, "- **导出时间**：`%s`\n", time.Now().UTC().Format(time.RFC3339))
 	fmt.Fprintf(&b, "- **严重级别**：`%s`\n", v.Severity)
-	fmt.Fprintf(&b, "- **当前状态**：`%s`（%s）\n", v.Status, vulnerabilityDisposition(v.Status))
+	fmt.Fprintf(&b, "- **当前状态**：`%s`（%s）\n", v.Status, assessmentReportLocales[deepassessment.LanguageChinese].vulnerabilityDisposition(v.Status))
 	if v.Type != "" {
 		fmt.Fprintf(&b, "- **漏洞类型**：`%s`\n", v.Type)
 	}
@@ -594,7 +594,7 @@ func buildSingleVulnerabilityMarkdown(db *database.DB, v *database.Vulnerability
 		}
 	}
 	if includeHTTPEvidence {
-		appendBoundHTTPEvidenceReport(context.Background(), &b, "## 关联 HTTP 原始证据", v.ID)
+		assessmentReportLocales[deepassessment.LanguageChinese].appendBoundHTTPEvidenceReport(context.Background(), &b, "## 关联 HTTP 原始证据", v.ID)
 	}
 
 	if task != nil && len(reviews) > 0 {

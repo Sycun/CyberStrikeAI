@@ -211,7 +211,7 @@ export default function OverviewTab({
                                         <Text strong>{eventText(t, event.kind)}</Text>
                                         {event.step_id ? <Tag size="small" color="grey">{event.step_id}</Tag> : null}
                                     </div>
-                                    {event.message ? <div className="assessment-event-message">{event.message}</div> : null}
+                                    {event.message ? <div className="assessment-event-message">{t.stored('deepAssessments.eventMessages', event.message, event.kind || '')}</div> : null}
                                 </Timeline.Item>
                             ))}
                         </Timeline>

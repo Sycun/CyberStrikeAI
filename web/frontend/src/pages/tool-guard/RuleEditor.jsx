@@ -4,7 +4,7 @@ import { IconChevronDown, IconChevronUp } from '@douyinfe/semi-icons';
 import { Drawer, ErrorBanner } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { buildPattern, describePattern } from './patterns';
-import { validateRule } from './utils';
+import { ruleName, ruleMessage, validateRule } from './utils';
 import TestPanel, { testMatch } from './TestPanel';
 
 const { Text } = Typography;
@@ -15,14 +15,14 @@ export default function RuleEditor({ initial, adding, canWrite, onCancel, onAppl
     const [mode, setMode] = useState(adding ? 'keyword' : originalMode);
     const [values, setValues] = useState(adding ? {} : { [originalMode]: value });
     const [customRegex, setCustomRegex] = useState(!adding && originalMode === 'regex');
-    const [fields, setFields] = useState(initial);
+    const [changes, setChanges] = useState({});
     const [testing, setTesting] = useState(false);
     const [testDraft, setTestDraft] = useState({});
     const [checking, setChecking] = useState(false);
     const [error, setError] = useState(null);
     const disabled = !canWrite || checking;
     const content = values[mode] ?? '';
-    const rule = { ...fields, pattern: buildPattern(mode, content) };
+    const rule = { ...initial, ...changes, pattern: buildPattern(mode, content) };
     const validation = validateRule(rule, mode, t);
     const modes = preset ? ['preset', 'keyword', 'domain', 'regex'] : ['keyword', 'domain', 'regex'];
 
@@ -34,7 +34,7 @@ export default function RuleEditor({ initial, adding, canWrite, onCancel, onAppl
     };
 
     const patch = change => {
-        setFields({ ...fields, ...change });
+        setChanges({ ...changes, ...change });
         setError(null);
     };
 
@@ -69,7 +69,7 @@ export default function RuleEditor({ initial, adding, canWrite, onCancel, onAppl
                 <div className="tool-guard-editor-top">
                     <label className="tool-guard-field">
                         <Text strong>{t('toolGuard.ruleName')}</Text>
-                        <Input value={rule.name} maxLength={200} disabled={disabled} aria-label={t('toolGuard.ruleName')}
+                        <Input value={changes.name ?? ruleName(t, initial)} maxLength={200} disabled={disabled} aria-label={t('toolGuard.ruleName')}
                             onChange={name => patch({ name })} placeholder={t('toolGuard.namePlaceholder')} />
                     </label>
                     <label className="tool-guard-field">
@@ -111,7 +111,7 @@ export default function RuleEditor({ initial, adding, canWrite, onCancel, onAppl
                 )}
                 <label className="tool-guard-field">
                     <Text strong>{t('toolGuard.message')}</Text>
-                    <TextArea value={rule.message} autosize={{ minRows: 2, maxRows: 5 }} disabled={disabled} aria-label={t('toolGuard.message')}
+                    <TextArea value={changes.message ?? ruleMessage(t, initial)} autosize={{ minRows: 2, maxRows: 5 }} disabled={disabled} aria-label={t('toolGuard.message')}
                         onChange={message => patch({ message })} placeholder={t('toolGuard.defaultPreview')} />
                     <Text type="tertiary" size="small">{t('toolGuard.messageHint')}</Text>
                 </label>

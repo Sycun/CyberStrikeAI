@@ -125,17 +125,17 @@ func (h *AgentHandler) SaveDeepAssessmentAcceptance(c *gin.Context) {
 	c.JSON(200, gin.H{"saved": true})
 }
 
-func (h *AgentHandler) appendAcceptanceReport(c *gin.Context, task *deepassessment.Task, b *strings.Builder) error {
+func (h *AgentHandler) appendAcceptanceReport(c *gin.Context, task *deepassessment.Task, b *strings.Builder, labels *assessmentReportLabels) error {
 	matrix, err := h.deepAssessments.Store.AcceptanceMatrix(task)
 	if err != nil {
 		return err
 	}
-	labels := map[string]string{"has_evidence": "已有证据", "missing": "缺证据", "needs_review": "待人工复核"}
+	statusNames := map[string]string{"has_evidence": labels.hasEvidence, "missing": labels.missing, "needs_review": labels.needsReview}
 	counts := map[string]int{}
 	for _, row := range matrix {
 		counts[row.Status]++
 	}
-	fmt.Fprintf(b, "\n## 逐项验收\n\n验收证据矩阵：已有证据 %d 项，缺证据 %d 项，待人工复核 %d 项。缺证据的必验项不能视为完成。\n",
+	fmt.Fprintf(b, labels.matrix,
 		counts["has_evidence"], counts["missing"], counts["needs_review"])
 	matrixURL := assessmentReportLink(c, task.ID, "", "acceptance")
 	pathURL := assessmentReportLink(c, task.ID, "", "evidence-path")
@@ -143,10 +143,10 @@ func (h *AgentHandler) appendAcceptanceReport(c *gin.Context, task *deepassessme
 	receiptsURL := assessmentReportLink(c, task.ID, "", "evidence")
 	inline := strings.NewReplacer("\\", "\\\\", "\r", " ", "\n", " ", "[", "\\[", "]", "\\]", "<", "&lt;", ">", "&gt;", "`", "\\`")
 	for _, row := range matrix {
-		fmt.Fprintf(b, "\n### 验收项 %d · %s\n", row.Number, labels[row.Status])
+		fmt.Fprintf(b, labels.criterion, row.Number, statusNames[row.Status])
 		reportLiteral(b, row.Text)
-		fmt.Fprintf(b, "\n[在工作台查看验收项](%s&criterion=%d)\n", matrixURL, row.Number)
-		fmt.Fprintf(b, "\n[查看局部证据图](%s&criterion=%d)\n", pathURL, row.Number)
+		fmt.Fprintf(b, labels.criterionLink, matrixURL, row.Number)
+		fmt.Fprintf(b, labels.graphLink, pathURL, row.Number)
 		receipts := make(map[string]deepassessment.AcceptanceSource, len(row.Receipts))
 		for _, receipt := range row.Receipts {
 			receipts[receipt.ID] = receipt
@@ -157,16 +157,16 @@ func (h *AgentHandler) appendAcceptanceReport(c *gin.Context, task *deepassessme
 			}
 		}
 		for _, fact := range row.Facts {
-			fmt.Fprintf(b, "- [事实 %s](%s&graph_view=full&node_id=%s) · %s · %s\n", inline.Replace(fact.ID), graphURL, url.QueryEscape(fact.ID), fact.State, inline.Replace(fact.Title))
+			fmt.Fprintf(b, labels.factLink, inline.Replace(fact.ID), graphURL, url.QueryEscape(fact.ID), fact.State, inline.Replace(fact.Title))
 			for _, id := range fact.ReceiptIDs {
-				writeReceipt(id, "  ", "原始回执")
+				writeReceipt(id, "  ", labels.receiptLabel)
 			}
 		}
 		for _, id := range row.ReceiptIDs {
-			writeReceipt(id, "", "直接关联回执")
+			writeReceipt(id, "", labels.directReceipt)
 		}
 		if row.ReviewNote != "" {
-			b.WriteString("\n复核说明\n")
+			b.WriteString(labels.reviewNote)
 			reportLiteral(b, row.ReviewNote)
 		}
 	}

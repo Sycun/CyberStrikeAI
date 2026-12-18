@@ -2,6 +2,7 @@ import { Button, Space, Switch, Tag } from '@douyinfe/semi-ui';
 import { IconArrowDown, IconArrowUp, IconDelete, IconEdit, IconEyeOpened } from '@douyinfe/semi-icons';
 import { DataTable } from '../../components/ui';
 import { useT } from '../../lib/i18n';
+import { ruleName } from './utils';
 import { describePattern } from './patterns';
 
 function RowAction({ label, name, ...props }) {
@@ -15,7 +16,7 @@ export default function RuleList({ rules, saved, canWrite, disabled, onToggle, o
         const { mode, value, preset } = describePattern(rule.pattern);
         const before = original.get(rule.id);
         return {
-            ...rule, index, mode,
+            ...rule, index, mode, name: ruleName(t, rule),
             summary: preset ? t(`toolGuard.${preset}`) : value,
             added: !before,
             modified: before && JSON.stringify(before) !== JSON.stringify(rule)

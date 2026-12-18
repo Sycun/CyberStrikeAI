@@ -148,3 +148,22 @@ test('an existing YAML diagnostic can be re-rendered without re-parsing or chang
         return true;
     });
 });
+
+test('stored messages match the exact default, associated ID and locale', () => {
+    const [zh, en] = catalogs;
+    const t = createTranslator({}, en, zh);
+    const event = 'deepAssessments.eventMessages';
+    const raw = zh.deepAssessments.eventMessages['reopened:resume'];
+    assert.equal(t.stored(event, raw, 'reopened'), en.deepAssessments.eventMessages['reopened:resume']);
+    assert.equal(t.stored(event, raw, 'guidance'), raw);
+    assert.equal(t.stored(event, raw + '!', 'reopened'), raw + '!');
+    assert.equal(t.stored('settingsAudit.messages', '创建对话'), en.settingsAudit.messages.createConversation);
+    assert.equal(t.stored('settingsAudit.messages', '创建对话 (custom)'), '创建对话 (custom)');
+    assert.equal(t.stored('toolGuard.defaultNames', '政府网站保护', 'education-domains'), '政府网站保护');
+    assert.equal(t.stored('toolGuard.defaultNames', '自定义规则', 'government-domains'), '自定义规则');
+    for (const catalog of catalogs) {
+        for (const template of Object.values(catalog.toolGuard.defaultMessages)) {
+            assert.equal(template.match(/\{match\}/g)?.length, 1);
+        }
+    }
+});
