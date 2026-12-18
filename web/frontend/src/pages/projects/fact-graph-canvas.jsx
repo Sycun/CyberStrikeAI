@@ -213,7 +213,7 @@ export default function FactGraphCanvas({ nodes, edges, selectedId, onSelect, ch
                 }
             };
             const exportImage = async (format = 'png', filename = 'project-fact-graph') => {
-                const { t: tr, typeLabel: kindOf, label: ariaLabel } = exportMetaRef.current;
+                const { t, typeLabel: kindOf, label: ariaLabel } = exportMetaRef.current;
                 try {
                     const byId = new Map(nodes.map(n => [n.id, n]));
                     const exportNodes = [];
@@ -239,7 +239,7 @@ export default function FactGraphCanvas({ nodes, edges, selectedId, onSelect, ch
                     const exportEdges = edges.map(edge => ({
                         source: edge.source,
                         target: edge.target,
-                        label: edge.type ? tr(`graph.relations.${edge.type}`, null, edge.type) : '',
+                        label: edge.type ? t(`graph.relations.${edge.type}`, null, edge.type) : '',
                         tone: edge.type === 'links_vuln' ? 'result' : undefined,
                         dashed: edge.confidence === 'tentative',
                         active: Boolean(selectedId && (edge.source === selectedId || edge.target === selectedId))
@@ -249,11 +249,11 @@ export default function FactGraphCanvas({ nodes, edges, selectedId, onSelect, ch
                         edges: exportEdges,
                         filename,
                         format,
-                        label: ariaLabel || tr('graph.relationshipDiagram', null, '关系图'),
-                        errorMessage: tr('graph.exportFailed', null, 'PNG 导出失败')
+                        label: ariaLabel || t('graph.relationshipDiagram', null, '关系图'),
+                        errorMessage: t('graph.exportFailed', null, 'PNG 导出失败')
                     });
                 } catch (error) {
-                    toastError(error, tr('graph.exportFailed', null, 'PNG 导出失败'));
+                    toastError(error, t('graph.exportFailed', null, 'PNG 导出失败'));
                 }
             };
             chartRef.current = {

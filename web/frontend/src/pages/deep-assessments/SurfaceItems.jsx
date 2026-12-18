@@ -9,12 +9,18 @@ import { useT } from '../../lib/i18n';
 
 const { Text } = Typography;
 const PAGE_SIZE = 20;
-const KINDS = {
-    cloud_access_key: 'AK/SK',
-    credential: '账号凭据',
-    api_token: 'API Key / Token',
-    other: '其他线索'
+const kindText = (t, value) => {
+    switch (value) {
+        case 'cloud_access_key': return t('deepAssessments.surface.kinds.cloud_access_key', null, 'AK/SK');
+        case 'credential': return t('deepAssessments.surface.kinds.credential', null, '账号凭据');
+        case 'api_token': return t('deepAssessments.surface.kinds.api_token', null, 'API Key / Token');
+        case 'other': return t('deepAssessments.surface.kinds.other', null, '其他线索');
+        default: return value;
+    }
 };
+const kindOptions = t => ['cloud_access_key', 'credential', 'api_token', 'other'].map(value => ({
+    value, label: kindText(t, value)
+}));
 
 function SurfaceItemEditor({ endpoint, item, onClose, onSaved }) {
     const t = useT();
@@ -24,9 +30,7 @@ function SurfaceItemEditor({ endpoint, item, onClose, onSaved }) {
     const title = item.id
         ? t('deepAssessments.surface.edit', null, '编辑线索')
         : t('deepAssessments.surface.add', null, '新增线索');
-    const options = Object.entries(KINDS).map(([value, label]) => ({
-        value, label: t(`deepAssessments.surface.kinds.${value}`, null, label)
-    }));
+    const options = kindOptions(t);
 
     const submit = async ({ kind, summary = '', location = '', fact_id = '' }) => {
         setSaving(true);
@@ -111,7 +115,7 @@ export default function SurfaceItems({ id, canWrite, reloadToken }) {
     const columns = [
         {
             title: t('deepAssessments.surface.kind', null, '类型'), dataIndex: 'kind', width: 135,
-            render: value => <Tag size="small">{t(`deepAssessments.surface.kinds.${value}`, null, KINDS[value] || value)}</Tag>
+            render: value => <Tag size="small">{kindText(t, value)}</Tag>
         },
         { title: t('deepAssessments.surface.summary', null, '脱敏摘要'), dataIndex: 'summary' },
         { title: t('deepAssessments.surface.location', null, '发现位置'), dataIndex: 'location', render: value => value || '—' },

@@ -4,6 +4,7 @@ import { Button, Space, Tabs } from '@douyinfe/semi-ui';
 import { IconPlus, IconRefresh, IconSetting } from '@douyinfe/semi-icons';
 import { api } from '../../lib/http';
 import { useAuth } from '../../lib/auth';
+import { useT } from '../../lib/i18n';
 import { useInterval, useResource } from '../../components/hooks';
 import { PageHeader, StatGrid } from '../../components/ui';
 import { asmApi } from './api';
@@ -16,6 +17,7 @@ import { ImportAssetsDrawer, ImportVulnerabilitiesDrawer } from './EcosystemImpo
 import './page.css';
 
 export default function ASMScanPage() {
+    const t = useT();
     const { hasPermission } = useAuth();
     const canManage = hasPermission('mcp:write');
     const canImportAssets = hasPermission('asset:write');
@@ -170,40 +172,44 @@ export default function ASMScanPage() {
         return [
             {
                 id: 'resources',
-                label: '已接入平台',
+                label: t('asmScan.page.metricResources', null, '已接入平台'),
                 value: resources.length,
-                detail: resources.length > 0 ? `${connectedCount} 个在线就绪` : '支持 ARL / 星环 / ScopeSentry',
+                detail: resources.length > 0
+                    ? t('asmScan.page.metricResourcesOnline', { count: connectedCount }, '{{count}} 个在线就绪')
+                    : t('asmScan.page.metricResourcesHint', null, '支持 ARL / 星环 / ScopeSentry'),
                 tone: connectedCount > 0 ? 'success' : undefined,
                 pressed: activeTab === 'resources',
                 onClick: () => setTab('resources')
             },
             {
                 id: 'tasks',
-                label: '扫描任务',
+                label: t('asmScan.page.metricTasks', null, '扫描任务'),
                 value: totalTasks,
-                detail: activeCount > 0 ? `${activeCount} 个正在运行` : '历史本地化任务记录',
+                detail: activeCount > 0
+                    ? t('asmScan.page.metricTasksRunning', { count: activeCount }, '{{count}} 个正在运行')
+                    : t('asmScan.page.metricTasksHint', null, '历史本地化任务记录'),
                 tone: activeCount > 0 ? 'primary' : undefined,
                 pressed: activeTab === 'tasks',
                 onClick: () => setTab('tasks')
             },
             {
                 id: 'localized',
-                label: '本地化结果',
+                label: t('asmScan.page.metricLocalized', null, '本地化结果'),
                 value: localizedItems,
                 detail: (ingestedAssets > 0 || ingestedVulns > 0)
-                    ? `已入库 ${ingestedAssets} 资产 · ${ingestedVulns} 漏洞`
-                    : '自动汇入资产库与漏洞库'
+                    ? t('asmScan.page.metricLocalizedIngested', { assets: ingestedAssets, vulns: ingestedVulns }, '已入库 {{assets}} 资产 · {{vulns}} 漏洞')
+                    : t('asmScan.page.metricLocalizedHint', null, '自动汇入资产库与漏洞库')
             },
             {
                 id: 'continuations',
-                label: 'Agent 续跑',
+                label: t('asmScan.page.metricContinuations', null, 'Agent 续跑'),
                 value: autoContCount,
-                detail: 'Pi Runtime 自动唤醒策略',
+                detail: t('asmScan.page.metricContinuationsHint', null, 'Pi Runtime 自动唤醒策略'),
                 pressed: activeTab === 'continuations',
                 onClick: () => setTab('continuations')
             }
         ];
-    }, [activeTab, resources, tasks, totalTasks, setTab]);
+    }, [activeTab, resources, tasks, totalTasks, setTab, t]);
 
     const refreshAll = () => {
         resourcesRes.reload();
@@ -214,19 +220,19 @@ export default function ASMScanPage() {
     return (
         <div className="asm-scan-page">
             <PageHeader
-                title="ASM 扫描"
-                description="纳管 ARL、星环与 ScopeSentry 测绘资源，结果自动本地化并汇入统一资产库与漏洞库。"
+                title={t('nav.asmScan', null, 'ASM 扫描')}
+                description={t('asmScan.page.description', null, '纳管 ARL、星环与 ScopeSentry 测绘资源，结果自动本地化并汇入统一资产库与漏洞库。')}
                 extra={(
                     <Space>
                         <Button icon={<IconRefresh />} theme="borderless" onClick={refreshAll} loading={resourcesRes.loading || tasksRes.loading}>
-                            刷新
+                            {t('common.refresh', null, '刷新')}
                         </Button>
                         {canManage && (
                             <Button
                                 icon={<IconSetting />}
                                 onClick={() => (resources.length === 0 ? openAddResource() : setTab('resources'))}
                             >
-                                {resources.length === 0 ? '新增资源' : '资源配置'}
+                                {resources.length === 0 ? t('asmScan.page.addResource', null, '新增资源') : t('asmScan.page.resourceConfig', null, '资源配置')}
                             </Button>
                         )}
                         {canManage && (
@@ -236,7 +242,7 @@ export default function ASMScanPage() {
                                 icon={<IconPlus />}
                                 onClick={() => { setCreateResourceId(''); setCreatePrefill(null); setCreateOpen(true); }}
                             >
-                                新建扫描
+                                {t('asmScan.page.newScan', null, '新建扫描')}
                             </Button>
                         )}
                     </Space>
@@ -251,9 +257,9 @@ export default function ASMScanPage() {
                 type="line"
                 className="asm-tabs"
                 tabList={[
-                    { itemKey: 'tasks', tab: '扫描任务中心' },
-                    { itemKey: 'resources', tab: `资源与模板 (${resources.length})` },
-                    { itemKey: 'continuations', tab: 'Agent 异步联动记录' }
+                    { itemKey: 'tasks', tab: t('asmScan.page.tabTasks', null, '扫描任务中心') },
+                    { itemKey: 'resources', tab: t('asmScan.page.tabResources', { count: resources.length }, '资源与模板 ({{count}})') },
+                    { itemKey: 'continuations', tab: t('asmScan.page.tabContinuations', null, 'Agent 异步联动记录') }
                 ]}
             />
 

@@ -89,7 +89,7 @@ export default function AssetImportModal({ visible, projects, defaultProjectId, 
         const name = String(file.name || '');
         const extension = name.split('.').pop().toLowerCase();
         if (!['xlsx', 'csv', 'json', 'txt'].includes(extension)) {
-            setError('仅支持 .xlsx / .csv / .json / .txt 文件');
+            setError(t('assets.fileTypeInvalidImport', null, '仅支持 .xlsx / .csv / .json / .txt 文件'));
             return;
         }
         if (file.size > 100 * 1024 * 1024) {

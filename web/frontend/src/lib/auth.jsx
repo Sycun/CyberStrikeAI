@@ -4,6 +4,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, readStoredAuth, setAuthToken, writeStoredAuth } from './http';
+import { translate } from './messages.js';
 
 const AuthContext = createContext(null);
 
@@ -114,6 +115,6 @@ export function AuthProvider({ children }) {
 
 export function useAuth() {
     const context = useContext(AuthContext);
-    if (!context) throw new Error('useAuth 必须在 AuthProvider 内使用');
+    if (!context) throw new Error(translate('auth.providerRequired', null, 'useAuth 必须在 AuthProvider 内使用'));
     return context;
 }

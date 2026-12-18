@@ -111,9 +111,12 @@ export default function McpMonitorPage() {
     }, []);
 
     const requestDelete = useCallback(record => {
+        const recordName = toolDisplayName(record.toolName);
         confirmAction({
             title: t('mcpMonitor.deleteExecTitle', null, '删除此执行记录'),
-            content: `确定删除 ${toolDisplayName(record.toolName) || '该'} 的执行记录？此操作不可恢复。`,
+            content: recordName
+                ? t('mcpMonitor.deleteExecConfirmNamed', { name: recordName }, `确定删除 ${recordName} 的执行记录？此操作不可恢复。`)
+                : t('mcpMonitor.deleteExecConfirmThis', null, '确定删除 该 的执行记录？此操作不可恢复。'),
             okText: t('common.delete', null, '删除'),
             onOk: async () => {
                 try {
@@ -141,16 +144,19 @@ export default function McpMonitorPage() {
             names = [];
         }
         const nameHint = names.length
-            ? `涉及工具：${names.slice(0, 3).join('、')}${names.length > 3 ? ' 等' : ''}。`
+            ? t('mcpMonitor.batchDeleteToolsHint', {
+                tools: names.slice(0, 3).join(t('mcpMonitor.listSeparator', null, '、')),
+                more: names.length > 3 ? t('mcpMonitor.batchDeleteToolsMore', null, ' 等') : ''
+            }, `涉及工具：${names.slice(0, 3).join('、')}${names.length > 3 ? ' 等' : ''}。`)
             : '';
         confirmAction({
             title: t('mcpMonitor.batchDeleteConfirm', { count: selected.length }, `确定删除选中的 ${selected.length} 条执行记录？`),
-            content: `${nameHint}此操作不可恢复。`,
+            content: `${nameHint}${t('mcpMonitor.deleteIrreversible', null, '此操作不可恢复。')}`,
             okText: t('common.delete', null, '删除'),
             onOk: async () => {
                 try {
                     await api.del('/monitor/executions', { body: { ids: selected } });
-                    toastSuccess(`已删除 ${selected.length} 条执行记录`);
+                    toastSuccess(t('mcpMonitor.batchDeletedCount', { count: selected.length }, `已删除 ${selected.length} 条执行记录`));
                     setSelected([]);
                     reloadAll();
                 } catch (error) {
@@ -184,7 +190,7 @@ export default function McpMonitorPage() {
 
     const description = retentionDays > 0
         ? t('mcpMonitor.retentionHint', { days: retentionDays }, `执行记录保留 ${retentionDays} 天，失败与拦截调用单独标记。`)
-        : '统计全部 MCP 工具调用，失败与拦截调用单独标记。';
+        : t('mcpMonitor.noRetentionHint');
 
     return (
         <div className="mcp-monitor-page">

@@ -52,7 +52,7 @@ export default function LoginPage() {
                         {error && <Banner type="danger" description={error} closeIcon={null} className="cs-error-banner" />}
                         <Form.Input
                             field="username"
-                            label={t('login.username', null, '用户名')}
+                            label={t('login.usernameLabel', null, '用户名')}
                             prefix={<IconUser />}
                             placeholder={t('login.usernamePlaceholder', null, '请输入用户名')}
                             size="large"
@@ -61,7 +61,7 @@ export default function LoginPage() {
                         />
                         <Form.Input
                             field="password"
-                            label={t('login.password', null, '密码')}
+                            label={t('login.passwordLabel', null, '密码')}
                             prefix={<IconLock />}
                             type="password"
                             size="large"

@@ -48,7 +48,7 @@ export function CallsTimeline({ data, loading, error, range, onRangeChange, onRe
                     loading={loading}
                 />
                 <StatCard
-                    label="峰值 / 桶"
+                    label={t('mcpMonitor.peakPerBucket')}
                     value={formatNumber(peak)}
                     detail={t('mcpMonitor.scopeTimeline', null, '当前时间范围')}
                     loading={loading}

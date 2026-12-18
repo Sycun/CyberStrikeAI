@@ -38,6 +38,7 @@ function pathParamNames(path) {
 }
 
 function TryPanel({ operation, spec }) {
+    const t = useT();
     const op = operation.operation || {};
     const params = op.parameters || [];
     const pathParams = pathParamNames(operation.path);
@@ -65,7 +66,7 @@ function TryPanel({ operation, spec }) {
         setResult(null);
         try {
             if (pathParams.some(name => String(values[name] ?? '').trim() === '')) {
-                toastError('请填写路径参数');
+                toastError(t('apiDocs.viewer.missingPath'));
                 return;
             }
             let path = operation.path;
@@ -80,12 +81,12 @@ function TryPanel({ operation, spec }) {
                 try {
                     options.body = JSON.parse(body);
                 } catch (error) {
-                    toastError('请求体不是合法 JSON');
+                    toastError(t('apiDocs.viewer.invalidJson'));
                     setSending(false);
                     return;
                 }
             }
-            if (!path.startsWith('/') || path.startsWith('//')) throw new Error('接口地址必须为站内 API 路径');
+            if (!path.startsWith('/') || path.startsWith('//')) throw new Error(t('apiDocs.viewer.local'));
             const response = await request(path.startsWith('/api/') ? path.slice(4) : path, options);
             const contentType = response.headers.get('content-type') || '';
             let payload;
@@ -102,12 +103,12 @@ function TryPanel({ operation, spec }) {
     return (
         <div className="api-docs-try">
             <Divider margin="12px 0" />
-            <Text strong>在线调试</Text>
+            <Text strong>{t('apiDocs.viewer.preview')}</Text>
             {pathParams.length > 0 && (
                 <div className="api-docs-try-fields">
                     {pathParams.map(name => (
                         <label key={name} className="api-docs-try-field">
-                            <span>路径参数 {name}</span>
+                            <span>{t('apiDocs.viewer.path')} {name}</span>
                             <Input size="small" value={values[name] ?? ''} onChange={next => setValues(current => ({ ...current, [name]: next }))} />
                         </label>
                     ))}
@@ -117,7 +118,7 @@ function TryPanel({ operation, spec }) {
                 <div className="api-docs-try-fields">
                     {params.filter(item => item.in === 'query').map(item => (
                         <label key={item.name} className="api-docs-try-field">
-                            <span>查询参数 {item.name}{item.required ? ' *' : ''}</span>
+                            <span>{t('apiDocs.viewer.query')} {item.name}{item.required ? ' *' : ''}</span>
                             <Input
                                 size="small"
                                 value={values[`query:${item.name}`] ?? ''}
@@ -130,18 +131,18 @@ function TryPanel({ operation, spec }) {
             )}
             {op.requestBody && (
                 <div className="api-docs-try-body">
-                    <span>请求体（JSON）</span>
+                    <span>{t('apiDocs.viewer.json')}</span>
                     <TextArea value={body} onChange={setBody} autosize={{ minRows: 5, maxRows: 14 }} />
                 </div>
             )}
             <Space>
-                <Button theme="solid" type="primary" icon={<IconSend />} loading={sending} onClick={send}>发送请求</Button>
-                <Button onClick={() => setResult(null)}>清空结果</Button>
+                <Button theme="solid" type="primary" icon={<IconSend />} loading={sending} onClick={send}>{t('apiDocs.sendRequest')}</Button>
+                <Button onClick={() => setResult(null)}>{t('apiDocs.viewer.clear')}</Button>
             </Space>
             {result && (
                 <div className="api-docs-try-result">
-                    <Tag color={result.ok ? 'green' : 'red'}>{result.ok ? `HTTP ${result.status}` : `失败 ${result.status || ''}`}</Tag>
-                    <JsonViewer value={result.payload} title="响应" />
+                    <Tag color={result.ok ? 'green' : 'red'}>{result.ok ? `HTTP ${result.status}` : t('apiDocs.viewer.failed', { status: result.status || '' })}</Tag>
+                    <JsonViewer value={result.payload} title={t('apiDocs.sectionResponse')} />
                 </div>
             )}
         </div>
@@ -194,19 +195,19 @@ export default function ApiDocsPage() {
         <div className="api-docs-page">
             <PageHeader
                 title={t('apiDocs.title', null, 'API 文档')}
-                description={spec?.info?.description || 'CyberStrikeAI 开放接口'}
-                extra={<Button icon={<IconRefresh />} onClick={load} loading={loading}>重新加载</Button>}
+                description={spec?.info?.description || t('apiDocs.viewer.overview')}
+                extra={<Button icon={<IconRefresh />} onClick={load} loading={loading}>{t('apiDocs.viewer.reload')}</Button>}
             />
             <div className="api-docs-layout">
                 <Card className="api-docs-sidebar" bordered={false}>
                     <Space vertical style={{ width: '100%' }} spacing={8}>
-                        <Input prefix={<IconSearch />} value={keyword} onChange={setKeyword} placeholder="搜索路径或说明" />
+                        <Input prefix={<IconSearch />} value={keyword} onChange={setKeyword} placeholder={t('apiDocs.viewer.search')} />
                         <Select
                             value={method}
                             onChange={setMethod}
                             style={{ width: '100%' }}
                             optionList={[
-                                { value: 'all', label: '全部方法' },
+                                { value: 'all', label: t('apiDocs.viewer.methods') },
                                 ...['GET', 'POST', 'PUT', 'DELETE', 'PATCH'].map(item => ({ value: item, label: item }))
                             ]}
                         />
@@ -228,7 +229,7 @@ export default function ApiDocsPage() {
                                 ))}
                             </div>
                         ))}
-                        {!loading && grouped.length === 0 && <Text type="tertiary">没有匹配的接口</Text>}
+                        {!loading && grouped.length === 0 && <Text type="tertiary">{t('apiDocs.viewer.empty')}</Text>}
                     </div>
                 </Card>
                 <div className="api-docs-detail">
@@ -239,22 +240,22 @@ export default function ApiDocsPage() {
                                 <Tag color={METHOD_COLOR[selected.method.toLowerCase()]}>{selected.method}</Tag>
                                 <code className="api-docs-detail-path">{selected.path}</code>
                             </div>
-                            <Paragraph>{selected.summary || '无说明'}</Paragraph>
+                            <Paragraph>{selected.summary || t('apiDocs.viewer.noDescription')}</Paragraph>
                             <Tabs type="line">
-                                <Tabs.TabPane itemKey="params" tab="参数">
+                                <Tabs.TabPane itemKey="params" tab={t('apiDocs.sectionParams')}>
                                     <JsonViewer value={selected.operation.parameters || []} title="Request Parameters" collapsed />
                                 </Tabs.TabPane>
-                                <Tabs.TabPane itemKey="body" tab="请求体">
+                                <Tabs.TabPane itemKey="body" tab={t('apiDocs.sectionRequestBody')}>
                                     <JsonViewer value={selected.operation.requestBody || {}} title="Request Body" collapsed />
                                 </Tabs.TabPane>
-                                <Tabs.TabPane itemKey="responses" tab="响应">
+                                <Tabs.TabPane itemKey="responses" tab={t('apiDocs.sectionResponse')}>
                                     <JsonViewer value={selected.operation.responses || {}} title="Responses" collapsed />
                                 </Tabs.TabPane>
                             </Tabs>
                             <TryPanel operation={selected} spec={spec} />
                         </Card>
                     ) : (
-                        <Card bordered={false}><Text type="tertiary">{loading ? '加载中…' : '选择左侧接口查看详情'}</Text></Card>
+                        <Card bordered={false}><Text type="tertiary">{loading ? t('common.loading') : t('apiDocs.viewer.select')}</Text></Card>
                     )}
                 </div>
             </div>

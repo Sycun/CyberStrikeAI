@@ -7,14 +7,16 @@ import { errText } from './helpers';
 
 const { Text } = Typography;
 
-const AUTH_KIND_OPTIONS = [
-    { value: 'bearer', label: 'Bearer Token' },
-    { value: 'cookie', label: 'Cookie' },
-    { value: 'password', label: '账号密码' },
-    { value: 'header', label: '自定义 Header' },
-    { value: 'api_key', label: 'API Key' },
-    { value: 'other', label: '其他' }
-];
+function authKindOptions(t) {
+    return [
+        { value: 'bearer', label: 'Bearer Token' },
+        { value: 'cookie', label: 'Cookie' },
+        { value: 'password', label: t('projects.credKindPassword', null, '账号密码') },
+        { value: 'header', label: t('projects.credKindHeader', null, '自定义 Header') },
+        { value: 'api_key', label: 'API Key' },
+        { value: 'other', label: t('projects.credKindOther', null, '其他') }
+    ];
+}
 
 const STATUS_COLORS = { active: 'green', expired: 'amber', revoked: 'red' };
 
@@ -143,19 +145,19 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
                 {showCreate && canWrite && (
                     <div style={{ marginTop: 12, padding: 12, border: '1px solid var(--semi-color-border)', borderRadius: 6 }}>
                         <Space wrap style={{ width: '100%', marginBottom: 8 }}>
-                            <Input placeholder="名称（如：测试管理员 Token）" value={draft.label} onChange={v => setDraft(p => ({ ...p, label: v }))} style={{ width: 220 }} />
-                            <Select value={draft.auth_kind} onChange={v => setDraft(p => ({ ...p, auth_kind: v }))} optionList={AUTH_KIND_OPTIONS} style={{ width: 150 }} />
-                            <Input placeholder="角色标签（如 admin/user）" value={draft.role_tag} onChange={v => setDraft(p => ({ ...p, role_tag: v }))} style={{ width: 170 }} />
-                            <Input placeholder="用户名（可选）" value={draft.username} onChange={v => setDraft(p => ({ ...p, username: v }))} style={{ width: 160 }} />
+                            <Input placeholder={t('projects.credLabelPlaceholder', null, '名称（如：测试管理员 Token）')} value={draft.label} onChange={v => setDraft(p => ({ ...p, label: v }))} style={{ width: 220 }} />
+                            <Select value={draft.auth_kind} onChange={v => setDraft(p => ({ ...p, auth_kind: v }))} optionList={authKindOptions(t)} style={{ width: 150 }} />
+                            <Input placeholder={t('projects.credRoleTagPlaceholder', null, '角色标签（如 admin/user）')} value={draft.role_tag} onChange={v => setDraft(p => ({ ...p, role_tag: v }))} style={{ width: 170 }} />
+                            <Input placeholder={t('projects.credUsernamePlaceholder', null, '用户名（可选）')} value={draft.username} onChange={v => setDraft(p => ({ ...p, username: v }))} style={{ width: 160 }} />
                         </Space>
                         <Space wrap style={{ width: '100%', marginBottom: 8 }}>
-                            <Input placeholder="绑定目标范围（如 app.example.com, 10.0.0.0/24）" value={draft.target_scope} onChange={v => setDraft(p => ({ ...p, target_scope: v }))} style={{ width: 320 }} />
-                            <Input placeholder="用途白名单（逗号分隔，如 http_auth,idor_compare）" value={draft.allowed_purposes} onChange={v => setDraft(p => ({ ...p, allowed_purposes: v }))} style={{ width: 280 }} />
-                            <Input placeholder="过期日期（YYYY-MM-DD 或 RFC3339，可选）" value={draft.expires_at} onChange={v => setDraft(p => ({ ...p, expires_at: v }))} style={{ width: 240 }} />
+                            <Input placeholder={t('projects.credTargetScopePlaceholder', null, '绑定目标范围（如 app.example.com, 10.0.0.0/24）')} value={draft.target_scope} onChange={v => setDraft(p => ({ ...p, target_scope: v }))} style={{ width: 320 }} />
+                            <Input placeholder={t('projects.credPurposesPlaceholder', null, '用途白名单（逗号分隔，如 http_auth,idor_compare）')} value={draft.allowed_purposes} onChange={v => setDraft(p => ({ ...p, allowed_purposes: v }))} style={{ width: 280 }} />
+                            <Input placeholder={t('projects.credExpiresPlaceholder', null, '过期日期（YYYY-MM-DD 或 RFC3339，可选）')} value={draft.expires_at} onChange={v => setDraft(p => ({ ...p, expires_at: v }))} style={{ width: 240 }} />
                         </Space>
                         <Space wrap style={{ width: '100%', marginBottom: 8 }}>
-                            <Input mode="password" placeholder="密钥 / Token / Cookie / 密码值（加密保存，不回显）" value={draft.secret} onChange={v => setDraft(p => ({ ...p, secret: v }))} style={{ width: 380 }} />
-                            <Input placeholder="备注（可选）" value={draft.notes} onChange={v => setDraft(p => ({ ...p, notes: v }))} style={{ width: 240 }} />
+                            <Input mode="password" placeholder={t('projects.credSecretPlaceholder', null, '密钥 / Token / Cookie / 密码值（加密保存，不回显）')} value={draft.secret} onChange={v => setDraft(p => ({ ...p, secret: v }))} style={{ width: 380 }} />
+                            <Input placeholder={t('projects.credNotesPlaceholder', null, '备注（可选）')} value={draft.notes} onChange={v => setDraft(p => ({ ...p, notes: v }))} style={{ width: 240 }} />
                             <Button theme="solid" loading={busy} onClick={createCredential}>
                                 {t('projects.credSaveBtn', null, '加密保存')}
                             </Button>
@@ -173,7 +175,7 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
                     empty={t('projects.credEmpty', null, '暂无项目加密凭据')}
                     columns={[
                         {
-                            title: '名称',
+                            title: t('projects.credColLabel', null, '名称'),
                             dataIndex: 'label',
                             render: (v, r) => (
                                 <Space spacing={6}>
@@ -182,35 +184,35 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
                                 </Space>
                             )
                         },
-                        { title: '类型', dataIndex: 'auth_kind', width: 95 },
-                        { title: '掩码', dataIndex: 'secret_hint', width: 100 },
-                        { title: '目标范围', dataIndex: 'target_scope', render: v => v || '-' },
+                        { title: t('projects.credColKind', null, '类型'), dataIndex: 'auth_kind', width: 95 },
+                        { title: t('projects.credColMask', null, '掩码'), dataIndex: 'secret_hint', width: 100 },
+                        { title: t('projects.credColTargetScope', null, '目标范围'), dataIndex: 'target_scope', render: v => v || '-' },
                         {
-                            title: '用途限制',
+                            title: t('projects.credColPurposes', null, '用途限制'),
                             dataIndex: 'allowed_purposes',
-                            render: v => (Array.isArray(v) && v.length > 0 ? v.join(', ') : '不限')
+                            render: v => (Array.isArray(v) && v.length > 0 ? v.join(', ') : t('projects.credUnlimited', null, '不限'))
                         },
                         {
-                            title: '状态',
+                            title: t('common.status', null, '状态'),
                             dataIndex: 'status',
                             width: 90,
                             render: v => <Tag size="small" color={STATUS_COLORS[v] || 'grey'}>{v}</Tag>
                         },
                         {
-                            title: '过期时间',
+                            title: t('projects.credColExpires', null, '过期时间'),
                             dataIndex: 'expires_at',
                             width: 150,
-                            render: v => (v ? new Date(v).toLocaleDateString() : '长期')
+                            render: v => (v ? new Date(v).toLocaleDateString() : t('projects.credPermanent', null, '长期'))
                         },
                         {
-                            title: '操作',
+                            title: t('common.actions', null, '操作'),
                             width: 130,
                             render: (_, r) => canWrite ? (
                                 <Space spacing={6}>
                                     {r.status !== 'revoked' && (
-                                        <Button size="small" type="warning" onClick={() => revokeCredential(r)}>撤销</Button>
+                                        <Button size="small" type="warning" onClick={() => revokeCredential(r)}>{t('rbac.revoke', null, '撤销')}</Button>
                                     )}
-                                    <Button size="small" type="danger" onClick={() => deleteCredential(r)}>删除</Button>
+                                    <Button size="small" type="danger" onClick={() => deleteCredential(r)}>{t('common.delete', null, '删除')}</Button>
                                 </Space>
                             ) : null
                         }

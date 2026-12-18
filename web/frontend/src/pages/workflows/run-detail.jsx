@@ -6,12 +6,12 @@ import { useT } from '../../lib/i18n';
 import { useResource } from '../../components/hooks';
 import { ErrorBanner, JsonViewer, KeyValueList, confirmAction, toastError, toastSuccess } from '../../components/ui';
 import { formatDateTime } from '../../lib/format';
-import { RUN_STATUS, errorProp, errText, shortHash } from './helpers';
+import { runStatusView, errorProp, errText, shortHash } from './helpers';
 
 const { Text } = Typography;
 
-function statusTag(status) {
-    const meta = RUN_STATUS[String(status || '')] || { label: status || '—', color: 'grey' };
+function statusTag(status, t) {
+    const meta = runStatusView(status, t);
     return <Tag size="small" color={meta.color}>{meta.label}</Tag>;
 }
 
@@ -42,23 +42,25 @@ export default function RunDetailDrawer({ runId, visible, canExecute, onClose, o
     const steps = replay.data?.steps || [];
 
     const decide = (approved) => confirmAction({
-        title: approved ? '通过审批' : '拒绝审批',
+        title: approved
+            ? t('workflows.run.approveTitle', null, '通过审批')
+            : t('workflows.run.rejectTitle', null, '拒绝审批'),
         content: approved
-            ? '确认通过该工作流的审批节点并继续执行？'
-            : '确认拒绝该工作流的审批节点？运行将以失败结束。',
+            ? t('workflows.run.approveConfirm', null, '确认通过该工作流的审批节点并继续执行？')
+            : t('workflows.run.rejectConfirm', null, '确认拒绝该工作流的审批节点？运行将以失败结束。'),
         okText: t('common.confirm', null, '确认'),
         danger: !approved,
         onOk: async () => {
             setBusy(true);
             try {
                 await api.post(`/workflows/runs/${encodeURIComponent(runId)}/resume`, { approved, comment });
-                toastSuccess(approved ? '已通过审批' : '已拒绝审批');
+                toastSuccess(approved ? t('workflows.run.approved', null, '已通过审批') : t('workflows.run.rejected', null, '已拒绝审批'));
                 setComment('');
                 detail.reload({ silent: true });
                 replay.reload({ silent: true });
                 onChanged?.();
             } catch (error) {
-                toastError(errText(error, '审批提交失败'));
+                toastError(errText(error, t('workflows.run.approveFailed', null, '审批提交失败')));
             } finally {
                 setBusy(false);
             }
@@ -78,12 +80,12 @@ export default function RunDetailDrawer({ runId, visible, canExecute, onClose, o
                             <TextArea
                                 value={comment}
                                 rows={1}
-                                placeholder="审批备注（可选）"
+                                placeholder={t('hitl.review.note', null, '审批备注（可选）')}
                                 onChange={value => setComment(value)}
                                 style={{ width: 240 }}
                             />
-                            <Button type="primary" loading={busy} onClick={() => decide(true)}>通过</Button>
-                            <Button type="danger" loading={busy} onClick={() => decide(false)}>拒绝</Button>
+                            <Button type="primary" loading={busy} onClick={() => decide(true)}>{t('hitl.decisionApprove', null, '通过')}</Button>
+                            <Button type="danger" loading={busy} onClick={() => decide(false)}>{t('hitl.decisionReject', null, '拒绝')}</Button>
                         </>
                     ) : null}
                     <Button onClick={onClose}>{t('common.close', null, '关闭')}</Button>
@@ -94,30 +96,30 @@ export default function RunDetailDrawer({ runId, visible, canExecute, onClose, o
             {run ? (
                 <div className="workflow-detail-stack">
                     <div className="workflow-detail-tags">
-                        {statusTag(run.status)}
+                        {statusTag(run.status, t)}
                         <Text type="tertiary" size="small">
-                            运行 <code>{shortHash(run.id, 16)}</code>
+                            {t('workflows.record', null, '运行')} <code>{shortHash(run.id, 16)}</code>
                         </Text>
                     </div>
 
                     <KeyValueList
                         columns={2}
                         items={[
-                            { label: '工作流', value: <code>{run.workflow_id}</code> },
-                            { label: '版本', value: run.workflow_version ?? '—' },
-                            { label: '会话', value: run.conversation_id || '—' },
-                            { label: '项目', value: run.project_id || '—' },
-                            { label: '开始时间', value: formatDateTime(run.started_at) },
-                            { label: '结束时间', value: formatDateTime(run.finished_at) },
+                            { label: t('workflows.run.workflow', null, '工作流'), value: <code>{run.workflow_id}</code> },
+                            { label: t('common.tableVersion', null, '版本'), value: run.workflow_version ?? '—' },
+                            { label: t('common.conversation', null, '会话'), value: run.conversation_id || '—' },
+                            { label: t('workflows.run.project', null, '项目'), value: run.project_id || '—' },
+                            { label: t('workflows.startedAt', null, '开始时间'), value: formatDateTime(run.started_at) },
+                            { label: t('workflows.run.finishedAt', null, '结束时间'), value: formatDateTime(run.finished_at) },
                             run.pending_hitl_node_id
-                                ? { label: '待审批节点', value: <code>{run.pending_hitl_node_id}</code> }
+                                ? { label: t('workflows.pendingNode', null, '待审批节点'), value: <code>{run.pending_hitl_node_id}</code> }
                                 : null,
-                            run.error ? { label: '错误', value: <Text type="danger" size="small">{run.error}</Text> } : null
+                            run.error ? { label: t('workflows.run.error', null, '错误'), value: <Text type="danger" size="small">{run.error}</Text> } : null
                         ]}
                     />
 
                     <div>
-                        <Text strong>节点执行记录（{nodeRuns.length}）</Text>
+                        <Text strong>{t('workflows.run.nodeRuns', { count: nodeRuns.length }, `节点执行记录（${nodeRuns.length}）`)}</Text>
                         <Timeline className="workflow-timeline">
                             {nodeRuns.length ? nodeRuns.map(node => (
                                 <Timeline.Item
@@ -127,7 +129,7 @@ export default function RunDetailDrawer({ runId, visible, canExecute, onClose, o
                                 >
                                     <div className="workflow-timeline-item">
                                         <div>
-                                            <code>{node.node_id}</code> {statusTag(node.status)}
+                                            <code>{node.node_id}</code> {statusTag(node.status, t)}
                                         </div>
                                         {node.error ? <Text type="danger" size="small">{node.error}</Text> : null}
                                         {node.output_json
@@ -135,12 +137,12 @@ export default function RunDetailDrawer({ runId, visible, canExecute, onClose, o
                                             : null}
                                     </div>
                                 </Timeline.Item>
-                            )) : <Text type="tertiary" size="small">暂无节点执行记录</Text>}
+                            )) : <Text type="tertiary" size="small">{t('workflows.run.noNodeRuns', null, '暂无节点执行记录')}</Text>}
                         </Timeline>
                     </div>
 
                     <div>
-                        <Text strong>{t('workflows.dryRunTrace', null, '回放轨迹')}（{steps.length} 步）</Text>
+                        <Text strong>{t('workflows.dryRunTrace', null, '回放轨迹')}{t('workflows.run.stepsCount', { count: steps.length }, `（${steps.length} 步）`)}</Text>
                         <Timeline className="workflow-timeline">
                             {steps.length ? steps.map(step => (
                                 <Timeline.Item
@@ -150,7 +152,7 @@ export default function RunDetailDrawer({ runId, visible, canExecute, onClose, o
                                 >
                                     <div className="workflow-timeline-item">
                                         <div>
-                                            <Text strong size="small">#{step.step}</Text> <code>{step.nodeId}</code> {statusTag(step.status)}
+                                            <Text strong size="small">#{step.step}</Text> <code>{step.nodeId}</code> {statusTag(step.status, t)}
                                         </div>
                                         {step.error ? <Text type="danger" size="small">{step.error}</Text> : null}
                                         <JsonViewer value={{ input: step.input, output: step.output }} title="step" collapsed />

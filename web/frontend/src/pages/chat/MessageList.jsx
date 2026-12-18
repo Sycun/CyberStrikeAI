@@ -125,7 +125,7 @@ function LiveRow({ live }) {
                 {live.error && <div className="chat-live-error">{live.error}</div>}
                 {live.notice && <div className="chat-live-notice">{live.notice}</div>}
                 {live.finalizable === false && (
-                    <div className="chat-live-notice">本轮回复未通过最终化校验，内容可能不完整。</div>
+                    <div className="chat-live-notice">{t('chat.incompleteReply')}</div>
                 )}
             </div>
         </div>

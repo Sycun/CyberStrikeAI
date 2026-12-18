@@ -573,7 +573,7 @@ export default function Page() {
             try {
                 const payload = await api.post('/chat-uploads', form);
                 const absolutePath = String(payload?.absolutePath || '').trim();
-                if (!absolutePath) throw new Error('服务端未返回文件路径');
+                if (!absolutePath) throw new Error(t('chat.missingPath'));
                 updateAttachments(prev => prev.map(item => (
                     item.id === entry.id ? { ...item, serverPath: absolutePath, uploading: false, error: false } : item
                 )));

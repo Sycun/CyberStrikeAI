@@ -4,7 +4,7 @@ import { Banner, Input, Select, Typography } from '@douyinfe/semi-ui';
 import { api, errorMessage } from '../../../lib/http';
 import { useT } from '../../../lib/i18n';
 import { Drawer, toastSuccess } from '../../../components/ui';
-import { CRITICALITY_OPTIONS, ENVIRONMENT_OPTIONS, STATUS_OPTIONS } from './assetConstants';
+import { criticalityOptions, environmentOptions, statusOptions } from './assetConstants';
 import { splitTags } from './assetTarget';
 
 const { Text } = Typography;
@@ -46,18 +46,18 @@ export default function AssetBulkEditModal({ visible, assetIds, onClose, onDone 
         if (addTags.length) body.add_tags = addTags;
         if (removeTags.length) body.remove_tags = removeTags;
         if (Object.keys(body).length === 1) {
-            setError('请至少填写一项需要修改的内容');
+            setError(t('assets.bulkEditEmpty', null, '请至少填写一项需要修改的内容'));
             return;
         }
         setBusy(true);
         setError('');
         try {
             const result = await api.put('/assets/bulk', body);
-            toastSuccess(`已更新 ${Number(result?.updated || ids.length)} 个资产`);
+            toastSuccess(t('assets.bulkEditUpdated', { count: Number(result?.updated || ids.length) }, `已更新 ${Number(result?.updated || ids.length)} 个资产`));
             onDone?.();
             onClose?.();
         } catch (submitError) {
-            setError(errorMessage(submitError, '批量编辑失败'));
+            setError(errorMessage(submitError, t('assets.bulkEditFailed', null, '批量编辑失败')));
         } finally {
             setBusy(false);
         }
@@ -72,26 +72,26 @@ export default function AssetBulkEditModal({ visible, assetIds, onClose, onDone 
             onOk={submit}
             confirmLoading={busy}
         >
-            <Text type="tertiary">将修改 {ids.length} 个资产；空白字段保持原值。</Text>
+            <Text type="tertiary">{t('assetRecords.bulkNotice', { count: ids.length })}</Text>
             <div className="asset-library-form-grid asset-library-form-grid--bulk">
                 <Select
                     value={values.status || undefined}
                     placeholder={t('assets.status', null, '状态')}
-                    optionList={STATUS_OPTIONS}
+                    optionList={statusOptions(t)}
                     showClear
                     onChange={value => patch({ status: value || '' })}
                 />
                 <Select
                     value={values.environment || undefined}
                     placeholder={t('assets.environment', null, '环境')}
-                    optionList={ENVIRONMENT_OPTIONS}
+                    optionList={environmentOptions(t)}
                     showClear
                     onChange={value => patch({ environment: value || '' })}
                 />
                 <Select
                     value={values.criticality || undefined}
                     placeholder={t('assets.criticality', null, '重要性')}
-                    optionList={CRITICALITY_OPTIONS}
+                    optionList={criticalityOptions(t)}
                     showClear
                     onChange={value => patch({ criticality: value || '' })}
                 />
@@ -112,12 +112,12 @@ export default function AssetBulkEditModal({ visible, assetIds, onClose, onDone 
                 />
                 <Input
                     value={values.add_tags}
-                    placeholder="追加标签（逗号分隔）"
+                    placeholder={t('assetRecords.addTags')}
                     onChange={value => patch({ add_tags: value })}
                 />
                 <Input
                     value={values.remove_tags}
-                    placeholder="移除标签（逗号分隔）"
+                    placeholder={t('assetRecords.removeTags')}
                     onChange={value => patch({ remove_tags: value })}
                 />
             </div>

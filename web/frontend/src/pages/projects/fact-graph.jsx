@@ -5,7 +5,7 @@ import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
 import { useResource } from '../../components/hooks';
 import { ErrorBanner, SectionCard, confirmAction, toastError, toastSuccess } from '../../components/ui';
-import { CONFIDENCE_META, NODE_COLORS, NODE_TYPE_LABEL, errorProp, errText } from './helpers';
+import { confidenceLabel, CONFIDENCE_META, NODE_COLORS, nodeTypeLabel, errorProp, errText } from './helpers';
 import { GraphNodeIcon } from '../../components/graph-card';
 import LineageReader from '../graph/LineageReader';
 import { makeLineage } from '../graph/lineage';
@@ -127,7 +127,7 @@ export default function FactGraphPanel({
         return nodes.filter(node => neighborhood.has(node.id));
     }, [nodes, selected, shownEdges]);
     const types = Object.keys(NODE_COLORS).filter(type => shownNodes.some(node => node.type === type));
-    const typeLabel = type => t(`projects.graphNodeTypes.${type}`, null, NODE_TYPE_LABEL[type] || type);
+    const typeLabel = type => nodeTypeLabel(t, type);
 
     const openNode = useCallback(id => setSelectedId(id), []);
     const edgeList = useResource(
@@ -285,8 +285,8 @@ export default function FactGraphPanel({
                                         <div className="project-graph-side-tags">
                                             <Tag size="small" color="blue" type="light">{typeLabel(selected.type)}</Tag>
                                             {selected.confidence ? <Tag size="small" color={CONFIDENCE_META[selected.confidence]?.color || 'grey'}>
-                                                {CONFIDENCE_META[selected.confidence]
-                                                    ? t(`projects.graphConfidence.${selected.confidence}`, null, CONFIDENCE_META[selected.confidence].label)
+                                                {selected.confidence in CONFIDENCE_META
+                                                    ? confidenceLabel(t, selected.confidence)
                                                     : selected.confidence || '—'}
                                             </Tag> : lineage?.byId.get(selected.id)?.status || selected.vulnerability_status || null}
                                         </div>
@@ -358,7 +358,7 @@ export default function FactGraphPanel({
                                     <span className="project-edge-arrow">→</span>
                                     <code>{edge.target_fact_key}</code>
                                     <Tag size="small" color={edge.confidence === 'tentative' ? 'amber' : 'green'}>
-                                        {(CONFIDENCE_META[edge.confidence] || {}).label || edge.confidence || '—'}
+                                        {confidenceLabel(t, edge.confidence)}
                                     </Tag>
                                     <Button
                                         size="small"

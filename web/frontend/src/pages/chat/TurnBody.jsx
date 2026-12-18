@@ -15,11 +15,11 @@ import {
 const { Text } = Typography;
 
 const STATUS_TAG = {
-    running: { color: 'blue', label: '执行中' },
-    success: { color: 'green', label: '完成' },
-    failed: { color: 'red', label: '失败' },
-    cancelled: { color: 'grey', label: '已取消' },
-    blocked: { color: 'orange', label: '已拦截' }
+    running: { color: 'blue', key: 'tasks.statusRunning' },
+    success: { color: 'green', key: 'chat.historyLabels.finished' },
+    failed: { color: 'red', key: 'chat.historyLabels.error' },
+    cancelled: { color: 'grey', key: 'tasks.statusCancelled' },
+    blocked: { color: 'orange', key: 'mcpMonitor.statusBlocked' }
 };
 
 function isPanelActive(activeKey) {
@@ -27,6 +27,7 @@ function isPanelActive(activeKey) {
 }
 
 function ReasoningBlock({ block, defaultOpen }) {
+    const { t } = useI18n();
     const [open, setOpen] = useState(Boolean(defaultOpen));
     const [loadedText, setLoadedText] = useState('');
     const [loading, setLoading] = useState(false);
@@ -50,14 +51,14 @@ function ReasoningBlock({ block, defaultOpen }) {
             const detail = payload?.processDetail;
             setLoadedText(String(detail?.message || ''));
         } catch (error) {
-            if (!controller.signal.aborted) setLoadError(errorMessage(error, '加载思考过程失败'));
+            if (!controller.signal.aborted) setLoadError(errorMessage(error, t('chat.historyLabels.loadError')));
         } finally {
             if (abortRef.current === controller) {
                 abortRef.current = null;
                 setLoading(false);
             }
         }
-    }, [block.detailId]);
+    }, [block.detailId, t]);
 
     useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -70,21 +71,21 @@ function ReasoningBlock({ block, defaultOpen }) {
     const displayText = useMemo(() => (open && effectiveText ? truncateText(effectiveText) : ''), [open, effectiveText]);
 
     if (!effectiveText.trim() && !block.payloadDeferred) return null;
-    const title = block.label === 'reasoning_chain' ? '🔗 推理过程' : '🤔 思考过程';
+    const title = block.label === 'reasoning_chain' ? t('chat.historyLabels.trace') : t('chat.historyLabels.thought');
     return (
         <Collapse
             className="chat-block-collapse"
             activeKey={open ? ['1'] : []}
             onChange={activeKey => setOpen(isPanelActive(activeKey))}
         >
-            <Collapse.Panel itemKey="1" header={<span className="chat-block-title">{title} · {textLength} 字符</span>}>
+            <Collapse.Panel itemKey="1" header={<span className="chat-block-title">{title} · {t('chat.historyLabels.length', { count: textLength })}</span>}>
                 {open && loading && (
-                    <div className="chat-tool-loading"><Spin size="small" /><span>正在加载思考过程…</span></div>
+                    <div className="chat-tool-loading"><Spin size="small" /><span>{t('chat.historyLabels.loading')}</span></div>
                 )}
                 {open && loadError && (
                     <div className="chat-tool-error">
                         <span>{loadError}</span>
-                        <button type="button" className="chat-link-btn" onClick={() => void fetchDetail()}>重试</button>
+                        <button type="button" className="chat-link-btn" onClick={() => void fetchDetail()}>{t('chat.historyLabels.retry')}</button>
                     </div>
                 )}
                 {open && displayText && <pre className="chat-pre">{displayText}</pre>}
@@ -135,14 +136,14 @@ function ToolBlock({ block, index, total }) {
                 }
             }
         } catch (error) {
-            if (!controller.signal.aborted) setLoadError(errorMessage(error, '加载工具详情失败'));
+            if (!controller.signal.aborted) setLoadError(errorMessage(error, t('chat.historyLabels.detailsError')));
         } finally {
             if (abortRef.current === controller) {
                 abortRef.current = null;
                 setLoading(false);
             }
         }
-    }, [block.callDetailId, block.resultDetailId, needArgs, needResult]);
+    }, [block.callDetailId, block.resultDetailId, needArgs, needResult, t]);
 
     useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -162,7 +163,7 @@ function ToolBlock({ block, index, total }) {
                 {block.agentName ? `${block.agentName} · ` : ''}
                 {t('chat.callTool', { name, index, total }, `调用工具: ${name} (${index}/${total})`)}
             </span>
-            <Tag size="small" color={meta.color} shape="circle">{meta.label}</Tag>
+            <Tag size="small" color={meta.color} shape="circle">{t(meta.key)}</Tag>
         </span>
     );
     if (!hasBody) {
@@ -177,23 +178,23 @@ function ToolBlock({ block, index, total }) {
             >
                 <Collapse.Panel itemKey="1" header={header}>
                     {open && loading && (
-                        <div className="chat-tool-loading"><Spin size="small" /><span>正在加载工具详情…</span></div>
+                        <div className="chat-tool-loading"><Spin size="small" /><span>{t('chat.historyLabels.detailsLoading')}</span></div>
                     )}
                     {open && loadError && (
                         <div className="chat-tool-error">
                             <span>{loadError}</span>
-                            <button type="button" className="chat-link-btn" onClick={() => void fetchDeferredDetails()}>重试</button>
+                            <button type="button" className="chat-link-btn" onClick={() => void fetchDeferredDetails()}>{t('chat.historyLabels.retry')}</button>
                         </div>
                     )}
                     {open && argsText && (
                         <>
-                            <Text type="tertiary" size="small">参数</Text>
+                            <Text type="tertiary" size="small">{t('chat.historyLabels.parameters')}</Text>
                             <pre className="chat-pre">{argsText}</pre>
                         </>
                     )}
                     {open && resultText && (
                         <>
-                            <Text type="tertiary" size="small">结果</Text>
+                            <Text type="tertiary" size="small">{t('chat.historyLabels.result')}</Text>
                             <pre className="chat-pre">{resultText}</pre>
                         </>
                     )}
@@ -204,6 +205,7 @@ function ToolBlock({ block, index, total }) {
 }
 
 function NoteBlock({ block }) {
+    const { t } = useI18n();
     const [open, setOpen] = useState(false);
     const tone = block.tone || 'info';
     return (
@@ -212,12 +214,12 @@ function NoteBlock({ block }) {
                 <span className="chat-note-title">{block.title}</span>
                 {block.data && (
                     <button type="button" className="chat-link-btn" onClick={() => setOpen(!open)}>
-                        {open ? '收起 JSON' : '查看 JSON'}
+                        {open ? t('chat.historyLabels.hideJson') : t('chat.historyLabels.showJson')}
                     </button>
                 )}
             </div>
             {block.message && <div className="chat-note-body">{block.message}</div>}
-            {open && block.data && <JsonViewer value={block.data} collapsed={false} title="事件数据" />}
+            {open && block.data && <JsonViewer value={block.data} collapsed={false} title={t('chat.historyLabels.eventData')} />}
         </div>
     );
 }
@@ -249,10 +251,11 @@ function UsageSummaryBlock({ data }) {
 }
 
 function EventLog({ events }) {
+    const { t } = useI18n();
     if (!events || !events.length) return null;
     return (
         <Collapse className="chat-block-collapse chat-event-log">
-            <Collapse.Panel itemKey="1" header={<span className="chat-block-title">🧾 原始事件 · {events.length} 条</span>}>
+            <Collapse.Panel itemKey="1" header={<span className="chat-block-title">{t('chat.historyLabels.events', { count: events.length })}</span>}>
                 <pre className="chat-pre">
                     {events.map((event, index) => `${index + 1}. ${JSON.stringify(event)}`).join('\n')}
                 </pre>
@@ -310,7 +313,7 @@ const TurnBody = memo(function TurnBody({
             ) : streaming ? (
                 <pre className="chat-pre chat-stream-text">{body}</pre>
             ) : <MarkdownView content={body} />)}
-            {!body.trim() && streaming && <div className="chat-stream-placeholder">正在生成…</div>}
+            {!body.trim() && streaming && <div className="chat-stream-placeholder">{t('chat.historyLabels.generating')}</div>}
         </div>
     );
 });

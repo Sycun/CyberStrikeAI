@@ -30,22 +30,32 @@ const EXAMPLE_CONFIG = {
     }
 };
 
-function validateConfigMap(raw, { editingName }) {
-    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { error: '配置必须是 JSON 对象' };
+function validateConfigMap(raw, { editingName, t }) {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+        return { error: t('mcp.validateMustBeObject', null, '配置必须是 JSON 对象') };
+    }
     const names = Object.keys(raw);
-    if (!names.length) return { error: '至少需要一个 MCP 配置' };
-    if (editingName && !raw[editingName]) return { error: `编辑模式下 JSON 必须包含配置名称 "${editingName}"` };
+    if (!names.length) return { error: t('mcp.validateNeedOne', null, '至少需要一个 MCP 配置') };
+    if (editingName && !raw[editingName]) {
+        return { error: t('mcp.validateEditMustContainName', { name: editingName }, `编辑模式下 JSON 必须包含配置名称 "${editingName}"`) };
+    }
     for (const name of names) {
-        if (!name.trim()) return { error: '配置名称不能为空' };
+        if (!name.trim()) return { error: t('mcp.validateNameEmpty', null, '配置名称不能为空') };
         const config = raw[name];
         if (config === null || typeof config !== 'object' || Array.isArray(config)) {
-            return { error: `"${name}" 的配置必须是对象` };
+            return { error: t('mcp.validateConfigMustBeObject', { name }, `"${name}" 的配置必须是对象`) };
         }
         delete config.external_mcp_enable;
         const transport = config.type || config.transport || (config.command ? 'stdio' : (config.url ? 'http' : ''));
-        if (!transport) return { error: `"${name}" 需要指定 command（stdio）或 url + type（http/sse）` };
-        if (transport === 'stdio' && !config.command) return { error: `"${name}" 的 stdio 模式需要 command` };
-        if ((transport === 'http' || transport === 'sse') && !config.url) return { error: `"${name}" 的 ${transport} 模式需要 url` };
+        if (!transport) {
+            return { error: t('mcp.validateNeedTransport', { name }, `"${name}" 需要指定 command（stdio）或 url + type（http/sse）`) };
+        }
+        if (transport === 'stdio' && !config.command) {
+            return { error: t('mcp.validateStdioNeedCommand', { name }, `"${name}" 的 stdio 模式需要 command`) };
+        }
+        if ((transport === 'http' || transport === 'sse') && !config.url) {
+            return { error: t('mcp.validateTransportNeedUrl', { name, transport }, `"${name}" 的 ${transport} 模式需要 url`) };
+        }
     }
     return { error: '', names };
 }
@@ -107,7 +117,9 @@ export default function ExternalMcpPanel({ canWrite, onChanged, refreshKey = 0 }
         setBusy(name);
         try {
             await api.post(`/external-mcp/${encodeURIComponent(name)}/${action}`, {});
-            toastSuccess(action === 'start' ? '已提交启动请求，正在后台连接' : '外部 MCP 已停止');
+            toastSuccess(action === 'start'
+                ? t('mcp.startRequested', null, '已提交启动请求，正在后台连接')
+                : t('mcp.externalStopped', null, '外部 MCP 已停止'));
             reload({ silent: true });
             onChanged?.();
         } catch (error) {
@@ -120,7 +132,7 @@ export default function ExternalMcpPanel({ canWrite, onChanged, refreshKey = 0 }
     const remove = useCallback(name => {
         confirmAction({
             title: t('mcp.deleteExternalConfirm', { name }, `确定要删除外部MCP "${name}" 吗？`),
-            content: '删除后该 MCP 的工具将从对话中移除。',
+            content: t('mcp.deleteExternalContent', null, '删除后该 MCP 的工具将从对话中移除。'),
             okText: t('common.delete', null, '删除'),
             onOk: async () => {
                 try {
@@ -148,7 +160,7 @@ export default function ExternalMcpPanel({ canWrite, onChanged, refreshKey = 0 }
             setJsonError(`${t('mcp.jsonError', null, 'JSON格式错误')}: ${error.message}`);
             return;
         }
-        const { error, names } = validateConfigMap(parsed, { editingName });
+        const { error, names } = validateConfigMap(parsed, { editingName, t });
         if (error) {
             setJsonError(error);
             return;
@@ -185,7 +197,7 @@ export default function ExternalMcpPanel({ canWrite, onChanged, refreshKey = 0 }
     return (
         <SectionCard
             title={t('mcp.externalConfig', null, '外部 MCP 配置')}
-            description="stdio 传 command/args/env，http 与 sse 传 url/headers；状态每 8 秒自动刷新。"
+            description={t('mcp.connectionSummary')}
             extra={extra}
         >
             <ErrorBanner error={list.error} onRetry={() => reload()} />
@@ -201,7 +213,7 @@ export default function ExternalMcpPanel({ canWrite, onChanged, refreshKey = 0 }
                 {servers.map(([name, server]) => {
                     const config = server?.config || {};
                     const status = String(server?.status || 'disconnected');
-                    const meta = connectionMeta(status);
+                    const meta = connectionMeta(status, t);
                     const transport = transportOf(config);
                     const connected = status === 'connected';
                     return (
@@ -212,7 +224,7 @@ export default function ExternalMcpPanel({ canWrite, onChanged, refreshKey = 0 }
                                     <Tag size="small" color={meta.color}>{meta.label}</Tag>
                                     <Tag size="small" color="grey">{transport.toUpperCase()}</Tag>
                                     {Number(server?.tool_count) > 0 && (
-                                        <Tag size="small" color="blue">{`${server.tool_count} 个工具`}</Tag>
+                                        <Tag size="small" color="blue">{t('dashboard.toolsCountLabel', { count: server.tool_count })}</Tag>
                                     )}
                                 </div>
                                 <Space spacing={4} wrap>
@@ -295,12 +307,12 @@ export default function ExternalMcpPanel({ canWrite, onChanged, refreshKey = 0 }
                     <div className="mcp-management-form-head">
                         <Text type="tertiary">
                             {editingName
-                                ? '编辑模式下只提交当前名称的配置；external_mcp_enable 由启停按钮维护。'
-                                : '支持一次粘贴多个 MCP：{"name": {...}}；保存后逐个写入 config.yaml。'}
+                                ? t('mcp.externalEditHint', null, '编辑模式下只提交当前名称的配置；external_mcp_enable 由启停按钮维护。')
+                                : t('mcp.externalAddHint', null, '支持一次粘贴多个 MCP：{"name": {...}}；保存后逐个写入 config.yaml。')}
                         </Text>
                         {!editingName && (
                             <Button size="small" theme="borderless" onClick={() => setJson(JSON.stringify(EXAMPLE_CONFIG, null, 2))}>
-                                载入示例
+                                {t('mcp.sampleLabel')}
                             </Button>
                         )}
                         {json && <CopyButton text={json} size="small" />}

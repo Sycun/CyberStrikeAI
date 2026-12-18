@@ -28,7 +28,7 @@ export default function McpManagementPage() {
         <div className="mcp-management-page">
             <PageHeader
                 title={t('mcp.managementTitle', null, 'MCP 管理')}
-                description="维护外部 MCP 连接与工具启用状态；改动写入 config.yaml 后立即生效。"
+                description={t('mcp.managementSummary')}
                 extra={(
                     <Space>
                         <Button icon={<IconRefresh />} onClick={reloadStats} loading={stats.loading}>

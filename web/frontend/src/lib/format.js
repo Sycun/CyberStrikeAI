@@ -1,5 +1,7 @@
 /** 格式化工具：时间、数字、字节、状态色板。 */
 
+import { currentLanguage } from './messages.js';
+
 export const SEVERITY_ORDER = ['critical', 'high', 'medium', 'low', 'info'];
 
 export const SEVERITY_COLOR = {
@@ -41,21 +43,21 @@ export const STATUS_COLOR = {
     archived: 'grey'
 };
 
-export function formatDateTime(value, locale = 'zh-CN') {
+export function formatDateTime(value, locale = currentLanguage()) {
     if (!value) return '—';
     const date = value instanceof Date ? value : new Date(value);
     if (!Number.isFinite(date.getTime())) return '—';
     return date.toLocaleString(locale, { hour12: false });
 }
 
-export function formatDate(value, locale = 'zh-CN') {
+export function formatDate(value, locale = currentLanguage()) {
     if (!value) return '—';
     const date = value instanceof Date ? value : new Date(value);
     if (!Number.isFinite(date.getTime())) return '—';
     return date.toLocaleDateString(locale);
 }
 
-export function formatTime(value, locale = 'zh-CN') {
+export function formatTime(value, locale = currentLanguage()) {
     if (!value) return '—';
     const date = value instanceof Date ? value : new Date(value);
     if (!Number.isFinite(date.getTime())) return '—';
@@ -85,7 +87,7 @@ export function formatBytes(bytes) {
     return `${size.toFixed(size >= 100 ? 0 : 1)} ${units[index]}`;
 }
 
-export function formatNumber(value, locale = 'zh-CN') {
+export function formatNumber(value, locale = currentLanguage()) {
     const number = Number(value);
     if (!Number.isFinite(number)) return '—';
     return number.toLocaleString(locale);

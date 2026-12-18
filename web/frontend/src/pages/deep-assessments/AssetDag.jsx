@@ -4,12 +4,21 @@ import { useT } from '../../lib/i18n';
 import DagCanvas from '../graph/DagCanvas';
 import { makeLineage } from '../graph/lineage';
 
-const TYPES = {domain:'域名', subdomain:'子域名', ip:'IP 地址', service:'服务', application:'应用', endpoint:'端点'};
 const serviceTitle = a => [a.host || a.domain || a.ip || a.id, a.port].filter(Boolean).join(':');
 
 export default function AssetDag({graph, onAsset}) {
     const t = useT();
-    const kindLabel = useCallback(kind => t(`deepAssessments.exploration.${kind}`, null, TYPES[kind] || kind), [t]);
+    const kindLabel = useCallback(kind => {
+        switch (kind) {
+            case 'domain': return t('deepAssessments.exploration.domain', null, '域名');
+            case 'subdomain': return t('deepAssessments.exploration.subdomain', null, '子域名');
+            case 'ip': return t('deepAssessments.exploration.ip', null, 'IP 地址');
+            case 'service': return t('deepAssessments.exploration.service', null, '服务');
+            case 'application': return t('deepAssessments.exploration.application', null, '应用');
+            case 'endpoint': return t('deepAssessments.exploration.endpoint', null, '端点');
+            default: return kind;
+        }
+    }, [t]);
     const [selectedId,setSelected] = useState('');
     const [focusId,setFocus] = useState('');
     const memory = useRef(new Map());
@@ -36,18 +45,18 @@ export default function AssetDag({graph, onAsset}) {
     }, [data,focus]);
     const selected = data.raw.get(selectedId);
     const relatedAssets = (selected?.asset_ids || []).map(id => data.assets.get(id)).filter(Boolean);
-    if (!view.nodes.length) return <p className="assessment-hint">本页暂无已关联的资产节点。</p>;
+    if (!view.nodes.length) return <p className="assessment-hint">{t('deepAssessments.assetDag.empty', null, '本页暂无已关联的资产节点。')}</p>;
     return <div className="lineage-reader">
-        {focus && <div className="lineage-heading"><strong>节点聚焦 · {data.model.byId.get(focus).title}</strong>
-            <Button size="small" onClick={() => {setFocus(''); setSelected('');}}>返回本页全图</Button></div>}
+        {focus && <div className="lineage-heading"><strong>{t('deepAssessments.assetDag.focusHeading', { title: data.model.byId.get(focus).title }, `节点聚焦 · ${data.model.byId.get(focus).title}`)}</strong>
+            <Button size="small" onClick={() => {setFocus(''); setSelected('');}}>{t('deepAssessments.assetDag.backToFull', null, '返回本页全图')}</Button></div>}
         <DagCanvas key={focus} viewKey={focus} memory={memory} groupDetails={!focus} nodes={view.nodes} links={view.links}
-            selectedId={selectedId} anchor={focus} onSelect={setSelected} onFocus={setFocus} kindLabel={kindLabel} label="资产关系画布"
+            selectedId={selectedId} anchor={focus} onSelect={setSelected} onFocus={setFocus} kindLabel={kindLabel} label={t('deepAssessments.assetDag.canvasLabel', null, '资产关系画布')}
             exportFilename="attack-surface-graph" />
-        <div className="lineage-foot"><span>本页 {view.nodes.length} 个节点 · {view.links.length} 条关系</span>
+        <div className="lineage-foot"><span>{t('deepAssessments.assetDag.footerStats', { nodes: view.nodes.length, links: view.links.length }, `本页 ${view.nodes.length} 个节点 · ${view.links.length} 条关系`)}</span>
             {selected ? <div className="lineage-filters">
-                {selectedId !== focus && <Button size="small" onClick={() => setFocus(selectedId)}>聚焦此节点</Button>}
-                {relatedAssets.map(a => <Button key={a.id} size="small" onClick={() => onAsset(a)}>资产详情 · {serviceTitle(a)}</Button>)}
-            </div> : <span>单击查看关联资产 · 双击聚焦</span>}
+                {selectedId !== focus && <Button size="small" onClick={() => setFocus(selectedId)}>{t('deepAssessments.assetDag.focusNode', null, '聚焦此节点')}</Button>}
+                {relatedAssets.map(a => <Button key={a.id} size="small" onClick={() => onAsset(a)}>{`${t('assets.detailTitle', null, '资产详情')} · ${serviceTitle(a)}`}</Button>)}
+            </div> : <span>{t('deepAssessments.assetDag.footerHint', null, '单击查看关联资产 · 双击聚焦')}</span>}
         </div>
     </div>;
 }

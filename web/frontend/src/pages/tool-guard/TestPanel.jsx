@@ -1,167 +1,138 @@
-/**
- * 规则试匹配：POST /tool-guard/test（后端用 RE2 编译并执行匹配，不调用任何工具）。
- * 同一组件用于「全部规则验证」和单条规则验证，区别只在提交的 config 范围。
- */
+/** 试匹配只调用服务端的 dry run 接口，不执行工具。 */
 import { useState } from 'react';
-import { Banner, Button, Input, Space, Tag, TextArea, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Input, Radio, RadioGroup, TextArea, Typography } from '@douyinfe/semi-ui';
 import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
-import { ErrorBanner } from '../../components/ui';
+import { Drawer, ErrorBanner } from '../../components/ui';
+import { describePattern } from './patterns';
 import { requestConfig, singleRuleConfig } from './utils';
 
 const { Text } = Typography;
-
 const DEFAULT_TOOL = 'http_request';
-const DEFAULT_ARGS = '{"url": "https://example.gov.cn"}';
 
-export default function TestPanel({ config, rule = null, disabled = false, compact = false }) {
+export async function testMatch({ config, rule, toolName, args, t }) {
+    const response = await api.post('/tool-guard/test', {
+        config: rule ? singleRuleConfig(rule) : requestConfig(config),
+        toolName, arguments: args
+    });
+    if (typeof response?.blocked !== 'boolean') {
+        throw new Error(t('toolGuard.invalidTestResponse'));
+    }
+    return response;
+}
+
+function example(rule) {
+    if (!rule) return 'https://example.gov.cn';
+    const { mode, value, preset } = describePattern(rule.pattern);
+    if (preset === 'government') return 'https://example.gov.cn';
+    if (preset === 'education') return 'https://example.edu.cn';
+    if (preset === 'deletePaths') return 'https://example.org/items/delete';
+    if (mode === 'domain') return `https://${value}`;
+    return mode === 'keyword' ? value : '';
+}
+
+// 侧栏关闭时只保留输入。下次打开必须用最新的规则重新验证。
+export function TestDrawer({ visible, onCancel, config }) {
     const t = useT();
-    const single = Boolean(rule);
-    const [toolName, setToolName] = useState(DEFAULT_TOOL);
-    const [argsText, setArgsText] = useState(DEFAULT_ARGS);
+    const [draft, setDraft] = useState({});
+    return (
+        <Drawer visible={visible} title={t('toolGuard.testAll')} onCancel={onCancel}>
+            {visible && <TestPanel config={config} draft={draft} onChange={setDraft} />}
+        </Drawer>
+    );
+}
+
+export default function TestPanel({ config, rule, validation, disabled, draft, onChange }) {
+    const t = useT();
+    const { format = 'plain', text = example(rule), toolName = DEFAULT_TOOL, argsText } = draft;
+    const patch = change => onChange({ ...draft, ...change });
     const [busy, setBusy] = useState(false);
-    const [result, setResult] = useState(null);
-    const [error, setError] = useState(null);
+    const [outcome, setOutcome] = useState(null);
+    const plain = format === 'plain';
+    const json = argsText ?? JSON.stringify({ url: text }, null, 2);
+    // 试匹配返回时草稿可能已变化，结果必须对应当前输入。
+    const snapshot = JSON.stringify([rule, format, plain ? text : [toolName, json], validation]);
+    const { result, error } = outcome?.snapshot === snapshot ? outcome : {};
+    const match = result?.match;
+    const off = !rule && !config.enabled;
 
     const run = async () => {
         if (disabled || busy) return;
-        setError(null);
-        setResult(null);
-        if (!single && !config) {
-            setError(new Error(t('toolGuard.loadFirst', null, '请先加载拦截配置')));
-            return;
-        }
-        if (!toolName.trim()) {
-            setError(new Error(t('toolGuard.toolRequired', null, '请填写测试工具名称')));
-            return;
-        }
-        let args;
-        try {
-            args = JSON.parse(argsText);
-            if (!args || Array.isArray(args) || typeof args !== 'object') throw new Error('not an object');
-        } catch (parseError) {
-            setError(new Error(t('toolGuard.invalidArguments', null, '工具参数必须是有效的 JSON 对象')));
-            return;
-        }
+        setOutcome(null);
         setBusy(true);
         try {
-            const payload = {
-                config: single ? singleRuleConfig(rule) : requestConfig(config),
-                toolName: toolName.trim(),
-                arguments: args
-            };
-            const response = await api.post('/tool-guard/test', payload);
-            if (!response || typeof response.blocked !== 'boolean') {
-                throw new Error(t('toolGuard.invalidTestResponse', null, '服务端返回的测试结果格式不正确'));
+            if (validation) throw new Error(validation);
+            let args;
+            if (plain) {
+                if (!text.trim()) throw new Error(t('toolGuard.textRequired'));
+                args = { url: text };
+            } else {
+                if (!toolName.trim()) throw new Error(t('toolGuard.toolRequired'));
+                try {
+                    args = JSON.parse(json);
+                    if (!args || Array.isArray(args) || typeof args !== 'object') throw new Error();
+                } catch {
+                    throw new Error(t('toolGuard.invalidArguments'));
+                }
             }
-            setResult(response);
+            const response = await testMatch({ config, rule, toolName: plain ? DEFAULT_TOOL : toolName.trim(), args, t });
+            setOutcome({ snapshot, result: response });
         } catch (requestError) {
-            setError(requestError);
+            setOutcome({ snapshot, error: requestError });
         } finally {
             setBusy(false);
         }
     };
 
-    const blocked = result?.blocked;
-    const match = result?.match;
-    const disabledScope = !single && config && config.enabled === false;
-
     return (
-        <div className={compact ? 'tool-guard-test tool-guard-test-compact' : 'tool-guard-test'}>
-            <Space vertical spacing={6} align="start">
-                <Text strong>
-                    {single
-                        ? t('toolGuard.testScopeSingle', { name: rule.name || t('toolGuard.unnamedRule', null, '未命名规则') }, `单条验证：${rule.name || '未命名规则'}`)
-                        : t('toolGuard.testScopeAll', null, '全部规则验证')}
-                </Text>
-                <Text type="tertiary" size="small">
-                    {single
-                        ? t('toolGuard.testSingleHint', null, '仅验证本条规则，忽略总开关和规则启停；不保存、不执行工具。')
-                        : t('toolGuard.testAllHint', null, '按当前顺序与启停状态验证全部规则，不保存、不执行工具。')}
-                </Text>
-            </Space>
-
-            <div className="tool-guard-test-form">
+        <div className="tool-guard-test">
+            <Text type="tertiary" size="small">{t(rule ? 'toolGuard.testSingleHint' : 'toolGuard.testAllHint')}</Text>
+            {off && !result && <Banner type="info" closeIcon={null} description={t('toolGuard.disabledResult')} />}
+            <RadioGroup type="button" buttonSize="small" value={format} aria-label={t('toolGuard.test')}
+                onChange={event => patch({ format: event.target.value })}>
+                <Radio value="plain">{t('toolGuard.plainTest')}</Radio>
+                <Radio value="json">{t('toolGuard.jsonTest')}</Radio>
+            </RadioGroup>
+            {plain ? (
                 <label className="tool-guard-field">
-                    <Text type="tertiary" size="small">{t('toolGuard.testTool', null, '工具名称')}</Text>
-                    <Input value={toolName} onChange={value => { setToolName(value); setResult(null); }} placeholder="http_request" />
+                    <Input value={text} onChange={value => patch({ text: value })} aria-label={t('toolGuard.plainTest')}
+                        placeholder={t('toolGuard.plainPlaceholder')} onEnterPress={run} />
+                    <Text type="tertiary" size="small">{t('toolGuard.plainHint')}</Text>
                 </label>
-                <label className="tool-guard-field tool-guard-field-wide">
-                    <Text type="tertiary" size="small">{t('toolGuard.testArguments', null, '工具参数（JSON 对象）')}</Text>
-                    <TextArea
-                        value={argsText}
-                        onChange={value => { setArgsText(value); setResult(null); }}
-                        rows={3}
-                        spellCheck={false}
-                        className="tool-guard-args"
-                    />
-                </label>
-            </div>
-
-            <Button
-                theme="solid"
-                type="primary"
-                loading={busy}
-                disabled={disabled}
-                onClick={run}
-                className="tool-guard-test-run"
-            >
-                {busy ? t('toolGuard.testing', null, '验证中…') : t('toolGuard.test', null, '测试匹配')}
+            ) : (
+                <>
+                    <label className="tool-guard-field">
+                        <Text strong>{t('toolGuard.testTool')}</Text>
+                        <Input value={toolName} onChange={value => patch({ toolName: value })} aria-label={t('toolGuard.testTool')} />
+                    </label>
+                    <label className="tool-guard-field">
+                        <Text strong>{t('toolGuard.testArguments')}</Text>
+                        <TextArea value={json} onChange={value => patch({ argsText: value })} rows={4} spellCheck={false}
+                            aria-label={t('toolGuard.testArguments')} className="tool-guard-mono" />
+                    </label>
+                </>
+            )}
+            <Button theme="solid" loading={busy} disabled={disabled} onClick={run} className="tool-guard-test-run">
+                {t(busy ? 'toolGuard.testing' : 'toolGuard.test')}
             </Button>
-
             <ErrorBanner error={error} />
-
+            {outcome && !result && !error && <Text type="tertiary" size="small">{t('toolGuard.testChanged')}</Text>}
             {result && (
-                <div className={`tool-guard-test-result ${blocked ? 'is-blocked' : 'is-pass'}`}>
-                    <Space spacing={8} wrap>
-                        <Tag color={blocked ? 'red' : (disabledScope ? 'grey' : 'green')} size="small">
-                            {blocked ? 'blocked' : 'passed'}
-                        </Tag>
-                        <Text strong>
-                            {single
-                                ? (blocked
-                                    ? t('toolGuard.singleMatched', null, '本条规则匹配成功')
-                                    : t('toolGuard.singleNotMatched', null, '本条规则未匹配'))
-                                : (blocked
-                                    ? t('toolGuard.blocked', null, '已命中规则：将阻止调用')
-                                    : (disabledScope
-                                        ? t('toolGuard.disabledResult', null, '调用拦截已关闭：此配置不会阻止调用')
-                                        : t('toolGuard.notBlocked', null, '未命中已启用的规则')))}
-                        </Text>
-                    </Space>
-                    {single && (
-                        <Text type="tertiary" size="small">
-                            {t('toolGuard.singleResultHint', null, '这是单条规则验证结果，实际拦截还取决于总开关、规则启停和匹配顺序。')}
+                <div className="tool-guard-test-result" role="status">
+                    {off ? <Text>{t('toolGuard.disabledResult')}</Text> : (
+                        <Text strong type={result.blocked ? 'warning' : 'success'}>
+                            {rule ? t(result.blocked ? 'toolGuard.singleMatched' : 'toolGuard.singleNotMatched')
+                                : t(result.blocked ? 'toolGuard.blocked' : 'toolGuard.notBlocked')}
                         </Text>
                     )}
-                    {blocked && match && (
-                        <div className="tool-guard-match">
-                            <div>
-                                <Text type="tertiary" size="small">{t('toolGuard.matchedRule', null, '命中规则')}</Text>
-                                <div>{match.ruleName || match.ruleId || '—'}</div>
-                            </div>
-                            <div>
-                                <Text type="tertiary" size="small">{t('toolGuard.matchedText', null, '匹配文本')}</Text>
-                                <pre>{match.matchedText || '—'}</pre>
-                            </div>
-                            <div>
-                                <Text type="tertiary" size="small">{t('toolGuard.matchedMessage', null, '返回的拦截提醒')}</Text>
-                                <div>{match.message || '—'}</div>
-                            </div>
-                        </div>
+                    {result.blocked && match && (
+                        <dl>
+                            <dt>{t('toolGuard.matchedRule')}</dt><dd>{match.ruleName || match.ruleId}</dd>
+                            <dt>{t('toolGuard.matchedText')}</dt><dd><code>{match.matchedText}</code></dd>
+                            <dt>{t('toolGuard.matchedMessage')}</dt><dd>{match.message}</dd>
+                        </dl>
                     )}
                 </div>
-            )}
-            {!result && !error && (
-                <Text type="tertiary" size="small">{t('toolGuard.testReadyHint', null, '点击「测试匹配」，在这里查看验证结果。')}</Text>
-            )}
-            {single === false && !result && !error && disabledScope && (
-                <Banner
-                    type="info"
-                    bordered
-                    closeIcon={null}
-                    description={t('toolGuard.disabledResult', null, '调用拦截已关闭：此配置不会阻止调用')}
-                />
             )}
         </div>
     );

@@ -440,8 +440,8 @@ export default function GraphTab({
                         ) : null}
                         {model.legend.length ? (
                             <div className="assessment-graph-legend" role="group" aria-label={t('deepAssessments.graphPanel.edgeLegend', null, '连线图例')}>
-                                {model.legend.map(({ key, label, color }) => (
-                                    <span key={label}><i aria-hidden="true" style={{ backgroundColor: color }} /><span>{t(key, null, label)}</span></span>
+                                {model.legend.map(({ key, fallback, color }) => (
+                                    <span key={key}><i aria-hidden="true" style={{ backgroundColor: color }} /><span>{t(key, null, fallback)}</span></span>
                                 ))}
                             </div>
                         ) : null}

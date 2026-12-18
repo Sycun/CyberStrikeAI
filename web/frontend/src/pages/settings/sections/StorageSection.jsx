@@ -167,10 +167,12 @@ export default function StorageSection() {
             width: 200,
             render: (_, row) => (
                 <Tooltip content={categoryHint(t, row)} position="topLeft">
-                    <Space vertical spacing={2} align="start">
-                        <Text strong>{categoryLabel(t, row)}</Text>
-                        {row.stat.missing && <Text type="tertiary" size="small">{t('settingsStorage.unused', null, '未使用')}</Text>}
-                    </Space>
+                    <div>
+                        <Space vertical spacing={2} align="start">
+                            <Text strong>{categoryLabel(t, row)}</Text>
+                            {row.stat.missing && <Text type="tertiary" size="small">{t('settingsStorage.unused', null, '未使用')}</Text>}
+                        </Space>
+                    </div>
                 </Tooltip>
             )
         },

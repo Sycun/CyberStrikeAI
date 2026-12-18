@@ -1,3 +1,4 @@
+import { translate } from '../../lib/messages.js';
 import { downloadTextFile } from '../../lib/table-files.js';
 
 const ILLEGAL_XML_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
@@ -273,7 +274,7 @@ function truncateUnits(text, maxUnits) {
     return chars.join('');
 }
 
-export async function downloadSvgOrPng({ xml, width, height, filename, format = 'png', errorMessage = 'PNG 导出失败' }) {
+export async function downloadSvgOrPng({ xml, width, height, filename, format = 'png', errorMessage = translate('graph.exportFailed') }) {
     const base = sanitizeFilename(filename);
     const cleanedXml = cleanXmlText(xml);
     if (format === 'svg') {

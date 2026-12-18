@@ -19,7 +19,7 @@ import {
     CopyButton, ErrorBanner, JsonViewer, KeyValueList, SectionCard, confirmAction, toastError, toastSuccess, toastWarning
 } from '../../../components/ui';
 import { formatNumber } from '../../../lib/format';
-import { dumpYaml, parseYaml } from '../lib/yaml';
+import { dumpYaml, parseYaml, YamlError } from '../lib/yaml';
 import { Hint, LoadingBlock, PermissionBanner } from './common';
 
 const { Paragraph } = Typography;
@@ -30,16 +30,16 @@ const WRITABLE_SECTIONS = [
     'mcp', 'tools', 'agent', 'hitl', 'knowledge', 'robots', 'multi_agent', 'c2', 'storage'
 ];
 
-const EDITOR_HEADER = [
-    '系统设置 · 原始配置（由 GET /config 生成）',
+const editorHeader = t => [
+    t('settings.editor.header'),
     '',
-    '· 视觉模型与知识库设置现可直接在左侧「模型与工具」与「知识库」页签可视化启用。',
-    '· 密钥字段显示为 ********：原样保存会沿用已保存的凭据，填写新值即替换。',
-    '· 保存 = PUT /config（写入 config.yaml）+ POST /config/apply（重新加载）。',
-    '· 只提交文本里有修改的段落，省略的段落沿用服务端配置。',
-    '· storage（清理策略）不在 GET /config 里，请到「存储清理」分区编辑。',
+    t('settings.editor.panels'),
+    t('settings.editor.masked'),
+    t('settings.editor.save'),
+    t('settings.editor.changes'),
+    t('settings.editor.storage'),
     '· server / auth / log / audit / monitor / database / security / external_mcp / update',
-    '  不在本接口的写入范围，保存时会被忽略（这些段落请改 config.yaml 或其他页面）。'
+    t('settings.editor.excluded')
 ].join('\n');
 
 function normalizeTools(tools) {
@@ -64,25 +64,28 @@ export default function BasicSection({ active = true }) {
 
     const [text, setText] = useState('');
     const [baseline, setBaseline] = useState('');
-    const [parseError, setParseError] = useState('');
+    const [parseError, setParseError] = useState(null);
     const [saveError, setSaveError] = useState(null);
     const [notice, setNotice] = useState('');
     const [phase, setPhase] = useState('idle');
 
+    const loaded = useRef(null);
+    const dirty = baseline !== '' && text !== baseline;
     useEffect(() => {
         if (!config.data) return;
+        // A locale change may refresh generated comments, never an edited YAML draft.
+        if (loaded.current === config.data && dirty) return;
+        loaded.current = config.data;
         const {
             context_window_defaults: _defaults,
             image_input_defaults: _imageDefaults,
             ...configuration
         } = config.data;
-        const next = dumpYaml(configuration, { header: EDITOR_HEADER });
+        const next = dumpYaml(configuration, { header: editorHeader(t) });
         setText(next);
         setBaseline(next);
-        setParseError('');
-    }, [config.data]);
-
-    const dirty = baseline !== '' && text !== baseline;
+        setParseError(null);
+    }, [config.data, t, dirty]);
     const busy = phase !== 'idle';
 
     useEffect(() => {
@@ -117,7 +120,7 @@ export default function BasicSection({ active = true }) {
                 label: t('settings.visionLabel', null, '视觉模型'),
                 value: (
                     <span className="settings-overview-inline">
-                        <span>{data.vision?.enabled ? (visionState.model || '已启用') : '未启用'}</span>
+                        <span>{data.vision?.enabled ? (visionState.model || t('settings.editor.on')) : t('settings.editor.off')}</span>
                         <Button
                             size="small"
                             theme="borderless"
@@ -125,7 +128,7 @@ export default function BasicSection({ active = true }) {
                             className="settings-overview-link"
                             onClick={() => navigate('/settings?section=models&focus=vision')}
                         >
-                            {visionOn ? '配置' : '去启用'}
+                            {visionOn ? t('settings.editor.configure') : t('settings.editor.enable')}
                         </Button>
                     </span>
                 )
@@ -134,7 +137,7 @@ export default function BasicSection({ active = true }) {
                 label: t('settings.knowledge.title', null, '知识库设置'),
                 value: (
                     <span className="settings-overview-inline">
-                        <span>{knowledgeOn ? '已启用' : '未启用'}</span>
+                        <span>{knowledgeOn ? t('settings.editor.on') : t('settings.editor.off')}</span>
                         <Button
                             size="small"
                             theme="borderless"
@@ -142,17 +145,17 @@ export default function BasicSection({ active = true }) {
                             className="settings-overview-link"
                             onClick={() => navigate('/settings?section=knowledge')}
                         >
-                            {knowledgeOn ? '配置' : '去启用'}
+                            {knowledgeOn ? t('settings.editor.configure') : t('settings.editor.enable')}
                         </Button>
                     </span>
                 )
             },
-            { label: 'C2', value: data.c2?.enabled ? '已启用' : '未启用' },
+            { label: 'C2', value: data.c2?.enabled ? t('settings.editor.on') : t('settings.editor.off') },
             {
-                label: 'ASM 外部测绘资源',
+                label: t('settings.editor.sources'),
                 value: (
                     <span className="settings-overview-inline">
-                        <span>ARL / 星环 / ScopeSentry</span>
+                        <span>{t('settings.editor.sourceNames')}</span>
                         <Button
                             size="small"
                             theme="borderless"
@@ -160,7 +163,7 @@ export default function BasicSection({ active = true }) {
                             className="settings-overview-link"
                             onClick={() => navigate('/asm-scan?tab=resources')}
                         >
-                            去配置
+                            {t('settings.editor.go')}
                         </Button>
                     </span>
                 )
@@ -177,27 +180,27 @@ export default function BasicSection({ active = true }) {
     const reload = useCallback(() => {
         if (dirty) {
             confirmAction({
-                title: '重新加载配置',
-                content: '当前有未保存修改，重新加载会丢弃这些修改。确认继续？',
-                okText: '确定',
+                title: t('settings.editor.reload'),
+                content: t('settings.editor.confirmReload'),
+                okText: t('common.ok'),
                 onOk: doReload
             });
             return;
         }
         doReload();
-    }, [doReload, dirty]);
+    }, [doReload, dirty, t]);
 
     const formatEditor = () => {
         try {
             const value = parseYaml(text);
             if (!value || typeof value !== 'object' || Array.isArray(value)) {
-                setParseError('顶层必须是键值映射（key: value），不能是列表或标量。');
+                setParseError(new YamlError('settings.editor.mapping'));
                 return;
             }
-            setText(dumpYaml(value, { header: EDITOR_HEADER }));
-            setParseError('');
+            setText(dumpYaml(value, { header: editorHeader(t) }));
+            setParseError(null);
         } catch (error) {
-            setParseError(errorMessage(error, 'YAML 解析失败'));
+            setParseError(error);
         }
     };
 
@@ -206,14 +209,14 @@ export default function BasicSection({ active = true }) {
         try {
             parsed = parseYaml(text);
         } catch (error) {
-            setParseError(errorMessage(error, 'YAML 解析失败'));
+            setParseError(error);
             return;
         }
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            setParseError('顶层必须是键值映射（key: value），不能是列表或标量。');
+            setParseError(new YamlError('settings.editor.mapping'));
             return;
         }
-        setParseError('');
+        setParseError(null);
         setSaveError(null);
         setNotice('');
 
@@ -226,8 +229,8 @@ export default function BasicSection({ active = true }) {
         }
         if (payload.tools) payload.tools = normalizeTools(payload.tools);
         if (!Object.keys(payload).length) {
-            setNotice('没有需要保存的配置修改。');
-            if (ignored.length) toastWarning(`已忽略不支持的字段：${ignored.join('、')}`);
+            setNotice(t('settings.editor.noChanges'));
+            if (ignored.length) toastWarning(t('settings.apply.ignoredSections', { list: ignored.join(', ') }));
             return;
         }
 
@@ -258,7 +261,7 @@ export default function BasicSection({ active = true }) {
             toastSuccess(t('settings.apply.applySuccess', null, '配置已成功应用'));
         }
         if (ignored.length) {
-            toastWarning(t('settings.apply.ignoredSections', { list: ignored.join('、') }, `已忽略后端不接收的字段：${ignored.join('、')}`));
+            toastWarning(t('settings.apply.ignoredSections', { list: ignored.join(', ') }, `已忽略后端不接收的字段：${ignored.join(', ')}`));
         }
         await config.reload();
     };
@@ -292,7 +295,9 @@ export default function BasicSection({ active = true }) {
                         {notice && (
                             <Banner type="warning" bordered closeIcon={null} className="settings-yaml-notice" description={notice} />
                         )}
-                        {parseError && <ErrorBanner error={parseError} />}
+                        {parseError && <ErrorBanner error={parseError instanceof YamlError
+                            ? parseError.localized(t)
+                            : errorMessage(parseError, t('settings.editor.invalid'))} />}
                         <ErrorBanner error={saveError} onRetry={reload} />
                         <div className="settings-yaml-toolbar">
                             <Space>
@@ -312,7 +317,7 @@ export default function BasicSection({ active = true }) {
                                     {t('settings.formatAndValidate', null, '格式化并校验')}
                                 </Button>
                                 <Button
-                                    onClick={() => { setText(baseline); setParseError(''); setNotice(''); }}
+                                    onClick={() => { setText(baseline); setParseError(null); setNotice(''); }}
                                     disabled={!dirty || busy}
                                 >
                                     {t('toolGuard.reset', null, '撤销修改')}

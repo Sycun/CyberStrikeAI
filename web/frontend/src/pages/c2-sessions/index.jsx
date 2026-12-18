@@ -10,7 +10,7 @@ import { useT } from '../../lib/i18n';
 import { useDebounced, useInterval, useResource } from '../../components/hooks';
 import { PageHeader, ErrorBanner, confirmAction, toastError, toastSuccess } from '../../components/ui';
 import * as c2 from './components/c2-api';
-import { SESSION_STATUS_COLOR, SESSION_STATUS_OPTIONS, TimeText } from './components/c2-shared';
+import { SESSION_STATUS_COLOR, TimeText, sessionStatusOptions } from './components/c2-shared';
 import SessionDetail from './SessionDetail';
 import './page.css';
 
@@ -104,7 +104,7 @@ export default function C2SessionsPage() {
                             onChange={value => setStatus(value || '')}
                             style={{ width: '100%' }}
                             optionList={[{ value: '', label: t('c2.sessions.filterAllStatus', null, '全部状态') },
-                                ...SESSION_STATUS_OPTIONS]}
+                                ...sessionStatusOptions(t)]}
                         />
                         <Select
                             size="small"

@@ -97,7 +97,7 @@ function LanguageMenu({ position = 'bottomRight' }) {
 }
 
 function NotificationsBell({ navigate, position = 'bottomRight' }) {
-    const t = useT();
+    const { t, lang } = useI18n();
     const [items, setItems] = useState([]);
     const [pending, setPending] = useState(0);
     const [visible, setVisible] = useState(false);
@@ -114,7 +114,7 @@ function NotificationsBell({ navigate, position = 'bottomRight' }) {
         try {
             const summary = await api.get(
                 '/notifications/summary',
-                { limit: 80, lang: document.documentElement.lang || 'zh-CN' },
+                { limit: 80, lang },
                 { signal: controller.signal }
             );
             if (controller.signal.aborted) return;
@@ -138,7 +138,7 @@ function NotificationsBell({ navigate, position = 'bottomRight' }) {
             loadAbortRef.current = null;
             loadInFlightRef.current = false;
         };
-    }, []);
+    }, [lang]);
     useInterval(() => load(), 60000);
 
     const markSeen = async () => {
@@ -305,7 +305,7 @@ export default function AppLayout() {
     }, [location.pathname, page?.parent]);
 
     useEffect(() => {
-        document.title = `${page ? t(page.i18n, null, page.fallback) : '工作台'} · CyberStrikeAI`;
+        document.title = `${page ? t(page.i18n, null, page.fallback) : t('navGroups.workbench')} · CyberStrikeAI`;
     }, [page, t]);
 
     const onSelect = ({ itemKey }) => {
@@ -433,7 +433,7 @@ export default function AppLayout() {
                         <div className="cs-header-left">
                             <Button theme="borderless" icon={<IconMenu />} onClick={() => setDrawerOpen(true)} aria-label={t('common.expandPanel', null, '展开面板')} />
                             <Breadcrumb className="cs-header-crumb" compact={false}>
-                                <Breadcrumb.Item onClick={() => navigate('/dashboard')}>{t('nav.groupWorkspace', null, '工作台')}</Breadcrumb.Item>
+                                <Breadcrumb.Item onClick={() => navigate('/dashboard')}>{t('navGroups.workbench', null, '工作台')}</Breadcrumb.Item>
                                 {parentTitle && <Breadcrumb.Item>{parentTitle}</Breadcrumb.Item>}
                                 <Breadcrumb.Item>{title}</Breadcrumb.Item>
                             </Breadcrumb>

@@ -45,15 +45,15 @@ export default function WhitelistPanel({ canWrite, refreshKey = 0 }) {
         setSaving('post');
         try {
             const payload = await api.post('/hitl/tool-whitelist', { sensitiveTools: tokens });
-            toastSuccess(payload?.hitlGlobalWhitelistMerged ? '已合并到全局白名单' : '没有新增工具，白名单未变化');
+            toastSuccess(payload?.hitlGlobalWhitelistMerged ? t('hitl.review.merged') : t('hitl.review.unchanged'));
             setText((payload?.hitlGlobalToolWhitelist || tokens).join('\n'));
             reload({ silent: true });
         } catch (err) {
-            toastError(err, '合并白名单失败');
+            toastError(err, t('hitl.review.mergeError'));
         } finally {
             setSaving('');
         }
-    }, [reload, tokens]);
+    }, [reload, t, tokens]);
 
     return (
         <SectionCard
@@ -68,7 +68,7 @@ export default function WhitelistPanel({ canWrite, refreshKey = 0 }) {
                         {t('common.save', null, '保存')}
                     </Button>
                     <Button size="small" theme="light" disabled={!canWrite || !tokens.length} loading={saving === 'post'} onClick={merge}>
-                        合并追加
+                        {t('hitl.review.merge')}
                     </Button>
                 </Space>
             )}
@@ -76,10 +76,10 @@ export default function WhitelistPanel({ canWrite, refreshKey = 0 }) {
             <ErrorBanner error={error} onRetry={() => reload()} />
             <div className="hitl-whitelist-meta">
                 <Text type="tertiary" size="small">
-                    {`共 ${tokens.length} 项`}
-                    {data?.defaultReviewer ? ` · 默认审批方：${reviewerLabel(data.defaultReviewer)}` : ''}
+                    {t('hitl.review.count', { count: tokens.length })}
+                    {data?.defaultReviewer ? ' · ' + t('hitl.review.byDefault', { name: reviewerLabel(data.defaultReviewer) }) : ''}
                 </Text>
-                {dirty && <Tag size="small" color="amber">有未保存修改</Tag>}
+                {dirty && <Tag size="small" color="amber">{t('settings.unsaved')}</Tag>}
             </div>
             <TextArea
                 rows={10}

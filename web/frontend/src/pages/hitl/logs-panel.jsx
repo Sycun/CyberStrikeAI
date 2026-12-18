@@ -48,11 +48,11 @@ function LogDetail({ logId, onClose }) {
                                 label: t('hitl.colDecision', null, '决策'),
                                 value: <Tag size="small" color={decisionColor(data.decision)}>{decisionLabel(data.decision)}</Tag>
                             },
-                            { label: '状态', value: decisionStatusLabel(data.status) },
+                            { label: t('common.status'), value: decisionStatusLabel(data.status) },
                             { label: t('hitl.colDecidedBy', null, '审批方'), value: decidedByLabel(data.decidedBy) },
-                            { label: '审批方类型', value: reviewerLabel(data.reviewer) },
+                            { label: t('hitl.review.reviewerType'), value: reviewerLabel(data.reviewer) },
                             {
-                                label: '审批引擎',
+                                label: t('hitl.colAuditEngine'),
                                 value: engineLabel || '—'
                             },
                             {
@@ -66,9 +66,9 @@ function LogDetail({ logId, onClose }) {
                                     )
                                     : '—'
                             },
-                            { label: '模式', value: data.mode || '—' },
-                            { label: '创建时间', value: formatHitlTime(data.createdAt) },
-                            { label: '裁决时间', value: formatHitlTime(data.decidedAt) },
+                            { label: t('hitl.review.mode'), value: data.mode || '—' },
+                            { label: t('common.createdAt'), value: formatHitlTime(data.createdAt) },
+                            { label: t('hitl.review.reviewedAt'), value: formatHitlTime(data.decidedAt) },
                             { label: 'ID', value: <span className="hitl-mono">{data.id}</span> },
                             { label: t('hitl.fieldComment', null, '备注'), value: data.comment || '—' }
                         ]}
@@ -111,17 +111,17 @@ export default function LogsPanel({ canWrite, detailId, onOpenDetail, onCloseDet
     const deleteSelected = useCallback(() => {
         if (!selected.length) return;
         confirmAction({
-            title: '批量删除审批日志',
-            content: `确定删除选中的 ${selected.length} 条审批日志？此操作不可恢复。`,
+            title: t('hitl.batchDelete'),
+            content: t('hitl.batchDeleteConfirm', { count: selected.length }),
             okText: t('common.delete', null, '删除'),
             onOk: async () => {
                 try {
                     await api.del('/hitl/logs', { body: { ids: selected } });
-                    toastSuccess(`已删除 ${selected.length} 条审批日志`);
+                    toastSuccess(t('hitl.batchDeleteSuccess', { count: selected.length }));
                     setSelected([]);
                     reload();
                 } catch (error) {
-                    toastError(error, '批量删除审批日志失败');
+                    toastError(error, t('hitl.batchDeleteFailed'));
                 }
             }
         });
@@ -131,18 +131,18 @@ export default function LogsPanel({ canWrite, detailId, onOpenDetail, onCloseDet
         confirmAction({
             title: t('hitl.clearAll', null, '清空审计日志'),
             content: q || decision !== 'all' || decidedBy !== 'all'
-                ? '将清空当前筛选条件下的全部已裁决日志（不会删除待审批项）。'
-                : '将清空全部已裁决审批日志（不会删除待审批项）。',
+                ? t('hitl.review.clearFiltered')
+                : t('hitl.review.clearEverything'),
             okText: t('hitl.clearAll', null, '清空'),
             onOk: async () => {
                 try {
                     await api.del('/hitl/logs', { query, body: { all: true } });
-                    toastSuccess('审批日志已清空');
+                    toastSuccess(t('hitl.review.cleared'));
                     setSelected([]);
                     setPage(1);
                     reload();
                 } catch (error) {
-                    toastError(error, '清空审批日志失败');
+                    toastError(error, t('hitl.clearAllFailed'));
                 }
             }
         });
@@ -182,7 +182,7 @@ export default function LogsPanel({ canWrite, detailId, onOpenDetail, onCloseDet
             )
         },
         {
-            title: '备注',
+            title: t('hitl.fieldComment'),
             dataIndex: 'comment',
             render: (value, record) => (
                 <span title={value || ''}>{value || summarizePayload(parsePayload(record.payload))}</span>
@@ -279,7 +279,7 @@ export default function LogsPanel({ canWrite, detailId, onOpenDetail, onCloseDet
                             disabled={!canWrite || !selected.length}
                             onClick={deleteSelected}
                         >
-                            批量删除{selected.length ? `（${selected.length}）` : ''}
+                            {t('hitl.review.bulkDelete')}{selected.length ? `（${selected.length}）` : ''}
                         </Button>
                         <Button size="small" type="danger" theme="borderless" disabled={!canWrite || !total} onClick={clearAll}>
                             {t('hitl.clearAll', null, '清空')}

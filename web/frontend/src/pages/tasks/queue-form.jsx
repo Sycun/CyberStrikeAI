@@ -6,7 +6,9 @@ import { useT } from '../../lib/i18n';
 import { activeProjectOptions } from '../../lib/project-options';
 import { useAuth } from '../../lib/auth';
 import { Drawer, toastError, toastSuccess } from '../../components/ui';
-import { AGENT_MODES, HITL_POLICIES, SCHEDULE_MODES, errText } from './helpers';
+import {
+    agentModeOptions, hitlPolicyOptions, scheduleModeOptions, errText
+} from './helpers';
 
 const { Text } = Typography;
 
@@ -166,7 +168,7 @@ export default function QueueFormModal({ visible, onCancel, onCreated }) {
                     <Select
                         value={form.agentMode}
                         style={{ width: '100%' }}
-                        optionList={AGENT_MODES}
+                        optionList={agentModeOptions(t)}
                         onChange={value => update({ agentMode: value })}
                     />
                     <Text type="tertiary" size="small">{t('batchImportModal.agentModeHint', null, '与对话页一致：Pi 单代理，或 Deep / Plan-Execute / Supervisor（后三种需已启用多代理）。')}</Text>
@@ -174,7 +176,7 @@ export default function QueueFormModal({ visible, onCancel, onCreated }) {
             </div>
 
             <div className="task-form-field">
-                <Text strong size="small">资产范围</Text>
+                <Text strong size="small">{t('assets.scopeLabel', null, '资产范围')}</Text>
                 {collections.length ? (
                     <Select
                         value={form.collectionId}
@@ -182,18 +184,22 @@ export default function QueueFormModal({ visible, onCancel, onCreated }) {
                         disabled={!form.projectId}
                         optionList={[{
                             value: '',
-                            label: assetTotal == null ? '资产库中该项目的全部资产' : `资产库中该项目的全部资产（${assetTotal}）`
+                            label: assetTotal == null
+                                ? t('tasks.allProjectAssets', null, '资产库中该项目的全部资产')
+                                : t('tasks.allProjectAssetsCount', { count: assetTotal }, `资产库中该项目的全部资产（${assetTotal}）`)
                         }, ...collections.map(item => ({ value: item.id, label: `${item.name}（${item.member_count || 0}）` }))]}
                         onChange={value => update({ collectionId: value || '' })}
                     />
                 ) : (
                     <Text type="tertiary" size="small">
                         {form.projectId
-                            ? (assetTotal == null ? '资产库中该项目的全部资产' : `资产库中该项目的全部资产（${assetTotal}）`)
-                            : '选择项目后，使用资产库里该项目的资产。'}
+                            ? (assetTotal == null
+                                ? t('tasks.allProjectAssets', null, '资产库中该项目的全部资产')
+                                : t('tasks.allProjectAssetsCount', { count: assetTotal }, `资产库中该项目的全部资产（${assetTotal}）`))
+                            : t('tasks.selectProjectForAssets', null, '选择项目后，使用资产库里该项目的资产。')}
                     </Text>
                 )}
-                <Text type="tertiary" size="small">与对话、深度测评共用资产库。只有信息收集保存过检索结果时，才需要从中缩小范围。</Text>
+                <Text type="tertiary" size="small">{t('tasks.assetScopeHint', null, '与对话、深度测评共用资产库。只有信息收集保存过检索结果时，才需要从中缩小范围。')}</Text>
             </div>
 
             <div className="task-form-field">
@@ -213,7 +219,7 @@ export default function QueueFormModal({ visible, onCancel, onCreated }) {
                     <Select
                         value={form.hitlPolicy}
                         style={{ width: '100%' }}
-                        optionList={HITL_POLICIES}
+                        optionList={hitlPolicyOptions(t)}
                         onChange={value => update({ hitlPolicy: value })}
                     />
                 </div>
@@ -236,7 +242,7 @@ export default function QueueFormModal({ visible, onCancel, onCreated }) {
                     <Select
                         value={form.scheduleMode}
                         style={{ width: '100%' }}
-                        optionList={SCHEDULE_MODES}
+                        optionList={scheduleModeOptions(t)}
                         onChange={value => update({ scheduleMode: value })}
                     />
                 </div>

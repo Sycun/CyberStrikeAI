@@ -8,8 +8,11 @@ export const CONNECTION_STATUS = {
     error: { color: 'red', label: '连接失败' }
 };
 
-export function connectionMeta(status) {
-    return CONNECTION_STATUS[String(status || '').toLowerCase()] || { color: 'grey', label: status || '未知' };
+export function connectionMeta(status, t) {
+    const key = String(status || '').toLowerCase();
+    const meta = CONNECTION_STATUS[key];
+    return meta ? { ...meta, label: t(`mcp.connections.${key}`, null, meta.label) }
+        : { color: 'grey', label: status || t('mcp.originUnknown') };
 }
 
 export function transportOf(config) {
@@ -23,9 +26,9 @@ export function toolKeyOf(tool) {
     return tool.name || '';
 }
 
-export function sourceLabel(tool) {
+export function sourceLabel(tool, t) {
     if (!tool) return '—';
-    return tool.is_external ? `外部 · ${tool.external_mcp || '未知'}` : '内置';
+    return tool.is_external ? t('mcp.originExternal', { name: tool.external_mcp || t('mcp.originUnknown') }) : t('mcp.originInternal');
 }
 
 export function parseToolListInput(text) {

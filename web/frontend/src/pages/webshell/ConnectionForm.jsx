@@ -10,31 +10,37 @@ import { probeConnection, MASKED_SECRET } from './api';
 
 const { Text } = Typography;
 
-const TYPE_OPTIONS = [
-    { value: 'php', label: 'PHP' },
-    { value: 'asp', label: 'ASP' },
-    { value: 'aspx', label: 'ASPX' },
-    { value: 'jsp', label: 'JSP' },
-    { value: 'custom', label: '自定义' }
-];
+function typeOptions(t) {
+    return [
+        { value: 'php', label: 'PHP' },
+        { value: 'asp', label: 'ASP' },
+        { value: 'aspx', label: 'ASPX' },
+        { value: 'jsp', label: 'JSP' },
+        { value: 'custom', label: t('webshell.typeCustom', null, '自定义') }
+    ];
+}
 
 const METHOD_OPTIONS = [
     { value: 'post', label: 'POST' },
     { value: 'get', label: 'GET' }
 ];
 
-const ENCODING_OPTIONS = [
-    { value: 'auto', label: '自动检测' },
-    { value: 'utf-8', label: 'UTF-8' },
-    { value: 'gbk', label: 'GBK（中文 Windows）' },
-    { value: 'gb18030', label: 'GB18030' }
-];
+function encodingOptions(t) {
+    return [
+        { value: 'auto', label: t('webshell.encodingAuto', null, '自动检测') },
+        { value: 'utf-8', label: 'UTF-8' },
+        { value: 'gbk', label: t('webshell.encodingGbk', null, 'GBK（中文 Windows）') },
+        { value: 'gb18030', label: 'GB18030' }
+    ];
+}
 
-const OS_OPTIONS = [
-    { value: 'auto', label: '自动（按 Shell 类型推断）' },
-    { value: 'linux', label: 'Linux / Unix' },
-    { value: 'windows', label: 'Windows' }
-];
+function osOptions(t) {
+    return [
+        { value: 'auto', label: t('webshell.osAuto', null, '自动（按 Shell 类型推断）') },
+        { value: 'linux', label: 'Linux / Unix' },
+        { value: 'windows', label: 'Windows' }
+    ];
+}
 
 function toFormValues(record) {
     if (!record) {
@@ -142,22 +148,22 @@ export default function ConnectionForm({ visible, record, projects, submitting, 
                     placeholder={t('webshell.passwordPlaceholder', null, '如冰蝎/蚁剑的连接密码')}
                 />
                 <div className="webshell-form-row">
-                    <Form.Select field="type" label={t('webshell.type', null, 'Shell 类型')} optionList={TYPE_OPTIONS} style={{ width: '100%' }} />
+                    <Form.Select field="type" label={t('webshell.type', null, 'Shell 类型')} optionList={typeOptions(t)} style={{ width: '100%' }} />
                     <Form.Select field="method" label={t('webshell.method', null, '请求方式')} optionList={METHOD_OPTIONS} style={{ width: '100%' }} />
                 </div>
                 <div className="webshell-form-row">
                     <Form.Input field="cmd_param" label={t('webshell.cmdParam', null, '命令参数名')} placeholder="cmd" />
-                    <Form.Select field="encoding" label={t('webshell.encoding', null, '响应编码')} optionList={ENCODING_OPTIONS} style={{ width: '100%' }} />
+                    <Form.Select field="encoding" label={t('webshell.encoding', null, '响应编码')} optionList={encodingOptions(t)} style={{ width: '100%' }} />
                 </div>
                 <div className="webshell-form-row">
-                    <Form.Select field="os" label={t('webshell.os', null, '目标系统')} optionList={OS_OPTIONS} style={{ width: '100%' }} />
+                    <Form.Select field="os" label={t('webshell.os', null, '目标系统')} optionList={osOptions(t)} style={{ width: '100%' }} />
                     <Form.Select
                         field="project_id"
                         label={t('webshell.project', null, '所属项目')}
                         optionList={activeProjectOptions(projects, t, { currentId: record?.project_id || '' })}
                         showClear
                         style={{ width: '100%' }}
-                        placeholder="可选"
+                        placeholder={t('projects.optional', null, '可选')}
                     />
                 </div>
                 <Form.Input field="remark" label={t('webshell.remark', null, '备注')} placeholder={t('webshell.remarkPlaceholder', null, '便于识别的备注名')} />

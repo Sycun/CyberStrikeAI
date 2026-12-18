@@ -4,17 +4,17 @@ export const INFO_PROVIDERS = {
         label: 'FOFA',
         maxSize: 10000,
         defaultFields: 'host,ip,port,domain,title,protocol,country,region,city,server',
-        placeholder: 'app="Apache" && country="CN"',
+        placeholder: { key: 'infoCollectPage.placeholders.fofa', fallback: 'app="Apache" && country="CN"' },
         fieldPresets: [
-            ['最小字段', 'host,ip,port,domain'],
-            ['Web 常用', 'host,title,ip,port,domain,protocol,server,icp,country,region,city'],
-            ['情报增强', 'host,ip,port,domain,title,protocol,country,region,city,server,asn,org,icp,header,banner']
+            { key: 'infoCollectPage.minFields', fallback: '最小字段', fields: 'host,ip,port,domain' },
+            { key: 'infoCollectPage.webCommon', fallback: 'Web 常用', fields: 'host,title,ip,port,domain,protocol,server,icp,country,region,city' },
+            { key: 'infoCollectPage.intelEnhanced', fallback: '情报增强', fields: 'host,ip,port,domain,title,protocol,country,region,city,server,asn,org,icp,header,banner' }
         ],
         queryPresets: [
-            ['Apache + 中国', 'app="Apache" && country="CN"'],
-            ['登录页 + 中国', 'title="登录" && country="CN"'],
-            ['指定域名', 'domain="example.com"'],
-            ['指定 IP', 'ip="1.1.1.1"']
+            { key: 'infoCollectPage.presetApache', fallback: 'Apache + 中国', query: { key: 'infoCollectPage.queryPresets.apacheCn', fallback: 'app="Apache" && country="CN"' } },
+            { key: 'infoCollectPage.presetLogin', fallback: '登录页 + 中国', query: { key: 'infoCollectPage.queryPresets.loginCn', fallback: 'title="登录" && country="CN"' } },
+            { key: 'infoCollectPage.presetDomain', fallback: '指定域名', query: { key: 'infoCollectPage.queryPresets.domain', fallback: 'domain="example.com"' } },
+            { key: 'infoCollectPage.presetIp', fallback: '指定 IP', query: { key: 'infoCollectPage.queryPresets.ip', fallback: 'ip="1.1.1.1"' } }
         ],
         supportsFull: true
     },
@@ -22,17 +22,17 @@ export const INFO_PROVIDERS = {
         label: 'ZoomEye',
         maxSize: 10000,
         defaultFields: 'ip,port,domain,hostname,title,service,app,country,city',
-        placeholder: 'app="Apache" && country="CN"',
+        placeholder: { key: 'infoCollectPage.placeholders.zoomeye', fallback: 'app="Apache" && country="CN"' },
         fieldPresets: [
-            ['最小字段', 'ip,port,domain,hostname'],
-            ['Web 常用', 'ip,port,domain,hostname,title,service,app,country,city'],
-            ['情报增强', 'ip,port,domain,hostname,title,service,app,country,city,org,isp,ssl']
+            { key: 'infoCollectPage.minFields', fallback: '最小字段', fields: 'ip,port,domain,hostname' },
+            { key: 'infoCollectPage.webCommon', fallback: 'Web 常用', fields: 'ip,port,domain,hostname,title,service,app,country,city' },
+            { key: 'infoCollectPage.intelEnhanced', fallback: '情报增强', fields: 'ip,port,domain,hostname,title,service,app,country,city,org,isp,ssl' }
         ],
         queryPresets: [
-            ['Apache + 中国', 'app="Apache" && country="CN"'],
-            ['SSH 服务', 'service="ssh"'],
-            ['指定域名', 'domain="example.com"'],
-            ['指定 IP', 'ip="1.1.1.1"']
+            { key: 'infoCollectPage.presetApache', fallback: 'Apache + 中国', query: { key: 'infoCollectPage.queryPresets.apacheCn', fallback: 'app="Apache" && country="CN"' } },
+            { key: 'infoCollectPage.presetSsh', fallback: 'SSH 服务', query: { key: 'infoCollectPage.queryPresets.ssh', fallback: 'service="ssh"' } },
+            { key: 'infoCollectPage.presetDomain', fallback: '指定域名', query: { key: 'infoCollectPage.queryPresets.domain', fallback: 'domain="example.com"' } },
+            { key: 'infoCollectPage.presetIp', fallback: '指定 IP', query: { key: 'infoCollectPage.queryPresets.ip', fallback: 'ip="1.1.1.1"' } }
         ],
         supportsFull: false
     },
@@ -40,17 +40,17 @@ export const INFO_PROVIDERS = {
         label: 'Quake',
         maxSize: 10000,
         defaultFields: 'ip,port,domain,service.name,service.http.title,location.country_cn,location.province_cn,location.city_cn',
-        placeholder: 'service.name:"http" AND country_cn:"中国"',
+        placeholder: { key: 'infoCollectPage.placeholders.quake', fallback: 'service.name:"http" AND country_cn:"中国"' },
         fieldPresets: [
-            ['最小字段', 'ip,port,domain'],
-            ['Web 常用', 'ip,port,domain,service.name,service.http.title,location.country_cn,location.city_cn'],
-            ['情报增强', 'ip,port,domain,service.name,service.http.title,service.http.server,location.country_cn,location.province_cn,location.city_cn,asn']
+            { key: 'infoCollectPage.minFields', fallback: '最小字段', fields: 'ip,port,domain' },
+            { key: 'infoCollectPage.webCommon', fallback: 'Web 常用', fields: 'ip,port,domain,service.name,service.http.title,location.country_cn,location.city_cn' },
+            { key: 'infoCollectPage.intelEnhanced', fallback: '情报增强', fields: 'ip,port,domain,service.name,service.http.title,service.http.server,location.country_cn,location.province_cn,location.city_cn,asn' }
         ],
         queryPresets: [
-            ['HTTP + 中国', 'service.name:"http" AND country_cn:"中国"'],
-            ['443 端口', 'port:443'],
-            ['指定域名', 'domain:"example.com"'],
-            ['指定 IP', 'ip:"1.1.1.1"']
+            { key: 'infoCollectPage.presetHttpCn', fallback: 'HTTP + 中国', query: { key: 'infoCollectPage.queryPresets.quakeHttp', fallback: 'service.name:"http" AND country_cn:"中国"' } },
+            { key: 'infoCollectPage.presetPort443', fallback: '443 端口', query: { key: 'infoCollectPage.queryPresets.port443', fallback: 'port:443' } },
+            { key: 'infoCollectPage.presetDomain', fallback: '指定域名', query: { key: 'infoCollectPage.queryPresets.quakeDomain', fallback: 'domain:"example.com"' } },
+            { key: 'infoCollectPage.presetIp', fallback: '指定 IP', query: { key: 'infoCollectPage.queryPresets.quakeIp', fallback: 'ip:"1.1.1.1"' } }
         ],
         supportsFull: true
     },
@@ -58,17 +58,17 @@ export const INFO_PROVIDERS = {
         label: 'Shodan',
         maxSize: 1000,
         defaultFields: 'ip_str,port,hostnames,domains,org,isp,location.country_name,location.city,product,transport',
-        placeholder: 'product:nginx country:CN',
+        placeholder: { key: 'infoCollectPage.placeholders.shodan', fallback: 'product:nginx country:CN' },
         fieldPresets: [
-            ['最小字段', 'ip_str,port,hostnames,domains'],
-            ['Web 常用', 'ip_str,port,hostnames,domains,product,org,location.country_name,location.city'],
-            ['情报增强', 'ip_str,port,hostnames,domains,org,isp,asn,location.country_name,location.city,product,transport,ssl.cert.subject.cn']
+            { key: 'infoCollectPage.minFields', fallback: '最小字段', fields: 'ip_str,port,hostnames,domains' },
+            { key: 'infoCollectPage.webCommon', fallback: 'Web 常用', fields: 'ip_str,port,hostnames,domains,product,org,location.country_name,location.city' },
+            { key: 'infoCollectPage.intelEnhanced', fallback: '情报增强', fields: 'ip_str,port,hostnames,domains,org,isp,asn,location.country_name,location.city,product,transport,ssl.cert.subject.cn' }
         ],
         queryPresets: [
-            ['Nginx + 中国', 'product:nginx country:CN'],
-            ['SSH 服务', 'port:22'],
-            ['证书域名', 'ssl.cert.subject.cn:example.com'],
-            ['Amazon 443', 'org:"Amazon" port:443']
+            { key: 'infoCollectPage.presetNginxCn', fallback: 'Nginx + 中国', query: { key: 'infoCollectPage.queryPresets.nginxCn', fallback: 'product:nginx country:CN' } },
+            { key: 'infoCollectPage.presetSsh', fallback: 'SSH 服务', query: { key: 'infoCollectPage.queryPresets.port22', fallback: 'port:22' } },
+            { key: 'infoCollectPage.presetCertDomain', fallback: '证书域名', query: { key: 'infoCollectPage.queryPresets.certDomain', fallback: 'ssl.cert.subject.cn:example.com' } },
+            { key: 'infoCollectPage.presetAmazon443', fallback: 'Amazon 443', query: { key: 'infoCollectPage.queryPresets.amazon443', fallback: 'org:"Amazon" port:443' } }
         ],
         supportsFull: false
     }

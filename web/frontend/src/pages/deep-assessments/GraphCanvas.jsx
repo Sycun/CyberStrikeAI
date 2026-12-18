@@ -193,7 +193,7 @@ export default function GraphCanvas({ model, graphKey, selectedId, showAll, loca
                 if (reset || (initial && !centeredRequest)) fitGraph(cy);
             };
             const exportImage = async (format = 'png', filename = 'exploration-graph') => {
-                const { model: currentModel, selectedId: activeId, t: tr } = controlsRef.current;
+                const { model: currentModel, selectedId: activeId, t } = controlsRef.current;
                 try {
                     const exportNodes = [];
                     cy.nodes(':visible').forEach(cyNode => {
@@ -207,7 +207,7 @@ export default function GraphCanvas({ model, graphKey, selectedId, showAll, loca
                             y: pos.y - CARD_HEIGHT / 2,
                             width: CARD_WIDTH,
                             height: CARD_HEIGHT,
-                            category: kindText(tr, raw.kind),
+                            category: kindText(t, raw.kind),
                             title,
                             subkey: raw.id,
                             color: GRAPH_KIND_COLOR[raw.kind] || '#86909c',
@@ -223,7 +223,7 @@ export default function GraphCanvas({ model, graphKey, selectedId, showAll, loca
                             source: data.source,
                             target: data.target,
                             color: data.color,
-                            label: data.relation ? tr(`deepAssessments.graphRelations.${data.relation}`, null, data.relation) : '',
+                            label: data.relation ? t(`deepAssessments.graphRelations.${data.relation}`, null, data.relation) : '',
                             dashed: Boolean(data.projection),
                             active: cyEdge.hasClass('related')
                         });
@@ -233,11 +233,11 @@ export default function GraphCanvas({ model, graphKey, selectedId, showAll, loca
                         edges: exportEdges,
                         filename,
                         format,
-                        label: tr('deepAssessments.graph', null, '探索图'),
-                        errorMessage: tr('graph.exportFailed', null, 'PNG 导出失败')
+                        label: t('deepAssessments.graph', null, '探索图'),
+                        errorMessage: t('graph.exportFailed', null, 'PNG 导出失败')
                     });
                 } catch (error) {
-                    toastError(error, tr('graph.exportFailed', null, 'PNG 导出失败'));
+                    toastError(error, t('graph.exportFailed', null, 'PNG 导出失败'));
                 }
             };
             chartRef.current = {
@@ -278,8 +278,8 @@ export default function GraphCanvas({ model, graphKey, selectedId, showAll, loca
             resize.observe(container);
         }).catch(error => {
             if (!disposed) {
-                const tr = controlsRef.current.t;
-                toastError(error, tr('deepAssessments.graphPanel.renderFailed', null, '图谱渲染失败'));
+                const t = controlsRef.current.t;
+                toastError(error, t('deepAssessments.graphPanel.renderFailed', null, '图谱渲染失败'));
             }
         });
 

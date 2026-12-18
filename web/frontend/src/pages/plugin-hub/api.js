@@ -1,4 +1,5 @@
 import { api, getAuthToken } from '../../lib/http';
+import { translate } from '../../lib/messages.js';
 
 export function newIdempotencyKey(prefix = 'op') {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -49,23 +50,26 @@ export function pluginErrorText(t, error, fallback) {
 }
 
 export function buildDriverFixPrompt({ driver, probe, hostOS, hostArch, pluginTitle }) {
+    const os = hostOS || 'unknown';
+    const arch = hostArch || 'unknown';
+    const code = probe?.code || 'unavailable';
     const lines = [
-        `请帮我在当前 CyberStrikeAI 宿主机上安装并配置插件平台缺少的运行驱动「${driver}」。`,
+        translate('pluginHub.fixPromptIntro', { driver }, `请帮我在当前 CyberStrikeAI 宿主机上安装并配置插件平台缺少的运行驱动「${driver}」。`),
         '',
-        '### 当前诊断信息',
-        `- 宿主机平台：${hostOS || 'unknown'}/${hostArch || 'unknown'}`,
-        `- 缺少驱动：${driver}`,
-        `- 预检错误码：${probe?.code || 'unavailable'}`,
-        probe?.guidance ? `- 官方提示：${probe.guidance}` : '',
-        probe?.install_command ? `- 参考安装命令：\`${probe.install_command}\`` : '',
-        pluginTitle ? `- 待安装插件：${pluginTitle}` : '',
+        translate('pluginHub.fixPromptDiagHeading', null, '### 当前诊断信息'),
+        translate('pluginHub.fixPromptHostLine', { os, arch }, `- 宿主机平台：${os}/${arch}`),
+        translate('pluginHub.fixPromptDriverLine', { driver }, `- 缺少驱动：${driver}`),
+        translate('pluginHub.fixPromptCodeLine', { code }, `- 预检错误码：${code}`),
+        probe?.guidance ? translate('pluginHub.fixPromptGuidanceLine', { guidance: probe.guidance }, `- 官方提示：${probe.guidance}`) : '',
+        probe?.install_command ? translate('pluginHub.fixPromptInstallCommandLine', { command: probe.install_command }, `- 参考安装命令：\`${probe.install_command}\``) : '',
+        pluginTitle ? translate('pluginHub.fixPromptPluginLine', { title: pluginTitle }, `- 待安装插件：${pluginTitle}`) : '',
         '',
-        '### 请按以下步骤协助完成',
-        '1. 先检查当前宿主机系统发行版、当前运行用户、包管理器以及目标依赖（如 Docker / Docker Compose / Git）与服务/权限状态；',
-        '2. 使用官方软件源或受信任方式安装并启动缺少的依赖（涉及 sudo 或系统变更时请清晰说明并走审批确认）；',
-        '3. 如果安装了 Docker，请同时确认 `dockerd` 已开机自启、Compose v2 可用，并检查当前运行 CyberStrikeAI 的用户是否有权限访问 `/var/run/docker.sock`；',
-        '4. 执行验证命令确认驱动已正常可用（例如 `docker version && docker compose version` 或 `git --version`）；',
-        '5. 完成后告诉我是否需要重启 CyberStrikeAI 服务（例如新增 `docker` 用户组后），以便我回到「能力平台」继续一键安装插件。'
+        translate('pluginHub.fixPromptStepsHeading', null, '### 请按以下步骤协助完成'),
+        translate('pluginHub.fixPromptStep1', null, '1. 先检查当前宿主机系统发行版、当前运行用户、包管理器以及目标依赖（如 Docker / Docker Compose / Git）与服务/权限状态；'),
+        translate('pluginHub.fixPromptStep2', null, '2. 使用官方软件源或受信任方式安装并启动缺少的依赖（涉及 sudo 或系统变更时请清晰说明并走审批确认）；'),
+        translate('pluginHub.fixPromptStep3', null, '3. 如果安装了 Docker，请同时确认 `dockerd` 已开机自启、Compose v2 可用，并检查当前运行 CyberStrikeAI 的用户是否有权限访问 `/var/run/docker.sock`；'),
+        translate('pluginHub.fixPromptStep4', null, '4. 执行验证命令确认驱动已正常可用（例如 `docker version && docker compose version` 或 `git --version`）；'),
+        translate('pluginHub.fixPromptStep5', null, '5. 完成后告诉我是否需要重启 CyberStrikeAI 服务（例如新增 `docker` 用户组后），以便我回到「能力平台」继续一键安装插件。')
     ].filter(Boolean);
     return lines.join('\n');
 }
@@ -75,27 +79,29 @@ export function buildPluginTroubleshootPrompt({ install, logs, hostOS, hostArch 
         .slice(-40)
         .map(item => `[${item.created_at || ''}] ${item.line}`)
         .join('\n');
+    const title = install?.title || install?.plugin_id || translate('pluginHub.troubleshootUnknownPlugin', null, '未知插件');
+    const hostArchSuffix = hostArch || '';
     const lines = [
-        `我在 CyberStrikeAI 插件化能力平台中安装/运行插件「${install?.title || install?.plugin_id || '未知插件'}」失败，请帮我排查根因并直接在宿主机上修复缺少的运行环境或依赖。`,
+        translate('pluginHub.troubleshootPromptIntro', { title }, `我在 CyberStrikeAI 插件化能力平台中安装/运行插件「${title}」失败，请帮我排查根因并直接在宿主机上修复缺少的运行环境或依赖。`),
         '',
-        '### 插件状态与诊断信息',
-        `- 插件名称：${install?.title || '—'} (${install?.plugin_id || '—'})`,
-        `- 实例 ID：${install?.id || '—'}`,
-        `- 运行驱动：${install?.driver || '—'}`,
-        `- 当前状态：${install?.observed_state || 'failed'}`,
-        `- 最近错误码：${install?.last_error_code || 'plugin_install_failed'}`,
-        install?.repository ? `- 源码仓库：${install.repository}` : '',
-        hostOS ? `- 宿主机平台：${hostOS}/${hostArch || ''}` : '',
+        translate('pluginHub.troubleshootDiagHeading', null, '### 插件状态与诊断信息'),
+        translate('pluginHub.troubleshootNameLine', { name: install?.title || '—', id: install?.plugin_id || '—' }, `- 插件名称：${install?.title || '—'} (${install?.plugin_id || '—'})`),
+        translate('pluginHub.troubleshootInstanceLine', { id: install?.id || '—' }, `- 实例 ID：${install?.id || '—'}`),
+        translate('pluginHub.troubleshootDriverLine', { driver: install?.driver || '—' }, `- 运行驱动：${install?.driver || '—'}`),
+        translate('pluginHub.troubleshootStateLine', { state: install?.observed_state || 'failed' }, `- 当前状态：${install?.observed_state || 'failed'}`),
+        translate('pluginHub.troubleshootErrorCodeLine', { code: install?.last_error_code || 'plugin_install_failed' }, `- 最近错误码：${install?.last_error_code || 'plugin_install_failed'}`),
+        install?.repository ? translate('pluginHub.troubleshootRepoLine', { repo: install.repository }, `- 源码仓库：${install.repository}`) : '',
+        hostOS ? translate('pluginHub.troubleshootHostLine', { os: hostOS, arch: hostArchSuffix }, `- 宿主机平台：${hostOS}/${hostArchSuffix}`) : '',
         '',
-        '### 最近插件脱敏日志',
+        translate('pluginHub.troubleshootLogsHeading', null, '### 最近插件脱敏日志'),
         '```text',
-        tail || '(暂无日志输出，请直接检查对应驱动的宿主机运行环境)',
+        tail || translate('pluginHub.troubleshootLogsEmpty', null, '(暂无日志输出，请直接检查对应驱动的宿主机运行环境)'),
         '```',
         '',
-        '### 请协助完成',
-        '1. 根据错误码和日志定位失败根因（例如缺少 Docker / Compose / Git / Go / Node.js、dockerd 未启动、docker.sock 权限不足、端口或网络问题等）；',
-        '2. 如果缺少运行环境或依赖，请直接帮我在宿主机上安装并配置就绪（涉及提权或系统改动时按审批确认）；',
-        '3. 验证宿主机依赖已恢复正常，并告诉我接下来回到「能力平台」直接点击重试/启动即可。'
+        translate('pluginHub.troubleshootStepsHeading', null, '### 请协助完成'),
+        translate('pluginHub.troubleshootStep1', null, '1. 根据错误码和日志定位失败根因（例如缺少 Docker / Compose / Git / Go / Node.js、dockerd 未启动、docker.sock 权限不足、端口或网络问题等）；'),
+        translate('pluginHub.troubleshootStep2', null, '2. 如果缺少运行环境或依赖，请直接帮我在宿主机上安装并配置就绪（涉及提权或系统改动时按审批确认）；'),
+        translate('pluginHub.troubleshootStep3', null, '3. 验证宿主机依赖已恢复正常，并告诉我接下来回到「能力平台」直接点击重试/启动即可。')
     ].filter(Boolean);
     return lines.join('\n');
 }

@@ -93,7 +93,7 @@ export default function TasksPage() {
     const startQueue = async (record) => {
         try {
             await api.post(`/batch-tasks/${record.id}/start`);
-            toastSuccess('已开始执行');
+            toastSuccess(t('tasks.startExecuteSuccess', null, '已开始执行'));
             refresh();
         } catch (error) {
             toastError(errText(error, t('tasks.startBatchQueueFailed', null, '启动批量任务失败')));
@@ -122,7 +122,7 @@ export default function TasksPage() {
         onOk: async () => {
             try {
                 await api.post(`/batch-tasks/${record.id}/rerun`);
-                toastSuccess('已开始重跑');
+                toastSuccess(t('tasks.rerunStarted', null, '已开始重跑'));
                 refresh();
             } catch (error) {
                 toastError(errText(error, t('tasks.rerunQueueFailed', null, '重跑批量任务失败')));
@@ -170,7 +170,7 @@ export default function TasksPage() {
             title: t('batchImportModal.queueTitle', null, '任务标题'),
             dataIndex: 'title',
             render: (value, record) => {
-                const view = queueStatusView(record);
+                const view = queueStatusView(record, t);
                 return (
                     <button
                         type="button"
@@ -189,12 +189,12 @@ export default function TasksPage() {
             dataIndex: 'status',
             width: 170,
             render: (value, record) => {
-                const view = queueStatusView(record);
+                const view = queueStatusView(record, t);
                 return <Tag size="small" color={view.color}>{view.label}</Tag>;
             }
         },
         {
-            title: '进度',
+            title: t('common.progressLabel'),
             dataIndex: 'progress',
             width: 190,
             render: (value, record) => {
@@ -211,7 +211,7 @@ export default function TasksPage() {
             title: t('batchImportModal.agentMode', null, '代理模式'),
             dataIndex: 'agentMode',
             width: 150,
-            render: value => <Text size="small">{agentModeLabel(value)}</Text>
+            render: value => <Text size="small">{agentModeLabel(value, t)}</Text>
         },
         {
             title: t('batchImportModal.scheduleMode', null, '调度方式'),
@@ -220,7 +220,7 @@ export default function TasksPage() {
             render: (value, record) => (
                 <Text size="small">
                     {value === 'cron'
-                        ? `Cron · ${record.cronExpr || ''}${record.scheduleEnabled === false ? '（已暂停）' : ''}`
+                        ? `Cron · ${record.cronExpr || ''}${record.scheduleEnabled === false ? ' · ' + t('tasks.statusPaused') : ''}`
                         : t('batchImportModal.scheduleModeManual', null, '手工执行')}
                 </Text>
             )
@@ -246,7 +246,7 @@ export default function TasksPage() {
                         </Button>
                     ) : (
                         <Button size="small" theme="borderless" disabled={!canWrite} onClick={() => startQueue(record)}>
-                            开始执行
+                            {t('batchQueueDetailModal.startExecute', null, '开始执行')}
                         </Button>
                     )}
                     <Button
@@ -291,7 +291,7 @@ export default function TasksPage() {
                 onChange={key => navigate(undefined, key)}
                 tabList={[
                     { itemKey: 'queues', tab: t('tasks.batchQueueTitle', null, '批量任务队列') },
-                    { itemKey: 'live', tab: `${t('tasks.runningLabel', null, '执行中')}任务` }
+                    { itemKey: 'live', tab: t('tasks.liveTab') }
                 ]}
                 className="task-tabs"
             />
@@ -317,7 +317,7 @@ export default function TasksPage() {
                             value={statusFilter}
                             onChange={value => { setStatusFilter(value); setPage(1); }}
                             style={{ width: 150 }}
-                            optionList={QUEUE_STATUS_FILTERS}
+                            optionList={QUEUE_STATUS_FILTERS.map(({ value, key }) => ({ value, label: t(key) }))}
                         />
                     </div>
                     <DataTable

@@ -29,15 +29,15 @@ export default function AppearanceSection() {
                 </RadioGroup>
                 <Space spacing={8} className="settings-appearance-status">
                     <Tag size="small" color="blue">
-                        {t('settings.currentTheme', null, '当前生效')}：{theme === 'dark' ? t('theme.dark', null, '暗色') : t('theme.light', null, '浅色')}
+                        {t('settings.currentTheme', null, '当前生效')} · {theme === 'dark' ? t('theme.dark', null, '暗色') : t('theme.light', null, '浅色')}
                     </Tag>
-                    <Hint>{`preference = ${preference}`}</Hint>
+                    <Hint>{t('settings.themePreference')} · {t(`theme.${preference}`)}</Hint>
                 </Space>
             </SectionCard>
 
             <SectionCard
                 title={t('settings.languageTitle', null, '界面语言')}
-                description={t('settings.languageDesc', null, '切换到独立语言包；缺失词条回落到中文。')}
+                description={t('settings.languageDesc', null, '缺少当前语言的翻译时，优先显示英文。')}
             >
                 <Space spacing={12} align="center">
                     <Select

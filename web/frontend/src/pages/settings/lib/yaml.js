@@ -10,10 +10,17 @@
  */
 
 export class YamlError extends Error {
-    constructor(message, line) {
-        super(line ? `第 ${line} 行：${message}` : message);
+    constructor(key, line, values) {
+        super(key);
         this.name = 'YamlError';
         this.line = line || 0;
+        this.values = values;
+    }
+
+    // Keep diagnostics structured so an open editor can change languages.
+    localized(t) {
+        const message = t(this.message, this.values);
+        return this.line ? t('settings.yaml.line', { line: this.line, message }) : message;
     }
 }
 
@@ -186,7 +193,7 @@ function readQuoted(text, start, line) {
         out += char;
         i += 1;
     }
-    throw new YamlError('字符串引号未闭合', line);
+    throw new YamlError('settings.yaml.quote', line);
 }
 
 function splitKey(content, line) {
@@ -194,18 +201,18 @@ function splitKey(content, line) {
     if (text.startsWith('"') || text.startsWith("'")) {
         const quoted = readQuoted(text, 0, line);
         const rest = text.slice(quoted.end).trimStart();
-        if (!rest.startsWith(':')) throw new YamlError('键名后缺少冒号', line);
+        if (!rest.startsWith(':')) throw new YamlError('settings.yaml.keyColon', line);
         return { key: quoted.value, rest: stripComment(rest.slice(1).trim()) };
     }
     for (let i = 0; i < text.length; i += 1) {
         if (text[i] === ':' && (i + 1 >= text.length || /\s/.test(text[i + 1]))) {
             const key = text.slice(0, i).trim();
-            if (!key) throw new YamlError('键名为空', line);
-            if (/^[&*!|>@`]/.test(key)) throw new YamlError(`不支持的键名写法：${key}`, line);
+            if (!key) throw new YamlError('settings.yaml.emptyKey', line);
+            if (/^[&*!|>@`]/.test(key)) throw new YamlError('settings.yaml.keySyntax', line, { key });
             return { key, rest: stripComment(text.slice(i + 1).trim()) };
         }
     }
-    throw new YamlError('缺少冒号，无法识别为键值', line);
+    throw new YamlError('settings.yaml.colon', line);
 }
 
 function hasMappingColon(text, line) {
@@ -244,21 +251,21 @@ function parseFlow(text, start, line) {
             const out = isArray ? [] : {};
             for (;;) {
                 skip();
-                if (i >= text.length) throw new YamlError('行内集合未闭合', line);
+                if (i >= text.length) throw new YamlError('settings.yaml.collection', line);
                 if (text[i] === close) { i += 1; return out; }
                 if (isArray) {
                     out.push(read());
                 } else {
                     const key = read();
                     skip();
-                    if (text[i] !== ':') throw new YamlError('行内对象缺少冒号', line);
+                    if (text[i] !== ':') throw new YamlError('settings.yaml.object', line);
                     i += 1;
                     out[String(key)] = read();
                 }
                 skip();
                 if (text[i] === ',') { i += 1; continue; }
                 if (text[i] === close) { i += 1; return out; }
-                throw new YamlError('行内集合分隔符不正确', line);
+                throw new YamlError('settings.yaml.separator', line);
             }
         }
         if (char === '"' || char === "'") {
@@ -278,7 +285,7 @@ function parseFlow(text, start, line) {
     const value = read();
     skip();
     if (i < text.length) {
-        throw new YamlError('行内值后存在多余内容', line);
+        throw new YamlError('settings.yaml.trailing', line);
     }
     return value;
 }
@@ -289,10 +296,10 @@ function parseValueText(text, line) {
     if (value.startsWith('[') || value.startsWith('{')) return parseFlow(value, 0, line);
     if (value.startsWith('"') || value.startsWith("'")) {
         const quoted = readQuoted(value, 0, line);
-        if (value.slice(quoted.end).trim()) throw new YamlError('引号字符串后存在多余内容', line);
+        if (value.slice(quoted.end).trim()) throw new YamlError('settings.yaml.afterQuote', line);
         return quoted.value;
     }
-    if (/^[&*]/.test(value)) throw new YamlError('不支持锚点/别名', line);
+    if (/^[&*]/.test(value)) throw new YamlError('settings.yaml.alias', line);
     return plainScalar(value);
 }
 
@@ -351,9 +358,9 @@ function parseMapping(state, indent, seed = null) {
     while (state.i < state.lines.length) {
         const ln = state.lines[state.i];
         if (ln.indent < indent) break;
-        if (ln.indent > indent) throw new YamlError('缩进层级不一致', ln.line);
+        if (ln.indent > indent) throw new YamlError('settings.yaml.indent', ln.line);
         if (ln.content === '-' || ln.content.startsWith('- ')) {
-            throw new YamlError('同一层级不能混用列表与键值', ln.line);
+            throw new YamlError('settings.yaml.mixed', ln.line);
         }
         const pair = splitKey(ln.content, ln.line);
         state.i += 1;
@@ -377,7 +384,7 @@ function parseSequence(state, indent) {
     while (state.i < state.lines.length) {
         const ln = state.lines[state.i];
         if (ln.indent !== indent) {
-            if (ln.indent > indent) throw new YamlError('缩进层级不一致', ln.line);
+            if (ln.indent > indent) throw new YamlError('settings.yaml.indent', ln.line);
             break;
         }
         if (!(ln.content === '-' || ln.content.startsWith('- '))) break;
@@ -417,14 +424,14 @@ export function parseYaml(text) {
         if (/^\s*#/.test(raw)) return;
         if (/^\s*(---|\.\.\.)\s*(#.*)?$/.test(raw)) return;
         const lead = /^[ \t]*/.exec(raw)[0];
-        if (lead.includes('\t')) throw new YamlError('缩进不能使用制表符', index + 1);
+        if (lead.includes('\t')) throw new YamlError('settings.yaml.tab', index + 1);
         lines.push({ indent: lead.length, content: raw.slice(lead.length), line: index + 1 });
     });
     if (!lines.length) return null;
     const state = { lines, rawLines, i: 0 };
     const value = parseBlock(state, lines[0].indent);
     if (state.i < lines.length) {
-        throw new YamlError('存在无法归属的缩进内容', state.lines[state.i].line);
+        throw new YamlError('settings.yaml.unexpected', state.lines[state.i].line);
     }
     return value;
 }

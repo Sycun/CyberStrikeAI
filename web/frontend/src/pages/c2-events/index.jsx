@@ -14,8 +14,7 @@ import {
 import { formatDateTime } from '../../lib/format';
 import * as c2 from '../c2-sessions/components/c2-api';
 import {
-    EVENT_CATEGORY_OPTIONS, EVENT_LEVEL_COLOR, EVENT_LEVEL_OPTIONS, TimePresetBar,
-    TimeText, presetToSince
+    EVENT_LEVEL_COLOR, TimePresetBar, TimeText, eventCategoryOptions, eventLevelOptions, presetToSince
 } from '../c2-sessions/components/c2-shared';
 import './page.css';
 
@@ -171,7 +170,7 @@ export default function C2EventsPage() {
                             value={level}
                             onChange={value => { setLevel(value || ''); setPage(1); }}
                             style={{ width: 150 }}
-                            optionList={[{ value: '', label: t('c2.events.filterAllLevels', null, '全部级别') }, ...EVENT_LEVEL_OPTIONS]}
+                            optionList={[{ value: '', label: t('c2.events.filterAllLevels', null, '全部级别') }, ...eventLevelOptions(t)]}
                         />
                     </div>
                     <div className="c2-field">
@@ -180,7 +179,7 @@ export default function C2EventsPage() {
                             value={category}
                             onChange={value => { setCategory(value || ''); setPage(1); }}
                             style={{ width: 150 }}
-                            optionList={[{ value: '', label: t('c2.events.filterAllCategories', null, '全部类别') }, ...EVENT_CATEGORY_OPTIONS]}
+                            optionList={[{ value: '', label: t('c2.events.filterAllCategories', null, '全部类别') }, ...eventCategoryOptions(t)]}
                         />
                     </div>
                     <div className="c2-field">

@@ -20,19 +20,12 @@ import './page.css';
 
 const { Text } = Typography;
 
-const SOURCE_OPTIONS = [
-    { value: 'all', label: '全部' },
-    { value: 'upload', label: '对话附件' },
-    { value: 'reduction', label: '工具输出' },
-    { value: 'workspace', label: '工作目录' },
-    { value: 'conversation_artifact', label: '会话产物' }
-];
-
-const SOURCE_LABEL = {
-    upload: '对话附件',
-    reduction: '工具输出',
-    workspace: '工作目录',
-    conversation_artifact: '会话产物'
+const SOURCE_KEYS = {
+    all: 'common.all',
+    upload: 'chatFilesPage.sourceUpload',
+    reduction: 'chatFilesPage.sourceReduction',
+    workspace: 'chatFilesPage.sourceWorkspace',
+    conversation_artifact: 'chatFilesPage.sourceConversationArtifact'
 };
 
 function dirOf(relativePath) {
@@ -215,7 +208,7 @@ export default function ChatFilesPage() {
             title: t('chatFilesPage.sourceFilter', null, '来源'),
             dataIndex: 'source',
             width: 110,
-            render: value => <Tag size="small">{(SOURCE_LABEL[value] || value || '对话附件')}</Tag>
+            render: value => <Tag size="small">{t(SOURCE_KEYS[value || 'upload'], null, value)}</Tag>
         },
         {
             title: t('chatFilesPage.colConversation', null, '会话'),
@@ -345,7 +338,7 @@ export default function ChatFilesPage() {
                         <Select
                             value={source}
                             onChange={value => { setSource(value || 'all'); setPage(1); }}
-                            optionList={SOURCE_OPTIONS}
+                            optionList={Object.entries(SOURCE_KEYS).map(([value, key]) => ({ value, label: t(key) }))}
                             style={{ width: 160 }}
                         />
                     </div>

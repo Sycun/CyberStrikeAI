@@ -32,11 +32,11 @@ export default function AssetMergeModal({ visible, assets, onClose, onDone }) {
                 asset_ids: list.map(item => item.id),
                 primary_id: primaryId || list[0].id
             });
-            toastSuccess(`已合并 ${Number(result?.merged || list.length)} 个资产`);
+            toastSuccess(t('assets.mergeDone', { count: Number(result?.merged || list.length) }, `已合并 ${Number(result?.merged || list.length)} 个资产`));
             onDone?.();
             onClose?.();
         } catch (submitError) {
-            setError(errorMessage(submitError, '合并资产失败'));
+            setError(errorMessage(submitError, t('assets.mergeFailed', null, '合并资产失败')));
         } finally {
             setBusy(false);
         }

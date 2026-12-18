@@ -6,7 +6,7 @@ import { useT } from '../../../lib/i18n';
 import { activeProjectOptions } from '../../../lib/project-options';
 import { Drawer, toastSuccess, toastWarning } from '../../../components/ui';
 import {
-    CRITICALITY_OPTIONS, ENVIRONMENT_OPTIONS, STATUS_OPTIONS
+    criticalityOptions, environmentOptions, statusOptions
 } from './assetConstants';
 import {
     isIPv4, isIPv6, normalizeDomain, parseAssetTarget, splitAssetTargets, targetInputFromAsset
@@ -126,7 +126,7 @@ export default function AssetEditorModal({ visible, asset, defaultProjectId = ''
     const buildCreatedAssets = () => {
         const targets = splitAssetTargets(formApi.getValue('targets'));
         if (!targets.length) throw new Error(t('assets.targetRequired', null, '请输入资产地址'));
-        if (targets.length > 200) throw new Error('一次最多添加 200 个地址');
+        if (targets.length > 200) throw new Error(t('assets.targetsLimit', null, '一次最多添加 200 个地址'));
         const projectID = fixedProject ? defaultProjectId : formApi.getValue('project_id') || '';
         return targets.map(target => {
             const parsed = parseAssetTarget(target);
@@ -180,10 +180,15 @@ export default function AssetEditorModal({ visible, asset, defaultProjectId = ''
                     throw new Error(conflictMessage || t('assets.assetSkipped', null, '资产未保存，可能已存在且你没有更新权限'));
                 }
                 const parts = [];
-                if (created) parts.push(`新增 ${created}`);
-                if (updated) parts.push(`合并 ${updated}`);
-                if (skipped) parts.push(`跳过 ${skipped}`);
-                toastSuccess(parts.length ? `已写入资产库：${parts.join('，')}` : t('assets.createdSuccessfully', null, '资产已添加'));
+                if (created) parts.push(t('assets.summaryCreated', { count: created }, `新增 ${created}`));
+                if (updated) parts.push(t('assets.summaryMerged', { count: updated }, `合并 ${updated}`));
+                if (skipped) parts.push(t('assets.summarySkipped', { count: skipped }, `跳过 ${skipped}`));
+                if (parts.length) {
+                    const summary = parts.join(t('assets.summarySeparator', null, '，'));
+                    toastSuccess(t('assets.writtenSummary', { summary }, `已写入资产库：${summary}`));
+                } else {
+                    toastSuccess(t('assets.createdSuccessfully', null, '资产已添加'));
+                }
                 if (conflictMessage) toastWarning(conflictMessage);
             }
             onSaved?.();
@@ -222,7 +227,7 @@ export default function AssetEditorModal({ visible, asset, defaultProjectId = ''
                             label={t('assets.assetAddress', null, '资产地址')}
                             rows={8}
                             placeholder={'https://example.com/login\nexample.com:443\n1.1.1.1:22'}
-                            helpText="每行一个，或用空格、逗号隔开。直接粘贴 URL、域名或 IP:端口。"
+                            helpText={t('assets.targetsHelp', null, '每行一个，或用空格、逗号隔开。直接粘贴 URL、域名或 IP:端口。')}
                             rules={[{
                                 required: true,
                                 validator: (rule, value, callback) => {
@@ -327,18 +332,18 @@ export default function AssetEditorModal({ visible, asset, defaultProjectId = ''
                                 showClear
                                 placeholder={t('assets.unboundProject', null, '暂不绑定')}
                             />
-                            <Form.Select field="status" label={t('assets.status', null, '状态')} optionList={STATUS_OPTIONS} />
+                            <Form.Select field="status" label={t('assets.status', null, '状态')} optionList={statusOptions(t)} />
                             <Form.Select
                                 field="environment"
                                 label={t('assets.environment', null, '环境')}
-                                optionList={ENVIRONMENT_OPTIONS}
+                                optionList={environmentOptions(t)}
                                 showClear
                                 placeholder="—"
                             />
                             <Form.Select
                                 field="criticality"
                                 label={t('assets.criticality', null, '重要性')}
-                                optionList={CRITICALITY_OPTIONS}
+                                optionList={criticalityOptions(t)}
                                 showClear
                                 placeholder="—"
                             />

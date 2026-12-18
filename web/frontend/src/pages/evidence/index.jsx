@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Banner, Button, Input, InputNumber, Select, SideSheet, Space, Switch, Table, Tabs, Tag, TextArea, Typography } from '@douyinfe/semi-ui';
 import './page.css';
 import { api, downloadFile } from '../../lib/http';
+import { formatDateTime } from '../../lib/format';
 import { useAuth } from '../../lib/auth';
 import { useT } from '../../lib/i18n';
 import { useResource } from '../../components/hooks';
@@ -203,7 +204,7 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
         },
         { title: t('evidence.colStatus', null, '状态'), dataIndex: 'status', width: 80 },
         { title: t('evidence.colDuration', null, '耗时 ms'), dataIndex: 'duration_ms', width: 100 },
-        { title: t('evidence.colTime', null, '时间'), dataIndex: 'created_at', width: 180, render: v => new Date(v).toLocaleString() }
+        { title: t('evidence.colTime', null, '时间'), dataIndex: 'created_at', width: 180, render: v => formatDateTime(v) }
     ];
 
     const reviewCategoryLabel = value => ({
@@ -242,7 +243,7 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
         },
         { title: t('evidence.colStatus', null, '状态'), dataIndex: 'status', width: 120 },
         { title: t('evidence.colSummary', null, '摘要'), dataIndex: 'summary', width: 220 },
-        { title: t('evidence.colTime', null, '时间'), dataIndex: 'timestamp', width: 180, render: v => v ? new Date(v).toLocaleString() : '-' }
+        { title: t('evidence.colTime', null, '时间'), dataIndex: 'timestamp', width: 180, render: v => v ? formatDateTime(v) : '-' }
     ];
 
     const roleOptions = [
@@ -279,12 +280,20 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
                 {resource.data?.summary && (
                     <Space wrap style={{ marginBottom: 12 }}>
                         <Tag color={resource.data.summary.all_stopped ? 'green' : 'amber'}>
-                            {resource.data.summary.all_stopped ? '所有执行与审批已结束' : '仍有执行中或待审批项'}
+                            {resource.data.summary.all_stopped ? t('evidence.reviewClosed') : t('evidence.reviewOpen')}
                         </Tag>
-                        <Tag color="blue">工具执行 {resource.data.summary.tool_executions || 0}（拦截 {resource.data.summary.blocked_tools || 0} / 失败 {resource.data.summary.failed_tools || 0}）</Tag>
-                        <Tag color="amber">HITL {resource.data.summary.hitl_total || 0}（待批 {resource.data.summary.hitl_pending || 0} / 拒绝 {resource.data.summary.hitl_rejected || 0}）</Tag>
-                        <Tag color="green">HTTP 证据 {resource.data.summary.http_evidence_count || 0}</Tag>
-                        <Tag color="red">漏洞 {resource.data.summary.vulnerabilities_count || 0}</Tag>
+                        <Tag color="blue">{t('evidence.reviewTotals', {
+                            total: resource.data.summary.tool_executions || 0,
+                            blocked: resource.data.summary.blocked_tools || 0,
+                            failed: resource.data.summary.failed_tools || 0
+                        })}</Tag>
+                        <Tag color="amber">{t('evidence.reviewDecisions', {
+                            total: resource.data.summary.hitl_total || 0,
+                            pending: resource.data.summary.hitl_pending || 0,
+                            rejected: resource.data.summary.hitl_rejected || 0
+                        })}</Tag>
+                        <Tag color="green">{t('evidence.kindHttp')} {resource.data.summary.http_evidence_count || 0}</Tag>
+                        <Tag color="red">{t('nav.vulnerabilities')} {resource.data.summary.vulnerabilities_count || 0}</Tag>
                     </Space>
                 )}
                 <Table size="small" scroll={{ x: 820 }} loading={resource.loading} pagination={false} dataSource={resource.data?.events || []} rowKey="id" columns={reviewColumns} />

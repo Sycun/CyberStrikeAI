@@ -252,7 +252,7 @@ export default function Composer({
                                     <IconPaperclip size="small" />
                                     <span className="chat-file-name" title={file.fileName}>{file.fileName}</span>
                                     <span className="chat-file-state">
-                                        {file.uploading ? '上传中…' : (file.error ? '上传失败' : '已上传')}
+                                        {file.uploading ? t('chat.uploadInProgress') : (file.error ? t('chat.uploadErrorLabel') : t('chat.uploadComplete'))}
                                     </span>
                                 </Tag>
                             ))}
@@ -262,15 +262,15 @@ export default function Composer({
                         <div className={`chat-image-vision-tip${model.vision?.ready ? ' is-ready' : ''}`}>
                             <span>
                                 {model.vision?.ready
-                                    ? `已启用独立视觉模型（${model.vision.model}），若当前模型不支持图片输入将自动通过 analyze_image 识图。`
-                                    : '若当前对话模型不支持识别图片，可开启独立「视觉分析模型」代为识图（或为支持识图的通道启用原生图片输入）。'}
+                                    ? t('chat.visionOn', { model: model.vision.model })
+                                    : t('chat.visionTip')}
                             </span>
                             <button
                                 type="button"
                                 className="chat-vision-entry-link"
                                 onClick={() => navigate('/settings?section=models&focus=vision')}
                             >
-                                {model.vision?.ready ? '切换视觉模型' : '去开启视觉模型'}
+                                {model.vision?.ready ? t('chat.changeVision') : t('chat.enableVision')}
                             </button>
                         </div>
                     )}

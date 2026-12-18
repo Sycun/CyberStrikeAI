@@ -189,7 +189,7 @@ export default function InfoCollectPage() {
                 : t('assets.importDone', { created: outcome.created, updated: outcome.updated },
                     `已新增 ${outcome.created} 条，更新 ${outcome.updated} 条`);
             const saved = outcome.collection?.name
-                ? `，已写入资产库，并记下检索结果「${outcome.collection.name}」`
+                ? t('infoCollect.collectionSaved', { name: outcome.collection.name }, `，已写入资产库，并记下检索结果「${outcome.collection.name}」`)
                 : '';
             toastSuccess(`${message}${saved}`);
             setSelectedKeys([]);
@@ -225,7 +225,7 @@ export default function InfoCollectPage() {
         <div className="info-collect-page">
             <PageHeader
                 title={t('infoCollectPage.title', null, '信息收集')}
-                description="使用 FOFA 等空间测绘语法检索资产，并把结果直接入库。"
+                description={t('infoCollectPage.description', null, '使用 FOFA 等空间测绘语法检索资产，并把结果直接入库。')}
                 extra={(
                     <Space>
                         <Button icon={<IconRefresh />} onClick={() => { if (result) runSearch(currentPage); }}>
@@ -286,16 +286,21 @@ export default function InfoCollectPage() {
                     <TextArea
                         value={form.query}
                         rows={3}
-                        placeholder={`${providerLabel}：${config.placeholder}`}
+                        placeholder={`${providerLabel}：${t(config.placeholder.key, null, config.placeholder.fallback)}`}
                         className="info-collect-query"
                         onChange={value => update({ query: value })}
                     />
 
                     <Space wrap className="info-collect-presets">
                         <Text type="tertiary" size="small">{t('infoCollectPage.fillExample', null, '示例')}：</Text>
-                        {config.queryPresets.map(([label, query]) => (
-                            <Button key={label} size="small" theme="borderless" onClick={() => update({ query })}>
-                                {label}
+                        {config.queryPresets.map(preset => (
+                            <Button
+                                key={preset.key}
+                                size="small"
+                                theme="borderless"
+                                onClick={() => update({ query: t(preset.query.key, null, preset.query.fallback) })}
+                            >
+                                {t(preset.key, null, preset.fallback)}
                             </Button>
                         ))}
                     </Space>
@@ -308,9 +313,9 @@ export default function InfoCollectPage() {
                             className="info-collect-fields"
                             style={{ width: 420 }}
                         />
-                        {config.fieldPresets.map(([label, value]) => (
-                            <Button key={label} size="small" theme="borderless" onClick={() => update({ fields: value })}>
-                                {label}
+                        {config.fieldPresets.map(preset => (
+                            <Button key={preset.key} size="small" theme="borderless" onClick={() => update({ fields: preset.fields })}>
+                                {t(preset.key, null, preset.fallback)}
                             </Button>
                         ))}
                     </Space>
@@ -318,15 +323,15 @@ export default function InfoCollectPage() {
                     <Space className="info-collect-form-row">
                         <Select
                             value={projectId}
-                            optionList={[{ value: '', label: '不归入项目集合' }, ...activeProjectOptions(projects, t, { currentId: projectId })]}
-                            placeholder="归入项目"
+                            optionList={[{ value: '', label: t('infoCollectPage.noProjectCollection', null, '不归入项目集合') }, ...activeProjectOptions(projects, t, { currentId: projectId })]}
+                            placeholder={t('infoCollectPage.projectPlaceholder', null, '归入项目')}
                             style={{ width: 220 }}
                             onChange={value => setProjectId(value || '')}
                         />
                         <Input
                             value={collectionName}
                             disabled={!projectId}
-                            placeholder="集合名称，留空则使用查询语句"
+                            placeholder={t('infoCollectPage.collectionNamePlaceholder', null, '集合名称，留空则使用查询语句')}
                             style={{ width: 280 }}
                             onChange={setCollectionName}
                         />
@@ -364,7 +369,7 @@ export default function InfoCollectPage() {
                             onChange={values => {
                                 const next = (values || []).slice(0, FOFA_RESULT_FIELD_LIMIT);
                                 if ((values || []).length > FOFA_RESULT_FIELD_LIMIT) {
-                                    toastWarning(`最多显示 ${FOFA_RESULT_FIELD_LIMIT} 个字段`);
+                                    toastWarning(t('infoCollectPage.maxFieldsWarning', { count: FOFA_RESULT_FIELD_LIMIT }, `最多显示 ${FOFA_RESULT_FIELD_LIMIT} 个字段`));
                                 }
                                 setVisibleFields(next);
                             }}
@@ -392,7 +397,9 @@ export default function InfoCollectPage() {
                 {!result && !loading && !error ? (
                     <Empty
                         title={t('infoCollect.noResults', null, '暂无结果')}
-                        description={canSearch ? '输入查询语法后点击“查询”。' : '当前账号缺少 fofa:execute 权限。'}
+                        description={canSearch
+                            ? t('infoCollectPage.emptyQueryHint', null, '输入查询语法后点击“查询”。')
+                            : t('infoCollectPage.permissionMissing', null, '当前账号缺少 fofa:execute 权限。')}
                         style={{ padding: 40 }}
                     />
                 ) : (
@@ -435,7 +442,7 @@ export default function InfoCollectPage() {
                     <div className="info-collect-detail">
                         <Text strong>{inferTarget(detailRow, fields) || '—'}</Text>
                         <KeyValueList items={detailItems} columns={1} />
-                        <JsonViewer value={detailRow} title="原始 JSON" />
+                        <JsonViewer value={detailRow} title={t('infoCollectPage.rawJsonTitle', null, '原始 JSON')} />
                     </div>
                 )}
             </SideSheet>

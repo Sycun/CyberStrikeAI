@@ -4,8 +4,8 @@ import { Button, Collapse, Input, Select } from '@douyinfe/semi-ui';
 import { IconSearch } from '@douyinfe/semi-icons';
 import { useT } from '../../../lib/i18n';
 import {
-    CRITICALITY_OPTIONS, ENVIRONMENT_OPTIONS, PROTOCOL_OPTIONS, RISK_OPTIONS,
-    SCAN_STATE_OPTIONS, SORT_OPTIONS, STATUS_OPTIONS
+    PROTOCOL_OPTIONS, criticalityOptions, environmentOptions, riskOptions,
+    scanStateOptions, sortOptions, statusOptions
 } from './assetConstants';
 
 export const additionalFilters = {
@@ -100,7 +100,7 @@ export default function AssetFilterBar({ scope, filters, onChange, onReset, disa
                         <Select
                             value={filters.status || undefined}
                             placeholder={t('assets.allStatuses', null, '全部状态')}
-                            optionList={STATUS_OPTIONS}
+                            optionList={statusOptions(t)}
                             showClear
                             disabled={disabled}
                             onChange={value => onChange({ status: value || '' })}
@@ -108,7 +108,7 @@ export default function AssetFilterBar({ scope, filters, onChange, onReset, disa
                         <Select
                             value={filters.risk_level || undefined}
                             placeholder={t('assets.allRisks', null, '全部风险')}
-                            optionList={RISK_OPTIONS}
+                            optionList={riskOptions(t)}
                             showClear
                             disabled={disabled}
                             onChange={value => onChange({ risk_level: value || '' })}
@@ -116,7 +116,7 @@ export default function AssetFilterBar({ scope, filters, onChange, onReset, disa
                         <Select
                             value={filters.environment || undefined}
                             placeholder={t('assets.allEnvironments', null, '全部环境')}
-                            optionList={ENVIRONMENT_OPTIONS}
+                            optionList={environmentOptions(t)}
                             showClear
                             disabled={disabled}
                             onChange={value => onChange({ environment: value || '' })}
@@ -124,7 +124,7 @@ export default function AssetFilterBar({ scope, filters, onChange, onReset, disa
                         <Select
                             value={filters.criticality || undefined}
                             placeholder={t('assets.allCriticalities', null, '全部级别')}
-                            optionList={CRITICALITY_OPTIONS}
+                            optionList={criticalityOptions(t)}
                             showClear
                             disabled={disabled}
                             onChange={value => onChange({ criticality: value || '' })}
@@ -153,13 +153,13 @@ export default function AssetFilterBar({ scope, filters, onChange, onReset, disa
                         <Select
                             value={filters.scan || ''}
                             placeholder={t('assets.scanState', null, '扫描状态')}
-                            optionList={SCAN_STATE_OPTIONS}
+                            optionList={scanStateOptions(t)}
                             disabled={disabled}
                             onChange={value => onChange({ scan: value || '' })}
                         />
                         <Select
                             value={filters.sort || 'last_seen_at:desc'}
-                            optionList={SORT_OPTIONS}
+                            optionList={sortOptions(t)}
                             disabled={disabled}
                             onChange={value => onChange({ sort: value || 'last_seen_at:desc' })}
                         />

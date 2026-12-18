@@ -1,5 +1,6 @@
 /** FOFA/ZoomEye/Quake/Shodan 结果行 → 资产结构，并批量入库。 */
 import { api } from '../../../lib/http';
+import { translate } from '../../../lib/messages.js';
 import { isIPv4, isIPv6, normalizeDomain } from './assetTarget';
 
 function cellValue(row, fields, name) {
@@ -74,7 +75,7 @@ export async function importFofaRows(rows, { fields, provider, query, projectId,
     if (projectId) {
         body.collection = {
             project_id: projectId,
-            name: String(collectionName || query || '导入资产').trim()
+            name: String(collectionName || query || translate('assets.importAssetsName', null, '导入资产')).trim()
         };
     }
     const result = await api.post('/assets/import', body);

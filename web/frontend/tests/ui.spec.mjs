@@ -444,6 +444,8 @@ test('navigation: collapsed submenus fit their labels and center beside the pare
     const mcpMenu = page.locator('.semi-navigation-popover').filter({ has: monitor });
     await mcp.hover();
     await expect(monitor).toBeVisible();
+    // Semi scales the flyout on entry. Read both rectangles at the same scale.
+    await expect(mcpMenu).toHaveCSS('transform', 'none');
     const mcpBox = await mcp.boundingBox();
     await expect.poll(async () => {
         const menu = await mcpMenu.boundingBox();
@@ -461,6 +463,7 @@ test('navigation: collapsed submenus fit their labels and center beside the pare
     const c2Menu = page.locator('.semi-navigation-popover').filter({ has: profiles });
     await c2.hover();
     await expect(c2Menu.getByRole('menuitem')).toHaveCount(6);
+    await expect(c2Menu).toHaveCSS('transform', 'none');
     const c2Box = await c2.boundingBox();
     const c2Center = c2Box.y + c2Box.height / 2;
     await expect.poll(async () => {

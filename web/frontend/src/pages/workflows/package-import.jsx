@@ -8,16 +8,17 @@ import { useT } from '../../lib/i18n';
 import { Drawer, KeyValueList, toastSuccess } from '../../components/ui';
 import { formatDateTime } from '../../lib/format';
 import {
-    PACKAGE_ACTIONS, allowedActions, createIdempotencyKey, errText, packageErrorText, shortHash
+    allowedActions, createIdempotencyKey, errText, packageActionHint, packageActionLabel,
+    packageErrorText, shortHash
 } from './helpers';
 
 const { Text, Paragraph } = Typography;
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
-function base64ToFile(text) {
+function base64ToFile(text, t) {
     const clean = String(text || '').replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
-    if (!clean) throw new Error('粘贴内容为空');
+    if (!clean) throw new Error(t('workflows.package.errors.pasteEmpty', null, '粘贴内容为空'));
     const binary = atob(clean);
     const bytes = new Uint8Array(binary.length);
     for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
@@ -67,7 +68,7 @@ export default function PackageImportModal({ visible, onCancel, onImported }) {
     const usePaste = () => {
         setPasteError('');
         try {
-            const next = base64ToFile(pasteText);
+            const next = base64ToFile(pasteText, t);
             if (next.size > MAX_BYTES) {
                 setPasteError(t('workflows.package.errors.fileTooLarge', null, '文件超过 10 MiB 限制，请选择更小的本地包。'));
                 return;
@@ -76,7 +77,7 @@ export default function PackageImportModal({ visible, onCancel, onImported }) {
             setInspection(null);
             setResult(null);
         } catch (decodeError) {
-            setPasteError(`Base64 解码失败：${errText(decodeError, '')}`);
+            setPasteError(t('workflows.package.errors.base64DecodeFailed', { message: errText(decodeError, '') }, `Base64 解码失败：${errText(decodeError, '')}`));
         }
     };
 
@@ -235,12 +236,12 @@ export default function PackageImportModal({ visible, onCancel, onImported }) {
                 <TextArea
                     value={pasteText}
                     rows={3}
-                    placeholder="或粘贴工作流包 base64（.csapkg.zip）"
+                    placeholder={t('workflows.package.pastePlaceholder', null, '或粘贴工作流包 base64（.csapkg.zip）')}
                     onChange={value => setPasteText(value)}
                 />
                 <Space>
                     <Button size="small" onClick={usePaste} disabled={!pasteText.trim()}>
-                        使用粘贴内容
+                        {t('workflows.package.usePaste', null, '使用粘贴内容')}
                     </Button>
                     {pasteError ? <Text type="danger" size="small">{pasteError}</Text> : null}
                 </Space>
@@ -271,7 +272,10 @@ export default function PackageImportModal({ visible, onCancel, onImported }) {
                             { label: t('workflows.package.summary.sourceRevision', null, '源版本'), value: workflow?.source_revision ?? '—' },
                             {
                                 label: t('workflows.package.summary.graphSize', null, '图规模'),
-                                value: `${workflow?.node_count || 0} 节点 · ${workflow?.edge_count || 0} 连线`
+                                value: t('workflows.package.summary.nodeEdgeCount', {
+                                    nodes: workflow?.node_count || 0,
+                                    edges: workflow?.edge_count || 0
+                                }, `${workflow?.node_count || 0} 节点 · ${workflow?.edge_count || 0} 连线`)
                             },
                             { label: t('workflows.package.summary.contentHash', null, '内容摘要'), value: shortHash(workflow?.content_hash) },
                             { label: t('workflows.package.summary.expiresAt', null, '预检有效期'), value: formatDateTime(inspection.expires_at) }
@@ -287,8 +291,8 @@ export default function PackageImportModal({ visible, onCancel, onImported }) {
                         {actions.map(item => (
                             <Radio key={item} value={item}>
                                 <span className="workflow-package-action">
-                                    <Text strong size="small">{PACKAGE_ACTIONS[item]?.label || item}</Text>
-                                    <Text type="tertiary" size="small">{PACKAGE_ACTIONS[item]?.hint || ''}</Text>
+                                    <Text strong size="small">{packageActionLabel(item, t) || item}</Text>
+                                    <Text type="tertiary" size="small">{packageActionHint(item, t)}</Text>
                                 </span>
                             </Radio>
                         ))}

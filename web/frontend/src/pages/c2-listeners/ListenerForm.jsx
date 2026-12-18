@@ -6,7 +6,7 @@ import { Button, Form, Space, Typography } from '@douyinfe/semi-ui';
 import { Drawer } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { activeProjectOptions } from '../../lib/project-options';
-import { LISTENER_TYPES } from '../c2-sessions/components/c2-shared';
+import { listenerTypeOptions } from '../c2-sessions/components/c2-shared';
 
 const { Text } = Typography;
 
@@ -96,7 +96,7 @@ export default function ListenerForm({ visible, record, projects, profiles, subm
                     <Form.Select
                         field="type"
                         label={t('c2.listeners.type', null, '类型')}
-                        optionList={LISTENER_TYPES}
+                        optionList={listenerTypeOptions(t)}
                         disabled={Boolean(record)}
                         style={{ width: '100%' }}
                     />
@@ -119,7 +119,7 @@ export default function ListenerForm({ visible, record, projects, profiles, subm
                 </div>
                 <Text type="tertiary" size="small">{t('c2.listeners.bindHintExternal', null, '使用 0.0.0.0 允许外部访问')}</Text>
                 <div className="c2-form-row">
-                    <Form.Input field="callback_host" label={t('c2.listeners.callbackHost', null, '回连地址（可选）')} placeholder="公网 IP 或域名" />
+                    <Form.Input field="callback_host" label={t('c2.listeners.callbackHost', null, '回连地址（可选）')} placeholder={t('c2.listeners.callbackHostPlaceholder', null, '公网 IP 或域名')} />
                     <Form.Select
                         field="profile_id"
                         label={t('c2.listeners.malleableProfile', null, 'Malleable Profile')}
@@ -139,11 +139,11 @@ export default function ListenerForm({ visible, record, projects, profiles, subm
                     <Form.Input field="remark" label={t('c2.listeners.remark', null, '备注')} placeholder={t('c2.listeners.placeholderRemarkLong', null, '可选的备注说明')} />
                 </div>
                 <div className="c2-form-row">
-                    <Form.Input field="default_sleep" label="默认 Sleep（秒）" placeholder="5" />
-                    <Form.Input field="default_jitter" label="默认 Jitter（%）" placeholder="0" />
+                    <Form.Input field="default_sleep" label={t('c2.listeners.defaultSleep', null, '默认 Sleep（秒）')} placeholder="5" />
+                    <Form.Input field="default_jitter" label={t('c2.listeners.defaultJitter', null, '默认 Jitter（%）')} placeholder="0" />
                 </div>
                 <div className="c2-form-row">
-                    <Form.Input field="max_concurrent_tasks" label="单会话并发任务上限（0 不限）" placeholder="0" />
+                    <Form.Input field="max_concurrent_tasks" label={t('c2.listeners.maxConcurrentTasks', null, '单会话并发任务上限（0 不限）')} placeholder="0" />
                     {type === 'tcp_reverse' && (
                         <Form.Switch
                             field="allow_legacy_shell"

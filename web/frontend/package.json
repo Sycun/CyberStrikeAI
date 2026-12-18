@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "audit:i18n": "node tests/locale-audit.mjs",
     "test:ui": "playwright test"
   },
   "dependencies": {
@@ -25,6 +26,8 @@
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@vitejs/plugin-react": "6.3.0",
+    "acorn": "8.19.0",
+    "acorn-jsx": "5.3.2",
     "esbuild": "^0.27.1",
     "vite": "8.3.8"
   }

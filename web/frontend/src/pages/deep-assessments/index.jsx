@@ -40,7 +40,7 @@ export default function DeepAssessmentsPage() {
             <div className="assessment-page">
                 <Empty
                     title={t('common.forbidden', null, '当前账号没有访问该页面的权限')}
-                    description="深度测评需要 assessments:read 权限，请联系管理员分配。"
+                    description={t('deepAssessments.forbiddenHint', null, '深度测评需要 assessments:read 权限，请联系管理员分配。')}
                     style={{ padding: 64 }}
                 />
             </div>

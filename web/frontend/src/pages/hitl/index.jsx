@@ -60,7 +60,7 @@ export default function HitlPage() {
         <div className="hitl-page">
             <PageHeader
                 title={t('hitl.pageTitle', null, '人机协同审批')}
-                description="敏感工具调用先进入审批队列；审计 Agent 可按策略自动裁决，白名单内工具直接放行。"
+                description={t('hitl.queueInfo')}
                 extra={(
                     <Space>
                         <Button icon={<IconRefresh />} onClick={() => setRefreshKey(key => key + 1)}>
@@ -69,14 +69,14 @@ export default function HitlPage() {
                     </Space>
                 )}
             >
-                {!canWrite && <Text type="tertiary" size="small">当前账号只读，审批与保存操作已禁用。</Text>}
+                {!canWrite && <Text type="tertiary" size="small">{t('hitl.viewOnly')}</Text>}
             </PageHeader>
 
             {!canRead && (
                 <Banner
                     type="warning"
                     bordered
-                    description="当前账号缺少 hitl:read 权限，无法读取待审批与审计日志。"
+                    description={t('hitl.readDenied')}
                 />
             )}
 

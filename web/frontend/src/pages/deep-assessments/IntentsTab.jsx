@@ -70,22 +70,22 @@ export default function IntentsTab({ id, reloadToken, status, onStatusChange, on
     const retireIntent = step => {
         const downstream = step.depended_by || [];
         const downstreamNote = downstream.length
-            ? `，并自动从下游待执行意图（${downstream.join('、')}）的前置依赖中移除此项`
+            ? t('deepAssessments.intentsTab.retireDownstreamNote', { ids: downstream.join(t('deepAssessments.intentsTab.listSep', null, '、')) }, `，并自动从下游待执行意图（${downstream.join('、')}）的前置依赖中移除此项`)
             : '';
         confirmAction({
-            title: '撤下此意图',
-            content: `撤下后该意图不再参与后续调度与验收阻塞（已有证据、事实与回执全部保留）${downstreamNote}。是否确认撤下？`,
-            okText: '确认撤下',
+            title: t('deepAssessments.intentsTab.retireTitle', null, '撤下此意图'),
+            content: t('deepAssessments.intentsTab.retireContent', { note: downstreamNote }, `撤下后该意图不再参与后续调度与验收阻塞（已有证据、事实与回执全部保留）${downstreamNote}。是否确认撤下？`),
+            okText: t('deepAssessments.intentsTab.confirmRetire', null, '确认撤下'),
             danger: false,
-            onOk: () => runStepControl('intent-retire', step, '已撤下此方向', '撤下方向失败')
+            onOk: () => runStepControl('intent-retire', step, t('deepAssessments.intentsTab.retired', null, '已撤下此方向'), t('deepAssessments.intentsTab.retireFailed', null, '撤下方向失败'))
         });
     };
 
     const reconcileStep = step => {
         confirmAction({
-            title: '确认已核对',
-            content: '确认只解除本步骤的待核对状态，不会自动执行；原有进度和证据保留。',
-            okText: '确认已核对',
+            title: t('deepAssessments.reviewAcknowledge', null, '确认已核对'),
+            content: t('deepAssessments.reviewStepHint', null, '确认只解除本步骤的待核对状态，不会自动执行；原有进度和证据保留。'),
+            okText: t('deepAssessments.reviewAcknowledge', null, '确认已核对'),
             danger: false,
             onOk: async () => {
                 setReconciling(true);
@@ -97,12 +97,12 @@ export default function IntentsTab({ id, reloadToken, status, onStatusChange, on
                         reconciled: true,
                         cleanup_confirmed: true
                     });
-                    toastSuccess('已记录核对，待核对列表已更新');
+                    toastSuccess(t('deepAssessments.reviewSaved', null, '已记录核对，待核对列表已更新'));
                     setSelected(null);
                     await resource.reload();
                     onChanged?.();
                 } catch (error) {
-                    toastError(error, '核对失败');
+                    toastError(error, t('deepAssessments.intentsTab.reconcileFailed', null, '核对失败'));
                 } finally {
                     setReconciling(false);
                 }
@@ -127,7 +127,7 @@ export default function IntentsTab({ id, reloadToken, status, onStatusChange, on
             render: value => <StatusTag status={value} label={statusText(t, value)} />
         },
         {
-            title: '意图',
+            title: t('deepAssessments.intents', null, '意图'),
             dataIndex: 'title',
             ellipsis: true,
             render: (value, record) => (
@@ -135,21 +135,21 @@ export default function IntentsTab({ id, reloadToken, status, onStatusChange, on
                     <div className="assessment-intent-title-row">
                         <Text ellipsis={{ showTooltip: true }}>{value || record.id}</Text>
                         {record.status === 'pending' && record.user_paused ? (
-                            <Tag size="small" color="amber" className="assessment-finding-tag">手动暂停</Tag>
+                            <Tag size="small" color="amber" className="assessment-finding-tag">{t('deepAssessments.intentsTab.manualPaused', null, '手动暂停')}</Tag>
                         ) : null}
                         {record.status === 'pending' && !record.user_paused && record.dependency_deadlocked && record.unmet_depends_on?.length ? (
                             <Tag size="small" color="orange" className="assessment-finding-tag">
-                                前置受阻: {record.unmet_depends_on.map(u => u.id).join(', ')}
+                                {t('deepAssessments.intentsTab.blockedBy', { ids: record.unmet_depends_on.map(u => u.id).join(', ') }, `前置受阻: ${record.unmet_depends_on.map(u => u.id).join(', ')}`)}
                             </Tag>
                         ) : null}
                         {record.status === 'pending' && !record.user_paused && !record.dependency_deadlocked && !record.ready && record.unmet_depends_on?.length ? (
                             <Tag size="small" color="grey" className="assessment-finding-tag">
-                                等待前置: {record.unmet_depends_on.map(u => u.id).join(', ')}
+                                {t('deepAssessments.intentsTab.waitingFor', { ids: record.unmet_depends_on.map(u => u.id).join(', ') }, `等待前置: ${record.unmet_depends_on.map(u => u.id).join(', ')}`)}
                             </Tag>
                         ) : null}
                         {['blocked', 'failed', 'interrupted'].includes(record.status) && record.depended_by?.length ? (
                             <Tag size="small" color="red" className="assessment-finding-tag">
-                                阻塞下游: {record.depended_by.join(', ')}
+                                {t('deepAssessments.intentsTab.blockingDownstream', { ids: record.depended_by.join(', ') }, `阻塞下游: ${record.depended_by.join(', ')}`)}
                             </Tag>
                         ) : null}
                     </div>
@@ -170,19 +170,19 @@ export default function IntentsTab({ id, reloadToken, status, onStatusChange, on
             render: value => (value || []).length || '—'
         },
         {
-            title: '证据回执',
+            title: t('deepAssessments.evidence', null, '证据回执'),
             dataIndex: 'evidence',
             width: 100,
             render: value => (value || []).length || '—'
         },
         {
-            title: '执行分段',
+            title: t('deepAssessments.segments', null, '执行分段'),
             dataIndex: 'attempts',
             width: 90,
             render: value => formatNumber(value || 0)
         },
         {
-            title: '最近进展',
+            title: t('deepAssessments.workbench.recent', null, '最近进展'),
             dataIndex: 'last_progress',
             width: 220,
             ellipsis: true,
@@ -194,8 +194,8 @@ export default function IntentsTab({ id, reloadToken, status, onStatusChange, on
         <div className="assessment-tab">
             <SectionCard
                 title={t('deepAssessments.plan', null, '意图队列')}
-                description="队列按优先级排序；状态只表示执行情况，不代表漏洞或完成结论。"
-                extra={<Button size="small" onClick={() => resource.reload()} loading={resource.loading}>刷新</Button>}
+                description={t('deepAssessments.intentsTab.description', null, '队列按优先级排序；状态只表示执行情况，不代表漏洞或完成结论。')}
+                extra={<Button size="small" onClick={() => resource.reload()} loading={resource.loading}>{t('deepAssessments.refresh', null, '刷新')}</Button>}
             >
                 <div className="assessment-toolbar">
                     <Select
@@ -204,7 +204,7 @@ export default function IntentsTab({ id, reloadToken, status, onStatusChange, on
                         optionList={statusOptions}
                         style={{ width: 200 }}
                     />
-                    <Text type="tertiary">共 {data?.total ?? 0} 条意图</Text>
+                    <Text type="tertiary">{t('deepAssessments.intentsTab.totalIntents', { count: data?.total ?? 0 }, `共 ${data?.total ?? 0} 条意图`)}</Text>
                 </div>
                 <ErrorBanner error={resource.error} onRetry={() => resource.reload()} />
                 <DataTable
@@ -236,7 +236,7 @@ export default function IntentsTab({ id, reloadToken, status, onStatusChange, on
             <Drawer
                 visible={Boolean(selectedEnriched)}
                 onCancel={() => setSelected(null)}
-                title={selectedEnriched?.title || '意图详情'}
+                title={selectedEnriched?.title || t('deepAssessments.intentsTab.detailTitle', null, '意图详情')}
                 width={560}
                 footer={null}
             >
@@ -246,42 +246,42 @@ export default function IntentsTab({ id, reloadToken, status, onStatusChange, on
                             <Space wrap>
                                 {taskStatus === 'running' && ['pending', 'running'].includes(selectedEnriched.status) && !selectedEnriched.user_paused ? (
                                     <Button
-                                        onClick={() => runStepControl('intent-pause', selectedEnriched, '已提交此方向的暂停请求', '暂停方向失败')}
+                                        onClick={() => runStepControl('intent-pause', selectedEnriched, t('deepAssessments.intentsTab.pauseRequested', null, '已提交此方向的暂停请求'), t('deepAssessments.intentsTab.pauseFailed', null, '暂停方向失败'))}
                                         loading={actionBusy === 'intent-pause'}
                                         disabled={Boolean(actionBusy)}
                                     >
-                                        暂停此方向
+                                        {t('deepAssessments.intentsTab.pauseAction', null, '暂停此方向')}
                                     </Button>
                                 ) : null}
                                 {selectedEnriched.status === 'paused' ? (
                                     <Button
                                         theme="solid"
                                         type="primary"
-                                        onClick={() => runStepControl('intent-resume', selectedEnriched, '已恢复此方向排队', '恢复方向失败')}
+                                        onClick={() => runStepControl('intent-resume', selectedEnriched, t('deepAssessments.intentsTab.resumeQueued', null, '已恢复此方向排队'), t('deepAssessments.intentsTab.resumeFailed', null, '恢复方向失败'))}
                                         loading={actionBusy === 'intent-resume'}
                                         disabled={Boolean(actionBusy)}
                                     >
-                                        继续此方向
+                                        {t('deepAssessments.intentsTab.resumeAction', null, '继续此方向')}
                                     </Button>
                                 ) : null}
                                 {selectedEnriched.status === 'pending' && !selectedEnriched.user_paused && selectedEnriched.direct_dead_depends_on?.length > 0 ? (
                                     <Button
                                         theme="solid"
                                         type="primary"
-                                        onClick={() => runStepControl('intent-unblock', selectedEnriched, '已解除受阻前置依赖', '解除受阻前置失败')}
+                                        onClick={() => runStepControl('intent-unblock', selectedEnriched, t('deepAssessments.intentsTab.unblocked', null, '已解除受阻前置依赖'), t('deepAssessments.intentsTab.unblockFailed', null, '解除受阻前置失败'))}
                                         loading={actionBusy === 'intent-unblock'}
                                         disabled={Boolean(actionBusy)}
                                     >
-                                        解除受阻前置
+                                        {t('deepAssessments.intentsTab.unblockAction', null, '解除受阻前置')}
                                     </Button>
                                 ) : null}
                                 {['blocked', 'failed', 'interrupted'].includes(selectedEnriched.status) && !isTaskActive && canExecute ? (
                                     <Button
-                                        onClick={() => runStepControl('retry', selectedEnriched, '已将此方向重新加入待执行队列', '重试方向失败', { reconciled: true, cleanup_confirmed: true })}
+                                        onClick={() => runStepControl('retry', selectedEnriched, t('deepAssessments.intentsTab.retried', null, '已将此方向重新加入待执行队列'), t('deepAssessments.intentsTab.retryFailed', null, '重试方向失败'), { reconciled: true, cleanup_confirmed: true })}
                                         loading={actionBusy === 'retry'}
                                         disabled={Boolean(actionBusy)}
                                     >
-                                        重试此方向
+                                        {t('deepAssessments.intentsTab.retryAction', null, '重试此方向')}
                                     </Button>
                                 ) : null}
                                 {['blocked', 'failed', 'interrupted', 'pending'].includes(selectedEnriched.status) && !selectedEnriched.user_paused ? (
@@ -290,7 +290,7 @@ export default function IntentsTab({ id, reloadToken, status, onStatusChange, on
                                         loading={actionBusy === 'intent-retire'}
                                         disabled={Boolean(actionBusy)}
                                     >
-                                        撤下此方向
+                                        {t('deepAssessments.intentsTab.retireAction', null, '撤下此方向')}
                                     </Button>
                                 ) : null}
                             </Space>
@@ -299,15 +299,15 @@ export default function IntentsTab({ id, reloadToken, status, onStatusChange, on
                             columns={2}
                             items={[
                                 { label: t('deepAssessments.status', null, '状态'), value: <StatusTag status={selectedEnriched.status} label={statusText(t, selectedEnriched.status)} /> },
-                                { label: '意图 ID', value: selectedEnriched.id },
+                                { label: t('deepAssessments.intentsTab.intentId', null, '意图 ID'), value: selectedEnriched.id },
                                 { label: t('deepAssessments.priority', null, '优先级'), value: selectedEnriched.priority || 100 },
-                                { label: '执行分段', value: selectedEnriched.attempts || 0 },
-                                { label: '手动暂停', value: selectedEnriched.user_paused ? '是' : '否' },
-                                { label: '执行会话', value: selectedEnriched.conversation_id || '—' },
+                                { label: t('deepAssessments.segments', null, '执行分段'), value: selectedEnriched.attempts || 0 },
+                                { label: t('deepAssessments.intentsTab.manualPaused', null, '手动暂停'), value: selectedEnriched.user_paused ? t('common.yes', null, '是') : t('common.no', null, '否') },
+                                { label: t('deepAssessments.workbench.conversation', null, '执行会话'), value: selectedEnriched.conversation_id || '—' },
                                 { label: t('deepAssessments.assets', null, '关联资产'), value: (selectedEnriched.asset_ids || []).join(', ') || '—' },
-                                { label: '来源节点', value: (selectedEnriched.source_ids || []).join(', ') || '—' },
+                                { label: t('deepAssessments.intentSources', null, '来源节点'), value: (selectedEnriched.source_ids || []).join(', ') || '—' },
                                 {
-                                    label: '前置意图',
+                                    label: t('deepAssessments.intentsTab.predecessorIntents', null, '前置意图'),
                                     value: (selectedEnriched.depends_on || []).length ? (
                                         <Space wrap spacing={4}>
                                             {selectedEnriched.depends_on.map(depId => {
@@ -326,29 +326,29 @@ export default function IntentsTab({ id, reloadToken, status, onStatusChange, on
                                     ) : '—'
                                 },
                                 {
-                                    label: '下游依赖此项',
+                                    label: t('deepAssessments.intentsTab.downstreamDependents', null, '下游依赖此项'),
                                     value: selectedEnriched.depended_by?.length ? selectedEnriched.depended_by.join(', ') : '—'
                                 },
-                                { label: '证据引用', value: (selectedEnriched.evidence || []).join(', ') || '—' }
+                                { label: t('deepAssessments.evidenceIDs', null, '证据引用'), value: (selectedEnriched.evidence || []).join(', ') || '—' }
                             ]}
                         />
                         <section className="assessment-section">
-                            <Text strong>执行说明</Text>
+                            <Text strong>{t('deepAssessments.nodeReader.instruction', null, '执行说明')}</Text>
                             <Paragraph className="assessment-pre">{selectedEnriched.instruction || '—'}</Paragraph>
                         </section>
                         <section className="assessment-section">
-                            <Text strong>结果摘要</Text>
+                            <Text strong>{t('deepAssessments.nodeReader.summary', null, '结果摘要')}</Text>
                             <Paragraph className="assessment-pre">{selectedEnriched.summary || '—'}</Paragraph>
                         </section>
                         {selectedEnriched.last_progress ? (
                             <section className="assessment-section">
-                                <Text strong>最近进展</Text>
+                                <Text strong>{t('deepAssessments.workbench.recent', null, '最近进展')}</Text>
                                 <Paragraph className="assessment-pre">{selectedEnriched.last_progress}</Paragraph>
                             </section>
                         ) : null}
                         {Array.isArray(selectedEnriched.guidance) && selectedEnriched.guidance.length ? (
                             <section className="assessment-section">
-                                <Text strong>定向补充</Text>
+                                <Text strong>{t('deepAssessments.intentsTab.targetedGuidance', null, '定向补充')}</Text>
                                 {selectedEnriched.guidance.map((note, index) => (
                                     <div key={`${index}-${note.slice(0, 8)}`} className="assessment-guidance-item">
                                         <Tag size="small" color="grey">#{index + 1}</Tag>
@@ -359,9 +359,9 @@ export default function IntentsTab({ id, reloadToken, status, onStatusChange, on
                         ) : null}
                         {['uncertain', 'cleanup_unconfirmed'].includes(selectedEnriched.status) ? (
                             <section className="assessment-section">
-                                <Text strong>待核对</Text>
+                                <Text strong>{t('deepAssessments.states.needs_review', null, '待核对')}</Text>
                                 <Paragraph type="tertiary" className="assessment-hint">
-                                    确认只解除本步骤的待核对状态，不会自动执行；仍有结果不明的调用时请保持停止。
+                                    {t('deepAssessments.intentsTab.reviewHintStopped', null, '确认只解除本步骤的待核对状态，不会自动执行；仍有结果不明的调用时请保持停止。')}
                                 </Paragraph>
                                 <Button
                                     size="small"
@@ -371,13 +371,13 @@ export default function IntentsTab({ id, reloadToken, status, onStatusChange, on
                                     loading={reconciling}
                                     onClick={() => reconcileStep(selectedEnriched)}
                                 >
-                                    确认已核对
+                                    {t('deepAssessments.reviewAcknowledge', null, '确认已核对')}
                                 </Button>
                             </section>
                         ) : null}
                         {selectedEnriched.conversations?.length ? (
                             <section className="assessment-section">
-                                <Text strong>历史执行会话</Text>
+                                <Text strong>{t('deepAssessments.intentsTab.historyConversations', null, '历史执行会话')}</Text>
                                 <Paragraph className="assessment-pre">{selectedEnriched.conversations.join('\n')}</Paragraph>
                             </section>
                         ) : null}

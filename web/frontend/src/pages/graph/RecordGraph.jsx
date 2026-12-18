@@ -63,7 +63,7 @@ export default function RecordGraph({ nodes: inputNodes, edges: inputEdges, file
                 ))}
             </Space>
             <div style={{ overflow: 'auto', maxHeight: '60vh', marginBlock: 12 }}>
-                <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label={filename || '关系图'} ref={svg}
+                <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label={filename || t('graph.relationships')} ref={svg}
                     width={layout.width} height={layout.height} viewBox={`${layout.left} ${layout.top} ${layout.width} ${layout.height}`}>
                     <defs><marker id={arrow} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                         <path d="M0 0 L10 5 L0 10 Z" fill="#64748b" />

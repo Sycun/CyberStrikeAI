@@ -18,12 +18,6 @@ import './page.css';
 
 const { Text } = Typography;
 
-const PERIODS = [
-    { value: 7, label: '7 天' },
-    { value: 30, label: '30 天' },
-    { value: 90, label: '90 天' }
-];
-
 function percentOf(count, total) {
     const value = Number(count || 0);
     const base = Number(total || 0);
@@ -163,13 +157,13 @@ export default function AssetOverviewPage() {
         <div className="asset-overview-page">
             <PageHeader
                 title={t('assets.overviewTitle', null, '资产概览')}
-                description="汇总资产规模、服务类型、扫描覆盖与最近发现情况。"
+                description={t('assets.overviewNote')}
                 extra={(
                     <Space>
                         <RadioGroup
                             type="button"
                             value={days}
-                            options={PERIODS}
+                            options={[7, 30, 90].map(value => ({ value, label: t('assets.intervals', { days: value }) }))}
                             onChange={event => setDays(Number(event.target.value) || 30)}
                         />
                         <Button icon={<IconRefresh />} onClick={() => { statsRes.reload(); recentRes.reload(); }}>
@@ -258,12 +252,12 @@ export default function AssetOverviewPage() {
                 </SectionCard>
                 <SectionCard
                     className="asset-overview-card"
-                    title="观察覆盖"
-                    description="有成功回执的测评观察，或带成功工具回执的已确认项目事实。同一资产只计一次，不替代上面的扫描覆盖。"
+                    title={t('assets.observations')}
+                    description={t('assets.observationHint')}
                     extra={<Text type="tertiary" size="small">{`${stats.observation?.observed || 0} / ${stats.observation?.total || stats.total || 0}`}</Text>}
                 >
                     <div className="asset-overview-coverage">
-                        <Text type="tertiary" size="small">已有观察证据</Text>
+                        <Text type="tertiary" size="small">{t('assets.hasObservations')}</Text>
                         <Progress
                             percent={Number(stats.observation?.rate || 0)}
                             format={percent => `${percent}%`}
@@ -274,7 +268,7 @@ export default function AssetOverviewPage() {
 
             {canRead && (<SectionCard
                 title={t('assets.recentAssets', null, '最近资产')}
-                description="按最近发现时间排列的前 10 条资产。"
+                description={t('assets.recentNote')}
                 extra={(
                     <Button theme="borderless" onClick={() => navigate('/asset-library')}>
                         {t('assets.viewLibrary', null, '查看资产库')}

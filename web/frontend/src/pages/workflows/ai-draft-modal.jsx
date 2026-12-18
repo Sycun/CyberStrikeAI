@@ -70,8 +70,8 @@ export default function WorkflowAiModal({ visible, onCancel, onApply }) {
         },
         {
             key: 'pentestChain',
-            label: '渗透工作流',
-            text: '对目标资产执行子域名发现、端口扫描、目录探测与漏洞扫描，发现高危漏洞时提交人工审批并输出渗透测试报告'
+            label: t('workflows.ai.examplePentest', null, '渗透工作流'),
+            text: t('workflows.ai.examples.pentestChain', null, '对目标资产执行子域名发现、端口扫描、目录探测与漏洞扫描，发现高危漏洞时提交人工审批并输出渗透测试报告')
         },
         {
             key: 'reportReview',
@@ -134,7 +134,9 @@ export default function WorkflowAiModal({ visible, onCancel, onApply }) {
         if (!cap) return '';
         if (cap.tool_name) return `${cap.label} → ${cap.tool_name}`;
         if (Array.isArray(cap.tool_candidates) && cap.tool_candidates.length) {
-            return `${cap.label}（候选：${cap.tool_candidates.join(', ')}）`;
+            const label = cap.label || '';
+            const candidates = cap.tool_candidates.join(', ');
+            return t('workflows.ai.toolCandidates', { label, candidates }, `${cap.label}（候选：${candidates}）`);
         }
         return cap.label || '';
     }).filter(Boolean);

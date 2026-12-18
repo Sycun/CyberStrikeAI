@@ -303,7 +303,7 @@ function SchemaBody({ tool }) {
                             <tr key={param.name}>
                                 <td><Mono>{param.name}</Mono></td>
                                 <td>{param.type}</td>
-                                <td>{param.required ? <Tag size="small" color="red">是</Tag> : <Text type="tertiary">否</Text>}</td>
+                                <td>{param.required ? <Tag size="small" color="red">{t('common.yes')}</Tag> : <Text type="tertiary">{t('common.no')}</Text>}</td>
                                 <td>{param.description || '—'}</td>
                             </tr>
                         ))}

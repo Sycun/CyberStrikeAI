@@ -12,9 +12,9 @@ import { durationText, errorProp } from './helpers';
 const { Text } = Typography;
 
 const RUN_STATUS = {
-    running: { label: '执行中', color: 'blue' },
-    cancelling: { label: '取消中', color: 'amber' },
-    cleaning: { label: '清理中', color: 'amber' }
+    running: { key: 'tasks.statusRunning', color: 'blue' },
+    cancelling: { key: 'tasks.statusCancelling', color: 'amber' },
+    cleaning: { key: 'tasks.statusCleaning', color: 'amber' }
 };
 
 export default function LiveTasks() {
@@ -45,7 +45,7 @@ export default function LiveTasks() {
             width: 110,
             render: value => {
                 const meta = RUN_STATUS[String(value || '')] || { label: value || '—', color: 'blue' };
-                return <Tag size="small" color={meta.color}>{meta.label}</Tag>;
+                return <Tag size="small" color={meta.color}>{meta.key ? t(meta.key) : meta.label}</Tag>;
             }
         },
         {
@@ -64,7 +64,7 @@ export default function LiveTasks() {
             title: t('tasks.duration', null, '执行时长'),
             dataIndex: 'startedAt',
             width: 110,
-            render: value => <Text size="small">{durationText(value)}</Text>
+            render: value => <Text size="small">{durationText(value, null, t)}</Text>
         },
         {
             title: t('common.actions', null, '操作'),
@@ -87,8 +87,8 @@ export default function LiveTasks() {
 
     return (
         <SectionCard
-            title={`${t('tasks.runningLabel', null, '执行中')}任务（Agent Loop）`}
-            description="当前进程中正在执行的 Agent 任务；每 6 秒自动刷新。"
+            title={t('tasks.liveTitle')}
+            description={t('tasks.liveDescription')}
             extra={(
                 <Button icon={<IconRefresh />} theme="borderless" loading={tasks.loading} onClick={() => tasks.reload()}>
                     {t('common.refresh', null, '刷新')}

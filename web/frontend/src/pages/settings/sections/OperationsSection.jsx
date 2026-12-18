@@ -151,14 +151,22 @@ export default function OperationsSection() {
                                 : t('operations.healthLocalKey', null, '使用本地 data/secret.key')}
                         </Tag>
                         <Tag color={health.sandbox?.available ? 'green' : 'grey'}>
-                            {health.sandbox?.available ? 'Docker 可用' : 'Docker 不可用'} ({health.sandbox?.network_mode || 'none'})
+                            {health.sandbox?.available ? t('operations.dockerAvailable') : t('operations.dockerUnavailable')} ({health.sandbox?.network_mode || 'none'})
                         </Tag>
                         <Tag color="indigo">
-                            {t('operations.healthNoise', null, `限速跟踪主机 ${health.noise_governor?.active_hosts || 0} · 活跃退避 ${health.noise_governor?.active_backoffs || 0} · 累计限速 ${health.noise_governor?.total_throttled || 0}`)}
+                            {t('operations.healthNoise', {
+                                hosts: health.noise_governor?.active_hosts || 0,
+                                backoffs: health.noise_governor?.active_backoffs || 0,
+                                total: health.noise_governor?.total_throttled || 0
+                            })}
                         </Tag>
                         {health.external_mcp_trust && (
                             <Tag color={(health.external_mcp_trust.drifted || 0) > 0 ? 'red' : 'blue'}>
-                                {t('operations.healthExtMCP', null, `外部 MCP 信任：已批准 ${health.external_mcp_trust.trusted || 0} / 漂移 ${health.external_mcp_trust.drifted || 0} / 待审 ${health.external_mcp_trust.unreviewed || 0}`)}
+                                {t('operations.healthExtMCP', {
+                                    trusted: health.external_mcp_trust.trusted || 0,
+                                    drifted: health.external_mcp_trust.drifted || 0,
+                                    pending: health.external_mcp_trust.unreviewed || 0
+                                })}
                             </Tag>
                         )}
                     </Space>
@@ -167,7 +175,7 @@ export default function OperationsSection() {
                             type="danger"
                             closeIcon={null}
                             style={{ marginBottom: 12 }}
-                            description={`检测到外部 MCP 工具定义或 Schema 发生漂移：${(health.external_mcp_trust.drifted_servers || []).join(', ')}。请通过 /api/external-mcp/:name/trust 复核差异后再重新批准。`}
+                            description={t('operations.reviewChanges', { servers: (health.external_mcp_trust.drifted_servers || []).join(', ') })}
                         />
                     )}
                     {health.sandbox?.host_bypass_note && (
@@ -180,13 +188,13 @@ export default function OperationsSection() {
                         rowKey="entry"
                         dataSource={health.entry_matrix || []}
                         columns={[
-                            { title: '执行入口', dataIndex: 'label', width: 130 },
+                            { title: t('operations.entryColumn'), dataIndex: 'label', width: 130 },
                             { title: 'RBAC', dataIndex: 'rbac', width: 110 },
-                            { title: '排除门禁', dataIndex: 'scope_exclude', width: 150 },
-                            { title: '白名单严格模式', dataIndex: 'strict_targets', width: 130 },
-                            { title: '节奏治理', dataIndex: 'noise_governor', width: 170 },
-                            { title: 'HTTP 证据', dataIndex: 'http_evidence', width: 170 },
-                            { title: '容器/网络边界', dataIndex: 'sandbox', width: 150 }
+                            { title: t('operations.scopeColumn'), dataIndex: 'scope_exclude', width: 150 },
+                            { title: t('operations.allowColumn'), dataIndex: 'strict_targets', width: 130 },
+                            { title: t('operations.rateColumn'), dataIndex: 'noise_governor', width: 170 },
+                            { title: t('evidence.kindHttp'), dataIndex: 'http_evidence', width: 170 },
+                            { title: t('operations.isolationColumn'), dataIndex: 'sandbox', width: 150 }
                         ]}
                     />
                 </div>

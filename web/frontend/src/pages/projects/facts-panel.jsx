@@ -13,14 +13,15 @@ import {
 } from '../../components/ui';
 import { formatDateTime } from '../../lib/format';
 import {
-    CATEGORY_LABEL, CONFIDENCE_META, CONFIDENCE_OPTIONS, FACT_CATEGORIES, errorProp, errText
+    categoryLabel, categoryOptionsFor, confidenceLabel, confidenceOptionsFor, CONFIDENCE_META, errorProp, errText
 } from './helpers';
 
 const { Text } = Typography;
 
 function ConfidenceTag({ value }) {
-    const meta = CONFIDENCE_META[String(value || '').toLowerCase()] || { label: value || '—', color: 'grey' };
-    return <Tag size="small" color={meta.color}>{meta.label}</Tag>;
+    const t = useT();
+    const color = CONFIDENCE_META[String(value || '').toLowerCase()]?.color || 'grey';
+    return <Tag size="small" color={color}>{confidenceLabel(t, value)}</Tag>;
 }
 
 export default function FactsPanel({
@@ -112,7 +113,7 @@ export default function FactsPanel({
             width: 108,
             render: value => (
                 <Tag size="small" color="cyan" type="light">
-                    {CATEGORY_LABEL[String(value || '').toLowerCase()] || value || '—'}
+                    {categoryLabel(t, value)}
                 </Tag>
             )
         },
@@ -169,7 +170,7 @@ export default function FactsPanel({
                                 theme="borderless"
                                 onClick={() => navigate(`/chat?conversation=${encodeURIComponent(record.source_conversation_id)}`)}
                             >
-                                会话
+                                {t('common.conversation')}
                             </Button>
                         ) : null}
                         <Button size="small" theme="borderless" disabled={!canWrite} onClick={() => onEditFact?.(record.fact_key)}>
@@ -237,13 +238,13 @@ export default function FactsPanel({
                     value={category}
                     onChange={setCategory}
                     style={{ width: 146 }}
-                    optionList={[{ value: 'all', label: t('projects.all', null, '全部') }, ...FACT_CATEGORIES]}
+                    optionList={[{ value: 'all', label: t('projects.all', null, '全部') }, ...categoryOptionsFor(t)]}
                 />
                 <Select
                     value={confidence}
                     onChange={setConfidence}
                     style={{ width: 128 }}
-                    optionList={[{ value: 'all', label: t('projects.all', null, '全部') }, ...CONFIDENCE_OPTIONS]}
+                    optionList={[{ value: 'all', label: t('projects.all', null, '全部') }, ...confidenceOptionsFor(t)]}
                 />
                 <Checkbox checked={hideDeprecated} onChange={event => setHideDeprecated(event.target.checked)}>
                     {t('projects.hideDeprecated', null, '隐藏废弃')}

@@ -11,16 +11,15 @@ import {
     PageHeader, SectionCard, DataTable, ErrorBanner, StatusTag, confirmAction, toastError, toastSuccess
 } from '../../components/ui';
 import { formatDateTime, formatNumber } from '../../lib/format';
-import { PERM_DELETE, PERM_WRITE, STATUS_LABEL, canDeleteTask, countsProgress, needsReview, statusText } from './labels';
+import { PERM_DELETE, PERM_WRITE, canDeleteTask, countsProgress, needsReview, statusText } from './labels';
 import CreateAssessmentDrawer from './CreateDrawer';
 
 const { Text } = Typography;
 
-const STATUS_OPTIONS = [
+const FILTER_STATUSES = [
     'draft', 'running', 'paused', 'waiting_progress', 'blocked', 'failed', 'waiting_input', 'waiting_retry',
     'recovering', 'uncertain', 'cleanup_unconfirmed', 'stopped_no_yield', 'completed', 'cancelled'
-]
-    .map(value => ({ value, label: STATUS_LABEL[value] }));
+];
 
 export default function AssessmentList({ onOpen }) {
     const t = useT();
@@ -99,7 +98,7 @@ export default function AssessmentList({ onOpen }) {
     const removeTask = task => {
         confirmAction({
             title: t('deepAssessments.delete', null, '删除'),
-            content: `删除测评「${task.name || task.id}」？关联执行会话仍保留。`,
+            content: t('deepAssessments.deleteNamed', { name: task.name || task.id }),
             okText: t('deepAssessments.delete', null, '删除'),
             onOk: async () => {
                 try {
@@ -151,7 +150,7 @@ export default function AssessmentList({ onOpen }) {
             }
         },
         {
-            title: '进度',
+            title: t('deepAssessments.progress'),
             width: 190,
             align: 'left',
             render: (_, record) => {
@@ -161,7 +160,7 @@ export default function AssessmentList({ onOpen }) {
                 return (
                     <div className="assessment-progress">
                         <Progress percent={progress.percent} showInfo size="small" strokeWidth={6} />
-                        <Text type="tertiary" size="small">{progress.done} / {progress.total} 意图</Text>
+                        <Text type="tertiary" size="small">{t('deepAssessments.progressCount', { done: progress.done, total: progress.total })}</Text>
                     </div>
                 );
             }
@@ -179,12 +178,12 @@ export default function AssessmentList({ onOpen }) {
             render: value => formatDateTime(value)
         },
         {
-            title: '操作',
+            title: t('common.actions'),
             width: 150,
             render: (_, record) => (
                 <Space spacing={4}>
                     <Button theme="borderless" size="small" onClick={() => onOpen?.(record.id)}>
-                        进入
+                        {t('deepAssessments.open')}
                     </Button>
                     <Button
                         theme="borderless"
@@ -245,7 +244,7 @@ export default function AssessmentList({ onOpen }) {
                     <Select
                         value={status}
                         onChange={value => setStatus(value || '')}
-                        optionList={[{ value: '', label: t('deepAssessments.all', null, '全部状态') }, ...STATUS_OPTIONS]}
+                        optionList={[{ value: '', label: t('deepAssessments.all', null, '全部状态') }, ...FILTER_STATUSES.map(value => ({ value, label: statusText(t, value) }))]}
                         style={{ width: 160 }}
                     />
                 </div>
@@ -263,7 +262,7 @@ export default function AssessmentList({ onOpen }) {
                         <Button size="small" disabled={page === 0} onClick={() => setPage(value => Math.max(0, value - 1))}>
                             {t('deepAssessments.previous', null, '上一页')}
                         </Button>
-                        <Text type="tertiary">第 {page + 1} 页</Text>
+                        <Text type="tertiary">{t('deepAssessments.page', { number: page + 1 })}</Text>
                         <Button size="small" disabled={!resource.data?.has_more} onClick={() => setPage(value => value + 1)}>
                             {t('deepAssessments.next', null, '下一页')}
                         </Button>

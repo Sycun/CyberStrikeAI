@@ -21,13 +21,19 @@ const SEMI_LOCALES = { 'zh-CN': zhCN, 'en-US': enUS, 'ru-RU': ruRU, 'ar-SA': arS
 
 function Shell() {
     const { lang } = useI18n();
+    const rtl = lang === 'ar-SA';
+    const content = (
+        <AuthProvider>
+            <HashRouter>
+                <App />
+            </HashRouter>
+        </AuthProvider>
+    );
+    // Semi wraps its children in a div only in RTL. Match that shape in LTR
+    // so changing direction preserves the router, form drafts and filters.
     return (
-        <ConfigProvider locale={SEMI_LOCALES[lang] || zhCN} direction={lang === 'ar-SA' ? 'rtl' : 'ltr'}>
-            <AuthProvider>
-                <HashRouter>
-                    <App />
-                </HashRouter>
-            </AuthProvider>
+        <ConfigProvider locale={SEMI_LOCALES[lang] || zhCN} direction={rtl ? 'rtl' : 'ltr'}>
+            {rtl ? content : <div>{content}</div>}
         </ConfigProvider>
     );
 }

@@ -8,13 +8,6 @@ import { prettyJson } from './stream';
 
 const { Text } = Typography;
 
-const MODE_LABEL = {
-    approval: '仅审批',
-    feedback: '审批并反馈',
-    followup: '审批并追问',
-    review_edit: '审查编辑'
-};
-
 export function parseHitlItem(item) {
     if (!item) return null;
     let payload = item.payload;
@@ -33,7 +26,7 @@ export function parseHitlItem(item) {
         ...item,
         payload,
         interruptId: String(item.id || item.interruptId || ''),
-        toolName: String(item.toolName || payload.toolName || '未知工具'),
+        toolName: String(item.toolName || payload.toolName || ''),
         mode: String(item.mode || payload.mode || 'approval').toLowerCase(),
         args
     };
@@ -45,7 +38,7 @@ export default function HitlCard({ item, busy, readOnly, onApprove, onReject, on
     const [comment, setComment] = useState('');
     if (!data) return null;
     const argsText = prettyJson(data.args, 4000);
-    const modeLabel = MODE_LABEL[data.mode] || data.mode;
+    const modeLabel = t(`chat.review.${data.mode}`, null, data.mode);
     const disabled = readOnly || busy || !data.interruptId;
     return (
         <Card
@@ -55,7 +48,7 @@ export default function HitlCard({ item, busy, readOnly, onApprove, onReject, on
                 <span className="chat-hitl-title">
                     <span>{t('chat.hitlTitle', null, '人工审批')}</span>
                     <Tag size="small" color="orange" shape="circle">{modeLabel}</Tag>
-                    <span className="chat-hitl-tool">{data.toolName}</span>
+                    <span className="chat-hitl-tool">{data.toolName || t('chat.unknownTool')}</span>
                 </span>
             )}
             headerExtraContent={(
@@ -65,13 +58,13 @@ export default function HitlCard({ item, busy, readOnly, onApprove, onReject, on
             )}
         >
             <div className="chat-hitl-meta">
-                {data.reviewer && <Text type="tertiary" size="small">审批人：{data.reviewer === 'audit_agent' ? '审计代理' : '人工'}</Text>}
-                {data.expiresAt && <Text type="tertiary" size="small">到期：{formatDateTime(data.expiresAt)}</Text>}
-                {data.conversationId && <Text type="tertiary" size="small">会话：{String(data.conversationId).slice(0, 8)}</Text>}
+                {data.reviewer && <Text type="tertiary" size="small">{t('chat.review.reviewer', { name: data.reviewer === 'audit_agent' ? t('hitl.reviewerAgent') : t('hitl.reviewerHuman') })}</Text>}
+                {data.expiresAt && <Text type="tertiary" size="small">{t('chat.review.expires', { date: formatDateTime(data.expiresAt) })}</Text>}
+                {data.conversationId && <Text type="tertiary" size="small">{t('chat.review.conversation', { id: String(data.conversationId).slice(0, 8) })}</Text>}
             </div>
             {argsText && (
                 <Collapse className="chat-block-collapse">
-                    <Collapse.Panel itemKey="1" header={<span className="chat-block-title">调用参数</span>}>
+                    <Collapse.Panel itemKey="1" header={<span className="chat-block-title">{t('chat.review.arguments')}</span>}>
                         <pre className="chat-pre">{argsText}</pre>
                         {data.payload.scriptSnapshot?.applicable && (
                             <details>

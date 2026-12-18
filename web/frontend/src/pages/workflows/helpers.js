@@ -1,34 +1,62 @@
 /** 工作流页私有工具：图解析、节点字典、运行状态、工作流包错误码映射。 */
 
-export const NODE_TYPES = [
-    { value: 'start', label: '开始' },
-    { value: 'tool', label: '工具' },
-    { value: 'agent', label: 'Agent' },
-    { value: 'condition', label: '条件' },
-    { value: 'hitl', label: '审批' },
-    { value: 'output', label: '输出' },
-    { value: 'end', label: '结束' }
-];
+import { translate } from '../../lib/messages.js';
 
-export const NODE_TYPE_LABEL = Object.fromEntries(NODE_TYPES.map(item => [item.value, item.label]));
+const NODE_TYPE_VALUES = ['start', 'tool', 'agent', 'condition', 'hitl', 'output', 'end'];
+
+export function nodeTypeLabel(type, t = translate) {
+    switch (String(type || '')) {
+        case 'start': return t('workflows.nodes.start', null, '开始');
+        case 'tool': return t('workflows.nodes.tool', null, '工具');
+        case 'agent': return t('workflows.nodes.agent', null, 'Agent');
+        case 'condition': return t('workflows.nodes.condition', null, '条件');
+        case 'hitl': return t('workflows.nodes.hitl', null, '审批');
+        case 'output': return t('workflows.nodes.output', null, '输出');
+        case 'end': return t('workflows.nodes.end', null, '结束');
+        default: return '';
+    }
+}
+
+export function nodeTypeOptions(t = translate) {
+    return NODE_TYPE_VALUES.map(value => ({ value, label: nodeTypeLabel(value, t) }));
+}
 
 export const RUN_STATUS = {
-    running: { label: '执行中', color: 'blue' },
-    awaiting_hitl: { label: '等待审批', color: 'amber' },
-    completed: { label: '已完成', color: 'green' },
-    failed: { label: '失败', color: 'red' },
-    cancelled: { label: '已取消', color: 'grey' },
-    pending: { label: '待执行', color: 'amber' }
+    running: { color: 'blue' },
+    awaiting_hitl: { color: 'amber' },
+    completed: { color: 'green' },
+    failed: { color: 'red' },
+    cancelled: { color: 'grey' },
+    pending: { color: 'amber' }
 };
 
-export const GRAPH_TEMPLATE = {
-    nodes: [
-        { id: 'start', type: 'start', label: '开始', position: { x: 80, y: 140 }, config: {} },
-        { id: 'out', type: 'output', label: '输出', position: { x: 380, y: 140 }, config: { output_key: 'result' } }
-    ],
-    edges: [{ id: 'e1', source: 'start', target: 'out', label: '' }],
-    config: {}
-};
+export function runStatusLabel(status, t = translate) {
+    switch (String(status || '')) {
+        case 'running': return t('tasks.statusRunning', null, '执行中');
+        case 'awaiting_hitl': return t('workflows.run.statusAwaitingHitl', null, '等待审批');
+        case 'completed': return t('tasks.statusCompleted', null, '已完成');
+        case 'failed': return t('tasks.failedLabel', null, '失败');
+        case 'cancelled': return t('tasks.statusCancelled', null, '已取消');
+        case 'pending': return t('tasks.statusPending', null, '待执行');
+        default: return status || '—';
+    }
+}
+
+export function runStatusView(status, t = translate) {
+    const meta = RUN_STATUS[String(status || '')];
+    return { label: runStatusLabel(status, t), color: meta ? meta.color : 'grey' };
+}
+
+export function graphTemplate(t = translate) {
+    return {
+        nodes: [
+            { id: 'start', type: 'start', label: t('workflows.nodes.start', null, '开始'), position: { x: 80, y: 140 }, config: {} },
+            { id: 'out', type: 'output', label: t('workflows.nodes.output', null, '输出'), position: { x: 380, y: 140 }, config: { output_key: 'result' } }
+        ],
+        edges: [{ id: 'e1', source: 'start', target: 'out', label: '' }],
+        config: {}
+    };
+}
 
 export const PACKAGE_ERROR_KEYS = {
     WFPKG_FILE_REQUIRED: 'workflows.package.errors.fileRequired',
@@ -52,12 +80,25 @@ export const PACKAGE_ERROR_KEYS = {
     WFPKG_IMPORT_FAILED: 'workflows.package.errors.importFailed'
 };
 
-export const PACKAGE_ACTIONS = {
-    create: { label: '创建导入', hint: '导入后会创建一个新的本地工作流。' },
-    keep_existing: { label: '保留本地版本', hint: '不修改当前本地工作流；导入记录会保留。' },
-    overwrite: { label: '覆盖本地版本', hint: '替换名称、描述、图定义和启用状态；需要再次确认。' },
-    rename: { label: '另存为新 ID', hint: '保留当前本地工作流，并以新的 ID 创建副本。' }
-};
+export function packageActionLabel(action, t = translate) {
+    switch (String(action || '')) {
+        case 'create': return t('workflows.package.action.create', null, '创建导入');
+        case 'keep_existing': return t('workflows.package.resolution.keepExisting', null, '保留本地版本');
+        case 'overwrite': return t('workflows.package.resolution.overwrite', null, '覆盖本地版本');
+        case 'rename': return t('workflows.package.resolution.rename', null, '另存为新 ID');
+        default: return action || '';
+    }
+}
+
+export function packageActionHint(action, t = translate) {
+    switch (String(action || '')) {
+        case 'create': return t('workflows.package.resolution.createHint', null, '导入后会创建一个新的本地工作流。');
+        case 'keep_existing': return t('workflows.package.resolution.keepExistingHint', null, '不修改当前本地工作流；导入记录会保留。');
+        case 'overwrite': return t('workflows.package.resolution.overwriteHint', null, '替换名称、描述、图定义和启用状态；需要再次确认。');
+        case 'rename': return t('workflows.package.resolution.renameHint', null, '保留当前本地工作流，并以新的 ID 创建副本。');
+        default: return '';
+    }
+}
 
 export const CONFLICT_ACTIONS = {
     none: ['create'],
@@ -70,10 +111,14 @@ export function allowedActions(conflictState) {
 }
 
 export function parseGraph(raw) {
-    if (!raw || !String(raw).trim()) return { graph: null, error: '图定义不能为空' };
+    if (!raw || !String(raw).trim()) {
+        return { graph: null, error: translate('workflows.graph.empty', null, '图定义不能为空') };
+    }
     try {
         const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object') return { graph: null, error: '图定义必须是 JSON 对象' };
+        if (!parsed || typeof parsed !== 'object') {
+            return { graph: null, error: translate('workflows.graph.notObject', null, '图定义必须是 JSON 对象') };
+        }
         return {
             graph: {
                 nodes: Array.isArray(parsed.nodes) ? parsed.nodes : [],
@@ -83,7 +128,7 @@ export function parseGraph(raw) {
             error: null
         };
     } catch (error) {
-        return { graph: null, error: error.message || 'JSON 解析失败' };
+        return { graph: null, error: error.message || translate('workflows.graph.parseFailed', null, 'JSON 解析失败') };
     }
 }
 
@@ -100,7 +145,7 @@ export function shortHash(value, size = 12) {
     return body.length > size ? `${body.slice(0, size)}…` : body;
 }
 
-export function errText(error, fallback = '操作失败') {
+export function errText(error, fallback = translate('common.failed', null, '操作失败')) {
     if (!error) return fallback;
     if (typeof error === 'string') return error;
     const payload = error.payload;
@@ -118,7 +163,7 @@ export function errText(error, fallback = '操作失败') {
     return fallback;
 }
 
-export function errorProp(error, fallback = '加载失败') {
+export function errorProp(error, fallback = translate('common.loadFailed', null, '加载失败')) {
     if (!error) return null;
     return { message: errText(error, fallback) };
 }
@@ -136,7 +181,7 @@ export function packageErrorText(error, t) {
         const text = t?.(PACKAGE_ERROR_KEYS[code], null, '');
         if (text) return text;
     }
-    return errText(error, '操作未完成，请稍后重试。');
+    return errText(error, translate('workflows.package.errors.generic', null, '操作未完成，请稍后重试。'));
 }
 
 export function createIdempotencyKey() {

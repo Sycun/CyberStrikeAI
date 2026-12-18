@@ -194,17 +194,17 @@ export function ModelSettings({ model, busy, canReadConfig }) {
                 <div className="chat-vision-entry">
                     <Text type="tertiary" size="small" className="chat-vision-entry-status">
                         {model.vision?.ready
-                            ? `辅助识图：${model.vision.model}`
+                            ? t('chat.visionAssisted', { model: model.vision.model })
                             : model.vision?.nativeMode === 'enabled'
-                                ? '图片识别：通道原生支持'
-                                : '当前模型不支持识图？'}
+                                ? t('chat.visionNative')
+                                : t('chat.visionUnavailable')}
                     </Text>
                     <button
                         type="button"
                         className="chat-vision-entry-link"
                         onClick={() => navigate('/settings?section=models&focus=vision')}
                     >
-                        {model.vision?.ready ? '配置' : '配置视觉模型'}
+                        {model.vision?.ready ? t('settings.editor.configure') : t('chat.configureVision')}
                     </button>
                 </div>
             )}

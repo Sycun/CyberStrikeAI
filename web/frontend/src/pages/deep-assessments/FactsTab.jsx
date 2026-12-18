@@ -27,13 +27,13 @@ export default function FactsTab({ id, reloadToken }) {
 
     const columns = [
         {
-            title: '置信度',
+            title: t('projects.confidence', null, '置信度'),
             dataIndex: 'confidence',
             width: 110,
             render: value => <Tag color={CONFIDENCE_COLOR[value] || 'grey'} shape="circle">{confidenceText(t, value)}</Tag>
         },
         {
-            title: '摘要',
+            title: t('evidence.colSummary', null, '摘要'),
             dataIndex: 'summary',
             ellipsis: true,
             render: (value, record) => (
@@ -44,7 +44,7 @@ export default function FactsTab({ id, reloadToken }) {
             )
         },
         {
-            title: '来源意图',
+            title: t('deepAssessments.acceptanceTab.sourceStep', null, '来源意图'),
             dataIndex: 'step_id',
             width: 140,
             ellipsis: true,
@@ -58,13 +58,13 @@ export default function FactsTab({ id, reloadToken }) {
             render: value => (value || []).length ? <Text ellipsis={{ showTooltip: true }}>{value.join(', ')}</Text> : '—'
         },
         {
-            title: '证据回执',
+            title: t('deepAssessments.evidence', null, '证据回执'),
             dataIndex: 'evidence',
             width: 100,
             render: value => (value || []).length || '—'
         },
         {
-            title: '时间',
+            title: t('common.time', null, '时间'),
             dataIndex: 'created_at',
             width: 170,
             render: value => formatDateTime(value)
@@ -75,8 +75,8 @@ export default function FactsTab({ id, reloadToken }) {
         <div className="assessment-tab">
             <SectionCard
                 title={t('deepAssessments.facts', null, '事实')}
-                description="observed 表示有原始成功回执支撑；inferred 只是推断，不是证据。"
-                extra={<Button size="small" onClick={() => resource.reload()} loading={resource.loading}>刷新</Button>}
+                description={t('deepAssessments.factsTab.description', null, 'observed 表示有原始成功回执支撑；inferred 只是推断，不是证据。')}
+                extra={<Button size="small" onClick={() => resource.reload()} loading={resource.loading}>{t('deepAssessments.refresh', null, '刷新')}</Button>}
             >
                 <div className="assessment-toolbar">
                     <Select
@@ -120,7 +120,7 @@ export default function FactsTab({ id, reloadToken }) {
             <Drawer
                 visible={Boolean(selected)}
                 onCancel={() => setSelected(null)}
-                title="事实详情"
+                title={t('projects.factDetails', null, '事实详情')}
                 width={620}
                 footer={null}
             >
@@ -129,24 +129,24 @@ export default function FactsTab({ id, reloadToken }) {
                         <KeyValueList
                             columns={2}
                             items={[
-                                { label: '置信度', value: <Tag color={CONFIDENCE_COLOR[selected.confidence] || 'grey'}>{confidenceText(t, selected.confidence)}</Tag> },
-                                { label: '事实 ID', value: selected.id },
-                                { label: '来源意图', value: selected.step_id || '—' },
-                                { label: '时间', value: formatDateTime(selected.created_at) },
+                                { label: t('projects.confidence', null, '置信度'), value: <Tag color={CONFIDENCE_COLOR[selected.confidence] || 'grey'}>{confidenceText(t, selected.confidence)}</Tag> },
+                                { label: t('deepAssessments.evidenceTab.factId', null, '事实 ID'), value: selected.id },
+                                { label: t('deepAssessments.acceptanceTab.sourceStep', null, '来源意图'), value: selected.step_id || '—' },
+                                { label: t('common.time', null, '时间'), value: formatDateTime(selected.created_at) },
                                 { label: t('deepAssessments.assets', null, '关联资产'), value: (selected.asset_ids || []).join(', ') || '—' },
-                                { label: '证据回执', value: (selected.evidence || []).join(', ') || '—' },
-                                { label: '来源节点', value: (selected.source_ids || []).join(', ') || '—' }
+                                { label: t('deepAssessments.evidence', null, '证据回执'), value: (selected.evidence || []).join(', ') || '—' },
+                                { label: t('deepAssessments.intentSources', null, '来源节点'), value: (selected.source_ids || []).join(', ') || '—' }
                             ]}
                         />
                         <section className="assessment-section">
-                            <Text strong>摘要</Text>
+                            <Text strong>{t('evidence.colSummary', null, '摘要')}</Text>
                             <Paragraph className="assessment-pre">{selected.summary || '—'}</Paragraph>
                         </section>
                         <section className="assessment-section">
-                            <Text strong>正文</Text>
+                            <Text strong>{t('evidence.bodyLabel', null, '正文')}</Text>
                             <Paragraph className="assessment-pre">{selected.body || '—'}</Paragraph>
                         </section>
-                        <JsonViewer title="原始记录" value={selected} collapsed />
+                        <JsonViewer title={t('deepAssessments.factsTab.rawRecord', null, '原始记录')} value={selected} collapsed />
                     </div>
                 ) : null}
             </Drawer>

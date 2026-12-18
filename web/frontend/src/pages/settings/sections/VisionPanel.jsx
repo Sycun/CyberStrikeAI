@@ -137,10 +137,10 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
     }
 
     const detailOptions = [
-        { value: '', label: '默认（low）' },
-        { value: 'auto', label: 'auto（自动）' },
-        { value: 'low', label: 'low（省流快速）' },
-        { value: 'high', label: 'high（高清细节）' }
+        { value: '', label: t('settingsProbe.detailDefault') },
+        { value: 'auto', label: t('settingsProbe.detailAuto') },
+        { value: 'low', label: t('settingsProbe.detailLow') },
+        { value: 'high', label: t('settingsProbe.detailHigh') }
     ];
 
     const update = (field, value) => {
@@ -180,7 +180,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
             parsedNums[key] = num;
         }
         if (parsedNums.jpeg_quality > 100) {
-            throw new Error('JPEG 质量需在 1 ~ 100 之间（留空或 0 使用默认 82）');
+            throw new Error(t('settingsProbe.jpegRange'));
         }
         return {
             enabled: Boolean(form.enabled),
@@ -338,7 +338,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                         {dirty && <Tag color="amber" size="small">{t('settings.unsaved', null, '有未保存修改')}</Tag>}
                     </Space>
                 )}
-                description="当主对话模型不支持图片识别（如纯文本推理模型），或安全测试中需要识别本地截图、验证码图片时，开启后将挂载 analyze_image 工具，由独立视觉模型代为识图并仅向主模型返回文字摘要。"
+                description={t('settingsProbe.visionDescription')}
                 className="settings-vision-panel"
                 extra={canWrite ? (
                     <Space wrap>
@@ -354,7 +354,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                             disabled={!dirty || Boolean(busy)}
                             onClick={save}
                         >
-                            保存视觉模型
+                            {t('settingsProbe.saveVision')}
                         </Button>
                     </Space>
                 ) : (
@@ -451,7 +451,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                         {applyPending && (
                             <Banner type="warning" bordered closeIcon={null} description={(
                                 <Space wrap>
-                                    <span>视觉模型配置已写入，但应用失败。</span>
+                                    <span>{t('settingsProbe.visionApplyFailed')}</span>
                                     <Button size="small" disabled={locked} onClick={retryApply}>
                                         {t('settingsProbe.retryApply', null, '重试应用')}
                                     </Button>

@@ -23,13 +23,15 @@ const TIMELINE_TYPE = {
 };
 
 function ActiveElapsed({ startedAt, seconds }) {
+    const t = useT();
     const [now, setNow] = useState(Date.now);
     useInterval(() => setNow(Date.now()), 1000);
     const currentRunSeconds = Math.max(0, Math.floor((now - startedAt) / 1000));
-    return formatElapsed(seconds + currentRunSeconds);
+    return formatElapsed(seconds + currentRunSeconds, t);
 }
 
 function CollectionNote({ id }) {
+    const t = useT();
     const [info, setInfo] = useState(null);
     useEffect(() => {
         let cancelled = false;
@@ -39,9 +41,11 @@ function CollectionNote({ id }) {
         return () => { cancelled = true; };
     }, [id]);
     if (!info) return null;
+    const total = info.member_count || 0;
+    const observed = info.observed || 0;
     return (
         <Text type="tertiary">
-            本次范围 {info.name}：可见资产 {info.member_count || 0} 个，已确认观察 {info.observed || 0} 个。项目历史观察和逐项验收分开统计，缺证据的必验项保持未完成。
+            {t('deepAssessments.overviewTab.collectionNote', { name: info.name, total, observed }, `本次范围 ${info.name}：可见资产 ${total} 个，已确认观察 ${observed} 个。项目历史观察和逐项验收分开统计，缺证据的必验项保持未完成。`)}
         </Text>
     );
 }
@@ -60,9 +64,9 @@ export default function OverviewTab({
         || (task.steps || []).filter(step => ['uncertain', 'cleanup_unconfirmed'].includes(step.status)).length;
     const activeSeconds = task.active_seconds ?? 0;
     const startedAt = isActive(task) ? Date.parse(task.run_started_at) : NaN;
-    let statusDetail = formatElapsed(activeSeconds);
+    let statusDetail = formatElapsed(activeSeconds, t);
     if (task.archived) {
-        statusDetail = '已归档';
+        statusDetail = t('deepAssessments.states.archived', null, '已归档');
     } else if (Number.isFinite(startedAt)) {
         statusDetail = <ActiveElapsed key={startedAt} startedAt={startedAt} seconds={activeSeconds} />;
     }
@@ -75,9 +79,9 @@ export default function OverviewTab({
         },
         {
             id: 'progress',
-            label: '意图完成度',
+            label: t('deepAssessments.overviewTab.progressLabel', null, '意图完成度'),
             value: `${progress.percent}%`,
-            detail: `${progress.done} / ${progress.total} 已结束`
+            detail: t('deepAssessments.overviewTab.progressDetail', { done: progress.done, total: progress.total }, `${progress.done} / ${progress.total} 已结束`)
         },
         {
             id: 'rounds',
@@ -91,9 +95,11 @@ export default function OverviewTab({
         },
         {
             id: 'review',
-            label: '待核对',
+            label: t('deepAssessments.overviewTab.reviewLabel', null, '待核对'),
             value: formatNumber(reviewCount),
-            detail: reviewCount ? '需要人工确认工具结果' : '无待核对记录'
+            detail: reviewCount
+                ? t('deepAssessments.overviewTab.reviewNeeded', null, '需要人工确认工具结果')
+                : t('deepAssessments.overviewTab.reviewNone', null, '无待核对记录')
         }
     ];
 
@@ -139,28 +145,28 @@ export default function OverviewTab({
             {task.collection_id ? <CollectionNote id={task.collection_id} /> : null}
 
             <SectionCard
-                title="目标与测评要求"
+                title={t('deepAssessments.workbench.brief', null, '目标与测评要求')}
                 extra={(
                     <Space>
                         {canWrite && !task.archived && task.status !== 'completed' && task.status !== 'cancelled' ? (
-                            <Button size="small" onClick={onGuidance}>补充方向</Button>
+                            <Button size="small" onClick={onGuidance}>{t('deepAssessments.workbenchPage.guidance', null, '补充方向')}</Button>
                         ) : null}
-                        {task.question ? <Button size="small" theme="solid" type="primary" onClick={onAnswer}>答复</Button> : null}
-                        <Button size="small" onClick={() => onGoTab?.('intents')}>查看意图</Button>
+                        {task.question ? <Button size="small" theme="solid" type="primary" onClick={onAnswer}>{t('deepAssessments.overviewTab.answer', null, '答复')}</Button> : null}
+                        <Button size="small" onClick={() => onGoTab?.('intents')}>{t('deepAssessments.overviewTab.viewIntents', null, '查看意图')}</Button>
                     </Space>
                 )}
             >
                 <KeyValueList items={briefItems} columns={1} />
                 <div className="assessment-facts-row">
-                    <Text type="tertiary">自动续跑：{task.auto_resume ? '已开启' : '已关闭'}</Text>
-                    <Text type="tertiary">并行步骤：{task.concurrency || '—'}</Text>
-                    <Text type="tertiary">人工审批：{task.hitl_policy || '系统默认'}</Text>
-                    {task.noise_profile ? <Text type="tertiary">噪音档位：{task.noise_profile}</Text> : null}
-                    <Text type="tertiary">最近更新：{formatDateTime(task.updated_at)}</Text>
+                    <Text type="tertiary">{t('deepAssessments.overviewTab.autoResume', null, '自动续跑')}：{task.auto_resume ? t('deepAssessments.enabled', null, '已开启') : t('deepAssessments.disabled', null, '已关闭')}</Text>
+                    <Text type="tertiary">{t('deepAssessments.concurrency', null, '并行步骤')}：{task.concurrency || '—'}</Text>
+                    <Text type="tertiary">{t('deepAssessments.overviewTab.humanApproval', null, '人工审批')}：{task.hitl_policy || t('deepAssessments.default', null, '系统默认')}</Text>
+                    {task.noise_profile ? <Text type="tertiary">{t('projects.noiseProfile', null, '噪音档位')}：{task.noise_profile}</Text> : null}
+                    <Text type="tertiary">{t('deepAssessments.overviewTab.lastUpdated', null, '最近更新')}：{formatDateTime(task.updated_at)}</Text>
                 </div>
                 {Array.isArray(task.guidance) && task.guidance.length ? (
                     <div className="assessment-guidance">
-                        <Text strong>人工补充</Text>
+                        <Text strong>{t('deepAssessments.overviewTab.humanNotes', null, '人工补充')}</Text>
                         {task.guidance.map((note, index) => (
                             <div key={`${index}-${note.slice(0, 8)}`} className="assessment-guidance-item">
                                 <Text type="tertiary">#{index + 1}</Text>
@@ -170,7 +176,7 @@ export default function OverviewTab({
                     </div>
                 ) : null}
                 <Paragraph type="tertiary" className="assessment-hint">
-                    打开页面不会自动启动任务；自动续跑只针对服务重启前的执行，草稿、手动暂停和待核对任务不会自动开始。
+                    {t('deepAssessments.overviewTab.autoResumeHint', null, '打开页面不会自动启动任务；自动续跑只针对服务重启前的执行，草稿、手动暂停和待核对任务不会自动开始。')}
                 </Paragraph>
             </SectionCard>
 
@@ -180,18 +186,18 @@ export default function OverviewTab({
 
             <SectionCard
                 title={t('deepAssessments.activity', null, '运行记录')}
-                description="事件按时间倒序展示；运行中每 10 秒自动拉取，页面隐藏时跳过。"
+                description={t('deepAssessments.overviewTab.activityDescription', null, '事件按时间倒序展示；运行中每 10 秒自动拉取，页面隐藏时跳过。')}
                 extra={(
                     <Space>
-                        <Text type="tertiary" size="small">自动刷新</Text>
+                        <Text type="tertiary" size="small">{t('deepAssessments.graphPanel.autoRefresh', null, '自动刷新')}</Text>
                         <Switch size="small" checked={autoRefresh} onChange={value => onAutoRefreshChange?.(Boolean(value))} />
-                        <Button size="small" onClick={onRefreshEvents}>立即刷新</Button>
+                        <Button size="small" onClick={onRefreshEvents}>{t('deepAssessments.overviewTab.refreshNow', null, '立即刷新')}</Button>
                     </Space>
                 )}
             >
                 <ErrorBanner error={eventsError} onRetry={onRefreshEvents} />
                 {shown.length === 0 ? (
-                    <Empty title="暂无运行记录" description="开始测评后，规划、执行与核对事件会显示在这里。" style={{ padding: 32 }} />
+                    <Empty title={t('deepAssessments.overviewTab.noEventsTitle', null, '暂无运行记录')} description={t('deepAssessments.overviewTab.noEventsDesc', null, '开始测评后，规划、执行与核对事件会显示在这里。')} style={{ padding: 32 }} />
                 ) : (
                     <div className="assessment-timeline">
                         <Timeline>

@@ -3,8 +3,10 @@ import { Button, TextArea, Typography } from '@douyinfe/semi-ui';
 import { Drawer, ErrorBanner } from '../../components/ui';
 import { api } from '../../lib/http';
 import { formatDateTime } from '../../lib/format';
+import { useT } from '../../lib/i18n';
 
 export default function ProgressQuestions({ id }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState('');
     const [turns, setTurns] = useState([]);
@@ -43,32 +45,32 @@ export default function ProgressQuestions({ id }) {
 
     return (
         <>
-            <Button onClick={() => setOpen(true)}>测评问答</Button>
-            <Drawer visible={open} title="测评问答" onCancel={() => setOpen(false)} width={540}
+            <Button onClick={() => setOpen(true)}>{t('deepAssessments.progressQuestions.title', null, '测评问答')}</Button>
+            <Drawer visible={open} title={t('deepAssessments.progressQuestions.title', null, '测评问答')} onCancel={() => setOpen(false)} width={540}
                 footer={(
                     <form className="assessment-question-form" onSubmit={event => {
                         event.preventDefault();
                         event.currentTarget.elements.namedItem('question')?.focus();
                         ask();
                     }}>
-                        <TextArea name="question" aria-label="询问测评进展" placeholder="当前在做什么？有哪些方向正在等待处理？"
+                        <TextArea name="question" aria-label={t('deepAssessments.progressQuestions.askAria', null, '询问测评进展')} placeholder={t('deepAssessments.progressQuestions.placeholder', null, '当前在做什么？有哪些方向正在等待处理？')}
                             rows={3} maxLength={2000} value={draft} onChange={setDraft} readOnly={pending} />
-                        <Button htmlType="submit" theme="solid" loading={pending} disabled={pending || !draft.trim()}>发送</Button>
+                        <Button htmlType="submit" theme="solid" loading={pending} disabled={pending || !draft.trim()}>{t('chat.send', null, '发送')}</Button>
                     </form>
                 )}
             >
-                <Typography.Paragraph type="tertiary">只读问答。模型根据提问时的测评记录回答，离开本次测评页面后清空对话。</Typography.Paragraph>
-                <div role="log" aria-label="问答记录" aria-live="polite">
+                <Typography.Paragraph type="tertiary">{t('deepAssessments.progressQuestions.hint', null, '只读问答。模型根据提问时的测评记录回答，离开本次测评页面后清空对话。')}</Typography.Paragraph>
+                <div role="log" aria-label={t('deepAssessments.progressQuestions.logAria', null, '问答记录')} aria-live="polite">
                     {turns.map((turn, index) => (
                         <section className="assessment-question-turn" key={index} ref={index === turns.length - 1 ? latest : undefined}>
-                            <Typography.Text strong>你</Typography.Text>
+                            <Typography.Text strong>{t('deepAssessments.progressQuestions.you', null, '你')}</Typography.Text>
                             <p>{turn.question}</p>
-                            <Typography.Text strong>模型</Typography.Text>
+                            <Typography.Text strong>{t('deepAssessments.progressQuestions.model', null, '模型')}</Typography.Text>
                             <p>{turn.answer}</p>
-                            <Typography.Text size="small" type="tertiary">任务更新于 {formatDateTime(turn.updated)}</Typography.Text>
+                            <Typography.Text size="small" type="tertiary">{t('deepAssessments.progressQuestions.updatedAt', { time: formatDateTime(turn.updated) }, `任务更新于 ${formatDateTime(turn.updated)}`)}</Typography.Text>
                         </section>
                     ))}
-                    {pending ? <Typography.Text type="tertiary">正在读取进展并生成回答…</Typography.Text> : null}
+                    {pending ? <Typography.Text type="tertiary">{t('deepAssessments.progressQuestions.pending', null, '正在读取进展并生成回答…')}</Typography.Text> : null}
                 </div>
                 <ErrorBanner error={error} onRetry={ask} />
             </Drawer>

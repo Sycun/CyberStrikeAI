@@ -1,5 +1,8 @@
 /** MCP 监控页展示工具：状态映射、工具名归一化、耗时与成功率计算。 */
 
+import { formatDateTime } from '../../lib/format.js';
+import { translate } from '../../lib/messages.js';
+
 export const STATUS_VALUES = ['completed', 'running', 'queued', 'failed', 'blocked', 'hard_timeout', 'cancelled', 'orphaned'];
 
 const STATUS_KEY = {
@@ -82,9 +85,9 @@ export function formatDurationMs(ms) {
     if (value < 60_000) return `${(value / 1000).toFixed(2)} s`;
     const minutes = Math.floor(value / 60_000);
     const seconds = Math.round((value % 60_000) / 1000);
-    if (minutes < 60) return `${minutes} 分 ${seconds} 秒`;
+    if (minutes < 60) return translate('mcpMonitor.durationMinutes', { minutes, seconds }, `${minutes} 分 ${seconds} 秒`);
     const hours = Math.floor(minutes / 60);
-    return `${hours} 小时 ${minutes % 60} 分`;
+    return translate('mcpMonitor.durationHours', { hours, minutes: minutes % 60 }, `${hours} 小时 ${minutes % 60} 分`);
 }
 
 /** 成功率的分子排除被拦截调用（拦截既非成功也非执行失败）。 */
@@ -122,7 +125,7 @@ export function formatBucketLabel(iso, range) {
 }
 
 export function formatBucketTooltip(point, t) {
-    const time = point?.t ? new Date(point.t).toLocaleString('zh-CN', { hour12: false }) : '—';
+    const time = point?.t ? formatDateTime(point.t) : '—';
     return t('mcpMonitor.timelineTooltip', {
         time,
         total: point?.total || 0,

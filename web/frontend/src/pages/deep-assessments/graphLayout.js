@@ -1,11 +1,11 @@
 import { graphParents } from '../../components/graph-parents.js';
 
 const RELATION_STYLES = [
-    { key: 'deepAssessments.graphPanel.legendPlan', label: '规划与依赖', color: '#548df0', relations: ['plans', 'hypothesizes', 'depends_on'] },
-    { key: 'deepAssessments.graphPanel.legendOutput', label: '产出与证据', color: '#24aa94', relations: ['produces', 'supports', 'derives', 'reviews'] },
-    { key: 'deepAssessments.graphPanel.legendClue', label: '线索与引用', color: '#aa78e8', relations: ['guides', 'informs'] },
-    { key: 'deepAssessments.graphPanel.legendExec', label: '执行与记录', color: '#dc913a', relations: ['executes', 'records', 'summarizes'] },
-    { key: 'deepAssessments.graphPanel.legendArchive', label: '归档与其他', color: '#8b9bb3', relations: [] }
+    { key: 'deepAssessments.graphPanel.legendPlan', fallback: '规划与依赖', color: '#548df0', relations: ['plans', 'hypothesizes', 'depends_on'] },
+    { key: 'deepAssessments.graphPanel.legendOutput', fallback: '产出与证据', color: '#24aa94', relations: ['produces', 'supports', 'derives', 'reviews'] },
+    { key: 'deepAssessments.graphPanel.legendClue', fallback: '线索与引用', color: '#aa78e8', relations: ['guides', 'informs'] },
+    { key: 'deepAssessments.graphPanel.legendExec', fallback: '执行与记录', color: '#dc913a', relations: ['executes', 'records', 'summarizes'] },
+    { key: 'deepAssessments.graphPanel.legendArchive', fallback: '归档与其他', color: '#8b9bb3', relations: [] }
 ];
 
 const isDetail = node => node.boundary || ['receipt', 'observation', 'memory'].includes(node.kind);

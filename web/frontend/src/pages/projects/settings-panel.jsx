@@ -4,16 +4,18 @@ import { Button, Divider, Input, Radio, RadioGroup, Select, Space, Switch, TextA
 import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
 import { SectionCard, confirmAction, toastError, toastSuccess } from '../../components/ui';
-import { PROJECT_STATUS, errText } from './helpers';
+import { projectStatusOptions, errText } from './helpers';
 import ProjectCredentialsSection from './credentials-section';
 
 const { Text } = Typography;
 
-const SCOPE_EXAMPLE = {
-    targets: ['https://example.com'],
-    exclude: ['*.cdn.example.com'],
-    notes: '仅授权 Web 应用层测试'
-};
+function scopeExample(t) {
+    return {
+        targets: ['https://example.com'],
+        exclude: ['*.cdn.example.com'],
+        notes: t('projects.scopeNoteAuthorizedWebOnly', null, '仅授权 Web 应用层测试')
+    };
+}
 
 function readScopeObject(raw) {
     try {
@@ -75,7 +77,7 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
         }
     };
 
-    const insertExample = () => update({ scope_json: JSON.stringify(SCOPE_EXAMPLE, null, 2) });
+    const insertExample = () => update({ scope_json: JSON.stringify(scopeExample(t), null, 2) });
 
     const save = async () => {
         const name = form.name.trim();
@@ -162,7 +164,7 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
                     <Select
                         value={form.status}
                         disabled={!canWrite}
-                        optionList={PROJECT_STATUS}
+                        optionList={projectStatusOptions(t)}
                         onChange={value => update({ status: value })}
                         style={{ width: '100%' }}
                     />

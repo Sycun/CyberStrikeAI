@@ -1,4 +1,5 @@
 /** 深度测评页面共用的状态文案、进度换算与动作可用性判断。 */
+import { translate } from '../../lib/messages.js';
 
 export const PAGE_SIZE = 20;
 
@@ -143,7 +144,7 @@ export function stateText(t, state) {
 }
 
 export function eventText(t, kind) {
-    if (!kind) return '事件';
+    if (!kind) return t('deepAssessments.workbench.eventFallback', null, '事件');
     return t(`deepAssessments.workbench.events.${kind}`, null, EVENT_LABEL[kind] || kind);
 }
 
@@ -222,14 +223,17 @@ export function stepsProgress(task) {
     return countsProgress(counts, (task?.steps || []).length);
 }
 
-export function formatElapsed(seconds) {
+export function formatElapsed(seconds, t) {
+    if (typeof t !== 'function') t = translate;
     const value = Math.floor(Number(seconds));
     if (!Number.isFinite(value) || value < 0) return '—';
-    if (value < 60) return `${value} 秒`;
-    const remainder = `${Math.floor(value / 60) % 60} 分 ${value % 60} 秒`;
+    if (value < 60) return t('deepAssessments.elapsedFormat.seconds', { value }, `${value} 秒`);
+    const minutes = Math.floor(value / 60) % 60;
+    const rest = value % 60;
+    const remainder = t('deepAssessments.elapsedFormat.minutes', { minutes, seconds: rest }, `${minutes} 分 ${rest} 秒`);
     if (value < 3600) return remainder;
     const hours = Math.floor(value / 3600);
-    return `${hours} 小时 ${remainder}`;
+    return t('deepAssessments.elapsedFormat.hours', { hours, minutes, seconds: rest }, `${hours} 小时 ${minutes} 分 ${rest} 秒`);
 }
 
 export function truncateText(value, max = 80) {
@@ -347,8 +351,9 @@ export function enrichIntentRecord(record, allSteps = []) {
 }
 
 /** 汇总任务停滞与前置依赖死锁诊断（优先使用后端 stall 字段，兼容纯前端步骤推导）。 */
-export function analyzeTaskStall(task, serverStall) {
+export function analyzeTaskStall(task, serverStall, t) {
     if (serverStall && typeof serverStall === 'object') return serverStall;
+    if (typeof t !== 'function') t = translate;
     const steps = Array.isArray(task?.steps) ? task.steps : [];
     if (!steps.length) return null;
 
@@ -389,35 +394,42 @@ export function analyzeTaskStall(task, serverStall) {
     const canAutoResolve = deadlockedPending.length > 0
         || (runningCount === 0 && unretiredDead > 0 && (completedCount > 0 || readyCount > 0) && reviewIds.length === 0);
 
+    const listSep = t('deepAssessments.stall.listSep', null, '、');
     let summary = '';
     if (runningCount === 0 && readyCount > 0 && unretiredDead > 0) {
-        summary = `已有 ${readyCount} 条待执行意图前置已就绪；队列另有 ${unretiredDead} 条受阻/失败意图未撤下，可一键清理受阻分支并立即继续执行。`;
+        summary = t('deepAssessments.stall.readySummary', { ready: readyCount, dead: unretiredDead }, `已有 ${readyCount} 条待执行意图前置已就绪；队列另有 ${unretiredDead} 条受阻/失败意图未撤下，可一键清理受阻分支并立即继续执行。`);
     } else if (runningCount === 0 && readyCount === 0) {
         const parts = [];
         if (deadlockedPending.length) {
             const previews = deadlockedPending.slice(0, 3).map(item => {
-                const deps = (item.unmet_depends_on || []).map(u => `${u.id}:${STATUS_LABEL[u.status] || u.status}`).join(', ');
-                return `${item.id}（等待 ${deps}）`;
-            });
-            const suffix = deadlockedPending.length > 3 ? ` 等 ${deadlockedPending.length} 条` : '';
-            parts.push(`待执行意图 ${previews.join('、')}${suffix} 因前置未完成无法启动`);
+                const deps = (item.unmet_depends_on || []).map(u => `${u.id}:${statusText(t, u.status)}`).join(', ');
+                return t('deepAssessments.stall.deadlockedPreview', { id: item.id, deps }, `${item.id}（等待 ${deps}）`);
+            }).join(listSep);
+            const suffix = deadlockedPending.length > 3
+                ? t('deepAssessments.stall.moreCount', { count: deadlockedPending.length }, ` 等 ${deadlockedPending.length} 条`)
+                : '';
+            parts.push(t('deepAssessments.stall.deadlockedPart', { previews, suffix }, `待执行意图 ${previews}${suffix} 因前置未完成无法启动`));
         }
         if (blockedIds.length) {
-            const preview = blockedIds.length <= 3 ? blockedIds.join('、') : `${blockedIds.slice(0, 3).join('、')} 等 ${blockedIds.length} 项`;
-            parts.push(`${blockedIds.length} 条受阻意图（${preview}）未撤下`);
+            const preview = blockedIds.length <= 3
+                ? blockedIds.join(listSep)
+                : t('deepAssessments.stall.previewMore', { first: blockedIds.slice(0, 3).join(listSep), count: blockedIds.length }, `${blockedIds.slice(0, 3).join('、')} 等 ${blockedIds.length} 项`);
+            parts.push(t('deepAssessments.stall.blockedPart', { count: blockedIds.length, preview }, `${blockedIds.length} 条受阻意图（${preview}）未撤下`));
         }
         if (failedIds.length) {
-            const preview = failedIds.length <= 3 ? failedIds.join('、') : `${failedIds.slice(0, 3).join('、')} 等 ${failedIds.length} 项`;
-            parts.push(`${failedIds.length} 条失败意图（${preview}）未处理`);
+            const preview = failedIds.length <= 3
+                ? failedIds.join(listSep)
+                : t('deepAssessments.stall.previewMore', { first: failedIds.slice(0, 3).join(listSep), count: failedIds.length }, `${failedIds.slice(0, 3).join('、')} 等 ${failedIds.length} 项`);
+            parts.push(t('deepAssessments.stall.failedPart', { count: failedIds.length, preview }, `${failedIds.length} 条失败意图（${preview}）未处理`));
         }
         if (pausedIds.length) {
-            parts.push(`存在手动暂停意图（${pausedIds.slice(0, 3).join('、')}）`);
+            parts.push(t('deepAssessments.stall.pausedPart', { ids: pausedIds.slice(0, 3).join(listSep) }, `存在手动暂停意图（${pausedIds.slice(0, 3).join('、')}）`));
         }
         if (parts.length) {
             const hint = canAutoResolve
-                ? '可一键解除阻塞并继续，或在意图队列中逐项处理。'
-                : '可在意图队列中调整状态，或补充新方向后继续。';
-            summary = `当前无就绪意图可执行：${parts.join('；')}。${hint}`;
+                ? t('deepAssessments.stall.hintAuto', null, '可一键解除阻塞并继续，或在意图队列中逐项处理。')
+                : t('deepAssessments.stall.hintManual', null, '可在意图队列中调整状态，或补充新方向后继续。');
+            summary = t('deepAssessments.stall.noReady', { parts: parts.join(t('deepAssessments.stall.sentenceSep', null, '；')), hint }, `当前无就绪意图可执行：${parts.join('；')}。${hint}`);
         }
     }
 

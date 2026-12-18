@@ -819,7 +819,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
                     />
                 </label>
                 <div className="settings-field">
-                    <Text id={imageModeLabelId} type="tertiary" size="small">图片输入能力</Text>
+                    <Text id={imageModeLabelId} type="tertiary" size="small">{t('settingsProbe.imageInput')}</Text>
                     <Select
                         value={imageMode || ''}
                         onChange={value => update('image_input', value)}
@@ -829,13 +829,13 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
                             {
                                 value: '',
                                 label: imageDefault === true
-                                    ? '自动识别（支持图片）'
+                                    ? t('settingsProbe.imageAutoYes')
                                     : imageDefault === false
-                                        ? '自动识别（仅文本）'
-                                        : '自动识别'
+                                        ? t('settingsProbe.imageAutoNo')
+                                        : t('settingsProbe.imageAuto')
                             },
-                            { value: 'enabled', label: '启用（该模型原生支持识图）' },
-                            { value: 'disabled', label: '禁用（仅文本 / 走下方独立视觉模型）' }
+                            { value: 'enabled', label: t('settingsProbe.imageNative') },
+                            { value: 'disabled', label: t('settingsProbe.imageOff') }
                         ]}
                         style={{ width: '100%' }}
                     />
@@ -918,7 +918,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
             {!imageEnabled && (
                 <div className="settings-image-fallback-tip">
                     <Hint>
-                        当前通道未启用原生图片输入。若所选模型本身不支持识图，可开启下方「视觉分析（analyze_image）」由独立视觉模型代为识别截图与验证码；若模型通过中转接口实际支持识图，可将「图片输入能力」切换为「启用」。
+                        {t('settingsProbe.imageHint')}
                     </Hint>
                 </div>
             )}

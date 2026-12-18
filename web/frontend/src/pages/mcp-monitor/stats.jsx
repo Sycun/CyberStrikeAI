@@ -38,11 +38,11 @@ export function MonitorStats({ summary, loading, avgMs = null, avgSamples = 0 })
                 },
                 {
                     id: 'avg',
-                    label: '平均耗时',
+                    label: t('mcpMonitor.avgLatency'),
                     value: avgMs === null ? '—' : formatDurationMs(avgMs),
                     detail: avgSamples > 0
-                        ? `按当前页 ${avgSamples} 条计时记录估算`
-                        : '当前页暂无可计时的执行记录',
+                        ? t('mcpMonitor.averageSample', { count: avgSamples })
+                        : t('mcpMonitor.noTiming'),
                     loading
                 },
                 {

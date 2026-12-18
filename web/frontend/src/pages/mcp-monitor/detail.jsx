@@ -46,15 +46,15 @@ export default function ExecutionDetail({ executionId, onClose, canWrite, onCanc
                     <KeyValueList
                         columns={2}
                         items={[
-                            { label: '工具', value: <Text strong>{toolDisplayName(exec.toolName) || '—'}</Text> },
+                            { label: t('mcpMonitor.itemTool'), value: <Text strong>{toolDisplayName(exec.toolName) || '—'}</Text> },
                             { label: t('mcpMonitor.columnStatus', null, '状态'), value: <ExecutionStatusTag status={exec.status} /> },
-                            { label: '执行 ID', value: <span className="mcp-monitor-mono">{exec.id}</span> },
+                            { label: t('mcpMonitor.entryId'), value: <span className="mcp-monitor-mono">{exec.id}</span> },
                             {
                                 label: t('mcpMonitor.columnStartTime', null, '开始时间'),
                                 value: formatDateTime(exec.startTime)
                             },
                             {
-                                label: '结束时间',
+                                label: t('mcpMonitor.endTime'),
                                 value: exec.endTime ? formatDateTime(exec.endTime) : '—'
                             },
                             {
@@ -62,7 +62,7 @@ export default function ExecutionDetail({ executionId, onClose, canWrite, onCanc
                                 value: formatDurationMs(executionDurationMs(exec))
                             },
                             {
-                                label: '关联会话',
+                                label: t('mcpMonitor.linkedChat'),
                                 value: exec.conversationId
                                     ? (
                                         <Space spacing={4}>
@@ -73,10 +73,10 @@ export default function ExecutionDetail({ executionId, onClose, canWrite, onCanc
                                     : '—'
                             },
                             {
-                                label: '结果状态',
+                                label: t('mcpMonitor.outcome'),
                                 value: exec.result
-                                    ? (exec.result.isError ? '错误结果' : (exec.result.blocked ? '已拦截' : '正常返回'))
-                                    : '无返回'
+                                    ? (exec.result.isError ? t('mcpMonitor.resultError') : (exec.result.blocked ? t('mcpMonitor.statusBlocked') : t('mcpMonitor.resultOk')))
+                                    : t('mcpMonitor.noResult')
                             }
                         ]}
                     />
@@ -108,7 +108,7 @@ export default function ExecutionDetail({ executionId, onClose, canWrite, onCanc
                     {exec.partialOutput && (
                         <div className="mcp-monitor-detail-section">
                             <div className="mcp-monitor-detail-section-head">
-                                <Text strong>实时输出尾部</Text>
+                                <Text strong>{t('mcpMonitor.tailLabel')}</Text>
                                 <Space spacing={4}>
                                     {exec.partialOutputBytes ? <Text type="tertiary">{exec.partialOutputBytes} B</Text> : null}
                                     <CopyButton text={exec.partialOutput} size="small" />

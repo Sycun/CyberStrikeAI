@@ -117,6 +117,7 @@ function makeReads(session) {
         '/api/monitor': { ...monitor, executions: [], total: 0, page: 1, retentionDays: 30 },
         '/api/monitor/calls-timeline': { points: [], summary: { totalCalls: 10, peak: 0 } },
         '/api/usage/tokens': { summary: { totalTokens: 1200, calls: 4, promptTokens: 800, completionTokens: 400 }, daily: [], records: [] },
+        '/api/evidence': { items: [], total: 0 },
         '/api/knowledge/stats': { total_items: 0, categories: {} },
         '/api/knowledge/items': { items: [], total: 0 },
         '/api/knowledge/categories': { categories: [] },

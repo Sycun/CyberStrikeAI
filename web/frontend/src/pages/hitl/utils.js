@@ -1,4 +1,5 @@
 /** HITL 页共用：决策/审批方映射、载荷解析、审批时效文案。 */
+import { translate } from '../../lib/messages.js';
 import { formatDateTime } from '../../lib/format';
 
 export const HITL_MODES = [
@@ -7,13 +8,13 @@ export const HITL_MODES = [
     { value: 'review_edit', label: '审查编辑模式', hint: '可收窄参数后放行' }
 ];
 
-const DECISION_LABEL = { approve: '通过', reject: '拒绝' };
+const DECISION_LABEL = { approve: 'hitl.decisionApprove', reject: 'hitl.decisionReject' };
 const DECISION_COLOR = { approve: 'green', reject: 'red' };
 const DECIDED_BY_LABEL = {
-    human: '人工',
-    audit_agent: '审计 Agent',
-    system: '系统',
-    manual: '手动录入'
+    human: 'hitl.reviewerHuman',
+    audit_agent: 'hitl.reviewerAgent',
+    system: 'hitl.reviewerSystem',
+    manual: 'hitl.reviewerManual'
 };
 
 export function normalizeMode(mode) {
@@ -25,7 +26,7 @@ export function normalizeMode(mode) {
 export function modeLabel(mode) {
     const value = normalizeMode(mode);
     const found = HITL_MODES.find(item => item.value === value);
-    return found ? found.label : value;
+    return found ? translate(`hitl.review.modeName.${value}`, null, found.label) : value;
 }
 
 export function reviewerValue(reviewer) {
@@ -34,12 +35,12 @@ export function reviewerValue(reviewer) {
 }
 
 export function reviewerLabel(reviewer) {
-    return reviewerValue(reviewer) === 'audit_agent' ? '审计 Agent' : '人工审批';
+    return reviewerValue(reviewer) === 'audit_agent' ? translate('hitl.reviewerAgent') : translate('hitl.review.human');
 }
 
 export function decisionLabel(decision) {
     const value = String(decision || '').trim().toLowerCase();
-    return DECISION_LABEL[value] || value || '—';
+    return DECISION_LABEL[value] ? translate(DECISION_LABEL[value]) : value || '—';
 }
 
 export function decisionColor(decision) {
@@ -48,15 +49,15 @@ export function decisionColor(decision) {
 
 export function decidedByLabel(value) {
     const key = String(value || '').trim().toLowerCase();
-    return DECIDED_BY_LABEL[key] || value || '—';
+    return DECIDED_BY_LABEL[key] ? translate(DECIDED_BY_LABEL[key]) : value || '—';
 }
 
 export function decisionStatusLabel(status) {
     const key = String(status || '').trim().toLowerCase();
-    if (key === 'pending') return '待审批';
-    if (key === 'decided') return '已裁决';
-    if (key === 'timeout') return '超时自动拒绝';
-    if (key === 'cancelled') return '已取消';
+    if (key === 'pending') return translate('hitl.review.pending');
+    if (key === 'decided') return translate('hitl.review.decided');
+    if (key === 'timeout') return translate('hitl.review.timeout');
+    if (key === 'cancelled') return translate('tasks.statusCancelled');
     return status || '—';
 }
 
@@ -91,10 +92,10 @@ export function payloadArguments(payload) {
 export function contextBlocks(payload) {
     if (!payload || typeof payload !== 'object') return [];
     return [
-        { key: 'userMessage', label: '用户消息', value: payload.userMessage },
-        { key: 'thinking', label: '思考', value: payload.thinking },
-        { key: 'reasoningChain', label: '推理链', value: payload.reasoningChain },
-        { key: 'planning', label: '计划', value: payload.planning }
+        { key: 'userMessage', label: translate('hitl.review.context.userMessage'), value: payload.userMessage },
+        { key: 'thinking', label: translate('hitl.review.context.thinking'), value: payload.thinking },
+        { key: 'reasoningChain', label: translate('hitl.review.context.reasoningChain'), value: payload.reasoningChain },
+        { key: 'planning', label: translate('hitl.review.context.planning'), value: payload.planning }
     ].filter(item => String(item.value || '').trim());
 }
 
@@ -110,13 +111,13 @@ export function approvalDeadlineText(payload) {
     const approval = payload?.hitlApproval;
     if (!approval || typeof approval !== 'object') return '';
     const timeoutSeconds = Number(approval.timeoutSeconds) || 0;
-    if (timeoutSeconds <= 0) return '无超时限制';
+    if (timeoutSeconds <= 0) return translate('hitl.review.noLimit');
     const expiresAt = approval.expiresAt ? new Date(approval.expiresAt) : null;
     if (expiresAt && Number.isFinite(expiresAt.getTime())) {
-        if (expiresAt.getTime() <= Date.now()) return `已于 ${formatDateTime(expiresAt)} 到期`;
-        return `${formatDateTime(expiresAt)} 截止`;
+        if (expiresAt.getTime() <= Date.now()) return translate('hitl.review.expired', { date: formatDateTime(expiresAt) });
+        return translate('hitl.review.due', { date: formatDateTime(expiresAt) });
     }
-    return `${timeoutSeconds} 秒内需裁决`;
+    return translate('hitl.review.wait', { seconds: timeoutSeconds });
 }
 
 export function formatHitlTime(value) {
@@ -133,8 +134,8 @@ export function parseToolTokens(text) {
 
 export function summarizePayload(payload) {
     const parts = [];
-    if (payload?.userMessage) parts.push('用户消息');
-    if (payload?.thinking) parts.push('思考');
-    if (payload?.executionResult) parts.push('执行结果');
+    if (payload?.userMessage) parts.push(translate('hitl.review.context.userMessage'));
+    if (payload?.thinking) parts.push(translate('hitl.review.context.thinking'));
+    if (payload?.executionResult) parts.push(translate('hitl.review.execution'));
     return parts.length ? parts.join(' · ') : '—';
 }

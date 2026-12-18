@@ -7,7 +7,9 @@ import { useAuth } from '../../lib/auth';
 import { Drawer, toastError, toastSuccess } from '../../components/ui';
 import RecordGraph from '../graph/RecordGraph';
 import WorkflowAiModal from './ai-draft-modal';
-import { GRAPH_TEMPLATE, NODE_TYPES, NODE_TYPE_LABEL, errText, graphSummary } from './helpers';
+import {
+    graphTemplate, nodeTypeLabel, nodeTypeOptions, errText, graphSummary
+} from './helpers';
 
 const { Text } = Typography;
 
@@ -65,7 +67,7 @@ export default function WorkflowFormModal({ visible, workflow, draft, onCancel, 
             });
             return;
         }
-        setForm({ ...EMPTY, graph: JSON.stringify(GRAPH_TEMPLATE, null, 2) });
+        setForm({ ...EMPTY, graph: JSON.stringify(graphTemplate(t), null, 2) });
     }, [visible, workflow, draft]);
 
     const update = patch => setForm(prev => ({ ...prev, ...patch }));
@@ -105,7 +107,7 @@ export default function WorkflowFormModal({ visible, workflow, draft, onCancel, 
     };
 
     const insertTemplate = () => {
-        update({ graph: JSON.stringify(GRAPH_TEMPLATE, null, 2) });
+        update({ graph: JSON.stringify(graphTemplate(t), null, 2) });
         setCheck(null);
     };
 
@@ -118,14 +120,14 @@ export default function WorkflowFormModal({ visible, workflow, draft, onCancel, 
         try {
             parsed = JSON.parse(form.graph);
         } catch (error) {
-            setCheck({ type: 'danger', text: `JSON 解析失败：${errText(error, '')}` });
+            setCheck({ type: 'danger', text: t('workflows.graph.parseFailedDetail', { message: errText(error, '') }, `JSON 解析失败：${errText(error, '')}`) });
             return;
         }
         setValidating(true);
         setCheck(null);
         try {
             await api.post('/workflows/validate', { graph: parsed });
-            setCheck({ type: 'success', text: '结构校验通过' });
+            setCheck({ type: 'success', text: t('workflows.validation.passed', null, '结构校验通过') });
         } catch (error) {
             setCheck({ type: 'danger', text: errText(error, t('workflows.validation.serverFailed', null, '后端图校验失败')) });
         } finally {
@@ -142,7 +144,7 @@ export default function WorkflowFormModal({ visible, workflow, draft, onCancel, 
         try {
             parsed = JSON.parse(form.graph);
         } catch (error) {
-            setCheck({ type: 'danger', text: `JSON 解析失败：${errText(error, '')}` });
+            setCheck({ type: 'danger', text: t('workflows.graph.parseFailedDetail', { message: errText(error, '') }, `JSON 解析失败：${errText(error, '')}`) });
             return;
         }
         setDryRunning(true);
@@ -169,14 +171,14 @@ export default function WorkflowFormModal({ visible, workflow, draft, onCancel, 
             return;
         }
         if (!editing && !ID_PATTERN.test(id)) {
-            toastError('工作流 ID 必须以字母或数字开头，仅含字母、数字、下划线、连字符');
+            toastError(t('workflows.validation.idFormat', null, '工作流 ID 必须以字母或数字开头，仅含字母、数字、下划线、连字符'));
             return;
         }
         if (form.graph.trim()) {
             try {
                 JSON.parse(form.graph);
             } catch (error) {
-                toastError(`graph 必须是合法 JSON：${errText(error, '')}`);
+                toastError(t('workflows.validation.graphInvalidJson', { message: errText(error, '') }, `graph 必须是合法 JSON：${errText(error, '')}`));
                 return;
             }
         }
@@ -245,7 +247,7 @@ export default function WorkflowFormModal({ visible, workflow, draft, onCancel, 
                 </div>
                 <div className="workflow-form-grid workflow-form-grid--tight">
                     <div className="workflow-form-field">
-                        <Text strong size="small">版本</Text>
+                        <Text strong size="small">{t('common.tableVersion', null, '版本')}</Text>
                         <InputNumber
                             value={form.version}
                             min={0}
@@ -267,8 +269,11 @@ export default function WorkflowFormModal({ visible, workflow, draft, onCancel, 
                     <Text strong size="small">graph JSON</Text>
                     <Text type="tertiary" size="small">
                         {summary.error
-                            ? `解析失败：${summary.error}`
-                            : `${summary.nodes.length} 个节点 · ${summary.edges.length} 条连线`}
+                            ? t('workflows.graph.parseFailedPrefix', { message: summary.error }, `解析失败：${summary.error}`)
+                            : t('workflows.package.summary.graphSizeValue', {
+                                nodes: summary.nodes.length,
+                                edges: summary.edges.length
+                            }, `${summary.nodes.length} 个节点 · ${summary.edges.length} 条连线`)}
                     </Text>
                 </Space>
                 {!summary.error && summary.nodes.length > 0 && <RecordGraph nodes={summary.nodes} edges={summary.edges} onLayoutChange={savePositions} />}
@@ -287,12 +292,12 @@ export default function WorkflowFormModal({ visible, workflow, draft, onCancel, 
                         </Button>
                     )}
                     <Button size="small" onClick={format}>{t('projects.formatJson', null, '格式化')}</Button>
-                    <Button size="small" onClick={insertTemplate}>插入最小模板</Button>
+                    <Button size="small" onClick={insertTemplate}>{t('workflows.insertTemplate', null, '插入最小模板')}</Button>
                     <Button
                         size="small"
                         loading={validating}
                         disabled={!canValidate}
-                        title={canValidate ? '' : '需要 workflow:execute 权限'}
+                        title={canValidate ? '' : t('workflows.needExecutePermission', null, '需要 workflow:execute 权限')}
                         onClick={validate}
                     >
                         {t('workflows.validate', null, '校验图定义')}
@@ -301,13 +306,13 @@ export default function WorkflowFormModal({ visible, workflow, draft, onCancel, 
                         size="small"
                         loading={dryRunning}
                         disabled={!canValidate}
-                        title={canValidate ? '' : '需要 workflow:execute 权限'}
+                        title={canValidate ? '' : t('workflows.needExecutePermission', null, '需要 workflow:execute 权限')}
                         onClick={dryRun}
                     >
                         {t('workflows.dryRun', null, '试运行')}
                     </Button>
                     <Text type="tertiary" size="small">
-                        节点类型：{NODE_TYPES.map(item => item.label).join(' / ')}
+                        {t('workflows.nodeTypesLabel', null, '节点类型：')}{nodeTypeOptions(t).map(item => item.label).join(' / ')}
                     </Text>
                 </Space>
             </div>
@@ -326,10 +331,10 @@ export default function WorkflowFormModal({ visible, workflow, draft, onCancel, 
                         rowKey={(row, idx) => row.nodeId || String(idx)}
                         dataSource={Array.isArray(dryRunResult.trace) ? dryRunResult.trace : []}
                         columns={[
-                            { title: '节点', dataIndex: 'nodeId', width: 140, render: v => <code>{v || '—'}</code> },
-                            { title: '类型', dataIndex: 'type', width: 88, render: v => <Tag size="small" color="blue" type="light">{NODE_TYPE_LABEL[v] || v || '—'}</Tag> },
-                            { title: '名称', dataIndex: 'label', render: v => v || '—' },
-                            { title: '状态', dataIndex: 'status', width: 96, render: v => <Tag size="small" color={v === 'failed' ? 'red' : 'green'}>{v || 'completed'}</Tag> }
+                            { title: t('workflows.previewNode', null, '节点'), dataIndex: 'nodeId', width: 140, render: v => <code>{v || '—'}</code> },
+                            { title: t('workflows.previewKind', null, '类型'), dataIndex: 'type', width: 88, render: v => <Tag size="small" color="blue" type="light">{nodeTypeLabel(v, t) || v || '—'}</Tag> },
+                            { title: t('workflows.propLabel', null, '名称'), dataIndex: 'label', render: v => v || '—' },
+                            { title: t('projects.status', null, '状态'), dataIndex: 'status', width: 96, render: v => <Tag size="small" color={v === 'failed' ? 'red' : 'green'}>{v || 'completed'}</Tag> }
                         ]}
                     />
                 </div>

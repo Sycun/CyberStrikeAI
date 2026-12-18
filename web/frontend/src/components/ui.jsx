@@ -9,6 +9,7 @@ import {
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { IconChevronDown, IconChevronUp, IconCopy, IconInbox, IconRefresh } from '@douyinfe/semi-icons';
+import { translate } from '../lib/messages.js';
 import { useT } from '../lib/i18n';
 import { SEVERITY_LABEL, SEVERITY_ORDER, severityColor, statusColor } from '../lib/format';
 import { errorMessage } from '../lib/http';
@@ -23,7 +24,7 @@ export function toastWarning(content) {
     Toast.warning({ content, duration: 3 });
 }
 
-export function toastError(error, fallback = '操作失败') {
+export function toastError(error, fallback) {
     Toast.error({ content: errorMessage(error, fallback), duration: 4 });
 }
 
@@ -243,11 +244,11 @@ export function KeyValueList({ items, columns = 2 }) {
     );
 }
 
-export function confirmAction({ title, content, okText, cancelText = '取消', danger = true, onOk }) {
+export function confirmAction({ title, content, okText, cancelText = translate('common.cancel', null, '取消'), danger = true, onOk }) {
     Modal.confirm({
         title,
         content,
-        okText: okText || '确定',
+        okText: okText || translate('common.ok', null, '确定'),
         cancelText,
         okButtonProps: danger ? { type: 'danger' } : undefined,
         onOk
