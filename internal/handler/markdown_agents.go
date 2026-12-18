@@ -118,7 +118,7 @@ func (h *MarkdownAgentsHandler) GetMarkdownAgent(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	sub, err := agents.ParseMarkdownSubAgent(filename, string(b))
+	sub, err := agents.ParseMarkdownAgentForEdit(filename, string(b))
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return

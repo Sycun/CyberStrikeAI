@@ -402,6 +402,23 @@ func LoadMarkdownAgentsDir(dir string) (*MarkdownDirLoad, error) {
 	return out, nil
 }
 
+// ParseMarkdownAgentForEdit 保留文件中的 ID、工具和绑定角色，避免用主代理的运行时配置回写文件。
+func ParseMarkdownAgentForEdit(filename, content string) (config.MultiAgentSubConfig, error) {
+	fm, body, err := parseMarkdownAgentRaw(filename, content)
+	if err != nil {
+		return config.MultiAgentSubConfig{}, err
+	}
+	if IsOrchestratorLikeMarkdown(filename, fm.Kind) {
+		if strings.TrimSpace(fm.Name) == "" {
+			fm.Name = "Orchestrator"
+		}
+		if strings.TrimSpace(fm.Kind) == "" {
+			fm.Kind = "orchestrator"
+		}
+	}
+	return subAgentFromFrontMatter(filename, fm, body)
+}
+
 // ParseMarkdownSubAgent 将单个 Markdown 文件解析为 MultiAgentSubConfig。
 func ParseMarkdownSubAgent(filename string, content string) (config.MultiAgentSubConfig, error) {
 	fm, body, err := parseMarkdownAgentRaw(filename, content)

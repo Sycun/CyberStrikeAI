@@ -7,10 +7,60 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 )
+
+func TestMarkdownAgentEditRoundTrip(t *testing.T) {
+	for _, filename := range []string{"notes.md", "orchestrator.md", "orchestrator-plan-execute.md", "orchestrator-supervisor.md"} {
+		t.Run(filename, func(t *testing.T) {
+			dir := t.TempDir()
+			const original = "---\nid: Custom_ID\nname: Notes\ndescription: Example\ntools: [alpha, beta]\nbind_role: reader\nmax_iterations: 12\n---\n\n# First draft\n"
+			if err := os.WriteFile(filepath.Join(dir, filename), []byte(original), 0600); err != nil {
+				t.Fatal(err)
+			}
+			h := NewMarkdownAgentsHandler(dir)
+			r := gin.New()
+			r.GET("/agents/:filename", h.GetMarkdownAgent)
+			r.PUT("/agents/:filename", h.UpdateMarkdownAgent)
+			request := func(method string, body []byte) markdownAgentBody {
+				t.Helper()
+				w := httptest.NewRecorder()
+				req := httptest.NewRequest(method, "/agents/"+filename, bytes.NewReader(body))
+				req.Header.Set("Content-Type", "application/json")
+				r.ServeHTTP(w, req)
+				if w.Code != http.StatusOK {
+					t.Fatalf("%s: %d %s", method, w.Code, w.Body.String())
+				}
+				var result markdownAgentBody
+				if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+					t.Fatal(err)
+				}
+				return result
+			}
+			edit := request(http.MethodGet, nil)
+			if edit.Instruction != "# First draft" || edit.Filename != filename {
+				t.Fatalf("missing editor data: %+v", edit)
+			}
+			edit.Raw = "" // The editor submits fields, not the stale Markdown source.
+			edit.Instruction = "# Revised\n\nNew text"
+			edit.Name = "Revised"
+			body, err := json.Marshal(edit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			request(http.MethodPut, body)
+			got := request(http.MethodGet, nil)
+			if got.Instruction != edit.Instruction || got.Name != edit.Name || got.Description != "Example" ||
+				got.ID != "Custom_ID" || got.BindRole != "reader" || got.MaxIterations != 12 ||
+				!slices.Equal(got.Tools, []string{"alpha", "beta"}) || got.Kind != edit.Kind {
+				t.Fatalf("edit changed file metadata or lost the new text: %+v", got)
+			}
+		})
+	}
+}
 
 func TestMarkdownAgentValidationAndIDUniqueness(t *testing.T) {
 	dir := t.TempDir()

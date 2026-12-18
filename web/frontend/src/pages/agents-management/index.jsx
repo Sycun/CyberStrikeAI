@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Button, Form, Input, Select, Space, Switch, Tag, Typography } from '@douyinfe/semi-ui';
+import { useId, useState } from 'react';
+import { Button, Form, Input, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { IconDelete, IconEdit, IconPlus, IconRefresh, IconSearch } from '@douyinfe/semi-icons';
 import { api } from '../../lib/http';
 import { useAuth } from '../../lib/auth';
@@ -8,44 +8,64 @@ import { useResource } from '../../components/hooks';
 import { DataTable, ErrorBanner, JsonViewer, KeyValueList, MarkdownView, PageHeader, SectionCard, confirmAction, toastError, toastSuccess, Drawer } from '../../components/ui';
 
 const { Text } = Typography;
+const agentsPath = '/multi-agent/markdown-agents';
+const agentPath = filename => `${agentsPath}/${encodeURIComponent(filename)}`;
 
 export default function AgentsManagementPage() {
     const t = useT();
     const { hasPermission } = useAuth();
     const canWrite = hasPermission('agents:write');
     const canDelete = hasPermission('agents:delete');
+    const formId = useId();
     const [search, setSearch] = useState('');
+    const [opening, setOpening] = useState(null);
     const [detail, setDetail] = useState(null);
     const [editor, setEditor] = useState(null);
     const [saving, setSaving] = useState(false);
+    const editing = Boolean(editor?.filename);
 
-    const agents = useResource(() => api.get('/multi-agent/markdown-agents'), []);
+    const agents = useResource(() => api.get(agentsPath), []);
     const rows = (Array.isArray(agents.data?.agents) ? agents.data.agents : []).filter(item => {
         if (!search) return true;
         const needle = search.toLowerCase();
         return [item.name, item.id, item.filename, item.description].some(value => String(value || '').toLowerCase().includes(needle));
     });
 
-    const openDetail = async record => {
+    const openAgent = async (filename, mode) => {
+        setOpening({ filename, mode });
         try {
-            setDetail(await api.get(`/multi-agent/markdown-agents/${encodeURIComponent(record.filename)}`));
+            const agent = await api.get(agentPath(filename));
+            if (mode === 'edit') {
+                setEditor({ ...agent, filename });
+            } else {
+                setDetail(agent);
+            }
         } catch (error) {
             toastError(error, t('agentsPage.catalog.load'));
+        } finally {
+            setOpening(null);
         }
     };
 
-    const save = async () => {
-        const values = await editor.form.validate();
+    const save = async values => {
+        if (saving || !editor) return;
         setSaving(true);
         try {
-            await api.post('/multi-agent/markdown-agents', {
-                filename: values.filename?.trim() || '',
+            const body = {
                 name: values.name.trim(),
                 description: values.description?.trim() || '',
                 instruction: values.instruction,
                 kind: values.kind || 'sub',
                 tools: String(values.tools || '').split(',').map(item => item.trim()).filter(Boolean)
-            });
+            };
+            if (editing) {
+                // The server prefers raw Markdown over edited fields. Carry over only the unedited metadata.
+                await api.put(agentPath(editor.filename), {
+                    ...body, id: editor.id, bind_role: editor.bind_role, max_iterations: editor.max_iterations
+                });
+            } else {
+                await api.post(agentsPath, { ...body, filename: values.filename?.trim() || '' });
+            }
             toastSuccess(t('agentsPage.catalog.saved'));
             setEditor(null);
             agents.reload();
@@ -59,7 +79,7 @@ export default function AgentsManagementPage() {
     const remove = row => confirmAction({
         title: t('agentsPage.catalog.delete', { name: row.name || row.filename }),
         onOk: async () => {
-            await api.del(`/multi-agent/markdown-agents/${encodeURIComponent(row.filename)}`);
+            await api.del(agentPath(row.filename));
             toastSuccess(t('common.deleted'));
             agents.reload();
         }
@@ -82,9 +102,13 @@ export default function AgentsManagementPage() {
         {
             title: t('common.actions'), width: 180, render: (_, record) => (
                 <Space>
-                    <Button size="small" theme="borderless" onClick={() => openDetail(record)}>{t('common.details')}</Button>
-                    {canWrite && <Button size="small" theme="borderless" icon={<IconEdit />} onClick={() => setEditor({ record, form: {} })} />}
-                    {canDelete && <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => remove(record)} />}
+                    <Button size="small" theme="borderless" disabled={Boolean(opening)}
+                        loading={opening?.filename === record.filename && opening?.mode === 'details'}
+                        onClick={() => openAgent(record.filename, 'details')}>{t('common.details')}</Button>
+                    {canWrite && <Button size="small" theme="borderless" icon={<IconEdit />} aria-label={t('common.edit')}
+                        disabled={Boolean(opening)} loading={opening?.filename === record.filename && opening?.mode === 'edit'}
+                        onClick={() => openAgent(record.filename, 'edit')} />}
+                    {canDelete && <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} disabled={Boolean(opening)} onClick={() => remove(record)} />}
                 </Space>
             )
         }
@@ -98,7 +122,7 @@ export default function AgentsManagementPage() {
                 extra={(
                     <Space>
                         <Button icon={<IconRefresh />} onClick={() => agents.reload()} loading={agents.loading}>{t('common.refresh')}</Button>
-                        {canWrite && <Button theme="solid" type="primary" icon={<IconPlus />} onClick={() => setEditor({ record: null, form: {} })}>{t('agentsPage.catalog.add')}</Button>}
+                        {canWrite && <Button theme="solid" type="primary" icon={<IconPlus />} disabled={Boolean(opening)} onClick={() => setEditor({})}>{t('agentsPage.catalog.add')}</Button>}
                     </Space>
                 )}
             />
@@ -116,25 +140,32 @@ export default function AgentsManagementPage() {
             </SectionCard>
 
             <Drawer
-                title={editor?.record ? t('agentsPage.catalog.edit') : t('agentsPage.catalog.add')}
+                title={editing ? t('agentsPage.catalog.edit') : t('agentsPage.catalog.add')}
                 visible={Boolean(editor)}
-                key={editor?.record?.filename || 'new-agent'}
                 onCancel={() => setEditor(null)}
-                onOk={save}
+                closable={!saving}
+                closeOnEsc={!saving}
+                cancelButtonProps={{ disabled: saving }}
+                formId={formId}
+                okText={t('common.save')}
                 confirmLoading={saving}
                 width={760}
             >
                 <Form
-                    getFormApi={form => setEditor(current => (current ? { ...current, form } : current))}
-                    initValues={editor?.record ? {
-                        filename: editor.record.filename,
-                        name: editor.record.name,
-                        description: editor.record.description,
-                        kind: editor.record.kind || 'sub'
+                    id={formId}
+                    key={editor ? editor.filename || 'new' : 'closed'}
+                    onSubmit={save}
+                    initValues={editing ? {
+                        filename: editor.filename,
+                        name: editor.name,
+                        description: editor.description,
+                        kind: editor.kind || 'sub',
+                        tools: Array.isArray(editor.tools) ? editor.tools.join(', ') : '',
+                        instruction: editor.instruction
                     } : { kind: 'sub' }}
                 >
-                    <Form.Input field="filename" label={t('agentsPage.catalog.fileHint')} placeholder={t('agentsPage.catalog.example')} />
-                    <Form.Input field="name" label={t('agentsPage.catalog.name')} rules={[{ required: true, message: t('agentsPage.catalog.required') }]} />
+                    <Form.Input field="filename" disabled={editing} label={editing ? t('agentsPage.catalog.filename') : t('agentsPage.catalog.fileHint')} placeholder={t('agentsPage.catalog.example')} />
+                    <Form.Input field="name" label={t('agentsPage.catalog.name')} rules={[{ required: true, whitespace: true, message: t('agentsPage.catalog.required') }]} />
                     <Form.Input field="description" label={t('common.description')} />
                     <Form.Select field="kind" label={t('agentsPage.catalog.type')} optionList={[
                         { value: 'sub', label: t('agentsPage.catalog.child') },
@@ -142,7 +173,8 @@ export default function AgentsManagementPage() {
                         { value: 'plan_execute', label: t('agentsPage.catalog.plan') }
                     ]} />
                     <Form.Input field="tools" label={t('agentsPage.catalog.toolsHint')} placeholder="toolName, mcp::tool" />
-                    <Form.TextArea field="instruction" label={t('agentsPage.catalog.instructions')} autosize={{ minRows: 8, maxRows: 20 }} />
+                    <Form.TextArea field="instruction" label={t('agentsPage.catalog.instructions')} autosize={{ minRows: 8, maxRows: 20 }}
+                        rules={[{ required: true, whitespace: true, message: t('agentsPage.instructionRequired') }]} />
                 </Form>
             </Drawer>
 
