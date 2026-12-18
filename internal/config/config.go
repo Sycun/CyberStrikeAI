@@ -2341,6 +2341,38 @@ func LoadToolsFromDir(dir string) ([]ToolConfig, error) {
 	return tools, nil
 }
 
+// ToolFilesByName 返回 dir 中工具 name 到文件路径的映射。文件名可能与 name 不同，
+// 因此以文件内声明的 name 为准；无法解析的文件被跳过。name 重复时保留字典序靠前的文件，
+// 与 LoadToolsFromDir 的加载顺序一致。
+func ToolFilesByName(dir string) map[string]string {
+	files := make(map[string]string)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return files
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || (!strings.HasSuffix(name, ".yaml") && !strings.HasSuffix(name, ".yml")) {
+			continue
+		}
+		path := filepath.Join(dir, name)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		var tool struct {
+			Name string `yaml:"name"`
+		}
+		if yaml.Unmarshal(data, &tool) != nil || tool.Name == "" {
+			continue
+		}
+		if _, dup := files[tool.Name]; !dup {
+			files[tool.Name] = path
+		}
+	}
+	return files
+}
+
 // LoadToolFromFile 从单个文件加载工具配置
 func LoadToolFromFile(path string) (*ToolConfig, error) {
 	data, err := os.ReadFile(path)
