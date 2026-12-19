@@ -62,14 +62,15 @@ func NewEmbedder(ctx context.Context, cfg *config.KnowledgeConfig, openAIConfig 
 		model = "text-embedding-3-small"
 	}
 
-	baseURL := strings.TrimSpace(cfg.Embedding.BaseURL)
-	if baseURL == "" && openAIConfig != nil {
+	endpoint := config.OpenAIConfig{Provider: cfg.Embedding.Provider, BaseURL: strings.TrimSpace(cfg.Embedding.BaseURL)}
+	if endpoint.BaseURL == "" && openAIConfig != nil {
 		provider := strings.ToLower(strings.TrimSpace(openAIConfig.Provider))
 		if provider != "claude" && provider != "anthropic" {
-			baseURL = strings.TrimSpace(openAIConfig.BaseURL)
+			endpoint.Provider = openAIConfig.Provider
+			endpoint.BaseURL = strings.TrimSpace(openAIConfig.BaseURL)
 		}
 	}
-	baseURL = strings.TrimSuffix(baseURL, "/")
+	baseURL := strings.TrimRight(endpoint.OpenAIBaseURL(), "/")
 	if baseURL == "" {
 		baseURL = "https://api.openai.com/v1"
 	}

@@ -152,6 +152,9 @@ ai:
       #   x-opencode-session: "%session_id%" # 自动替换为当前对话 ID
       #   X-Client-Name: cyberstrike-ai
       #   HTTP-Referer: https://example.com
+      # OpenCode Go / OpenCode Console 可省略 headers 提示：base_url 使用 https://opencode.ai/inference/go
+      # （或兼容 OpenAI 的 https://opencode.ai/inference/go/openai/v1），provider 可设为 opencode-go；
+      # 程序会自动为 opencode.ai 端点补充按对话稳定的 x-opencode-session 请求头（仍可用上方 headers 显式覆盖）。
       # 配置自定义头时，仅允许同源重定向，跨主机、端口或协议的重定向会被拒绝。
       # HITL 审计仅在未显式配置 provider/base_url/api_key 时继承主渠道 headers；
       # 独立审计身份如需请求头，请在 hitl.audit_model.headers 中单独配置。

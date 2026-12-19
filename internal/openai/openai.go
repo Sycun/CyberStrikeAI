@@ -68,7 +68,7 @@ func (c *Client) ChatCompletion(ctx context.Context, payload interface{}, out in
 		return c.claudeNativeChatCompletion(ctx, payload, out)
 	}
 
-	baseURL := strings.TrimSuffix(c.config.BaseURL, "/")
+	baseURL := strings.TrimSuffix(c.config.OpenAIBaseURL(), "/")
 	if baseURL == "" {
 		baseURL = "https://api.openai.com/v1"
 	}
@@ -173,7 +173,7 @@ func (c *Client) ListModels(ctx context.Context) ([]string, error) {
 		return nil, fmt.Errorf("claude provider does not support models list API")
 	}
 
-	baseURL := strings.TrimSuffix(c.config.BaseURL, "/")
+	baseURL := strings.TrimSuffix(c.config.OpenAIBaseURL(), "/")
 	if baseURL == "" {
 		baseURL = "https://api.openai.com/v1"
 	}

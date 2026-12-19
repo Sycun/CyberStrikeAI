@@ -2,6 +2,8 @@ package openai
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"strings"
 
@@ -17,6 +19,11 @@ import (
 // 实际下发时会替换为当前对话的 conversation id。
 // 注意：不要使用 {{...}} 语法，index.html 是 Go 模板，会被当作模板函数解析。
 const sessionHeaderPlaceholder = "%session_id%"
+
+const (
+	openCodeSessionHeader = config.OpenCodeSessionHeader
+	openCodeUserAgent     = "CyberStrikeAI/1.0"
+)
 
 type sessionIDContextKey struct{}
 
@@ -76,25 +83,88 @@ func normalizedCustomHeaders(cfg *config.OpenAIConfig) map[string]string {
 	return out
 }
 
+// openCodeFallbackSessionID returns a stable identifier when an OpenCode
+// endpoint is called outside a conversation (for example a background audit or
+// metadata probe). The header must still be present, otherwise OpenCode Go
+// rejects text requests with MissingSessionID.
+func openCodeFallbackSessionID(cfg *config.OpenAIConfig) string {
+	seed := ""
+	if cfg != nil {
+		seed = strings.TrimSpace(cfg.APIKey) + "\x00" + strings.TrimSpace(cfg.BaseURL) + "\x00" + strings.TrimSpace(cfg.Model)
+	}
+	if strings.Trim(seed, "\x00") == "" {
+		return "cyberstrike-ai"
+	}
+	sum := sha256.Sum256([]byte(seed))
+	return "csai-" + hex.EncodeToString(sum[:12])
+}
+
+// ResolveModelHeaders returns the complete outbound header set for a model
+// request: configured custom headers plus automatic OpenCode session headers.
+//
+// On OpenCode Console/Go endpoints the x-opencode-session header is always
+// present. It uses the current conversation ID when available, a stable
+// fallback otherwise, and never overrides an explicitly configured header.
+func ResolveModelHeaders(cfg *config.OpenAIConfig, sessionID string) map[string]string {
+	if cfg == nil {
+		return nil
+	}
+	isOpenCode := cfg.IsOpenCodeEndpoint()
+	id := strings.TrimSpace(sessionID)
+	if isOpenCode && id == "" {
+		id = openCodeFallbackSessionID(cfg)
+	}
+
+	out := make(map[string]string, len(cfg.Headers)+2)
+	hasOpenCodeSession := false
+	hasUserAgent := false
+	for name, value := range cfg.Headers {
+		name = strings.TrimSpace(name)
+		if name == "" || strings.TrimSpace(value) == "" {
+			continue
+		}
+		if strings.EqualFold(name, openCodeSessionHeader) {
+			hasOpenCodeSession = true
+		}
+		if strings.EqualFold(name, "User-Agent") {
+			hasUserAgent = true
+		}
+		if strings.Contains(value, sessionHeaderPlaceholder) {
+			if id == "" {
+				// Preserve the historical behavior for non-OpenCode gateways:
+				// never send the literal placeholder when there is no session.
+				continue
+			}
+			value = strings.ReplaceAll(value, sessionHeaderPlaceholder, id)
+		}
+		out[name] = value
+	}
+	if isOpenCode {
+		if !hasOpenCodeSession {
+			out[openCodeSessionHeader] = id
+		}
+		if !hasUserAgent {
+			out["User-Agent"] = openCodeUserAgent
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 // applyCustomHeaders 把渠道配置的自定义请求头写入请求。
 // 同名的内置头（Authorization、Content-Type 等）会被配置值覆盖，
 // 因此只接受私有鉴权头的第三方 OpenAI 兼容网关也能正常调用。
-// 值中的 %session_id% 会替换为请求上下文里的当前对话 ID。
+// 值中的 %session_id% 会替换为请求上下文里的当前对话 ID；
+// OpenCode 端点未配置该头时会自动补充稳定的 x-opencode-session。
 func applyCustomHeaders(req *http.Request, cfg *config.OpenAIConfig) {
 	if req == nil || req.Header == nil {
 		return
 	}
-	headers := normalizedCustomHeaders(cfg)
-	if len(headers) == 0 {
-		return
-	}
-	sessionID := SessionIDFromContext(req.Context())
+	headers := ResolveModelHeaders(cfg, SessionIDFromContext(req.Context()))
 	for name, value := range headers {
-		rendered, ok := renderHeaderValue(value, sessionID)
-		if !ok {
-			continue
-		}
-		req.Header.Set(name, rendered)
+		req.Header.Set(name, value)
 	}
 }
 

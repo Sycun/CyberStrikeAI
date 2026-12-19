@@ -55,7 +55,7 @@ func (h *ConfigHandler) testChannelImage(c *gin.Context, req TestOpenAIRequest, 
 	model, _, _ := h.config.ResolveAIChannel(req.ChannelID)
 	runtime := h.config.AgentRuntime
 	h.mu.RUnlock()
-	model.Provider, model.BaseURL, model.Model = req.Provider, req.BaseURL, strings.TrimSpace(req.Model)
+	model.Provider, model.BaseURL, model.Model = req.Provider, probeBaseURL(req.Provider, req.BaseURL), strings.TrimSpace(req.Model)
 	model.APIKey, model.Headers, model.ContextProfile = req.APIKey, headers, req.ContextProfile
 
 	pngBytes, code, err := generateProbeImagePNG()
@@ -112,14 +112,7 @@ func (h *ConfigHandler) runVisionImageProbe(c *gin.Context, runtime config.Agent
 		return
 	}
 
-	baseURL := strings.TrimSuffix(strings.TrimSpace(model.BaseURL), "/")
-	if baseURL == "" {
-		if strings.EqualFold(strings.TrimSpace(model.Provider), "claude") || strings.EqualFold(strings.TrimSpace(model.Provider), "anthropic") {
-			baseURL = "https://api.anthropic.com"
-		} else {
-			baseURL = "https://api.openai.com/v1"
-		}
-	}
+	baseURL := probeBaseURL(model.Provider, model.BaseURL)
 	imageURL := map[string]interface{}{
 		"url": "data:image/png;base64," + base64.StdEncoding.EncodeToString(pngBytes),
 	}
