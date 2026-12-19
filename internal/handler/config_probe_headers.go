@@ -94,6 +94,30 @@ func probeHeaderURL(provider, raw string) string {
 	return raw
 }
 
+// probeBaseURL resolves provider defaults (including OpenCode Go) and maps
+// documented OpenCode inference roots to their protocol-specific base paths.
+// Non-OpenCode custom URLs are returned unchanged apart from a trailing slash.
+func probeBaseURL(provider, raw string) string {
+	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
+	cfg := config.OpenAIConfig{Provider: provider, BaseURL: raw}
+	if probeHeaderProvider(provider) == "claude" || strings.EqualFold(strings.TrimSpace(provider), "anthropic") {
+		if resolved := strings.TrimRight(cfg.AnthropicBaseURL(), "/"); resolved != "" {
+			return resolved
+		}
+		if raw == "" {
+			return "https://api.anthropic.com"
+		}
+		return raw
+	}
+	if resolved := strings.TrimRight(cfg.OpenAIBaseURL(), "/"); resolved != "" {
+		return resolved
+	}
+	if raw == "" {
+		return "https://api.openai.com/v1"
+	}
+	return raw
+}
+
 // Metadata probes use the same resolved headers as connection tests. Redirects
 // are disabled by the caller so provider credentials cannot change origin.
 type contextProbeTransport struct{ headers map[string]string }

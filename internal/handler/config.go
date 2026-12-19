@@ -1459,6 +1459,16 @@ func probeModelContext(ctx context.Context, provider, baseURL, apiKey, model str
 	if llm.IsClaudeProvider(provider) {
 		return modelmeta.ContextInfo{}
 	}
+	cfg := &config.OpenAIConfig{Provider: provider, BaseURL: baseURL, APIKey: apiKey, Model: model, Headers: headers}
+	if resolved := strings.TrimRight(cfg.OpenAIBaseURL(), "/"); resolved != "" {
+		baseURL = resolved
+		cfg.BaseURL = resolved
+	}
+	sessionID := openai.SessionIDFromContext(ctx)
+	if sessionID == "" {
+		sessionID = "connect-test"
+	}
+	headers = openai.ResolveModelHeaders(cfg, sessionID)
 	probeCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	return modelmeta.DetectContext(probeCtx, baseURL, model, apiKey, &http.Client{
@@ -1582,10 +1592,7 @@ func (h *ConfigHandler) DetectContext(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "模型不能为空"})
 		return
 	}
-	baseURL := strings.TrimSuffix(strings.TrimSpace(req.BaseURL), "/")
-	if baseURL == "" {
-		baseURL = "https://api.openai.com/v1"
-	}
+	baseURL := probeBaseURL(req.Provider, req.BaseURL)
 	info := probeModelContext(c.Request.Context(), req.Provider, baseURL, req.APIKey, req.Model, resolvedHeaders)
 	if info.ProbeFailed {
 		errMsg := "未能访问模型元数据接口，无法自动检测上下文窗口，请检查服务状态、Base URL 或手动填写"
@@ -1644,14 +1651,7 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 		return
 	}
 
-	baseURL := strings.TrimSuffix(strings.TrimSpace(req.BaseURL), "/")
-	if baseURL == "" {
-		if strings.EqualFold(strings.TrimSpace(req.Provider), "claude") {
-			baseURL = "https://api.anthropic.com"
-		} else {
-			baseURL = "https://api.openai.com/v1"
-		}
-	}
+	baseURL := probeBaseURL(req.Provider, req.BaseURL)
 
 	// Identify local servers before the completion so the first connection
 	// test already uses the output-limit field supported by that backend.
@@ -1909,7 +1909,8 @@ func (h *ConfigHandler) ListModels(c *gin.Context) {
 		return
 	}
 	req.APIKey = resolvedKey
-	provider := strings.TrimSpace(req.Provider)
+	requestedProvider := strings.TrimSpace(req.Provider)
+	provider := requestedProvider
 	if provider == "" {
 		provider = "openai"
 	}
@@ -1927,12 +1928,10 @@ func (h *ConfigHandler) ListModels(c *gin.Context) {
 		return
 	}
 
-	baseURL := strings.TrimSuffix(strings.TrimSpace(req.BaseURL), "/")
-	if baseURL == "" {
-		baseURL = "https://api.openai.com/v1"
-	}
+	rawBaseURL := strings.TrimSuffix(strings.TrimSpace(req.BaseURL), "/")
 
 	var storedHeaders map[string]string
+	var storedProvider string
 	h.mu.RLock()
 	if h.config != nil {
 		var stored config.OpenAIConfig
@@ -1940,17 +1939,27 @@ func (h *ConfigHandler) ListModels(c *gin.Context) {
 		if chID := strings.TrimSpace(req.ChannelID); chID != "" {
 			if ch, ok := h.config.AI.Channels[chID]; ok {
 				stored = ch.ToOpenAIConfig()
+				storedProvider = stored.Provider
 				hasStored = true
 			}
 		} else if req.CredentialScope == "openai" {
 			stored = h.config.OpenAI
+			storedProvider = stored.Provider
 			hasStored = true
 		}
-		if hasStored && sameChannelHeaderIdentity(provider, baseURL, req.APIKey, stored.Provider, stored.BaseURL, stored.APIKey) {
+		if hasStored && sameChannelHeaderIdentity(provider, rawBaseURL, req.APIKey, stored.Provider, stored.BaseURL, stored.APIKey) {
 			storedHeaders = config.ExpandHeaderMap(stored.Headers)
 		}
 	}
 	h.mu.RUnlock()
+
+	baseProvider := provider
+	if rawBaseURL == "" && config.IsOpenCodeProviderName(storedProvider) &&
+		(requestedProvider == "" || strings.EqualFold(requestedProvider, "openai") || strings.EqualFold(requestedProvider, "openai_compatible")) {
+		baseProvider = storedProvider
+		provider = storedProvider
+	}
+	baseURL := probeBaseURL(baseProvider, rawBaseURL)
 
 	tmpCfg := &config.OpenAIConfig{
 		Provider: provider,
@@ -1962,6 +1971,7 @@ func (h *ConfigHandler) ListModels(c *gin.Context) {
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
 	defer cancel()
+	ctx = openai.WithSessionID(ctx, "connect-test")
 
 	models, err := client.ListModels(ctx)
 	if err != nil {

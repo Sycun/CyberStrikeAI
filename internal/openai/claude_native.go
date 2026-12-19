@@ -142,7 +142,7 @@ func (c *Client) claudeRequest(ctx context.Context, payload any) (*http.Response
 	if err != nil {
 		return nil, err
 	}
-	base := strings.TrimRight(c.config.BaseURL, "/")
+	base := strings.TrimRight(c.config.AnthropicBaseURL(), "/")
 	if base == "" {
 		base = "https://api.anthropic.com"
 	}
