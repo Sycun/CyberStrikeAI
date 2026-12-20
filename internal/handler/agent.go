@@ -437,6 +437,9 @@ type ChatRequest struct {
 	Finalization         ChatFinalizationRequest `json:"finalization,omitempty"`
 	// Orchestration 仅对 /api/multi-agent、/api/multi-agent/stream：deep | plan_execute | supervisor；空则等同 deep。机器人/批量等无请求体时由服务端默认 deep。/api/agent* 不使用此字段。
 	Orchestration string `json:"orchestration,omitempty"`
+	// AgentProfile 仅多代理：编排配置（主代理 ID）。省略时沿用对话已保存的选择；空字符串表示恢复项目默认/模式默认。
+	// 选中后其编排模式覆盖 Orchestration，且只能委派该编排配置白名单中的子代理。
+	AgentProfile *string `json:"agentProfile,omitempty"`
 }
 
 func (h *AgentHandler) configForAIChannel(channelID string) (*config.Config, string, error) {
@@ -2000,6 +2003,7 @@ type BatchTaskRequest struct {
 	ProjectID    string   `json:"projectId,omitempty"`      // 队列内子对话绑定的项目（可选）
 	CollectionID string   `json:"collectionId,omitempty"`   // 与信息收集、深度测评共用的资产集合
 	Concurrency  int      `json:"concurrency,omitempty"`    // 同时执行的子任务数，默认 1，最大 8
+	AgentProfile string   `json:"agentProfile,omitempty"`   // 多代理编排配置（主代理 ID）；指定后按其编排模式执行
 }
 
 // batchQueueWantsAgent 队列是否配置为走 Agent 多代理。
@@ -2059,6 +2063,15 @@ func (h *AgentHandler) CreateBatchQueue(c *gin.Context) {
 	}
 
 	agentMode := config.NormalizeAgentMode(req.AgentMode)
+	agentProfile := strings.TrimSpace(req.AgentProfile)
+	if agentProfile != "" {
+		profile, err := multiagent.LookupAgentProfile(h.agentsMarkdownDir, agentProfile)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		agentMode = profile.Mode
+	}
 	scheduleMode := normalizeBatchQueueScheduleMode(req.ScheduleMode)
 	cronExpr := strings.TrimSpace(req.CronExpr)
 	var nextRunAt *time.Time
@@ -2083,6 +2096,12 @@ func (h *AgentHandler) CreateBatchQueue(c *gin.Context) {
 	}
 	if strings.TrimSpace(req.CollectionID) != "" {
 		if err := h.batchTaskManager.SetQueueCollection(queue.ID, req.CollectionID); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "queueId": queue.ID})
+			return
+		}
+	}
+	if agentProfile != "" {
+		if err := h.batchTaskManager.SetQueueAgentProfile(queue.ID, agentProfile); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "queueId": queue.ID})
 			return
 		}
@@ -2282,10 +2301,22 @@ func (h *AgentHandler) UpdateBatchQueueMetadata(c *gin.Context) {
 		Role        string  `json:"role"`
 		AgentMode   string  `json:"agentMode"`
 		Concurrency *int    `json:"concurrency"`
+		// AgentProfile 省略表示不修改；空字符串表示清除。
+		AgentProfile *string `json:"agentProfile"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+	if req.AgentProfile != nil {
+		if id := strings.TrimSpace(*req.AgentProfile); id != "" {
+			profile, err := multiagent.LookupAgentProfile(h.agentsMarkdownDir, id)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+				return
+			}
+			req.AgentMode = profile.Mode
+		}
 	}
 	var policies []string
 	if req.HITLPolicy != nil {
@@ -2294,6 +2325,12 @@ func (h *AgentHandler) UpdateBatchQueueMetadata(c *gin.Context) {
 	if err := h.batchTaskManager.UpdateQueueMetadata(queueID, req.Title, req.Role, req.AgentMode, req.Concurrency, policies...); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+	if req.AgentProfile != nil {
+		if err := h.batchTaskManager.SetQueueAgentProfile(queueID, *req.AgentProfile); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 	}
 	updated, _ := h.batchTaskManager.GetBatchQueue(queueID)
 	c.JSON(http.StatusOK, gin.H{"queue": updated})

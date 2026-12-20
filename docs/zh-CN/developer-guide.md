@@ -195,7 +195,7 @@ max_iterations: 200
 ---
 ```
 
-正文是系统提示词。主代理可使用固定文件名或 `kind: orchestrator`。
+正文是系统提示词。主代理可使用固定文件名或 `kind: orchestrator`（可选 `mode`、`subagents`、`default`），可以定义多个，详见 [Agent 与角色指南](agent-and-role-guide.md#主代理与编排配置)。
 
 ## 新增 Skill
 

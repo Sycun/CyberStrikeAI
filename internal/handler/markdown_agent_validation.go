@@ -54,3 +54,29 @@ func (h *MarkdownAgentsHandler) validateMarkdownWrite(filename string, content [
 	}
 	return nil
 }
+
+// validateProfileWrite 校验写入后主代理（编排配置）集合仍然无歧义：模式有效、ID 唯一、每种模式至多一个默认主代理。
+func (h *MarkdownAgentsHandler) validateProfileWrite(filename string, content []byte) error {
+	base := filepath.Base(strings.TrimSpace(filename))
+	next, conflict, err := agents.ParseOrchestratorProfile(base, string(content))
+	if err != nil {
+		return err
+	}
+	if conflict != "" {
+		return fmt.Errorf("%s", conflict)
+	}
+	load, err := agents.LoadMarkdownAgentsDir(h.dir)
+	if err != nil {
+		return err
+	}
+	set := &agents.MarkdownDirLoad{}
+	for _, p := range load.Profiles {
+		if !strings.EqualFold(p.Filename, base) {
+			set.Profiles = append(set.Profiles, p)
+		}
+	}
+	if next != nil {
+		set.Profiles = append(set.Profiles, next)
+	}
+	return agents.ValidateProfileSet(set)
+}

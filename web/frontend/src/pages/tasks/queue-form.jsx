@@ -6,6 +6,7 @@ import { useT } from '../../lib/i18n';
 import { activeProjectOptions } from '../../lib/project-options';
 import { useAuth } from '../../lib/auth';
 import { Drawer, toastError, toastSuccess } from '../../components/ui';
+import { agentProfileOptions, useAgentProfiles } from '../../lib/agent-profiles';
 import {
     agentModeOptions, hitlPolicyOptions, scheduleModeOptions, errText
 } from './helpers';
@@ -19,6 +20,7 @@ const EMPTY = {
     projectId: '',
     collectionId: '',
     agentMode: 'single',
+    agentProfile: '',
     hitlPolicy: '',
     scheduleMode: 'manual',
     cronExpr: '',
@@ -37,6 +39,7 @@ export default function QueueFormModal({ visible, onCancel, onCreated }) {
     const [collections, setCollections] = useState([]);
     const [assetTotal, setAssetTotal] = useState(null);
     const [saving, setSaving] = useState(false);
+    const agentProfiles = useAgentProfiles();
 
     useEffect(() => {
         if (!visible) return;
@@ -102,6 +105,7 @@ export default function QueueFormModal({ visible, onCancel, onCreated }) {
                 projectId: form.projectId || '',
                 collectionId: form.collectionId || '',
                 agentMode: form.agentMode || 'single',
+                ...(form.agentProfile && form.agentMode !== 'single' ? { agentProfile: form.agentProfile } : {}),
                 hitlPolicy: form.hitlPolicy || '',
                 scheduleMode: form.scheduleMode === 'cron' ? 'cron' : 'manual',
                 cronExpr: form.scheduleMode === 'cron' ? form.cronExpr.trim() : '',
@@ -169,10 +173,22 @@ export default function QueueFormModal({ visible, onCancel, onCreated }) {
                         value={form.agentMode}
                         style={{ width: '100%' }}
                         optionList={agentModeOptions(t)}
-                        onChange={value => update({ agentMode: value })}
+                        onChange={value => update({ agentMode: value, agentProfile: '' })}
                     />
                     <Text type="tertiary" size="small">{t('batchImportModal.agentModeHint', null, '与对话页一致：Pi 单代理，或 Deep / Plan-Execute / Supervisor（后三种需已启用多代理）。')}</Text>
                 </div>
+                {form.agentMode !== 'single' && agentProfiles.profiles.some(item => item.mode === form.agentMode) && (
+                    <div className="task-form-field">
+                        <Text strong size="small">{t('agentProfiles.label', null, '编排配置')}</Text>
+                        <Select
+                            value={form.agentProfile}
+                            style={{ width: '100%' }}
+                            optionList={agentProfileOptions(agentProfiles.profiles, t, { mode: form.agentMode })}
+                            onChange={value => update({ agentProfile: value || '' })}
+                        />
+                        <Text type="tertiary" size="small">{t('agentProfiles.queueHint', null, '指定后队列中的任务由该编排器执行，只委派其限定的子智能体。')}</Text>
+                    </div>
+                )}
             </div>
 
             <div className="task-form-field">

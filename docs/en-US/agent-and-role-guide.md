@@ -44,6 +44,26 @@ max_iterations: 200
 
 The body should define scope, tool order, output format, and prohibited actions.
 
+## Orchestrators and Profiles
+
+Every orchestrator file is an orchestration profile. You can define as many as you need and choose one per chat, project default, batch queue or workflow agent node (`agent_profile`).
+
+```yaml
+---
+name: Web Orchestrator
+id: web-orch
+kind: orchestrator
+mode: deep            # deep | plan_execute | supervisor (default deep)
+subagents: [recon, vulnerability-triage]   # only these can be delegated; omit for all
+default: false        # default orchestrator for this mode
+---
+```
+
+- `orchestrator.md`, `orchestrator-plan-execute.md` and `orchestrator-supervisor.md` are the defaults of their modes. Otherwise the profile with `default: true` is used, or the only profile of that mode. Each mode has at most one default.
+- The `subagents` allowlist is enforced at runtime: the specialist catalog lists only those sub-agents and delegating to any other is rejected. Plan-Execute uses the built-in executor and ignores the list.
+- Resolution order: explicit run override > conversation choice > project default profile > mode default. A selected profile's `mode` overrides the requested orchestration. A missing profile fails the run instead of falling back to all sub-agents.
+- APIs: `GET /api/multi-agent/profiles`; chat field `agentProfile`; project field `default_agent_profile`; batch queue field `agentProfile`.
+
 ## Tool Visibility
 
 With `tool_search`, the model initially sees only a subset of tools:

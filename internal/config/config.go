@@ -433,7 +433,10 @@ type MultiAgentSubConfig struct {
 	BindRole      string   `yaml:"bind_role,omitempty" json:"bind_role,omitempty"` // 可选：关联主配置 roles 中的角色名；未配 role_tools 时沿用该角色的 tools
 	RoleTools     []string `yaml:"role_tools" json:"role_tools"`                   // 与单 Agent 角色工具相同 key；空表示全部工具（bind_role 可补全 tools）
 	MaxIterations int      `yaml:"max_iterations" json:"max_iterations"`
-	Kind          string   `yaml:"kind,omitempty" json:"kind,omitempty"` // 仅 Markdown：kind=orchestrator 表示 Deep 主代理（与 orchestrator.md 二选一约定）
+	Kind          string   `yaml:"kind,omitempty" json:"kind,omitempty"`           // 仅 Markdown：kind=orchestrator 表示主代理（编排配置）
+	Mode          string   `yaml:"mode,omitempty" json:"mode,omitempty"`           // 仅主代理：deep | plan_execute | supervisor
+	SubAgents     []string `yaml:"subagents,omitempty" json:"subagents,omitempty"` // 仅主代理：允许委派的子代理 ID；空表示全部
+	Default       bool     `yaml:"default,omitempty" json:"default,omitempty"`     // 仅主代理：该模式的默认主代理
 }
 
 // MultiAgentPublic 返回给前端的精简信息（不含子代理指令全文）。

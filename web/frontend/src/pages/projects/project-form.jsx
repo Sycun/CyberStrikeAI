@@ -3,6 +3,7 @@ import { Form, Typography } from '@douyinfe/semi-ui';
 import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
 import { Drawer, ErrorBanner, toastSuccess } from '../../components/ui';
+import { agentProfileOptions, useAgentProfiles } from '../../lib/agent-profiles';
 
 const { Text } = Typography;
 const MAX_NAME = 120;
@@ -14,6 +15,8 @@ export default function ProjectFormModal({ visible, project, onCancel, onSaved }
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
     const editing = Boolean(project?.id);
+    const agentProfiles = useAgentProfiles();
+    const showProfile = agentProfiles.ready && (agentProfiles.profiles.length > 0 || Boolean(project?.default_agent_profile));
 
     useEffect(() => { setError(null); }, [visible, project?.id]);
 
@@ -23,6 +26,7 @@ export default function ProjectFormModal({ visible, project, onCancel, onSaved }
         setError(null);
         try {
             const body = { name: values.name.trim(), description: (values.description || '').slice(0, MAX_DESCRIPTION) };
+            if (showProfile) body.default_agent_profile = values.default_agent_profile || '';
             const saved = editing
                 ? await api.put(`/projects/${project.id}`, body)
                 : await api.post('/projects', body);
@@ -54,7 +58,7 @@ export default function ProjectFormModal({ visible, project, onCancel, onSaved }
                     : t('projects.modalNewSubtitle', null, '创建后可绑定对话，跨会话共享事实黑板')}
             </Text>
             <Form id={formId} key={`${visible}-${project?.id || 'new'}`} onSubmit={submit}
-                initValues={{ name: project?.name || '', description: project?.description || '' }}>
+                initValues={{ name: project?.name || '', description: project?.description || '', default_agent_profile: project?.default_agent_profile || '' }}>
                 <Form.Input id={`${formId}-name`} field="name" maxLength={MAX_NAME}
                     label={t('projects.projectName', null, '项目名称')}
                     placeholder={t('projects.projectNamePlaceholder', null, '例如：某客户 Web 渗透')}
@@ -63,6 +67,12 @@ export default function ProjectFormModal({ visible, project, onCancel, onSaved }
                     label={t('projects.projectDescription', null, '项目描述')}
                     placeholder={t('projects.projectDescriptionPlaceholder', null, '客户/任务备注、协作说明…')}
                     extraText={t('projects.descriptionLengthHint', null, '仅供团队成员查阅，Agent 不会读取；需让 Agent 知晓的内容请写入事实黑板')} />
+                {showProfile && (
+                    <Form.Select field="default_agent_profile" style={{ width: '100%' }}
+                        label={t('agentProfiles.projectDefault', null, '默认编排配置')}
+                        optionList={agentProfileOptions(agentProfiles.profiles, t, { currentId: project?.default_agent_profile || '' })}
+                        extraText={t('agentProfiles.projectDefaultHint', null, '项目内的多代理对话、批量任务未单独选择编排配置时使用。')} />
+                )}
                 <ErrorBanner error={error} />
             </Form>
         </Drawer>

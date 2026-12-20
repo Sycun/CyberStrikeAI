@@ -20,7 +20,7 @@ CyberStrikeAI 仅使用 Pi 运行时。Go 负责业务、权限、工具执行�
 | plan_execute | 维护计划，逐步委派 executor，根据结果调整后续步骤，受规划轮数与 Agent 轮数限制 |
 | supervisor | 按专家职责委派 task／transfer_to_agent，汇总后通过 exit 交付 |
 
-主代理与专家定义继续位于 `agents/` 的 Markdown 文件。主代理提示文件为 `orchestrator.md`、`orchestrator-plan-execute.md`、`orchestrator-supervisor.md`。子代理绑定角色可以缩小工具范围，不得扩大主代理的工具集合。
+主代理与专家定义继续位于 `agents/` 的 Markdown 文件。默认主代理提示文件为 `orchestrator.md`、`orchestrator-plan-execute.md`、`orchestrator-supervisor.md`；另可用 `kind: orchestrator` 定义多套编排配置，并用 `subagents` 限定可委派的专家。子代理绑定角色可以缩小工具范围，不得扩大主代理的工具集合。
 
 ## 工具与能力
 

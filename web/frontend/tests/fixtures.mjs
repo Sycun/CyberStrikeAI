@@ -126,6 +126,7 @@ function makeReads(session) {
         '/api/skills/stats': { total_skills: 0, total_calls: 0, total_success: 0, stats: [] },
         '/api/skills': { skills: [], total: 0 },
         '/api/roles': { roles: [{ name: '示例只读角色', description: '匿名角色', tools: [], enabled: true }] },
+        '/api/multi-agent/profiles': { profiles: [] },
         '/api/multi-agent/markdown-agents': { agents: [] },
         '/api/hitl/pending': { items: [], total: 0, page: 1, pageSize: 20 },
         '/api/external-mcp/stats': { total: 0, enabled: 0, connected: 0, disabled: 0 },

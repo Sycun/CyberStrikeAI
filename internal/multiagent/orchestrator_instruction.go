@@ -22,53 +22,30 @@ func DefaultSupervisorOrchestratorInstruction() string {
 阶段性说明完成项、剩余项和下一步；遇到必须由用户决定的事项，提出具体问题。交付经过核对的最终结果时使用 exit，不能将纯文字声明代替证据。`
 }
 
-// resolveMainOrchestratorInstruction 按编排模式解析主代理系统提示与可选的 Markdown 元数据（name/description）。plan_execute / supervisor **不**回退到 Deep 的 orchestrator_instruction，避免混用提示词。
-func resolveMainOrchestratorInstruction(mode string, ma *config.MultiAgentConfig, markdownLoad *agents.MarkdownDirLoad) (instruction string, meta *agents.OrchestratorMarkdown) {
+// resolveMainOrchestratorInstruction 按编排模式解析主代理系统提示。profile 为本次选中的编排配置（或模式默认主代理），
+// 其指令为空时回退到 config.yaml 中对应模式的指令，再回退到内置指令。plan_execute / supervisor **不**回退到 Deep 的 orchestrator_instruction，避免混用提示词。
+func resolveMainOrchestratorInstruction(mode string, ma *config.MultiAgentConfig, profile *agents.OrchestratorMarkdown) (instruction string, meta *agents.OrchestratorMarkdown) {
 	if ma == nil {
 		return "", nil
 	}
-	switch mode {
-	case "plan_execute":
-		if markdownLoad != nil && markdownLoad.OrchestratorPlanExecute != nil {
-			meta = markdownLoad.OrchestratorPlanExecute
-			if s := strings.TrimSpace(meta.Instruction); s != "" {
-				return s, meta
-			}
-		}
-		if s := strings.TrimSpace(ma.OrchestratorInstructionPlanExecute); s != "" {
-			if markdownLoad != nil {
-				meta = markdownLoad.OrchestratorPlanExecute
-			}
+	meta = profile
+	if profile != nil {
+		if s := strings.TrimSpace(profile.Instruction); s != "" {
 			return s, meta
 		}
-		if markdownLoad != nil {
-			meta = markdownLoad.OrchestratorPlanExecute
+	}
+	switch mode {
+	case "plan_execute":
+		if s := strings.TrimSpace(ma.OrchestratorInstructionPlanExecute); s != "" {
+			return s, meta
 		}
 		return DefaultPlanExecuteOrchestratorInstruction(), meta
 	case "supervisor":
-		if markdownLoad != nil && markdownLoad.OrchestratorSupervisor != nil {
-			meta = markdownLoad.OrchestratorSupervisor
-			if s := strings.TrimSpace(meta.Instruction); s != "" {
-				return s, meta
-			}
-		}
 		if s := strings.TrimSpace(ma.OrchestratorInstructionSupervisor); s != "" {
-			if markdownLoad != nil {
-				meta = markdownLoad.OrchestratorSupervisor
-			}
 			return s, meta
-		}
-		if markdownLoad != nil {
-			meta = markdownLoad.OrchestratorSupervisor
 		}
 		return DefaultSupervisorOrchestratorInstruction(), meta
 	default: // deep
-		if markdownLoad != nil && markdownLoad.Orchestrator != nil {
-			meta = markdownLoad.Orchestrator
-			if s := strings.TrimSpace(markdownLoad.Orchestrator.Instruction); s != "" {
-				return s, meta
-			}
-		}
 		return strings.TrimSpace(ma.OrchestratorInstruction), meta
 	}
 }

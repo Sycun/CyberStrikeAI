@@ -86,7 +86,8 @@ type BatchTaskQueue struct {
 	LastRunError          string       `json:"lastRunError,omitempty"`
 	ProjectID             string       `json:"projectId,omitempty"`
 	CollectionID          string       `json:"collectionId,omitempty"`
-	Concurrency           int          `json:"concurrency"` // 同时执行的子任务数，默认 1
+	AgentProfile          string       `json:"agentProfile,omitempty"` // 多代理编排配置（主代理 ID）；空表示沿用项目默认/模式默认
+	Concurrency           int          `json:"concurrency"`            // 同时执行的子任务数，默认 1
 	Tasks                 []*BatchTask `json:"tasks"`
 	Status                string       `json:"status"` // pending, running, paused, completed, cancelled
 	CreatedAt             time.Time    `json:"createdAt"`
@@ -298,6 +299,27 @@ func (m *BatchTaskManager) SetQueueCollection(queueID, collectionID string) erro
 	return err
 }
 
+// SetQueueAgentProfile 设置队列的编排配置（运行中的队列不可修改）。
+func (m *BatchTaskManager) SetQueueAgentProfile(queueID, profileID string) error {
+	profileID = strings.TrimSpace(profileID)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	queue, ok := m.queues[queueID]
+	if !ok {
+		return fmt.Errorf("队列不存在")
+	}
+	if queue.Status == BatchQueueStatusRunning && queue.AgentProfile != profileID {
+		return fmt.Errorf("队列正在运行中，无法修改")
+	}
+	if m.db != nil {
+		if err := m.db.SetBatchQueueAgentProfile(queueID, profileID); err != nil {
+			return fmt.Errorf("保存任务队列失败: %w", err)
+		}
+	}
+	queue.AgentProfile = profileID
+	return nil
+}
+
 // GetBatchQueue 获取批量任务队列
 func (m *BatchTaskManager) GetBatchQueue(queueID string) (*BatchTaskQueue, bool) {
 	m.mu.RLock()
@@ -391,6 +413,7 @@ func (m *BatchTaskManager) loadQueueFromDB(queueID string) *BatchTaskQueue {
 	if queueRow.CollectionID.Valid {
 		queue.CollectionID = strings.TrimSpace(queueRow.CollectionID.String)
 	}
+	queue.AgentProfile = strings.TrimSpace(queueRow.AgentProfile)
 	queue.Concurrency = batchQueueConcurrencyFromRow(queueRow)
 	if queueRow.StartedAt.Valid {
 		queue.StartedAt = &queueRow.StartedAt.Time
@@ -639,6 +662,7 @@ func (m *BatchTaskManager) LoadFromDB() error {
 		if queueRow.CollectionID.Valid {
 			queue.CollectionID = strings.TrimSpace(queueRow.CollectionID.String)
 		}
+		queue.AgentProfile = strings.TrimSpace(queueRow.AgentProfile)
 		queue.Concurrency = batchQueueConcurrencyFromRow(queueRow)
 		if queueRow.StartedAt.Valid {
 			queue.StartedAt = &queueRow.StartedAt.Time

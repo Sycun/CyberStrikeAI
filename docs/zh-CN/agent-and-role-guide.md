@@ -88,15 +88,29 @@ max_iterations: 300
 - 输出格式。
 - 禁止事项。
 
-## 主代理
+## 主代理与编排配置
 
-主代理可用：
+每个主代理文件就是一套**编排配置**，可以定义任意多个，按用途在对话、项目、批量任务或工作流中选择。
 
-- `agents/orchestrator.md`
-- `agents/orchestrator-plan-execute.md`
-- `agents/orchestrator-supervisor.md`
+```yaml
+---
+name: Web 测评协调者
+id: web-orch
+kind: orchestrator
+mode: deep            # deep | plan_execute | supervisor，缺省 deep
+subagents: [recon, vulnerability-triage, reporting-remediation]   # 只允许委派这些子代理；省略表示全部
+default: false        # 是否为该模式的默认主代理
+---
+```
 
-或在 front matter 中设置 `kind: orchestrator`。每种编排只应有一个主代理定义。
+- 固定文件名 `agents/orchestrator.md`、`agents/orchestrator-plan-execute.md`、`agents/orchestrator-supervisor.md` 分别是 Deep、Plan-Execute、Supervisor 的默认主代理，模式由文件名决定。
+- 没有固定文件时，取声明 `default: true` 的主代理；该模式只有一个主代理时自动作为默认。每种模式最多一个默认，保存时会校验。
+- `kind: plan_execute` / `kind: supervisor` 等同于 `kind: orchestrator` 加对应 `mode`。
+- `subagents` 在运行时强制生效：专家目录只列出白名单中的子代理，委派白名单外的子代理会被拒绝。Plan-Execute 使用内置执行器，不使用该列表。
+- 选择顺序：运行入口显式指定（批量队列、工作流 agent 节点 `agent_profile`）> 对话的选择 > 项目默认编排配置 > 该模式的默认主代理。选中编排配置后，其 `mode` 覆盖请求中的编排模式。
+- 选中的编排配置不存在时，运行直接报错，不会退回到全部子代理。
+- 单个定义文件出错（解析失败、ID 重复）只跳过该文件并在智能体管理页提示，不影响其他代理。
+- 可选编排配置列表：`GET /api/multi-agent/profiles`；对话请求字段 `agentProfile`；项目字段 `default_agent_profile`；批量队列字段 `agentProfile`。
 
 ## 工具选择
 

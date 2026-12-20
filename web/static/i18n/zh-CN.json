@@ -4220,7 +4220,21 @@
       "role": "绑定角色",
       "limit": "最大迭代",
       "tools": "工具",
-      "markdown": "原始 Markdown"
+      "markdown": "原始 Markdown",
+      "modeDeep": "编排器（Deep）",
+      "modePlanExecute": "编排器（Plan-Execute）",
+      "modeSupervisor": "编排器（Supervisor）",
+      "defaultTag": "默认",
+      "notLoaded": "未加载",
+      "warnings": "以下定义存在问题，部分设置未生效：",
+      "subagents": "可委派的子智能体",
+      "subagentsAll": "全部子智能体",
+      "subagentsHint": "留空表示可委派全部子智能体；选择后，该编排器只能委派所选子智能体。",
+      "planExecuteHint": "Plan-Execute 由内置执行器完成每一步，不使用子智能体列表。",
+      "fixedHint": "固定文件名决定编排模式，并始终作为该模式的默认编排器。",
+      "profileHint": "每个编排器都是一套可在对话、项目、批量任务中选择的编排配置。",
+      "default": "设为该模式的默认编排器",
+      "defaultHint": "对话未选择编排配置时使用默认编排器；该模式存在 orchestrator*.md 固定文件时以固定文件为准。"
     }
   },
   "settingsDisplay": {
@@ -8908,5 +8922,19 @@
       "totalTasks": "共 {{total}} 个任务",
       "viewDetails": "结果与详情"
     }
+  },
+  "agentProfiles": {
+    "label": "编排配置",
+    "default": "默认编排器",
+    "defaultNamed": "默认编排器（{{name}}）",
+    "defaultHint": "使用项目默认或该模式的默认编排器",
+    "scoped": "限定 {{count}} 个子智能体",
+    "selectAria": "选择编排配置",
+    "modeDeep": "Deep",
+    "modeSupervisor": "Supervisor",
+    "missing": "{{id}}（不可用）",
+    "projectDefault": "默认编排配置",
+    "projectDefaultHint": "项目内的多代理对话、批量任务未单独选择编排配置时使用。",
+    "queueHint": "指定后队列中的任务由该编排器执行，只委派其限定的子智能体。"
   }
 }

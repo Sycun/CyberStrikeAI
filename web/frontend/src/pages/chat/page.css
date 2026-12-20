@@ -512,6 +512,7 @@
 }
 .chat-composer-project,
 .chat-composer-role { max-width: min(220px, 100%); }
+.chat-composer-profile { max-width: min(240px, 100%); }
 .chat-composer-box {
     --chat-composer-padding: 16px;
     --chat-composer-inner-radius: 19px;

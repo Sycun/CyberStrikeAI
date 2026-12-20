@@ -198,6 +198,10 @@ func runAgentNode(ctx context.Context, args RunArgs, node graphNode, state *Work
 			args.SystemPromptExtra,
 		)
 	default:
+		// agent_profile：可选，指定编排配置（主代理 ID）；其编排模式覆盖 agent_mode，且只能委派其白名单中的子代理。
+		if profileID := strings.TrimSpace(cfgString(node.Config, "agent_profile")); profileID != "" {
+			ctx = multiagent.WithAgentProfile(ctx, profileID)
+		}
 		result, err = multiagent.RunMultiAgent(
 			ctx,
 			args.AppCfg,

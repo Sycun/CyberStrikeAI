@@ -11,6 +11,7 @@ import (
 	"cyberstrike-ai/internal/attackchain"
 	"cyberstrike-ai/internal/audit"
 	"cyberstrike-ai/internal/database"
+	"cyberstrike-ai/internal/multiagent"
 	"cyberstrike-ai/internal/project"
 	"cyberstrike-ai/internal/security"
 
@@ -48,6 +49,22 @@ type createProjectRequest struct {
 	ScopeJSON   string `json:"scope_json"`
 	LessonsMode string `json:"lessons_mode" binding:"omitempty,oneof=off shadow inject"`
 	Status      string `json:"status"`
+	// DefaultAgentProfile 项目内多代理对话默认使用的编排配置（主代理 ID）。
+	DefaultAgentProfile string `json:"default_agent_profile"`
+}
+
+// validateProjectAgentProfile 校验项目默认编排配置存在；空字符串表示不设置。
+func (h *ProjectHandler) validateProjectAgentProfile(id string) error {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return nil
+	}
+	dir := ""
+	if h.runtime != nil {
+		dir = h.runtime.agentsMarkdownDir
+	}
+	_, err := multiagent.LookupAgentProfile(dir, id)
+	return err
 }
 
 // CreateProject POST /api/projects
@@ -57,12 +74,17 @@ func (h *ProjectHandler) CreateProject(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	if err := h.validateProjectAgentProfile(req.DefaultAgentProfile); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 	p := &database.Project{
-		Name:        strings.TrimSpace(req.Name),
-		Description: clampProjectDescription(req.Description),
-		ScopeJSON:   req.ScopeJSON,
-		LessonsMode: req.LessonsMode,
-		Status:      strings.TrimSpace(req.Status),
+		Name:                strings.TrimSpace(req.Name),
+		Description:         clampProjectDescription(req.Description),
+		ScopeJSON:           req.ScopeJSON,
+		LessonsMode:         req.LessonsMode,
+		Status:              strings.TrimSpace(req.Status),
+		DefaultAgentProfile: strings.TrimSpace(req.DefaultAgentProfile),
 	}
 	created, err := h.db.CreateProject(p)
 	if err != nil {
@@ -210,6 +232,12 @@ func (h *ProjectHandler) UpdateProject(c *gin.Context) {
 	if req.LessonsMode != nil && *req.LessonsMode != database.ProjectLessonsOff && *req.LessonsMode != database.ProjectLessonsShadow && *req.LessonsMode != database.ProjectLessonsInject {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "lessons_mode 必须为 off、shadow 或 inject"})
 		return
+	}
+	if req.DefaultAgentProfile != nil {
+		if err := h.validateProjectAgentProfile(*req.DefaultAgentProfile); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 	}
 	p, err := h.db.UpdateProject(c.Param("id"), req)
 	if err == database.ErrProjectNotFound {

@@ -1687,6 +1687,10 @@ func (h *OpenAPIHandler) GetOpenAPISpec(c *gin.Context) {
 											"description": "Agent 预置编排：deep | plan_execute | supervisor；缺省 deep",
 											"enum":        []string{"deep", "plan_execute", "supervisor"},
 										},
+										"agentProfile": map[string]interface{}{
+											"type":        "string",
+											"description": "编排配置（主代理 ID，见 GET /api/multi-agent/profiles）。省略时沿用对话已保存的选择；空字符串表示使用项目默认或该模式的默认主代理。指定后其编排模式覆盖 orchestration，且只能委派其子代理白名单中的子代理。",
+										},
 									},
 									"required": []string{"message"},
 								},
@@ -6162,6 +6166,44 @@ func (h *OpenAPIHandler) GetOpenAPISpec(c *gin.Context) {
 			},
 
 			// ==================== 多代理Markdown ====================
+			"/api/multi-agent/profiles": map[string]interface{}{
+				"get": map[string]interface{}{
+					"tags":        []string{"多代理Markdown"},
+					"summary":     "列出编排配置",
+					"description": "列出 agents 目录中的全部主代理（编排配置），供对话、项目默认、批量队列与工作流 agent 节点（agent_profile）选择。",
+					"operationId": "listAgentProfiles",
+					"responses": map[string]interface{}{
+						"200": map[string]interface{}{
+							"description": "获取成功",
+							"content": map[string]interface{}{
+								"application/json": map[string]interface{}{
+									"schema": map[string]interface{}{
+										"type": "object",
+										"properties": map[string]interface{}{
+											"profiles": map[string]interface{}{
+												"type": "array",
+												"items": map[string]interface{}{
+													"type": "object",
+													"properties": map[string]interface{}{
+														"id":          map[string]interface{}{"type": "string", "description": "编排配置 ID"},
+														"name":        map[string]interface{}{"type": "string"},
+														"description": map[string]interface{}{"type": "string"},
+														"mode":        map[string]interface{}{"type": "string", "enum": []string{"deep", "plan_execute", "supervisor"}},
+														"subagents":   map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string"}, "description": "子代理白名单；空表示全部"},
+														"is_default":  map[string]interface{}{"type": "boolean", "description": "是否为该模式的默认主代理"},
+														"filename":    map[string]interface{}{"type": "string"},
+													},
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+						"401": map[string]interface{}{"description": "未授权"},
+					},
+				},
+			},
 			"/api/multi-agent/markdown-agents": map[string]interface{}{
 				"get": map[string]interface{}{
 					"tags":        []string{"多代理Markdown"},
@@ -6187,6 +6229,11 @@ func (h *OpenAPIHandler) GetOpenAPISpec(c *gin.Context) {
 														"description":     map[string]interface{}{"type": "string", "description": "代理描述"},
 														"is_orchestrator": map[string]interface{}{"type": "boolean", "description": "是否为编排器"},
 														"kind":            map[string]interface{}{"type": "string", "description": "编排类型"},
+														"mode":            map[string]interface{}{"type": "string", "description": "主代理编排模式：deep | plan_execute | supervisor"},
+														"subagents":       map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string"}, "description": "主代理允许委派的子代理 ID；空表示全部"},
+														"default":         map[string]interface{}{"type": "boolean", "description": "文件中是否声明为该模式的默认主代理"},
+														"is_default":      map[string]interface{}{"type": "boolean", "description": "解析后是否为该模式实际使用的默认主代理"},
+														"error":           map[string]interface{}{"type": "string", "description": "非空表示该文件未被加载"},
 													},
 												},
 											},

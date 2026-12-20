@@ -47,58 +47,40 @@ func (h *MarkdownAgentsHandler) safeJoin(filename string) (string, error) {
 	return filepath.Join(h.dir, clean), nil
 }
 
-// existingOtherOrchestrator 若目录中已有同槽位的其他主代理文件，返回其文件名；writingBasename 为当前正在写入的文件名时不冲突。
-func existingOtherOrchestrator(dir, writingBasename string) (other string, err error) {
-	load, err := agents.LoadMarkdownAgentsDir(dir)
-	if err != nil {
-		return "", err
-	}
-	wb := filepath.Base(strings.TrimSpace(writingBasename))
-	switch agents.OrchestratorMarkdownKind(wb) {
-	case "plan_execute":
-		if load.OrchestratorPlanExecute != nil && !strings.EqualFold(load.OrchestratorPlanExecute.Filename, wb) {
-			return load.OrchestratorPlanExecute.Filename, nil
-		}
-	case "supervisor":
-		if load.OrchestratorSupervisor != nil && !strings.EqualFold(load.OrchestratorSupervisor.Filename, wb) {
-			return load.OrchestratorSupervisor.Filename, nil
-		}
-	case "deep":
-		if load.Orchestrator != nil && !strings.EqualFold(load.Orchestrator.Filename, wb) {
-			return load.Orchestrator.Filename, nil
-		}
-	default:
-		if load.Orchestrator != nil && !strings.EqualFold(load.Orchestrator.Filename, wb) {
-			return load.Orchestrator.Filename, nil
-		}
-	}
-	return "", nil
-}
-
 // ListMarkdownAgents GET /api/multi-agent/markdown-agents
 func (h *MarkdownAgentsHandler) ListMarkdownAgents(c *gin.Context) {
 	if h.dir == "" {
 		c.JSON(http.StatusOK, gin.H{"agents": []any{}, "dir": "", "error": "未配置 agents 目录"})
 		return
 	}
-	files, err := agents.LoadMarkdownAgentFiles(h.dir)
+	load, err := agents.LoadMarkdownAgentsDir(h.dir)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	out := make([]gin.H, 0, len(files))
-	for _, fa := range files {
+	out := make([]gin.H, 0, len(load.FileEntries))
+	for _, fa := range load.FileEntries {
 		sub := fa.Config
-		out = append(out, gin.H{
+		item := gin.H{
 			"filename":        fa.Filename,
 			"id":              sub.ID,
 			"name":            sub.Name,
 			"description":     sub.Description,
 			"is_orchestrator": fa.IsOrchestrator,
 			"kind":            sub.Kind,
-		})
+		}
+		if fa.IsOrchestrator {
+			item["mode"] = sub.Mode
+			item["subagents"] = sub.SubAgents
+			item["default"] = sub.Default
+			item["is_default"] = fa.IsDefault
+		}
+		if fa.Error != "" {
+			item["error"] = fa.Error
+		}
+		out = append(out, item)
 	}
-	c.JSON(http.StatusOK, gin.H{"agents": out, "dir": h.dir})
+	c.JSON(http.StatusOK, gin.H{"agents": out, "dir": h.dir, "warnings": load.Warnings})
 }
 
 // GetMarkdownAgent GET /api/multi-agent/markdown-agents/:filename
@@ -135,6 +117,9 @@ func (h *MarkdownAgentsHandler) GetMarkdownAgent(c *gin.Context) {
 		"bind_role":       sub.BindRole,
 		"max_iterations":  sub.MaxIterations,
 		"kind":            sub.Kind,
+		"mode":            sub.Mode,
+		"subagents":       sub.SubAgents,
+		"default":         sub.Default,
 		"is_orchestrator": isOrch,
 	})
 }
@@ -149,7 +134,45 @@ type markdownAgentBody struct {
 	BindRole      string   `json:"bind_role"`
 	MaxIterations int      `json:"max_iterations"`
 	Kind          string   `json:"kind"`
+	Mode          string   `json:"mode"`
+	SubAgents     []string `json:"subagents"`
+	Default       bool     `json:"default"`
 	Raw           string   `json:"raw"`
+}
+
+func (b markdownAgentBody) toConfig() config.MultiAgentSubConfig {
+	return config.MultiAgentSubConfig{
+		ID:            strings.TrimSpace(b.ID),
+		Name:          strings.TrimSpace(b.Name),
+		Description:   strings.TrimSpace(b.Description),
+		Instruction:   strings.TrimSpace(b.Instruction),
+		RoleTools:     b.Tools,
+		BindRole:      strings.TrimSpace(b.BindRole),
+		MaxIterations: b.MaxIterations,
+		Kind:          strings.TrimSpace(b.Kind),
+		Mode:          strings.TrimSpace(b.Mode),
+		SubAgents:     b.SubAgents,
+		Default:       b.Default,
+	}
+}
+
+// normalizeOrchestratorBody 固定文件名决定模式；kind 简写（plan_execute / supervisor）规范为 kind: orchestrator + mode。
+func normalizeOrchestratorBody(filename string, sub *config.MultiAgentSubConfig) {
+	if fixed := agents.OrchestratorMarkdownKind(filename); fixed != "" {
+		sub.Kind = "orchestrator"
+		sub.Mode = fixed
+		sub.Default = false // 固定文件名本身就是该模式的默认主代理
+		return
+	}
+	if implied := agents.NormalizeOrchestratorMode(sub.Kind); implied != "" {
+		sub.Kind = "orchestrator"
+		if sub.Mode == "" {
+			sub.Mode = implied
+		}
+	}
+	if !strings.EqualFold(sub.Kind, "orchestrator") {
+		sub.Mode, sub.SubAgents, sub.Default = "", nil, false
+	}
 }
 
 // CreateMarkdownAgent POST /api/multi-agent/markdown-agents
@@ -167,15 +190,11 @@ func (h *MarkdownAgentsHandler) CreateMarkdownAgent(c *gin.Context) {
 	}
 	filename := strings.TrimSpace(body.Filename)
 	if filename == "" {
-		if strings.EqualFold(strings.TrimSpace(body.Kind), "orchestrator") {
-			filename = agents.OrchestratorMarkdownFilename
-		} else {
-			base := agents.SlugID(body.Name)
-			if base == "" {
-				base = "agent"
-			}
-			filename = base + ".md"
+		base := agents.SlugID(body.Name)
+		if base == "" {
+			base = "agent"
 		}
+		filename = base + ".md"
 	}
 	path, err := h.safeJoin(filename)
 	if err != nil {
@@ -186,22 +205,8 @@ func (h *MarkdownAgentsHandler) CreateMarkdownAgent(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"error": "文件已存在"})
 		return
 	}
-	sub := config.MultiAgentSubConfig{
-		ID:            strings.TrimSpace(body.ID),
-		Name:          strings.TrimSpace(body.Name),
-		Description:   strings.TrimSpace(body.Description),
-		Instruction:   strings.TrimSpace(body.Instruction),
-		RoleTools:     body.Tools,
-		BindRole:      strings.TrimSpace(body.BindRole),
-		MaxIterations: body.MaxIterations,
-		Kind:          strings.TrimSpace(body.Kind),
-	}
-	base := filepath.Base(path)
-	if (strings.EqualFold(base, agents.OrchestratorMarkdownFilename) ||
-		strings.EqualFold(base, agents.OrchestratorPlanExecuteMarkdownFilename) ||
-		strings.EqualFold(base, agents.OrchestratorSupervisorMarkdownFilename)) && sub.Kind == "" {
-		sub.Kind = "orchestrator"
-	}
+	sub := body.toConfig()
+	normalizeOrchestratorBody(filepath.Base(path), &sub)
 	if sub.ID == "" {
 		sub.ID = agents.SlugID(sub.Name)
 	}
@@ -223,16 +228,9 @@ func (h *MarkdownAgentsHandler) CreateMarkdownAgent(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if want := agents.WantsMarkdownOrchestrator(filepath.Base(path), body.Kind, string(out)); want {
-		other, oerr := existingOtherOrchestrator(h.dir, filepath.Base(path))
-		if oerr != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": oerr.Error()})
-			return
-		}
-		if other != "" {
-			c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf("已存在主代理定义：%s，请先删除或取消其主代理标记", other)})
-			return
-		}
+	if err := h.validateProfileWrite(filepath.Base(path), out); err != nil {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		return
 	}
 	if err := os.MkdirAll(h.dir, 0755); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -279,21 +277,8 @@ func (h *MarkdownAgentsHandler) UpdateMarkdownAgent(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	sub := config.MultiAgentSubConfig{
-		ID:            strings.TrimSpace(body.ID),
-		Name:          strings.TrimSpace(body.Name),
-		Description:   strings.TrimSpace(body.Description),
-		Instruction:   strings.TrimSpace(body.Instruction),
-		RoleTools:     body.Tools,
-		BindRole:      strings.TrimSpace(body.BindRole),
-		MaxIterations: body.MaxIterations,
-		Kind:          strings.TrimSpace(body.Kind),
-	}
-	if (strings.EqualFold(filename, agents.OrchestratorMarkdownFilename) ||
-		strings.EqualFold(filename, agents.OrchestratorPlanExecuteMarkdownFilename) ||
-		strings.EqualFold(filename, agents.OrchestratorSupervisorMarkdownFilename)) && sub.Kind == "" {
-		sub.Kind = "orchestrator"
-	}
+	sub := body.toConfig()
+	normalizeOrchestratorBody(filename, &sub)
 	if sub.Name == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "name 必填"})
 		return
@@ -315,16 +300,9 @@ func (h *MarkdownAgentsHandler) UpdateMarkdownAgent(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if want := agents.WantsMarkdownOrchestrator(filename, body.Kind, string(out)); want {
-		other, oerr := existingOtherOrchestrator(h.dir, filename)
-		if oerr != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": oerr.Error()})
-			return
-		}
-		if other != "" {
-			c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf("已存在主代理定义：%s，请先删除或取消其主代理标记", other)})
-			return
-		}
+	if err := h.validateProfileWrite(filename, out); err != nil {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		return
 	}
 	if err := os.WriteFile(path, out, 0644); err != nil {
 		if os.IsNotExist(err) {

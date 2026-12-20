@@ -30,6 +30,7 @@ const PAGE_SIZE = 20;
 const DEFAULT_WORKSPACE = '__none__';
 const MODE_STORAGE_KEY = 'csai-chat-agent-mode';
 const ROLE_STORAGE_KEY = 'csai-chat-role';
+const PROFILE_STORAGE_KEY = 'csai-chat-agent-profile';
 
 function chatRoleValue(value) {
     const name = typeof value === 'string' ? value.trim() : '';
@@ -88,6 +89,8 @@ export default function Page() {
     const mode = AGENT_MODES.includes(storedMode) ? storedMode : 'single';
     const [storedRole, setStoredRole] = useLocalStorage(ROLE_STORAGE_KEY, '');
     const [roleDrafts, setRoleDrafts] = useState(() => new Map());
+    const [storedProfile, setStoredProfile] = useLocalStorage(PROFILE_STORAGE_KEY, '');
+    const [profileDrafts, setProfileDrafts] = useState(() => new Map());
     const pendingRoleRef = useRef('');
     const model = useModelPreferences(canReadConfig);
     const [hitlOpen, setHitlOpen] = useState(false);
@@ -160,6 +163,11 @@ export default function Page() {
 
     const projectsResource = useResource(({ signal } = {}) => api.get('/projects', { limit: 200 }, { signal }), []);
     const rolesResource = useResource(({ signal } = {}) => api.get('/roles', null, { signal }), [canReadRoles], { skip: !canReadRoles });
+    const profilesResource = useResource(({ signal } = {}) => api.get('/multi-agent/profiles', null, { signal }), [canExecute], { skip: !canExecute });
+    const agentProfiles = useMemo(
+        () => (Array.isArray(profilesResource.data?.profiles) ? profilesResource.data.profiles : []),
+        [profilesResource.data]
+    );
     const projects = useMemo(() => (
         Array.isArray(projectsResource.data?.projects) ? projectsResource.data.projects : []
     ), [projectsResource.data]);
@@ -610,6 +618,25 @@ export default function Page() {
         });
     }, [conversationId, setStoredRole]);
 
+    // 编排配置（主代理）：按对话保存；只在与当前编排模式一致时生效，切换模式即回到该模式的默认编排器。
+    const hasProfileDraft = profileDrafts.has(conversationId);
+    const rawProfile = hasProfileDraft
+        ? profileDrafts.get(conversationId)
+        : (savedConversation ? savedConversation.agentProfile || '' : (conversationId ? '' : storedProfile || ''));
+    const agentProfile = mode !== 'single' && rawProfile
+        && agentProfiles.some(item => item.id === rawProfile && item.mode === mode) ? rawProfile : '';
+    // 编排配置列表未加载时不发送该字段，避免误清除对话已保存的选择。
+    const agentProfileRequest = profilesResource.data ? agentProfile : undefined;
+    const changeProfile = useCallback(value => {
+        const next = typeof value === 'string' ? value : '';
+        setStoredProfile(next);
+        setProfileDrafts(previous => {
+            const drafts = new Map(previous);
+            drafts.set(conversationId, next);
+            return drafts;
+        });
+    }, [conversationId, setStoredProfile]);
+
     const submit = useCallback(() => {
         if (!canWrite || !canExecute || sending || backgroundRunning || checkingRun || projectSaving || model.waitingForChannel || !roleResolved) return;
         const text = draft.trim();
@@ -645,12 +672,13 @@ export default function Page() {
             message,
             attachments: ready,
             mode,
+            agentProfile: agentProfileRequest,
             projectId: newProjectId,
             role,
             ...model.request,
             hitl: !conversationId && canDecideHitl ? draftHitl || undefined : undefined
         });
-    }, [attachments, backgroundRunning, canWrite, canExecute, canDecideHitl, checkingRun, conversationId, draft, draftHitl, mode, model, newProjectId, projectSaving, resetRun, role, roleResolved, run, sending, t, updateComposer]);
+    }, [agentProfileRequest, attachments, backgroundRunning, canWrite, canExecute, canDecideHitl, checkingRun, conversationId, draft, draftHitl, mode, model, newProjectId, projectSaving, resetRun, role, roleResolved, run, sending, t, updateComposer]);
 
     // 漏洞页创建复测分支后跳转过来：自动发出服务端已解析的复测提示词（一键执行）。
     const retestAutoSentRef = useRef(new Set());
@@ -689,8 +717,8 @@ export default function Page() {
             ]
         } : prev);
         resetRun();
-        run.send({ message, mode, role, ...model.request });
-    }, [conversationId, detail.conversation, detail.error, sending, backgroundRunning, checkingRun,
+        run.send({ message, mode, agentProfile: agentProfileRequest, role, ...model.request });
+    }, [agentProfileRequest, conversationId, detail.conversation, detail.error, sending, backgroundRunning, checkingRun,
         roleResolved, canWrite, canExecute, mode, model, resetRun, role, run, t, updateComposer]);
 
     // 插件平台等功能页一键交接给 CSAI Agent：打开新对话时自动发出或回填任务提示词。
@@ -719,6 +747,7 @@ export default function Page() {
             run.send({
                 message,
                 mode,
+                agentProfile: agentProfileRequest,
                 projectId: newProjectId,
                 role,
                 ...model.request,
@@ -727,7 +756,7 @@ export default function Page() {
             return;
         }
         updateComposer('', current => ({ ...current, draft: message }));
-    }, [conversationId, sending, backgroundRunning, checkingRun, model, roleResolved,
+    }, [agentProfileRequest, conversationId, sending, backgroundRunning, checkingRun, model, roleResolved,
         canWrite, canExecute, canDecideHitl, draftHitl, mode, newProjectId, resetRun, role, run, updateComposer]);
 
     // 手动打开复测分支或自动发送被中断时：把服务端保存的 pending_prompt 回填输入框。
@@ -925,6 +954,9 @@ export default function Page() {
                         canExecute={canExecute}
                         mode={mode}
                         onModeChange={value => setStoredMode(AGENT_MODES.includes(value) ? value : 'single')}
+                        agentProfile={agentProfile}
+                        agentProfiles={agentProfiles}
+                        onAgentProfileChange={changeProfile}
                         projectId={conversationId ? conversation?.projectId || '' : newProjectId}
                         onProjectChange={changeProject}
                         onCreateProject={canCreateProject && canWrite && !projectsResource.loading

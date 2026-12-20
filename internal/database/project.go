@@ -39,15 +39,17 @@ func ValidateFactKey(key string) error {
 
 // Project 渗透测试项目（跨对话共享黑板）。
 type Project struct {
-	ID          string    `json:"id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description,omitempty"`
-	ScopeJSON   string    `json:"scope_json,omitempty"`
-	LessonsMode string    `json:"lessons_mode"`
-	Status      string    `json:"status"` // active | archived
-	Pinned      bool      `json:"pinned"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	ScopeJSON   string `json:"scope_json,omitempty"`
+	LessonsMode string `json:"lessons_mode"`
+	// DefaultAgentProfile 项目内多代理对话默认使用的编排配置（主代理 ID）；空表示使用模式默认主代理。
+	DefaultAgentProfile string    `json:"default_agent_profile,omitempty"`
+	Status              string    `json:"status"` // active | archived
+	Pinned              bool      `json:"pinned"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
 }
 
 // ProjectFact 项目事实（黑板条目）。
@@ -159,9 +161,9 @@ func (db *DB) CreateProject(p *Project) (*Project, error) {
 	p.UpdatedAt = now
 
 	_, err := db.Exec(
-		`INSERT INTO projects (id, name, description, scope_json, lessons_mode, status, pinned, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.ID, p.Name, p.Description, p.ScopeJSON, p.LessonsMode, p.Status, boolToInt(p.Pinned), p.CreatedAt, p.UpdatedAt,
+		`INSERT INTO projects (id, name, description, scope_json, lessons_mode, status, pinned, created_at, updated_at, default_agent_profile)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.ID, p.Name, p.Description, p.ScopeJSON, p.LessonsMode, p.Status, boolToInt(p.Pinned), p.CreatedAt, p.UpdatedAt, strings.TrimSpace(p.DefaultAgentProfile),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("创建项目失败: %w", err)
@@ -189,9 +191,9 @@ func (db *DB) GetProject(id string) (*Project, error) {
 	var pinned int
 	var createdAt, updatedAt string
 	err := db.QueryRow(
-		`SELECT id, name, COALESCE(description,''), COALESCE(scope_json,''), lessons_mode, status, pinned, created_at, updated_at
+		`SELECT id, name, COALESCE(description,''), COALESCE(scope_json,''), lessons_mode, status, pinned, created_at, updated_at, COALESCE(default_agent_profile,'')
 		 FROM projects WHERE id = ?`, id,
-	).Scan(&p.ID, &p.Name, &p.Description, &p.ScopeJSON, &p.LessonsMode, &p.Status, &pinned, &createdAt, &updatedAt)
+	).Scan(&p.ID, &p.Name, &p.Description, &p.ScopeJSON, &p.LessonsMode, &p.Status, &pinned, &createdAt, &updatedAt, &p.DefaultAgentProfile)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, ErrProjectNotFound
@@ -291,7 +293,7 @@ func (db *DB) ListProjects(status, search string, limit, offset int) ([]*Project
 	if limit <= 0 {
 		limit = 50
 	}
-	query := `SELECT id, name, COALESCE(description,''), COALESCE(scope_json,''), lessons_mode, status, pinned, created_at, updated_at
+	query := `SELECT id, name, COALESCE(description,''), COALESCE(scope_json,''), lessons_mode, status, pinned, created_at, updated_at, COALESCE(default_agent_profile,'')
 		FROM projects WHERE 1=1`
 	args := []interface{}{}
 	query, args = appendProjectListFilters(query, args, status, search)
@@ -309,7 +311,7 @@ func (db *DB) ListProjects(status, search string, limit, offset int) ([]*Project
 		var p Project
 		var pinned int
 		var createdAt, updatedAt string
-		if err := rows.Scan(&p.ID, &p.Name, &p.Description, &p.ScopeJSON, &p.LessonsMode, &p.Status, &pinned, &createdAt, &updatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Description, &p.ScopeJSON, &p.LessonsMode, &p.Status, &pinned, &createdAt, &updatedAt, &p.DefaultAgentProfile); err != nil {
 			return nil, err
 		}
 		p.Pinned = pinned != 0
@@ -327,7 +329,7 @@ func (db *DB) ListProjectsForAccess(status, search string, limit, offset int, us
 	if limit <= 0 {
 		limit = 50
 	}
-	query := `SELECT id, name, COALESCE(description,''), COALESCE(scope_json,''), lessons_mode, status, pinned, created_at, updated_at
+	query := `SELECT id, name, COALESCE(description,''), COALESCE(scope_json,''), lessons_mode, status, pinned, created_at, updated_at, COALESCE(default_agent_profile,'')
 		FROM projects WHERE 1=1`
 	args := []interface{}{}
 	query, args = appendProjectListFilters(query, args, status, search)
@@ -345,7 +347,7 @@ func (db *DB) ListProjectsForAccess(status, search string, limit, offset int, us
 		var p Project
 		var pinned int
 		var createdAt, updatedAt string
-		if err := rows.Scan(&p.ID, &p.Name, &p.Description, &p.ScopeJSON, &p.LessonsMode, &p.Status, &pinned, &createdAt, &updatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Description, &p.ScopeJSON, &p.LessonsMode, &p.Status, &pinned, &createdAt, &updatedAt, &p.DefaultAgentProfile); err != nil {
 			return nil, err
 		}
 		p.Pinned = pinned != 0
@@ -364,14 +366,16 @@ type ProjectUpdate struct {
 	LessonsMode *string `json:"lessons_mode"`
 	Status      *string `json:"status"`
 	Pinned      *bool   `json:"pinned"`
+	// DefaultAgentProfile 空字符串表示清除项目默认编排配置。
+	DefaultAgentProfile *string `json:"default_agent_profile"`
 }
 
 func (db *DB) UpdateProject(id string, update ProjectUpdate) (*Project, error) {
 	result, err := db.Exec(
 		`UPDATE projects SET name = COALESCE(?, name), description = COALESCE(?, description),
 		 scope_json = COALESCE(?, scope_json), lessons_mode = COALESCE(?, lessons_mode), status = COALESCE(NULLIF(?, ''), status),
-		 pinned = COALESCE(?, pinned), updated_at = ? WHERE id = ?`,
-		update.Name, update.Description, update.ScopeJSON, update.LessonsMode, update.Status, update.Pinned, time.Now(), id,
+		 pinned = COALESCE(?, pinned), default_agent_profile = COALESCE(?, default_agent_profile), updated_at = ? WHERE id = ?`,
+		update.Name, update.Description, update.ScopeJSON, update.LessonsMode, update.Status, update.Pinned, trimmedStringPtr(update.DefaultAgentProfile), time.Now(), id,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("更新项目失败: %w", err)
@@ -405,6 +409,24 @@ func (db *DB) refreshAssetRiskCacheForProjectBestEffort(projectID string) {
 	if len(convIDs) > 0 {
 		db.refreshAssetRiskCacheForConversationsBestEffort(convIDs...)
 	}
+}
+
+func trimmedStringPtr(v *string) *string {
+	if v == nil {
+		return nil
+	}
+	t := strings.TrimSpace(*v)
+	return &t
+}
+
+// GetProjectDefaultAgentProfile 返回项目默认编排配置；项目不存在时返回空。
+func (db *DB) GetProjectDefaultAgentProfile(id string) (string, error) {
+	var profile string
+	err := db.QueryRow(`SELECT COALESCE(default_agent_profile,'') FROM projects WHERE id = ?`, id).Scan(&profile)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return strings.TrimSpace(profile), err
 }
 
 // GetConversationProjectID 返回对话绑定的项目 ID。

@@ -4220,7 +4220,21 @@
       "role": "Linked role",
       "limit": "Iteration limit",
       "tools": "Tools",
-      "markdown": "Markdown source"
+      "markdown": "Markdown source",
+      "modeDeep": "Orchestrator (Deep)",
+      "modePlanExecute": "Orchestrator (Plan-Execute)",
+      "modeSupervisor": "Orchestrator (Supervisor)",
+      "defaultTag": "Default",
+      "notLoaded": "Not loaded",
+      "warnings": "Some definitions have problems and parts of them are not in effect:",
+      "subagents": "Subagents it can delegate to",
+      "subagentsAll": "All subagents",
+      "subagentsHint": "Leave empty to allow every subagent. Once you pick some, this orchestrator can delegate only to them.",
+      "planExecuteHint": "Plan-Execute runs each step with the built-in executor and doesn’t use a subagent list.",
+      "fixedHint": "This fixed filename sets the mode and is always that mode’s default orchestrator.",
+      "profileHint": "Each orchestrator is a profile you can pick in chats, projects and batch tasks.",
+      "default": "Make it the default for this mode",
+      "defaultHint": "Used when a chat doesn’t choose a profile. A fixed orchestrator*.md file for the mode takes precedence."
     }
   },
   "settingsDisplay": {
@@ -8908,5 +8922,19 @@
       "totalTasks": "{{total}} tasks in total",
       "viewDetails": "Results & details"
     }
+  },
+  "agentProfiles": {
+    "label": "Orchestration profile",
+    "default": "Default orchestrator",
+    "defaultNamed": "Default orchestrator ({{name}})",
+    "defaultHint": "Use the project default or this mode’s default orchestrator",
+    "scoped": "Limited to {{count}} subagents",
+    "selectAria": "Choose an orchestration profile",
+    "modeDeep": "Deep",
+    "modeSupervisor": "Supervisor",
+    "missing": "{{id}} (unavailable)",
+    "projectDefault": "Default orchestration profile",
+    "projectDefaultHint": "Used by multi-agent chats and batch tasks in this project when they don’t choose a profile.",
+    "queueHint": "Tasks in this queue run with this orchestrator and delegate only to its allowed subagents."
   }
 }

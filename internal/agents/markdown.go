@@ -1,4 +1,8 @@
-// Package agents 从 agents/ 目录加载 Markdown 代理定义（子代理 + 可选主代理 orchestrator.md / kind: orchestrator）。
+// Package agents 从 agents/ 目录加载 Markdown 代理定义：子代理，以及任意数量的主代理（编排配置）。
+//
+// 每个主代理文件就是一套「编排配置」（agent profile）：它声明编排模式（mode）、
+// 自己的指令，以及可选的子代理白名单（subagents）。每种模式至多一个默认主代理，
+// 未显式选择编排配置时使用默认主代理，保持旧版单主代理行为。
 package agents
 
 import (
@@ -14,14 +18,21 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// OrchestratorMarkdownFilename 固定文件名：存在则视为 Deep 主代理定义，且不参与子代理列表。
+// OrchestratorMarkdownFilename 固定文件名：存在则视为 Deep 模式的默认主代理。
 const OrchestratorMarkdownFilename = "orchestrator.md"
 
-// OrchestratorPlanExecuteMarkdownFilename plan_execute 模式主代理（规划侧）专用 Markdown 文件名。
+// OrchestratorPlanExecuteMarkdownFilename plan_execute 模式默认主代理（规划侧）专用 Markdown 文件名。
 const OrchestratorPlanExecuteMarkdownFilename = "orchestrator-plan-execute.md"
 
-// OrchestratorSupervisorMarkdownFilename supervisor 模式主代理专用 Markdown 文件名。
+// OrchestratorSupervisorMarkdownFilename supervisor 模式默认主代理专用 Markdown 文件名。
 const OrchestratorSupervisorMarkdownFilename = "orchestrator-supervisor.md"
+
+// 编排模式。
+const (
+	ModeDeep        = "deep"
+	ModePlanExecute = "plan_execute"
+	ModeSupervisor  = "supervisor"
+)
 
 // FrontMatter 对应 Markdown 文件头部字段（与文档示例一致）。
 type FrontMatter struct {
@@ -31,26 +42,79 @@ type FrontMatter struct {
 	Tools         interface{} `yaml:"tools"` // 字符串 "A, B" 或 []string
 	MaxIterations int         `yaml:"max_iterations"`
 	BindRole      string      `yaml:"bind_role,omitempty"`
-	Kind          string      `yaml:"kind,omitempty"` // orchestrator = 主代理（亦可仅用文件名 orchestrator.md）
+	Kind          string      `yaml:"kind,omitempty"`      // orchestrator = 主代理（也接受 plan_execute / supervisor 简写）
+	Mode          string      `yaml:"mode,omitempty"`      // 主代理：deep | plan_execute | supervisor
+	SubAgents     interface{} `yaml:"subagents,omitempty"` // 主代理：允许委派的子代理 ID；空表示全部
+	Default       bool        `yaml:"default,omitempty"`   // 主代理：是否为该模式的默认主代理
 }
 
-// OrchestratorMarkdown 从 agents 目录解析出的主代理（Deep 协调者）定义。
+// OrchestratorMarkdown 从 agents 目录解析出的主代理（编排配置）定义。
 type OrchestratorMarkdown struct {
 	Filename      string
-	AgentName     string // 写入 deep.Config.Name / 流式事件过滤
+	AgentName     string // 编排配置 ID；写入流式事件过滤
 	DisplayName   string
 	Description   string
 	Instruction   string
 	MaxIterations int
+	Mode          string   // deep | plan_execute | supervisor
+	SubAgents     []string // 子代理白名单；空表示全部
+	Default       bool     // 文件中显式声明 default: true
+	IsDefault     bool     // 解析后是否为该模式实际使用的默认主代理
+	Fixed         bool     // 是否为固定文件名（orchestrator*.md）
 }
 
 // MarkdownDirLoad 一次扫描 agents 目录的结果（子代理不含主代理文件）。
 type MarkdownDirLoad struct {
 	SubAgents               []config.MultiAgentSubConfig
-	Orchestrator            *OrchestratorMarkdown // Deep 主代理
-	OrchestratorPlanExecute *OrchestratorMarkdown // plan_execute 规划主代理
-	OrchestratorSupervisor  *OrchestratorMarkdown // supervisor 监督主代理
-	FileEntries             []FileAgent           // 含主代理与所有子代理，供管理 API 列表
+	Orchestrator            *OrchestratorMarkdown   // Deep 默认主代理
+	OrchestratorPlanExecute *OrchestratorMarkdown   // plan_execute 默认主代理
+	OrchestratorSupervisor  *OrchestratorMarkdown   // supervisor 默认主代理
+	Profiles                []*OrchestratorMarkdown // 全部有效主代理（编排配置），按文件名排序
+	FileEntries             []FileAgent             // 含主代理与所有子代理，供管理 API 列表
+	Warnings                []string                // 不影响运行的问题（解析失败、重复 ID、多个默认等）
+}
+
+// Profile 按 ID（不区分大小写）查找编排配置。
+func (l *MarkdownDirLoad) Profile(id string) *OrchestratorMarkdown {
+	id = strings.TrimSpace(id)
+	if l == nil || id == "" {
+		return nil
+	}
+	for _, p := range l.Profiles {
+		if strings.EqualFold(p.AgentName, id) {
+			return p
+		}
+	}
+	return nil
+}
+
+// DefaultProfile 返回指定模式的默认主代理；没有时返回 nil（运行时使用内置指令）。
+func (l *MarkdownDirLoad) DefaultProfile(mode string) *OrchestratorMarkdown {
+	if l == nil {
+		return nil
+	}
+	switch NormalizeOrchestratorMode(mode) {
+	case ModePlanExecute:
+		return l.OrchestratorPlanExecute
+	case ModeSupervisor:
+		return l.OrchestratorSupervisor
+	case ModeDeep:
+		return l.Orchestrator
+	}
+	return nil
+}
+
+// NormalizeOrchestratorMode 严格规范编排模式；空字符串或无法识别时返回 ""。
+func NormalizeOrchestratorMode(s string) string {
+	switch strings.TrimSpace(strings.ToLower(s)) {
+	case "deep":
+		return ModeDeep
+	case "plan_execute", "plan-execute", "planexecute":
+		return ModePlanExecute
+	case "supervisor":
+		return ModeSupervisor
+	}
+	return ""
 }
 
 // OrchestratorMarkdownKind 按固定文件名返回主代理类型：deep、plan_execute、supervisor；否则返回空。
@@ -58,57 +122,73 @@ func OrchestratorMarkdownKind(filename string) string {
 	base := filepath.Base(strings.TrimSpace(filename))
 	switch {
 	case strings.EqualFold(base, OrchestratorPlanExecuteMarkdownFilename):
-		return "plan_execute"
+		return ModePlanExecute
 	case strings.EqualFold(base, OrchestratorSupervisorMarkdownFilename):
-		return "supervisor"
+		return ModeSupervisor
 	case strings.EqualFold(base, OrchestratorMarkdownFilename):
-		return "deep"
+		return ModeDeep
 	default:
 		return ""
 	}
 }
 
-// IsOrchestratorMarkdown 判断该文件是否占用 **Deep** 主代理槽位：orchestrator.md、或 kind: orchestrator（不含 plan_execute / supervisor 专用文件名）。
+// ClassifyMarkdownAgent 判断文件是否为主代理及其编排模式。
+// 优先级：固定文件名 > kind 简写（plan_execute / supervisor）> mode 字段 > deep。
+// conflict 非空表示 mode 字段与文件名或 kind 冲突（保存时应拒绝，加载时按优先级处理并告警）。
+func ClassifyMarkdownAgent(filename, kind, mode string) (isOrchestrator bool, resolvedMode string, conflict string) {
+	declared := NormalizeOrchestratorMode(mode)
+	rawMode := strings.TrimSpace(mode)
+	if fixed := OrchestratorMarkdownKind(filename); fixed != "" {
+		if rawMode != "" && declared != fixed {
+			conflict = fmt.Sprintf("文件 %s 固定为 %s 模式，与 mode: %s 冲突", filepath.Base(filename), fixed, rawMode)
+		}
+		return true, fixed, conflict
+	}
+	k := strings.TrimSpace(strings.ToLower(kind))
+	switch k {
+	case "orchestrator", "main":
+		if rawMode != "" && declared == "" {
+			return true, ModeDeep, fmt.Sprintf("无效的编排模式 mode: %s", rawMode)
+		}
+		if declared == "" {
+			declared = ModeDeep
+		}
+		return true, declared, ""
+	}
+	if implied := NormalizeOrchestratorMode(k); implied != "" {
+		if rawMode != "" && declared != implied {
+			conflict = fmt.Sprintf("kind: %s 与 mode: %s 冲突", k, rawMode)
+		}
+		return true, implied, conflict
+	}
+	return false, "", ""
+}
+
+// IsOrchestratorMarkdown 判断该文件是否为主代理（任意编排模式）。
 func IsOrchestratorMarkdown(filename string, fm FrontMatter) bool {
-	base := filepath.Base(strings.TrimSpace(filename))
-	switch OrchestratorMarkdownKind(base) {
-	case "plan_execute", "supervisor":
-		return false
-	}
-	if strings.EqualFold(base, OrchestratorMarkdownFilename) {
-		return true
-	}
-	return strings.EqualFold(strings.TrimSpace(fm.Kind), "orchestrator")
+	ok, _, _ := ClassifyMarkdownAgent(filename, fm.Kind, fm.Mode)
+	return ok
 }
 
 // IsOrchestratorLikeMarkdown 是否应在前端/API 中显示为「主代理类」文件。
 func IsOrchestratorLikeMarkdown(filename string, kind string) bool {
-	if OrchestratorMarkdownKind(filename) != "" {
-		return true
-	}
-	return IsOrchestratorMarkdown(filename, FrontMatter{Kind: kind})
+	ok, _, _ := ClassifyMarkdownAgent(filename, kind, "")
+	return ok
 }
 
-// WantsMarkdownOrchestrator 保存前判断是否会把该文件作为主代理（用于唯一性校验）。
+// WantsMarkdownOrchestrator 保存前判断是否会把该文件作为主代理。
 func WantsMarkdownOrchestrator(filename string, kindField string, raw string) bool {
-	base := filepath.Base(strings.TrimSpace(filename))
-	if OrchestratorMarkdownKind(base) != "" {
-		return true
-	}
-	if strings.EqualFold(strings.TrimSpace(kindField), "orchestrator") {
-		return true
-	}
-	if strings.EqualFold(base, OrchestratorMarkdownFilename) {
+	if IsOrchestratorLikeMarkdown(filename, kindField) {
 		return true
 	}
 	if strings.TrimSpace(raw) == "" {
 		return false
 	}
-	sub, err := ParseMarkdownSubAgent(filename, raw)
+	fm, _, err := parseMarkdownAgentRaw(filename, raw)
 	if err != nil {
 		return false
 	}
-	return strings.EqualFold(strings.TrimSpace(sub.Kind), "orchestrator")
+	return IsOrchestratorMarkdown(filename, fm)
 }
 
 // SplitFrontMatter 分离 YAML front matter 与正文（--- ... ---）。
@@ -233,7 +313,7 @@ func parseMarkdownAgentRaw(filename string, content string) (FrontMatter, string
 	return fm, body, nil
 }
 
-func orchestratorFromParsed(filename string, fm FrontMatter, body string) (*OrchestratorMarkdown, error) {
+func orchestratorFromParsed(filename string, fm FrontMatter, body string, mode string) *OrchestratorMarkdown {
 	display := strings.TrimSpace(fm.Name)
 	if display == "" {
 		display = "Orchestrator"
@@ -242,15 +322,35 @@ func orchestratorFromParsed(filename string, fm FrontMatter, body string) (*Orch
 	if rawID == "" {
 		rawID = SlugID(display)
 	}
-	agentID := sanitizeAgentAgentID(rawID)
 	return &OrchestratorMarkdown{
 		Filename:      filepath.Base(strings.TrimSpace(filename)),
-		AgentName:     agentID,
+		AgentName:     sanitizeAgentAgentID(rawID),
 		DisplayName:   display,
 		Description:   strings.TrimSpace(fm.Description),
 		Instruction:   strings.TrimSpace(body),
 		MaxIterations: fm.MaxIterations,
-	}, nil
+		Mode:          mode,
+		SubAgents:     dedupeIDs(parseToolsField(fm.SubAgents)),
+		Default:       fm.Default,
+		Fixed:         OrchestratorMarkdownKind(filename) != "",
+	}
+}
+
+func dedupeIDs(in []string) []string {
+	if len(in) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(in))
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		s = strings.TrimSpace(s)
+		if s == "" || seen[s] {
+			continue
+		}
+		seen[s] = true
+		out = append(out, s)
+	}
+	return out
 }
 
 func orchestratorConfigFromOrchestrator(o *OrchestratorMarkdown) config.MultiAgentSubConfig {
@@ -264,6 +364,9 @@ func orchestratorConfigFromOrchestrator(o *OrchestratorMarkdown) config.MultiAge
 		Instruction:   o.Instruction,
 		MaxIterations: o.MaxIterations,
 		Kind:          "orchestrator",
+		Mode:          o.Mode,
+		SubAgents:     append([]string(nil), o.SubAgents...),
+		Default:       o.Default,
 	}
 }
 
@@ -285,6 +388,12 @@ func subAgentFromFrontMatter(filename string, fm FrontMatter, body string) (conf
 	out.MaxIterations = fm.MaxIterations
 	out.BindRole = strings.TrimSpace(fm.BindRole)
 	out.Kind = strings.TrimSpace(fm.Kind)
+	if isOrch, mode, _ := ClassifyMarkdownAgent(filename, fm.Kind, fm.Mode); isOrch {
+		out.Kind = "orchestrator"
+		out.Mode = mode
+		out.SubAgents = dedupeIDs(parseToolsField(fm.SubAgents))
+		out.Default = fm.Default
+	}
 	return out, nil
 }
 
@@ -327,79 +436,162 @@ func collectMarkdownBasenames(dir string) ([]string, error) {
 	return names, nil
 }
 
-// LoadMarkdownAgentsDir 扫描 agents 目录：拆出 Deep / plan_execute / supervisor 主代理各至多一个，及其余子代理。
+// LoadMarkdownAgentsDir 扫描 agents 目录：拆出全部主代理（编排配置）与子代理，并解析每种模式的默认主代理。
+// 单个文件的问题（解析失败、ID 重复、多个默认）只记录到 Warnings 并跳过该文件，不影响其余代理运行。
+// 仅目录本身不可读时返回错误。
 func LoadMarkdownAgentsDir(dir string) (*MarkdownDirLoad, error) {
 	out := &MarkdownDirLoad{}
 	names, err := collectMarkdownBasenames(dir)
 	if err != nil {
 		return nil, err
 	}
+	warn := func(format string, args ...any) {
+		out.Warnings = append(out.Warnings, fmt.Sprintf(format, args...))
+	}
+	profileByID := map[string]string{}
 	for _, n := range names {
-		p := filepath.Join(dir, n)
-		b, err := os.ReadFile(p)
+		b, err := os.ReadFile(filepath.Join(dir, n))
 		if err != nil {
 			return nil, err
 		}
 		fm, body, err := parseMarkdownAgentRaw(n, string(b))
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", n, err)
-		}
-		switch OrchestratorMarkdownKind(n) {
-		case "plan_execute":
-			if out.OrchestratorPlanExecute != nil {
-				return nil, fmt.Errorf("agents: 仅能定义一个 %s，已有 %s", OrchestratorPlanExecuteMarkdownFilename, out.OrchestratorPlanExecute.Filename)
-			}
-			orch, err := orchestratorFromParsed(n, fm, body)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", n, err)
-			}
-			out.OrchestratorPlanExecute = orch
-			out.FileEntries = append(out.FileEntries, FileAgent{
-				Filename:       n,
-				Config:         orchestratorConfigFromOrchestrator(orch),
-				IsOrchestrator: true,
-			})
-			continue
-		case "supervisor":
-			if out.OrchestratorSupervisor != nil {
-				return nil, fmt.Errorf("agents: 仅能定义一个 %s，已有 %s", OrchestratorSupervisorMarkdownFilename, out.OrchestratorSupervisor.Filename)
-			}
-			orch, err := orchestratorFromParsed(n, fm, body)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", n, err)
-			}
-			out.OrchestratorSupervisor = orch
-			out.FileEntries = append(out.FileEntries, FileAgent{
-				Filename:       n,
-				Config:         orchestratorConfigFromOrchestrator(orch),
-				IsOrchestrator: true,
-			})
+			warn("%s: %v（已跳过）", n, err)
+			out.FileEntries = append(out.FileEntries, FileAgent{Filename: n, Config: config.MultiAgentSubConfig{Name: n}, Error: err.Error()})
 			continue
 		}
-		if IsOrchestratorMarkdown(n, fm) {
-			if out.Orchestrator != nil {
-				return nil, fmt.Errorf("agents: 仅能定义一个主代理（Deep 协调者），已有 %s，又与 %s 冲突", out.Orchestrator.Filename, n)
+		isOrch, mode, conflict := ClassifyMarkdownAgent(n, fm.Kind, fm.Mode)
+		if isOrch {
+			if conflict != "" {
+				warn("%s: %s，按 %s 模式加载", n, conflict, mode)
 			}
-			orch, err := orchestratorFromParsed(n, fm, body)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", n, err)
+			orch := orchestratorFromParsed(n, fm, body, mode)
+			entry := FileAgent{Filename: n, Config: orchestratorConfigFromOrchestrator(orch), IsOrchestrator: true}
+			key := strings.ToLower(orch.AgentName)
+			if other, dup := profileByID[key]; dup {
+				msg := fmt.Sprintf("主代理 ID %s 已被 %s 使用", orch.AgentName, other)
+				warn("%s: %s（已跳过）", n, msg)
+				entry.Error = msg
+				out.FileEntries = append(out.FileEntries, entry)
+				continue
 			}
-			out.Orchestrator = orch
-			out.FileEntries = append(out.FileEntries, FileAgent{
-				Filename:       n,
-				Config:         orchestratorConfigFromOrchestrator(orch),
-				IsOrchestrator: true,
-			})
+			profileByID[key] = n
+			out.Profiles = append(out.Profiles, orch)
+			out.FileEntries = append(out.FileEntries, entry)
 			continue
 		}
 		sub, err := subAgentFromFrontMatter(n, fm, body)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", n, err)
+			warn("%s: %v（已跳过）", n, err)
+			out.FileEntries = append(out.FileEntries, FileAgent{Filename: n, Config: config.MultiAgentSubConfig{Name: n}, Error: err.Error()})
+			continue
 		}
 		out.SubAgents = append(out.SubAgents, sub)
-		out.FileEntries = append(out.FileEntries, FileAgent{Filename: n, Config: sub, IsOrchestrator: false})
+		out.FileEntries = append(out.FileEntries, FileAgent{Filename: n, Config: sub})
+	}
+	for _, mode := range []string{ModeDeep, ModePlanExecute, ModeSupervisor} {
+		def, problems := resolveDefaultProfile(out.Profiles, mode)
+		out.Warnings = append(out.Warnings, problems...)
+		if def == nil {
+			continue
+		}
+		def.IsDefault = true
+		switch mode {
+		case ModeDeep:
+			out.Orchestrator = def
+		case ModePlanExecute:
+			out.OrchestratorPlanExecute = def
+		case ModeSupervisor:
+			out.OrchestratorSupervisor = def
+		}
+	}
+	for i := range out.FileEntries {
+		if p := out.Profile(out.FileEntries[i].Config.ID); p != nil && out.FileEntries[i].IsOrchestrator && out.FileEntries[i].Error == "" {
+			out.FileEntries[i].IsDefault = p.IsDefault
+		}
 	}
 	return out, nil
+}
+
+// resolveDefaultProfile 固定文件名优先；否则取声明 default: true 的第一个；否则该模式仅有一个主代理时取它。
+func resolveDefaultProfile(profiles []*OrchestratorMarkdown, mode string) (*OrchestratorMarkdown, []string) {
+	var fixed *OrchestratorMarkdown
+	var declared, all []*OrchestratorMarkdown
+	for _, p := range profiles {
+		if p.Mode != mode {
+			continue
+		}
+		all = append(all, p)
+		if p.Fixed {
+			fixed = p
+		} else if p.Default {
+			declared = append(declared, p)
+		}
+	}
+	var problems []string
+	switch {
+	case fixed != nil:
+		for _, d := range declared {
+			problems = append(problems, fmt.Sprintf("%s: 声明为 %s 默认主代理，但固定文件 %s 优先（default 未生效）", d.Filename, mode, fixed.Filename))
+		}
+		return fixed, problems
+	case len(declared) > 0:
+		for _, d := range declared[1:] {
+			problems = append(problems, fmt.Sprintf("%s: %s 模式已有默认主代理 %s（default 未生效）", d.Filename, mode, declared[0].Filename))
+		}
+		return declared[0], problems
+	case len(all) == 1:
+		return all[0], nil
+	case len(all) > 1:
+		problems = append(problems, fmt.Sprintf("%s 模式有 %d 个主代理但没有默认，未指定编排配置时使用内置指令", mode, len(all)))
+	}
+	return nil, problems
+}
+
+// ValidateProfileSet 用于保存前的严格校验：返回会导致默认主代理或 ID 产生歧义的问题。
+func ValidateProfileSet(load *MarkdownDirLoad) error {
+	if load == nil {
+		return nil
+	}
+	seen := map[string]string{}
+	for _, p := range load.Profiles {
+		key := strings.ToLower(p.AgentName)
+		if other, ok := seen[key]; ok {
+			return fmt.Errorf("主代理 ID %s 同时被 %s 和 %s 使用", p.AgentName, other, p.Filename)
+		}
+		seen[key] = p.Filename
+	}
+	for _, mode := range []string{ModeDeep, ModePlanExecute, ModeSupervisor} {
+		var defaults []string
+		for _, p := range load.Profiles {
+			if p.Mode == mode && (p.Fixed || p.Default) {
+				defaults = append(defaults, p.Filename)
+			}
+		}
+		if len(defaults) > 1 {
+			return fmt.Errorf("%s 模式只能有一个默认主代理，当前为：%s", mode, strings.Join(defaults, "、"))
+		}
+	}
+	return nil
+}
+
+// FilterSubAgents 按编排配置的白名单筛选子代理；allow 为空时原样返回。missing 为白名单中不存在的 ID。
+func FilterSubAgents(subs []config.MultiAgentSubConfig, allow []string) (out []config.MultiAgentSubConfig, missing []string) {
+	if len(allow) == 0 {
+		return subs, nil
+	}
+	byID := make(map[string]config.MultiAgentSubConfig, len(subs))
+	for _, s := range subs {
+		byID[strings.TrimSpace(s.ID)] = s
+	}
+	for _, id := range allow {
+		if s, ok := byID[id]; ok {
+			out = append(out, s)
+		} else {
+			missing = append(missing, id)
+		}
+	}
+	return out, missing
 }
 
 // ParseMarkdownAgentForEdit 保留文件中的 ID、工具和绑定角色，避免用主代理的运行时配置回写文件。
@@ -408,41 +600,38 @@ func ParseMarkdownAgentForEdit(filename, content string) (config.MultiAgentSubCo
 	if err != nil {
 		return config.MultiAgentSubConfig{}, err
 	}
-	if IsOrchestratorLikeMarkdown(filename, fm.Kind) {
-		if strings.TrimSpace(fm.Name) == "" {
-			fm.Name = "Orchestrator"
-		}
-		if strings.TrimSpace(fm.Kind) == "" {
-			fm.Kind = "orchestrator"
-		}
+	if IsOrchestratorMarkdown(filename, fm) && strings.TrimSpace(fm.Name) == "" {
+		fm.Name = "Orchestrator"
 	}
 	return subAgentFromFrontMatter(filename, fm, body)
 }
 
-// ParseMarkdownSubAgent 将单个 Markdown 文件解析为 MultiAgentSubConfig。
+// ParseOrchestratorProfile 解析单个主代理文件；非主代理返回 nil。conflict 非空表示 mode 与文件名/kind 冲突或无效。
+func ParseOrchestratorProfile(filename, content string) (profile *OrchestratorMarkdown, conflict string, err error) {
+	fm, body, err := parseMarkdownAgentRaw(filename, content)
+	if err != nil {
+		return nil, "", err
+	}
+	isOrch, mode, conflict := ClassifyMarkdownAgent(filename, fm.Kind, fm.Mode)
+	if !isOrch {
+		return nil, "", nil
+	}
+	return orchestratorFromParsed(filename, fm, body, mode), conflict, nil
+}
+
+// ParseMarkdownSubAgent 将单个 Markdown 文件解析为 MultiAgentSubConfig（主代理返回规范化后的编排配置）。
 func ParseMarkdownSubAgent(filename string, content string) (config.MultiAgentSubConfig, error) {
 	fm, body, err := parseMarkdownAgentRaw(filename, content)
 	if err != nil {
 		return config.MultiAgentSubConfig{}, err
 	}
-	if OrchestratorMarkdownKind(filename) != "" {
-		orch, err := orchestratorFromParsed(filename, fm, body)
-		if err != nil {
-			return config.MultiAgentSubConfig{}, err
-		}
-		return orchestratorConfigFromOrchestrator(orch), nil
-	}
-	if IsOrchestratorMarkdown(filename, fm) {
-		orch, err := orchestratorFromParsed(filename, fm, body)
-		if err != nil {
-			return config.MultiAgentSubConfig{}, err
-		}
-		return orchestratorConfigFromOrchestrator(orch), nil
+	if isOrch, mode, _ := ClassifyMarkdownAgent(filename, fm.Kind, fm.Mode); isOrch {
+		return orchestratorConfigFromOrchestrator(orchestratorFromParsed(filename, fm, body, mode)), nil
 	}
 	return subAgentFromFrontMatter(filename, fm, body)
 }
 
-// LoadMarkdownSubAgents 读取目录下所有子代理 .md（不含主代理 orchestrator.md / kind: orchestrator）。
+// LoadMarkdownSubAgents 读取目录下所有子代理 .md（不含主代理）。
 func LoadMarkdownSubAgents(dir string) ([]config.MultiAgentSubConfig, error) {
 	load, err := LoadMarkdownAgentsDir(dir)
 	if err != nil {
@@ -456,6 +645,8 @@ type FileAgent struct {
 	Filename       string
 	Config         config.MultiAgentSubConfig
 	IsOrchestrator bool
+	IsDefault      bool   // 主代理：是否为该模式的默认主代理
+	Error          string // 非空表示该文件未被加载
 }
 
 // LoadMarkdownAgentFiles 列出目录下全部 .md（含主代理），供管理 API 使用。
@@ -524,8 +715,28 @@ func BuildMarkdownFile(sub config.MultiAgentSubConfig) ([]byte, error) {
 		MaxIterations: sub.MaxIterations,
 		BindRole:      sub.BindRole,
 	}
-	if k := strings.TrimSpace(sub.Kind); k != "" {
-		fm.Kind = k
+	kind := strings.TrimSpace(sub.Kind)
+	mode := strings.TrimSpace(sub.Mode)
+	// 兼容旧前端把模式写进 kind（plan_execute / supervisor）。
+	if implied := NormalizeOrchestratorMode(kind); implied != "" {
+		kind = "orchestrator"
+		if mode == "" {
+			mode = implied
+		}
+	}
+	if kind != "" {
+		fm.Kind = kind
+	}
+	if strings.EqualFold(kind, "orchestrator") {
+		if m := NormalizeOrchestratorMode(mode); m != "" {
+			fm.Mode = m
+		} else if mode != "" {
+			fm.Mode = mode // 保留无效值，交给保存校验报错
+		}
+		if ids := dedupeIDs(sub.SubAgents); len(ids) > 0 {
+			fm.SubAgents = ids
+		}
+		fm.Default = sub.Default
 	}
 	if len(sub.RoleTools) > 0 {
 		fm.Tools = sub.RoleTools

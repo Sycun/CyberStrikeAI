@@ -96,7 +96,7 @@ export function useAgentRun({
         });
     }, [clearTaskSyncTimer, conversationRef, flushLive, onSettled, requestDetailReload]);
 
-    const send = useCallback(({ message, attachments, mode, projectId, role, aiChannelId, reasoning, hitl, requireHumanApproval }) => {
+    const send = useCallback(({ message, attachments, mode, agentProfile, projectId, role, aiChannelId, reasoning, hitl, requireHumanApproval }) => {
         clearTaskSyncTimer();
         const run = {
             live: createLiveState({ conversationId: conversationRef.current }),
@@ -125,7 +125,11 @@ export function useAgentRun({
         };
         if (!conversationRef.current && projectId) body.projectId = projectId;
         if (role) body.role = role;
-        if (streaming) body.orchestration = mode;
+        if (streaming) {
+            body.orchestration = mode;
+            // 空字符串表示使用项目默认或该模式的默认编排器；未提供时沿用对话已保存的选择。
+            if (typeof agentProfile === 'string') body.agentProfile = agentProfile;
+        }
         if (Array.isArray(attachments) && attachments.length) {
             body.attachments = attachments.map(item => ({
                 fileName: item.fileName,

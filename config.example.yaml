@@ -606,7 +606,7 @@ skills_dir: skills # Skills配置文件目录（相对于配置文件所在目�
 # 多代理子 Agent（Markdown，唯一维护处）
 # ============================================
 # 每个 .md：YAML front matter（name / id / description / tools / bind_role / 可选 max_iterations>0 覆盖全局 / 可选 kind: orchestrator）+ 正文为系统提示词
-# 主代理：固定文件名 orchestrator.md，或任意文件名 + front matter kind: orchestrator（全目录仅允许一个）；主代理不参与 task 子代理列表
+# 主代理（编排配置）：可定义多个；固定文件名 orchestrator*.md 为各模式默认，或任意文件名 + kind: orchestrator（可选 mode / subagents 白名单 / default）；主代理不参与 task 子代理列表
 # 高级用法：仍可在 multi_agent 块内写 sub_agents，会与本文目录合并且同 id 时 YAML 可被 .md 覆盖
 agents_dir: agents
 # ============================================

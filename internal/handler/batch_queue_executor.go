@@ -341,6 +341,15 @@ func (h *AgentHandler) executeOneBatchSubTask(queueID string, queue *BatchTaskQu
 		batchOrch = "deep"
 	}
 	if useBatchMulti {
+		if profileID := strings.TrimSpace(queue.AgentProfile); profileID != "" {
+			taskCtx = multiagent.WithAgentProfile(taskCtx, profileID)
+			_ = h.db.SetConversationAgentProfile(conversationID, profileID)
+		}
+		if profileID := multiagent.ResolveAgentProfileID(taskCtx, h.db, conversationID, h.conversationProjectID(conversationID)); profileID != "" {
+			if profile, err := multiagent.LookupAgentProfile(h.agentsMarkdownDir, profileID); err == nil {
+				batchOrch = profile.Mode
+			}
+		}
 		_ = h.db.SetConversationAgentMode(conversationID, batchOrch)
 	} else {
 		_ = h.db.SetConversationAgentMode(conversationID, "single")

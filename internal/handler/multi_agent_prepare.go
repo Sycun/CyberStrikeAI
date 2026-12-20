@@ -71,7 +71,13 @@ func (h *AgentHandler) prepareMultiAgentSession(req *ChatRequest, c *gin.Context
 		return nil, fmt.Errorf("无权访问该 WebShell 连接")
 	}
 	createdNew := false
+	var profilePersist *string
 	if conversationID == "" {
+		persist, profileErr := h.applyChatAgentProfile(req, "", projectID, source)
+		if profileErr != nil {
+			return nil, profileErr
+		}
+		profilePersist = persist
 		title := safeTruncateString(req.Message, 50)
 		var conv *database.Conversation
 		var err error
@@ -126,6 +132,11 @@ func (h *AgentHandler) prepareMultiAgentSession(req *ChatRequest, c *gin.Context
 		if !canAccess("conversation", conversationID) {
 			return nil, fmt.Errorf("无权访问该对话")
 		}
+		persist, profileErr := h.applyChatAgentProfile(req, conversationID, projectID, source)
+		if profileErr != nil {
+			return nil, profileErr
+		}
+		profilePersist = persist
 	}
 	if h.tasks != nil && h.tasks.GetTask(conversationID) != nil {
 		return nil, ErrTaskAlreadyRunning
@@ -135,6 +146,11 @@ func (h *AgentHandler) prepareMultiAgentSession(req *ChatRequest, c *gin.Context
 	}
 	if err := h.db.SetConversationAgentMode(conversationID, chatRequestAgentMode(req, source)); err != nil {
 		h.logger.Warn("更新对话模式失败", zap.String("conversationId", conversationID), zap.String("source", source), zap.String("orchestration", req.Orchestration), zap.Error(err))
+	}
+	if profilePersist != nil {
+		if err := h.db.SetConversationAgentProfile(conversationID, *profilePersist); err != nil {
+			h.logger.Warn("更新对话编排配置失败", zap.String("conversationId", conversationID), zap.String("agentProfile", *profilePersist), zap.Error(err))
+		}
 	}
 
 	agentHistoryMessages, err := h.loadHistoryFromAgentTrace(conversationID)

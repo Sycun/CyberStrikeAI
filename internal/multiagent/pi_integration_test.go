@@ -980,3 +980,63 @@ func TestPiPlanExecuteExplicitStepBudgetAllowsSummaryAndKeepsBlockedReason(t *te
 		t.Fatalf("expected unfinished step 2 to be retained, got %+v", res.UnfinishedPlanSteps)
 	}
 }
+
+func TestPiMultiAgentProfileScopesOrchestratorAndSpecialists(t *testing.T) {
+	cfg := piTestConfig(t)
+	cfg.MultiAgent.SubAgents = []config.MultiAgentSubConfig{
+		{ID: "recon", Description: "Recon specialist", Instruction: "recon"},
+		{ID: "exploit", Description: "Exploit specialist", Instruction: "exploit"},
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "orchestrator.md"), []byte("---\nname: Main\n---\n\nDEFAULT ORCH PROMPT\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "web-orch.md"), []byte("---\nname: Web\nid: web-orch\nkind: orchestrator\nsubagents: [recon]\n---\n\nWEB ORCH PROMPT\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Messages []map[string]any `json:"messages"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		raw, _ := json.Marshal(body.Messages)
+		switch calls.Add(1) {
+		case 1:
+			prompt := string(raw)
+			if !strings.Contains(prompt, "WEB ORCH PROMPT") || strings.Contains(prompt, "DEFAULT ORCH PROMPT") {
+				t.Error("selected profile instruction was not used")
+			}
+			if !strings.Contains(prompt, "recon: Recon specialist") || strings.Contains(prompt, "exploit: Exploit specialist") {
+				t.Error("specialist catalog was not scoped to the profile allowlist")
+			}
+			piReply(w, "task", "task-1", map[string]any{"subagent_type": "exploit", "description": "out of scope"}, "")
+		case 2:
+			if !strings.Contains(string(raw), "unknown specialist") {
+				t.Error("delegating outside the profile allowlist must be rejected")
+			}
+			piReply(w, "exit", "exit-1", map[string]any{"final_result": "scoped"}, "")
+		default:
+			t.Error("unexpected request after exit")
+			piReply(w, "", "", nil, "unexpected")
+		}
+	}))
+	defer server.Close()
+	cfg.OpenAI.BaseURL = server.URL + "/v1"
+	ag := piTestAgent(cfg, func(context.Context, map[string]interface{}) (*mcp.ToolResult, error) {
+		t.Error("no tool should execute")
+		return &mcp.ToolResult{}, nil
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	ctx = WithAgentProfile(ctx, "web-orch")
+	res, err := RunMultiAgent(ctx, cfg, &cfg.MultiAgent, ag, nil, zap.NewNop(), "profile-fixture", "", "delegate", nil, []string{"echo"}, nil, dir, "plan_execute", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Response != "scoped" || calls.Load() != 2 {
+		t.Fatalf("result=%+v calls=%d", res, calls.Load())
+	}
+}

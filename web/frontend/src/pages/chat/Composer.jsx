@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Banner, Button, Popover, Select, Tag, TextArea, Tooltip, Typography } from '@douyinfe/semi-ui';
-import { IconArrowUp, IconChevronDown, IconDesktop, IconFolder, IconPaperclip, IconPlus, IconShield, IconStop, IconUser } from '@douyinfe/semi-icons';
+import { IconArrowUp, IconChevronDown, IconDesktop, IconFolder, IconPaperclip, IconPlus, IconShield, IconStop, IconApartment, IconUser } from '@douyinfe/semi-icons';
 import { useT } from '../../lib/i18n';
 import { activeProjectOptions } from '../../lib/project-options';
 import { modelChannelName } from '../../lib/model-channel';
@@ -25,6 +25,9 @@ export default function Composer({
     canExecute,
     mode,
     onModeChange,
+    agentProfile,
+    agentProfiles,
+    onAgentProfileChange,
     projectId,
     onProjectChange,
     onCreateProject,
@@ -48,6 +51,7 @@ export default function Composer({
     const modeLabelId = useId();
     const projectLabelId = useId();
     const roleLabelId = useId();
+    const profileLabelId = useId();
     const list = Array.isArray(attachments) ? attachments : [];
     const hasImageAttachment = list.some(item => (
         String(item?.mimeType || '').startsWith('image/')
@@ -84,6 +88,35 @@ export default function Composer({
             </span>
         )
     })), [t]);
+    // 编排配置：只列出与当前模式一致的主代理；首项为该模式的默认编排器。
+    const profileOptions = useMemo(() => {
+        const list = (Array.isArray(agentProfiles) ? agentProfiles : []).filter(item => item?.id && item.mode === mode);
+        const fallback = list.find(item => item.is_default);
+        const toOption = (value, name, description) => ({
+            value,
+            name,
+            description,
+            label: (
+                <span className="chat-mode-option">
+                    <span>{name}</span>
+                    {description ? <span className="chat-mode-option-description">{description}</span> : null}
+                </span>
+            )
+        });
+        const defaultName = fallback
+            ? t('agentProfiles.defaultNamed', { name: fallback.name }, `默认编排器（${fallback.name}）`)
+            : t('agentProfiles.default', null, '默认编排器');
+        return [
+            toOption('', defaultName, t('agentProfiles.defaultHint', null, '使用项目默认或该模式的默认编排器')),
+            ...list.filter(item => !item.is_default).map(item => {
+                const scope = Array.isArray(item.subagents) && item.subagents.length && mode !== 'plan_execute'
+                    ? t('agentProfiles.scoped', { count: item.subagents.length }, `限定 ${item.subagents.length} 个子智能体`)
+                    : '';
+                return toOption(item.id, item.name || item.id, [scope, item.description].filter(Boolean).join(' · '));
+            })
+        ];
+    }, [agentProfiles, mode, t]);
+    const showProfiles = Boolean(onAgentProfileChange) && mode !== 'single' && profileOptions.length > 1;
     const projectOptions = [
         { value: '', label: t('chat.defaultWorkspace', null, '默认工作区') },
         ...activeProjectOptions(projects, t, {
@@ -186,6 +219,26 @@ export default function Composer({
                             aria-labelledby={modeLabelId}
                             disabled={busy || blocked}
                         />
+                        {showProfiles && (
+                            <>
+                                <span className="chat-context-divider" aria-hidden="true" />
+                                <span id={profileLabelId} hidden>{t('agentProfiles.selectAria', null, '选择编排配置')}</span>
+                                <Select
+                                    value={agentProfile || ''}
+                                    optionList={profileOptions}
+                                    onChange={onAgentProfileChange}
+                                    renderSelectedItem={option => <span title={option.description || option.name}>{option.name}</span>}
+                                    prefix={<IconApartment aria-hidden="true" />}
+                                    className="chat-context-select chat-composer-profile"
+                                    dropdownClassName="chat-mode-dropdown"
+                                    dropdownMatchSelectWidth={false}
+                                    size="small"
+                                    position="topLeft"
+                                    aria-labelledby={profileLabelId}
+                                    disabled={busy || blocked}
+                                />
+                            </>
+                        )}
                         <span className="chat-context-divider" aria-hidden="true" />
                         <span id={projectLabelId} hidden>{t('chat.chooseWorkspace', null, '选择会话工作区')}</span>
                         <Select

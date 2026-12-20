@@ -95,12 +95,33 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 		if err != nil {
 			return nil, fmt.Errorf("load Pi agent roles: %w", err)
 		}
+		for _, w := range loaded.Warnings {
+			if logger != nil {
+				logger.Warn("agents 目录存在未加载或未生效的定义", zap.String("detail", w))
+			}
+		}
 		subs = agents.MergeYAMLAndMarkdown(subs, loaded.SubAgents)
 	}
+	profile, profileMode, err := SelectAgentProfile(loaded, ResolveAgentProfileID(ctx, db, conversationID, projectID), mode)
+	if err != nil {
+		return nil, err
+	}
+	mode = profileMode
+	if mode != "plan_execute" {
+		scoped, missing, scopeErr := scopeSubAgentsToProfile(subs, profile)
+		if scopeErr != nil {
+			return nil, scopeErr
+		}
+		if len(missing) > 0 && logger != nil {
+			logger.Warn("编排配置引用了不存在的子代理", zap.String("profile", profile.AgentName), zap.Strings("missing", missing))
+		}
+		subs = scoped
+	}
+	scopedByProfile := profile != nil && len(profile.SubAgents) > 0
 	if mode == "plan_execute" {
 		subs = []config.MultiAgentSubConfig{{ID: "executor", Description: "Execute one concrete plan step and return observed evidence", Instruction: ag.SystemInstruction(), RoleTools: roleTools}}
 	}
-	if len(subs) == 0 && !ma.WithoutGeneralSubAgent && mode != "supervisor" {
+	if len(subs) == 0 && !ma.WithoutGeneralSubAgent && mode != "supervisor" && !scopedByProfile {
 		subs = []config.MultiAgentSubConfig{{ID: "general", Description: "General task specialist", Instruction: ag.SystemInstruction(), RoleTools: roleTools}}
 	}
 	if len(subs) == 0 {
@@ -122,7 +143,7 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 		registry[id] = sub
 		catalog = append(catalog, id+": "+sub.Description)
 	}
-	instruction, meta := resolveMainOrchestratorInstruction(mode, ma, loaded)
+	instruction, meta := resolveMainOrchestratorInstruction(mode, ma, profile)
 	prompt := project.AppendSystemPromptBlock(instruction, extra)
 	prompt = project.AppendVisionImageAnalysisIfReady(prompt, cfg.VisionReady())
 	prompt += "\n\nAvailable specialists:\n" + strings.Join(catalog, "\n") + "\nUse task to delegate a concrete objective. Each child receives only the tools permitted for it and this conversation. Verify evidence before reporting completion."
@@ -133,7 +154,11 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 	if meta != nil {
 		orchestratorMaxIterations = meta.MaxIterations
 	}
-	main := &piRun{cfg: cfg, ag: ag, db: db, projectID: projectID, conversationID: conversationID, agentID: "main", systemPrompt: prompt, systemPromptPrefix: instruction, history: history, roleTools: roleTools, progress: progress, reasoning: intent, sessionKey: mode, maxTurns: resolveMaxIterations(cfg, orchestratorMaxIterations)}
+	sessionKey := mode
+	if profile != nil && !profile.IsDefault {
+		sessionKey = mode + ":" + profile.AgentName
+	}
+	main := &piRun{cfg: cfg, ag: ag, db: db, projectID: projectID, conversationID: conversationID, agentID: "main", systemPrompt: prompt, systemPromptPrefix: instruction, history: history, roleTools: roleTools, progress: progress, reasoning: intent, sessionKey: sessionKey, maxTurns: resolveMaxIterations(cfg, orchestratorMaxIterations)}
 	str := map[string]any{"type": "string"}
 	main.extraTools = []agentruntime.Tool{
 		{Name: "task", Description: "Delegate a concrete task to a named specialist and return its evidence-backed result", Parameters: piToolSchema(map[string]any{"subagent_type": str, "description": str}, "subagent_type", "description")},
