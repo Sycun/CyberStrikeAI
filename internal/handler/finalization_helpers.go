@@ -100,7 +100,7 @@ func (h *AgentHandler) persistFinalizationDecision(
 	_ = h.db.AddProcessDetail(assistantMessageID, conversationID, "finalization_check", finalizationCheckMessage(decision), decision)
 	if decision.Finalizable {
 		if err := h.db.UpdateAssistantMessageFinalize(assistantMessageID, decision.FinalText, mcpExecutionIDs, reasoningContent); err != nil && h.logger != nil {
-			h.logger.Warn("更新最终助手消息失败", zap.Error(err), zap.String("conversationId", conversationID), zap.String("agentMode", agentMode))
+			h.logger.Warn("failed to update final assistant message", zap.Error(err), zap.String("conversationId", conversationID), zap.String("agentMode", agentMode))
 		}
 		return
 	}
@@ -144,7 +144,7 @@ func (h *AgentHandler) finalizeCandidateForDeliveryWithPolicy(
 	_ = h.db.AddProcessDetail(assistantMessageID, conversationID, "finalization_check", finalizationCheckMessage(decision), decision)
 	if decision.Finalizable {
 		if err := h.db.UpdateAssistantMessageFinalize(assistantMessageID, decision.FinalText, mcpExecutionIDs, reasoningContent); err != nil && h.logger != nil {
-			h.logger.Warn("更新最终助手消息失败", zap.Error(err), zap.String("conversationId", conversationID), zap.String("agentMode", agentMode))
+			h.logger.Warn("failed to update final assistant message", zap.Error(err), zap.String("conversationId", conversationID), zap.String("agentMode", agentMode))
 		}
 		return decision
 	}
@@ -154,7 +154,7 @@ func (h *AgentHandler) finalizeCandidateForDeliveryWithPolicy(
 
 func finalizationCheckMessage(d agentfinalizer.Decision) string {
 	if d.Finalizable {
-		return "已交付本轮回复。"
+		return "The reply for this turn has been delivered."
 	}
 	switch d.CompletionReason {
 	case multiagent.ReasonUnfinishedPlan:
@@ -176,13 +176,13 @@ func formatPlanStepBullets(steps []multiagent.PlanStep) string {
 		"[", "\\[", "]", "\\]", "<", "\\<", ">", "\\>", "&", "\\&",
 	)
 	for _, step := range steps {
-		status := "待执行"
+		status := "pending"
 		if step.Status == "in_progress" {
-			status = "进行中"
+			status = "in progress"
 		}
 		title := strings.Join(strings.Fields(step.Subject), " ")
 		if title == "" {
-			title = "步骤 #" + step.ID
+			title = "Step #" + step.ID
 		}
 		fmt.Fprintf(&b, "\n- %s · %s", status, escapeTitle.Replace(title))
 	}
@@ -191,20 +191,20 @@ func formatPlanStepBullets(steps []multiagent.PlanStep) string {
 
 func unfinishedPlanNotice(steps []multiagent.PlanStep) string {
 	if len(steps) == 0 {
-		return "本轮任务未完成，计划中仍有待执行或进行中的步骤。"
+		return "This turn's task is not complete; the plan still has pending or in-progress steps."
 	}
-	return fmt.Sprintf("本轮任务未完成，还有 %d 个计划步骤未结束。\n%s", len(steps), formatPlanStepBullets(steps))
+	return fmt.Sprintf("This turn's task is not complete; %d plan steps are still unfinished.\n%s", len(steps), formatPlanStepBullets(steps))
 }
 
 func iterationLimitNotice(reason string, steps []multiagent.PlanStep) string {
-	base := "本轮代理已达到最大迭代轮次上限，任务尚未完成。可发送「继续」基于已有轨迹接着执行，或在配置中调大 agent.max_iterations。"
+	base := "The agent has reached the maximum iteration limit and the task is not yet complete. Send \"Continue\" to keep going from the existing trace, or increase agent.max_iterations in the configuration."
 	if reason == multiagent.ReasonPlanningIterationLimit {
-		base = "Plan-Execute 已达到计划执行步数预算上限，任务尚未完成。可发送「继续」基于已有轨迹接着执行，或在配置中调大 multi_agent.plan_execute_loop_max_iterations（设为 0 表示不单独限制）。"
+		base = "Plan-Execute has reached the plan-execution step budget and the task is not yet complete. Send \"Continue\" to keep going from the existing trace, or increase multi_agent.plan_execute_loop_max_iterations in the configuration (set to 0 for no separate limit)."
 	}
 	if len(steps) == 0 {
 		return base
 	}
-	return fmt.Sprintf("%s\n\n未结束的计划步骤（%d 项）：\n%s", base, len(steps), formatPlanStepBullets(steps))
+	return fmt.Sprintf("%s\n\nUnfinished plan steps (%d):\n%s", base, len(steps), formatPlanStepBullets(steps))
 }
 
 func finalizationBlockedMessage(d agentfinalizer.Decision) string {
@@ -214,14 +214,14 @@ func finalizationBlockedMessage(d agentfinalizer.Decision) string {
 	if d.CompletionReason == multiagent.ReasonUnfinishedPlan {
 		notice := unfinishedPlanNotice(d.UnfinishedPlanSteps)
 		if text := strings.TrimSpace(d.FinalText); text != "" {
-			return notice + "\n\n**本轮已生成的内容（阶段性结果）**\n\n" + text
+			return notice + "\n\n**Content generated in this turn (partial result)**\n\n" + text
 		}
 		return notice
 	}
 	if d.CompletionReason == multiagent.ReasonIterationLimit || d.CompletionReason == multiagent.ReasonPlanningIterationLimit {
 		notice := iterationLimitNotice(d.CompletionReason, d.UnfinishedPlanSteps)
 		if text := strings.TrimSpace(d.FinalText); text != "" {
-			return notice + "\n\n**本轮已生成的内容（阶段性结果）**\n\n" + text
+			return notice + "\n\n**Content generated in this turn (partial result)**\n\n" + text
 		}
 		return notice
 	}
@@ -232,13 +232,13 @@ func finalizationBlockedMessage(d agentfinalizer.Decision) string {
 	}
 	parts = append(parts, notice)
 	if d.CompletionReason != "" {
-		parts = append(parts, "原因: "+d.CompletionReason)
+		parts = append(parts, "Reason: "+d.CompletionReason)
 	}
 	if len(d.PendingExecutionIDs) > 0 {
-		parts = append(parts, fmt.Sprintf("仍有 %d 个工具执行未结束: %s", len(d.PendingExecutionIDs), strings.Join(d.PendingExecutionIDs, ", ")))
+		parts = append(parts, fmt.Sprintf("%d tool executions are still unfinished: %s", len(d.PendingExecutionIDs), strings.Join(d.PendingExecutionIDs, ", ")))
 	}
 	if len(d.MissingChecks) > 0 {
-		parts = append(parts, "缺失检查: "+strings.Join(d.MissingChecks, "; "))
+		parts = append(parts, "Missing checks: "+strings.Join(d.MissingChecks, "; "))
 	}
 	return strings.Join(parts, "\n")
 }
@@ -246,14 +246,14 @@ func finalizationBlockedMessage(d agentfinalizer.Decision) string {
 func finalizationBlockNotice(d agentfinalizer.Decision) (string, bool) {
 	switch d.CompletionReason {
 	case agentfinalizer.ReasonPendingToolsCancelled:
-		return "收尾时取消了仍在运行的工具，任务未完成。", false
+		return "Still-running tools were cancelled during finalization; the task is not complete.", false
 	case multiagent.ReasonModelOutputTruncated:
 		if strings.TrimSpace(d.FinalText) != "" {
-			return "模型输出达到长度上限，已保留以上已生成内容。本轮回复仍未完成。可发送「继续」接着生成。", true
+			return "Model output reached the length limit; the generated content above has been preserved. This turn's reply is still incomplete. Send \"Continue\" to keep generating.", true
 		}
-		return "模型输出达到长度上限，本轮回复未完成。", false
+		return "Model output reached the length limit; this turn's reply is incomplete.", false
 	default:
-		return "任务尚未达到最终回复条件，暂不生成成功结论。", false
+		return "The task has not yet met the final reply conditions; no success conclusion is generated.", false
 	}
 }
 

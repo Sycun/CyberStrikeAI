@@ -88,7 +88,7 @@ func TestARLPolicyTaskReturnsPolicyNameExecutionProfile(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "data": map[string]interface{}{"task_id": "64b000000000000000000099"}})
 		case "/api/policy/":
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "items": []interface{}{
-				map[string]interface{}{"_id": policyID, "name": "CyberStrikeAI · 外网全量策略", "policy": map[string]interface{}{}},
+				map[string]interface{}{"_id": policyID, "name": "CyberStrikeAI · External Full Policy", "policy": map[string]interface{}{}},
 			}})
 		default:
 			http.NotFound(w, r)
@@ -106,7 +106,7 @@ func TestARLPolicyTaskReturnsPolicyNameExecutionProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile := valueMap(valueMap(result)["execution_profile"])
-	if meaningfulString(profile["id"]) != policyID || meaningfulString(profile["name"]) != "CyberStrikeAI · 外网全量策略" {
+	if meaningfulString(profile["id"]) != policyID || meaningfulString(profile["name"]) != "CyberStrikeAI · External Full Policy" {
 		t.Fatalf("ARL policy execution profile missing: %#v", profile)
 	}
 }
@@ -269,16 +269,16 @@ func TestARLRefreshesRejectedCachedTokenOnce(t *testing.T) {
 }
 
 func TestARLAlreadyFinishedStopErrorIsTyped(t *testing.T) {
-	err := arlResponseError(map[string]interface{}{"code": 105, "message": "任务已经完成"})
+	err := arlResponseError(map[string]interface{}{"code": 105, "message": "Task already completed"})
 	var apiErr *arlAPIError
-	if !errors.As(err, &apiErr) || apiErr.Code != "105" || apiErr.Message != "任务已经完成" {
+	if !errors.As(err, &apiErr) || apiErr.Code != "105" || apiErr.Message != "Task already completed" {
 		t.Fatalf("unexpected typed ARL error: %#v", err)
 	}
 }
 
 func TestBuildARLPolicyRequestUsesNativePolicyShape(t *testing.T) {
 	body, err := buildARLPolicyRequest(TemplateRequest{
-		Name: "CyberStrikeAI · 全量扫描",
+		Name: "CyberStrikeAI · Full Scan",
 		Options: map[string]interface{}{
 			"domain_brute": true, "domain_brute_type": "big", "port_scan": true,
 			"port_scan_type": "all", "service_detection": true, "os_detection": true,
@@ -337,15 +337,15 @@ func TestARLCreateBuiltInPolicyIsUpstreamAndIdempotent(t *testing.T) {
 				t.Errorf("unexpected policy query: header=%q query=%s", r.Header.Get("Token"), r.URL.RawQuery)
 			}
 			if r.URL.Query().Get("_id") == policyID {
-				_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "items": []interface{}{map[string]interface{}{"_id": policyID, "name": "CyberStrikeAI · 快速探测", "policy": storedPolicy}}, "total": 1})
+				_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "items": []interface{}{map[string]interface{}{"_id": policyID, "name": "CyberStrikeAI · Quick Discovery", "policy": storedPolicy}}, "total": 1})
 				return
 			}
-			if r.URL.Query().Get("name") != "CyberStrikeAI · 快速探测" {
+			if r.URL.Query().Get("name") != "CyberStrikeAI · Quick Discovery" {
 				t.Errorf("unexpected policy name query: %s", r.URL.RawQuery)
 			}
 			items := []interface{}{}
 			if created {
-				items = append(items, map[string]interface{}{"_id": policyID, "name": "CyberStrikeAI · 快速探测"})
+				items = append(items, map[string]interface{}{"_id": policyID, "name": "CyberStrikeAI · Quick Discovery"})
 			}
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "items": items, "total": len(items)})
 		case "/api/policy/add/":
@@ -417,7 +417,7 @@ func TestARLCreateCustomPolicyReturnsVerifiedEffectiveConfiguration(t *testing.T
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "data": map[string]interface{}{"token": "test-token"}})
 		case "/api/policy/":
 			if r.URL.Query().Get("_id") == policyID {
-				_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "items": []interface{}{map[string]interface{}{"_id": policyID, "name": "CyberStrike 自定义端口", "policy": storedPolicy}}, "total": 1})
+				_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "items": []interface{}{map[string]interface{}{"_id": policyID, "name": "CyberStrike Custom Ports", "policy": storedPolicy}}, "total": 1})
 				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "items": []interface{}{}, "total": 0})
@@ -438,7 +438,7 @@ func TestARLCreateCustomPolicyReturnsVerifiedEffectiveConfiguration(t *testing.T
 		Resource: &database.ASMResource{ID: "asm_arl_custom", Provider: ProviderARL, BaseURL: server.URL, Username: "admin", AuthType: "password", VerifyTLS: true},
 		Secret:   "password",
 	}, TemplateRequest{
-		Name: "CyberStrike 自定义端口",
+		Name: "CyberStrike Custom Ports",
 		Options: map[string]interface{}{
 			"port_scan_type": "custom", "port_custom": "80,443,7001,8080-8090",
 			"port_parallelism": 50, "site_capture": true,
@@ -472,14 +472,14 @@ func TestARLFullScanPresetSelectsAllPOCAndBrutePlugins(t *testing.T) {
 					map[string]interface{}{"plugin_name": "poc-two", "vul_name": "POC Two"},
 				}
 			case "brute":
-				items = []interface{}{map[string]interface{}{"plugin_name": "ssh-brute", "vul_name": "SSH 弱口令"}}
+				items = []interface{}{map[string]interface{}{"plugin_name": "ssh-brute", "vul_name": "SSH Weak Password"}}
 			default:
 				t.Errorf("unexpected plugin query: %s", r.URL.RawQuery)
 			}
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "items": items, "total": len(items)})
 		case "/api/policy/":
 			if r.URL.Query().Get("_id") == policyID {
-				_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "items": []interface{}{map[string]interface{}{"_id": policyID, "name": "CyberStrikeAI · 全量扫描", "policy": createdPolicy}}, "total": 1})
+				_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "items": []interface{}{map[string]interface{}{"_id": policyID, "name": "CyberStrikeAI · Full Scan", "policy": createdPolicy}}, "total": 1})
 				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{"code": 200, "items": []interface{}{}, "total": 0})

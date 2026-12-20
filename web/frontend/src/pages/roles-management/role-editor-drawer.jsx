@@ -11,7 +11,8 @@ import { Drawer, toastError, toastSuccess } from '../../components/ui';
 
 const { Text } = Typography;
 
-export const DEFAULT_ROLE_NAME = '默认';
+// Backend role-name sentinel used only for matching; the visible label comes from chat.defaultRole.
+export const DEFAULT_ROLE_NAME = 'Default';
 
 export function formatRoleIcon(icon) {
     if (!icon || typeof icon !== 'string') return '';

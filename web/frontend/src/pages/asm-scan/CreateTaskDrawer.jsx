@@ -11,20 +11,20 @@ import { asmApi, defaultTaskCenterPrompt, providerMeta } from './api';
 const { Text } = Typography;
 
 const ARL_DIRECT_FLAGS = [
-    { key: 'domain_brute', i18nKey: 'asmScan.create.flagDomainBrute', fallback: '子域名爆破' },
-    { key: 'alt_dns', i18nKey: 'asmScan.create.flagAltDns', fallback: '智能 DNS 字典' },
-    { key: 'dns_query_plugin', i18nKey: 'asmScan.create.flagDnsQueryPlugin', fallback: 'DNS 查询插件' },
-    { key: 'search_engines', i18nKey: 'asmScan.create.flagSearchEngines', fallback: '搜索引擎收集' },
-    { key: 'port_scan', i18nKey: 'asmScan.create.flagPortScan', fallback: '端口扫描' },
-    { key: 'service_detection', i18nKey: 'asmScan.create.flagServiceDetection', fallback: '服务识别' },
-    { key: 'os_detection', i18nKey: 'asmScan.create.flagOsDetection', fallback: '操作系统识别' },
-    { key: 'skip_scan_cdn_ip', i18nKey: 'asmScan.create.flagSkipScanCdnIp', fallback: '跳过 CDN IP' },
-    { key: 'site_identify', i18nKey: 'asmScan.create.flagSiteIdentify', fallback: '站点识别' },
-    { key: 'site_capture', i18nKey: 'asmScan.create.flagSiteCapture', fallback: '站点截图' },
-    { key: 'site_spider', i18nKey: 'asmScan.create.flagSiteSpider', fallback: '站点爬虫' },
-    { key: 'file_leak', i18nKey: 'asmScan.create.flagFileLeak', fallback: '文件泄露检测' },
-    { key: 'ssl_cert', i18nKey: 'asmScan.create.flagSslCert', fallback: 'SSL 证书获取' },
-    { key: 'nuclei_scan', i18nKey: 'asmScan.create.flagNucleiScan', fallback: 'Nuclei 漏洞扫描' },
+    { key: 'domain_brute', i18nKey: 'asmScan.create.flagDomainBrute', fallback: 'Subdomain brute force' },
+    { key: 'alt_dns', i18nKey: 'asmScan.create.flagAltDns', fallback: 'Smart DNS dictionary' },
+    { key: 'dns_query_plugin', i18nKey: 'asmScan.create.flagDnsQueryPlugin', fallback: 'DNS query plugin' },
+    { key: 'search_engines', i18nKey: 'asmScan.create.flagSearchEngines', fallback: 'Search engine collection' },
+    { key: 'port_scan', i18nKey: 'asmScan.create.flagPortScan', fallback: 'Port scan' },
+    { key: 'service_detection', i18nKey: 'asmScan.create.flagServiceDetection', fallback: 'Service detection' },
+    { key: 'os_detection', i18nKey: 'asmScan.create.flagOsDetection', fallback: 'OS detection' },
+    { key: 'skip_scan_cdn_ip', i18nKey: 'asmScan.create.flagSkipScanCdnIp', fallback: 'Skip CDN IPs' },
+    { key: 'site_identify', i18nKey: 'asmScan.create.flagSiteIdentify', fallback: 'Site identification' },
+    { key: 'site_capture', i18nKey: 'asmScan.create.flagSiteCapture', fallback: 'Site screenshots' },
+    { key: 'site_spider', i18nKey: 'asmScan.create.flagSiteSpider', fallback: 'Site crawler' },
+    { key: 'file_leak', i18nKey: 'asmScan.create.flagFileLeak', fallback: 'File leak detection' },
+    { key: 'ssl_cert', i18nKey: 'asmScan.create.flagSslCert', fallback: 'SSL certificate fetch' },
+    { key: 'nuclei_scan', i18nKey: 'asmScan.create.flagNucleiScan', fallback: 'Nuclei vulnerability scan' },
     { key: 'web_info_hunter', i18nKey: null, fallback: 'WebInfoHunter (WIH)' }
 ];
 
@@ -107,7 +107,7 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
 
     const [agentEnabled, setAgentEnabled] = useState(false);
     const [agentMode, setAgentMode] = useState('single');
-    const [roleName, setRoleName] = useState('默认');
+    const [roleName, setRoleName] = useState('Default');
     const [reviewMode, setReviewMode] = useState('off');
     const [agentPrompt, setAgentPrompt] = useState(() => defaultTaskCenterPrompt());
     const [submitting, setSubmitting] = useState(false);
@@ -185,14 +185,14 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                 setSsOpts(prev => ({ ...prev, template_verification_token: detail.verification_token }));
             }
         } catch (err) {
-            toastError(err, t('asmScan.create.templateVerifyFailed', null, '读取 ScopeSentry 模板校验信息失败'));
+            toastError(err, t('asmScan.create.templateVerifyFailed', null, "Failed to read ScopeSentry template verification info"));
         }
     };
 
     const buildTaskOptions = () => {
         if (provider === 'arl') {
             if (arlOpts.task_mode === 'policy') {
-                if (!arlOpts.policy_id) throw new Error(t('asmScan.create.selectArlPolicy', null, '请选择 ARL 策略模板'));
+                if (!arlOpts.policy_id) throw new Error(t('asmScan.create.selectArlPolicy', null, "Select an ARL policy template"));
                 return { task_mode: 'policy', policy_id: arlOpts.policy_id };
             }
             const out = { task_mode: 'direct', port_scan_type: arlOpts.port_scan_type, domain_brute_type: arlOpts.domain_brute_type };
@@ -219,8 +219,8 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
         }
         if (provider === 'scopesentry') {
             if (ssOpts.mode === 'template') {
-                if (!ssOpts.template_id) throw new Error(t('asmScan.create.selectScopeTemplate', null, '请选择 ScopeSentry 上游模板'));
-                if (!ssOpts.template_verification_token) throw new Error(t('asmScan.create.templateTokenPending', null, '模板校验令牌尚未就绪，请重新选择模板'));
+                if (!ssOpts.template_id) throw new Error(t('asmScan.create.selectScopeTemplate', null, "Select an upstream ScopeSentry template"));
+                if (!ssOpts.template_verification_token) throw new Error(t('asmScan.create.templateTokenPending', null, "Template verification token is not ready yet. Please reselect the template."));
                 return {
                     template_id: ssOpts.template_id,
                     template_verification_token: ssOpts.template_verification_token,
@@ -244,11 +244,11 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
 
     const submitTask = async () => {
         if (!resourceId) {
-            toastError(t('asmScan.create.selectResourceFirst', null, '请先选择可用的 ASM 资源'));
+            toastError(t('asmScan.create.selectResourceFirst', null, "Select an available ASM resource first"));
             return;
         }
         if (!target.trim()) {
-            toastError(t('asmScan.create.targetRequired', null, '请输入已获授权的扫描目标'));
+            toastError(t('asmScan.create.targetRequired', null, "Enter authorized scan targets"));
             return;
         }
         let options;
@@ -277,11 +277,11 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                 } : undefined
             };
             const created = await asmApi.createTask(resourceId, payload);
-            toastSuccess(t('asmScan.create.submitted', null, 'ASM 扫描任务已提交'));
+            toastSuccess(t('asmScan.create.submitted', null, "ASM scan task submitted"));
             onCreated?.(created);
             onCancel?.();
         } catch (err) {
-            toastError(err, t('asmScan.create.createFailed', null, '创建 ASM 扫描任务失败'));
+            toastError(err, t('asmScan.create.createFailed', null, "Failed to create ASM scan task"));
         } finally {
             setSubmitting(false);
         }
@@ -289,23 +289,23 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
 
     const projectOptions = activeProjectOptions(projects, t);
     const roleOptions = useMemo(() => {
-        const base = [{ value: '默认', label: t('asmScan.create.defaultRoleLabel', null, '默认角色') }];
+        const base = [{ value: 'Default', label: t('asmScan.create.defaultRoleLabel', null, "Default role") }];
         (Array.isArray(roles) ? roles : []).forEach(r => {
             const key = r?.name || r;
-            if (key && key !== '默认') base.push({ value: key, label: key });
+            if (key && key !== 'Default') base.push({ value: key, label: key });
         });
         return base;
     }, [roles, t]);
 
     return (
         <Drawer
-            title={t('asmScan.create.title', null, '新建外部 ASM 扫描任务')}
+            title={t('asmScan.create.title', null, "Create external ASM scan task")}
             visible={visible}
             onCancel={onCancel}
             width={680}
             confirmLoading={submitting}
             onOk={submitTask}
-            okText={t('asmScan.create.okText', null, '提交扫描任务')}
+            okText={t('asmScan.create.okText', null, "Submit scan task")}
         >
             <div className="asm-form-stack">
                 {enabledResources.length === 0 && (
@@ -315,10 +315,10 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                         closeIcon={null}
                         description={(
                             <Space wrap align="center" style={{ justifyContent: 'space-between', width: '100%' }}>
-                                <span>{t('asmScan.create.noResourcesBanner', null, '暂无已启用的 ASM 资源，请先添加 ARL / 星环 / ScopeSentry 平台连接。')}</span>
+                                <span>{t('asmScan.create.noResourcesBanner', null, "No enabled ASM resources. Add an ARL / XingRin / ScopeSentry platform connection first.")}</span>
                                 {onGoAddResource && (
                                     <Button size="small" theme="solid" type="primary" onClick={onGoAddResource}>
-                                        {t('asmScan.create.addNow', null, '立即添加 ASM 资源')}
+                                        {t('asmScan.create.addNow', null, "Add ASM resource now")}
                                     </Button>
                                 )}
                             </Space>
@@ -328,7 +328,7 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
 
                 <div className="asm-form-grid-2">
                     <div className="asm-form-field">
-                        <Text strong>{t('asmScan.create.selectResource', null, '选择 ASM 资源')}</Text>
+                        <Text strong>{t('asmScan.create.selectResource', null, "Select ASM resource")}</Text>
                         <Select
                             value={resourceId}
                             onChange={val => setResourceId(val || '')}
@@ -340,9 +340,9 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                         />
                     </div>
                     <div className="asm-form-field">
-                        <Text strong>{t('asmScan.create.projectField', null, '关联项目（自动校验项目目标与排除边界）')}</Text>
+                        <Text strong>{t('asmScan.create.projectField', null, "Linked project (auto-validates project targets and exclusion scope)")}</Text>
                         <Select
-                            placeholder={t('c2.listeners.projectNone', null, '不绑定项目')}
+                            placeholder={t('c2.listeners.projectNone', null, "No project")}
                             optionList={projectOptions}
                             value={projectId}
                             onChange={val => setProjectId(val || '')}
@@ -354,20 +354,20 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                 </div>
 
                 <div className="asm-form-field">
-                    <Text strong>{t('asmScan.create.nameLabel', null, '任务名称（可选）')}</Text>
-                    <Input value={name} onChange={setName} placeholder={t('asmScan.create.namePlaceholder', null, '留空将自动按目标生成任务名')} />
+                    <Text strong>{t('asmScan.create.nameLabel', null, "Task name (optional)")}</Text>
+                    <Input value={name} onChange={setName} placeholder={t('asmScan.create.namePlaceholder', null, "Leave empty to generate a task name from the target")} />
                 </div>
 
                 <div className="asm-form-field">
-                    <Text strong>{t('asmScan.create.targetLabel', null, '扫描目标（仅限明确授权的域名 / IP / CIDR，支持换行或空格分隔）')}</Text>
+                    <Text strong>{t('asmScan.create.targetLabel', null, "Scan targets (only explicitly authorized domains / IPs / CIDRs, separated by newlines or spaces)")}</Text>
                     <TextArea rows={3} value={target} onChange={setTarget} placeholder="example.com&#10;192.0.2.0/24" className="asm-mono" />
                 </div>
 
                 <div className="asm-switch-item">
                     <div>
-                        <Text strong size="small">{t('asmScan.create.autoIngestLabel', null, '完成后自动汇入统一资产库与漏洞管理')}</Text>
+                        <Text strong size="small">{t('asmScan.create.autoIngestLabel', null, "Automatically ingest into the unified asset library and vulnerability management when finished")}</Text>
                         <div>
-                            <Text type="tertiary" size="small">{t('asmScan.create.autoIngestHint', null, '自动更新全局漏洞统计、资产扫描覆盖率、资产风险等级与告警通知')}</Text>
+                            <Text type="tertiary" size="small">{t('asmScan.create.autoIngestHint', null, "Automatically update global vulnerability statistics, asset scan coverage, asset risk levels and alert notifications")}</Text>
                         </div>
                     </div>
                     <Switch checked={autoIngest} onChange={setAutoIngest} />
@@ -378,22 +378,22 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                 {provider === 'arl' && (
                     <div className="asm-subcard">
                         <Space align="center" style={{ justifyContent: 'space-between' }}>
-                            <Text strong>{t('asmScan.create.arlModeTitle', null, 'ARL 2.6.3 任务模式')}</Text>
+                            <Text strong>{t('asmScan.create.arlModeTitle', null, "ARL 2.6.3 task mode")}</Text>
                             <RadioGroup
                                 type="button"
                                 value={arlOpts.task_mode}
                                 onChange={e => setArlOpts(p => ({ ...p, task_mode: e.target.value }))}
                             >
-                                <Radio value="direct">{t('asmScan.create.arlModeDirect', null, '直接自定义扫描')}</Radio>
-                                <Radio value="policy">{t('asmScan.create.arlModePolicy', null, '使用 ARL 策略模板')}</Radio>
+                                <Radio value="direct">{t('asmScan.create.arlModeDirect', null, "Direct custom scan")}</Radio>
+                                <Radio value="policy">{t('asmScan.create.arlModePolicy', null, "Use ARL policy template")}</Radio>
                             </RadioGroup>
                         </Space>
 
                         {arlOpts.task_mode === 'policy' ? (
                             <div className="asm-form-field">
-                                <Text size="small" strong>{t('asmScan.create.arlPolicyLabel', null, '选择上游 ARL 策略')}</Text>
+                                <Text size="small" strong>{t('asmScan.create.arlPolicyLabel', null, "Select upstream ARL policy")}</Text>
                                 <Select
-                                    placeholder={t('asmScan.create.arlPolicyPlaceholder', null, '选择已创建的 ARL 策略（可在资源页一键生成四级内置策略）')}
+                                    placeholder={t('asmScan.create.arlPolicyPlaceholder', null, "Select a created ARL policy (four built-in tiers can be generated in one click on the resources page)")}
                                     value={arlOpts.policy_id}
                                     onChange={v => setArlOpts(p => ({ ...p, policy_id: v || '' }))}
                                     optionList={policies.map(p => ({ value: String(p.id || p._id), label: `${p.name} (${p.id || p._id})` }))}
@@ -405,27 +405,27 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                             <>
                                 <div className="asm-form-grid-2">
                                     <div className="asm-form-field">
-                                        <Text size="small" strong>{t('asmScan.create.portScanTypeLabel', null, '端口扫描档位')}</Text>
+                                        <Text size="small" strong>{t('asmScan.create.portScanTypeLabel', null, "Port scan profile")}</Text>
                                         <Select
                                             value={arlOpts.port_scan_type}
                                             onChange={v => setArlOpts(p => ({ ...p, port_scan_type: v }))}
                                             optionList={[
-                                                { value: 'test', label: t('asmScan.create.portScanTest', null, '测试端口集 (test)') },
-                                                { value: 'top100', label: t('asmScan.create.portScanTop100', null, '常见 TOP 100') },
-                                                { value: 'top1000', label: t('asmScan.create.portScanTop1000', null, '扩展 TOP 1000') },
-                                                { value: 'all', label: t('asmScan.create.portScanAll', null, '全端口 1-65535 (all)') }
+                                                { value: 'test', label: t('asmScan.create.portScanTest', null, "Test port set (test)") },
+                                                { value: 'top100', label: t('asmScan.create.portScanTop100', null, "Common TOP 100") },
+                                                { value: 'top1000', label: t('asmScan.create.portScanTop1000', null, "Extended TOP 1000") },
+                                                { value: 'all', label: t('asmScan.create.portScanAll', null, "All ports 1-65535 (all)") }
                                             ]}
                                             style={{ width: '100%' }}
                                         />
                                     </div>
                                     <div className="asm-form-field">
-                                        <Text size="small" strong>{t('asmScan.create.domainBruteLabel', null, '子域名字典级别')}</Text>
+                                        <Text size="small" strong>{t('asmScan.create.domainBruteLabel', null, "Subdomain dictionary level")}</Text>
                                         <Select
                                             value={arlOpts.domain_brute_type}
                                             onChange={v => setArlOpts(p => ({ ...p, domain_brute_type: v }))}
                                             optionList={[
-                                                { value: 'test', label: t('asmScan.create.domainBruteTest', null, '小字典快速测试 (test)') },
-                                                { value: 'big', label: t('asmScan.create.domainBruteBig', null, '大字典深度枚举 (big)') }
+                                                { value: 'test', label: t('asmScan.create.domainBruteTest', null, "Small dictionary quick test (test)") },
+                                                { value: 'big', label: t('asmScan.create.domainBruteBig', null, "Large dictionary deep enumeration (big)") }
                                             ]}
                                             style={{ width: '100%' }}
                                         />
@@ -450,24 +450,24 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
 
                 {provider === 'xingrin' && (
                     <div className="asm-subcard">
-                        <Text strong>{t('asmScan.create.xingrinTitle', null, 'XingRin v1.5.8 扫描参数')}</Text>
+                        <Text strong>{t('asmScan.create.xingrinTitle', null, "XingRin v1.5.8 scan parameters")}</Text>
                         <div className="asm-form-grid-3">
                             <div className="asm-form-field">
-                                <Text size="small" strong>{t('asmScan.create.portsLabel', null, '扫描端口')}</Text>
+                                <Text size="small" strong>{t('asmScan.create.portsLabel', null, "Scan ports")}</Text>
                                 <Input value={xingrinOpts.ports} onChange={v => setXingrinOpts(p => ({ ...p, ports: v }))} />
                             </div>
                             <div className="asm-form-field">
-                                <Text size="small" strong>{t('asmScan.create.rateLimitLabel', null, '速率上限 (rate_limit)')}</Text>
+                                <Text size="small" strong>{t('asmScan.create.rateLimitLabel', null, "Rate limit (rate_limit)")}</Text>
                                 <InputNumber min={1} max={1000} value={xingrinOpts.rate_limit} onChange={v => setXingrinOpts(p => ({ ...p, rate_limit: v }))} style={{ width: '100%' }} />
                             </div>
                             <div className="asm-form-field">
-                                <Text size="small" strong>{t('asmScan.create.concurrencyLabel', null, '并发数 (concurrency)')}</Text>
+                                <Text size="small" strong>{t('asmScan.create.concurrencyLabel', null, "Concurrency (concurrency)")}</Text>
                                 <InputNumber min={1} max={200} value={xingrinOpts.concurrency} onChange={v => setXingrinOpts(p => ({ ...p, concurrency: v }))} style={{ width: '100%' }} />
                             </div>
                         </div>
                         {engines.length > 0 && (
                             <div className="asm-form-field">
-                                <Text size="small" strong>{t('asmScan.create.enginesLabel', null, '选用上游扫描引擎（可选，留空按下方开关生成受控 YAML）')}</Text>
+                                <Text size="small" strong>{t('asmScan.create.enginesLabel', null, "Select upstream scan engines (optional; leave empty to generate controlled YAML from the switches below)")}</Text>
                                 <Select
                                     multiple
                                     value={xingrinOpts.engine_ids}
@@ -479,13 +479,13 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                         )}
                         <div className="asm-switch-grid">
                             {[
-                                { key: 'port_scan', i18nKey: 'asmScan.create.xrNaabu', fallback: 'Naabu 端口扫描' },
-                                { key: 'site_identify', i18nKey: 'asmScan.create.xrHttpx', fallback: 'HTTPX 站点与指纹识别' },
-                                { key: 'subdomain_discovery', i18nKey: 'asmScan.create.xrSubdomain', fallback: '子域名枚举' },
-                                { key: 'url_fetch', i18nKey: 'asmScan.create.xrUrlFetch', fallback: 'URL 采集与爬虫' },
-                                { key: 'directory_scan', i18nKey: 'asmScan.create.xrDirScan', fallback: '目录扫描 (FFUF)' },
-                                { key: 'site_capture', i18nKey: 'asmScan.create.xrPlaywright', fallback: 'Playwright 截图' },
-                                { key: 'nuclei_scan', i18nKey: 'asmScan.create.xrNuclei', fallback: 'Nuclei 漏洞检测' }
+                                { key: 'port_scan', i18nKey: 'asmScan.create.xrNaabu', fallback: 'Naabu port scan' },
+                                { key: 'site_identify', i18nKey: 'asmScan.create.xrHttpx', fallback: 'HTTPX site and fingerprint identification' },
+                                { key: 'subdomain_discovery', i18nKey: 'asmScan.create.xrSubdomain', fallback: 'Subdomain enumeration' },
+                                { key: 'url_fetch', i18nKey: 'asmScan.create.xrUrlFetch', fallback: 'URL collection and crawling' },
+                                { key: 'directory_scan', i18nKey: 'asmScan.create.xrDirScan', fallback: 'Directory scan (FFUF)' },
+                                { key: 'site_capture', i18nKey: 'asmScan.create.xrPlaywright', fallback: 'Playwright screenshots' },
+                                { key: 'nuclei_scan', i18nKey: 'asmScan.create.xrNuclei', fallback: 'Nuclei vulnerability detection' }
                             ].map(flag => (
                                 <div key={flag.key} className="asm-switch-item">
                                     <span>{t(flag.i18nKey, null, flag.fallback)}</span>
@@ -499,23 +499,23 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                 {provider === 'scopesentry' && (
                     <div className="asm-subcard">
                         <Space align="center" style={{ justifyContent: 'space-between' }}>
-                            <Text strong>{t('asmScan.create.ssTitle', null, 'ScopeSentry v1.9.3 模板策略')}</Text>
+                            <Text strong>{t('asmScan.create.ssTitle', null, "ScopeSentry v1.9.3 template policy")}</Text>
                             <RadioGroup
                                 type="button"
                                 value={ssOpts.mode}
                                 onChange={e => setSsOpts(p => ({ ...p, mode: e.target.value }))}
                             >
-                                <Radio value="low_load">{t('asmScan.create.ssModeLowLoad', null, '快速低负载参数')}</Radio>
-                                <Radio value="template">{t('asmScan.create.ssModeTemplate', null, '复用上游任务模板')}</Radio>
+                                <Radio value="low_load">{t('asmScan.create.ssModeLowLoad', null, "Fast low-load parameters")}</Radio>
+                                <Radio value="template">{t('asmScan.create.ssModeTemplate', null, "Reuse upstream task template")}</Radio>
                             </RadioGroup>
                         </Space>
 
                         {ssOpts.mode === 'template' ? (
                             <>
                                 <div className="asm-form-field">
-                                    <Text size="small" strong>{t('asmScan.create.ssTemplateLabel', null, '选择 ScopeSentry 任务模板（自动获取校验令牌）')}</Text>
+                                    <Text size="small" strong>{t('asmScan.create.ssTemplateLabel', null, "Select ScopeSentry task template (verification token is fetched automatically)")}</Text>
                                     <Select
-                                        placeholder={t('asmScan.create.ssTemplatePlaceholder', null, '选择上游任务模板')}
+                                        placeholder={t('asmScan.create.ssTemplatePlaceholder', null, "Select upstream task template")}
                                         value={ssOpts.template_id}
                                         onChange={handleSelectScopeSentryTemplate}
                                         optionList={templates.map(tpl => ({ value: String(tpl.id || tpl._id), label: `${tpl.name} (${tpl.id || tpl._id})` }))}
@@ -527,11 +527,11 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                                     <KeyValueList
                                         columns={2}
                                         items={[
-                                            { label: t('asmScan.create.verifyStatusLabel', null, '校验状态'), value: ssOpts.template_verification_token ? <Tag color="green">{t('asmScan.create.tokenVerified', null, '已核验令牌')}</Tag> : <Tag color="amber">{t('asmScan.create.tokenPending', null, '待校验')}</Tag> },
-                                            { label: t('asmScan.create.portScopeLabel', null, '端口范围'), value: selectedTemplateDetail.capability_summary.port_scope || '—' },
+                                            { label: t('asmScan.create.verifyStatusLabel', null, "Verification status"), value: ssOpts.template_verification_token ? <Tag color="green">{t('asmScan.create.tokenVerified', null, "Token verified")}</Tag> : <Tag color="amber">{t('asmScan.create.tokenPending', null, "Pending verification")}</Tag> },
+                                            { label: t('asmScan.create.portScopeLabel', null, "Port range"), value: selectedTemplateDetail.capability_summary.port_scope || '—' },
                                             {
-                                                label: t('asmScan.create.capabilitiesLabel', null, '启用能力'),
-                                                value: (selectedTemplateDetail.capability_summary.enabled_capabilities || []).join(', ') || t('asmScan.create.basicProcessing', null, '基础资产处理')
+                                                label: t('asmScan.create.capabilitiesLabel', null, "Enabled capabilities"),
+                                                value: (selectedTemplateDetail.capability_summary.enabled_capabilities || []).join(', ') || t('asmScan.create.basicProcessing', null, "Basic asset processing")
                                             }
                                         ]}
                                     />
@@ -541,20 +541,20 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                             <>
                                 <div className="asm-form-grid-2">
                                     <div className="asm-form-field">
-                                        <Text size="small" strong>{t('asmScan.create.portScopeLabel', null, '端口范围')}</Text>
+                                        <Text size="small" strong>{t('asmScan.create.portScopeLabel', null, "Port range")}</Text>
                                         <Input value={ssOpts.ports} onChange={v => setSsOpts(p => ({ ...p, ports: v }))} />
                                     </div>
                                     <div className="asm-form-field">
-                                        <Text size="small" strong>{t('asmScan.create.portConcurrencyLabel', null, '端口并发数')}</Text>
+                                        <Text size="small" strong>{t('asmScan.create.portConcurrencyLabel', null, "Port concurrency")}</Text>
                                         <InputNumber min={1} max={200} value={ssOpts.concurrency} onChange={v => setSsOpts(p => ({ ...p, concurrency: v }))} style={{ width: '100%' }} />
                                     </div>
                                 </div>
                                 <div className="asm-switch-grid">
                                     {[
-                                        { key: 'port_scan', i18nKey: 'asmScan.create.ssPortScan', fallback: '端口与服务指纹' },
-                                        { key: 'site_identify', i18nKey: 'asmScan.create.ssSiteIdentify', fallback: '站点与资产映射' },
-                                        { key: 'site_capture', i18nKey: 'asmScan.create.ssSiteCapture', fallback: '页面截图' },
-                                        { key: 'tls_probe', i18nKey: 'asmScan.create.ssTlsProbe', fallback: 'TLS 证书探测' }
+                                        { key: 'port_scan', i18nKey: 'asmScan.create.ssPortScan', fallback: 'Port and service fingerprinting' },
+                                        { key: 'site_identify', i18nKey: 'asmScan.create.ssSiteIdentify', fallback: 'Site and asset mapping' },
+                                        { key: 'site_capture', i18nKey: 'asmScan.create.ssSiteCapture', fallback: 'Page screenshots' },
+                                        { key: 'tls_probe', i18nKey: 'asmScan.create.ssTlsProbe', fallback: 'TLS certificate probing' }
                                     ].map(flag => (
                                         <div key={flag.key} className="asm-switch-item">
                                             <span>{t(flag.i18nKey, null, flag.fallback)}</span>
@@ -566,13 +566,13 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                         )}
 
                         <div className="asm-switch-item">
-                            <Text size="small" strong>{t('asmScan.create.allNodesLabel', null, '使用全部在线节点分布式执行')}</Text>
+                            <Text size="small" strong>{t('asmScan.create.allNodesLabel', null, "Run distributed on all online nodes")}</Text>
                             <Switch size="small" checked={ssOpts.all_nodes} onChange={v => setSsOpts(p => ({ ...p, all_nodes: v }))} />
                         </div>
                         {!ssOpts.all_nodes && nodes.length > 0 && (
                             <Select
                                 multiple
-                                placeholder={t('asmScan.create.nodesPlaceholder', null, '选择指定扫描节点')}
+                                placeholder={t('asmScan.create.nodesPlaceholder', null, "Select specific scan nodes")}
                                 value={ssOpts.node_names}
                                 onChange={vals => setSsOpts(p => ({ ...p, node_names: vals }))}
                                 optionList={nodes.map(n => ({ value: n.name || n.id, label: n.name || n.id }))}
@@ -585,45 +585,45 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                 {canUseAgent && (
                     <div className="asm-subcard">
                         <div className="asm-switch-item">
-                            <Text strong>{t('asmScan.create.agentAutoLabel', null, '扫描及本地化完成后自动创建新 Agent 对话进行深度分析')}</Text>
+                            <Text strong>{t('asmScan.create.agentAutoLabel', null, "Automatically create a new Agent conversation for deep analysis after scanning and localization complete")}</Text>
                             <Switch checked={agentEnabled} onChange={setAgentEnabled} />
                         </div>
                         {agentEnabled && (
                             <>
                                 <div className="asm-form-grid-3">
                                     <div className="asm-form-field">
-                                        <Text size="small" strong>{t('asmScan.create.agentModeLabel', null, 'Pi Agent 模式')}</Text>
+                                        <Text size="small" strong>{t('asmScan.create.agentModeLabel', null, "Pi Agent mode")}</Text>
                                         <Select
                                             value={agentMode}
                                             onChange={setAgentMode}
                                             optionList={[
-                                                { value: 'single', label: t('asmScan.create.modeSingle', null, '单代理模式 (single)') },
-                                                { value: 'plan_execute', label: t('asmScan.create.modePlanExecute', null, '规划执行 (plan_execute)') },
-                                                { value: 'supervisor', label: t('asmScan.create.modeSupervisor', null, '多代理协同 (supervisor)') },
-                                                { value: 'deep', label: t('asmScan.create.modeDeep', null, '深度探索 (deep)') }
+                                                { value: 'single', label: t('asmScan.create.modeSingle', null, "Single agent (single)") },
+                                                { value: 'plan_execute', label: t('asmScan.create.modePlanExecute', null, "Plan and execute (plan_execute)") },
+                                                { value: 'supervisor', label: t('asmScan.create.modeSupervisor', null, "Multi-agent collaboration (supervisor)") },
+                                                { value: 'deep', label: t('asmScan.create.modeDeep', null, "Deep exploration (deep)") }
                                             ]}
                                             style={{ width: '100%' }}
                                         />
                                     </div>
                                     <div className="asm-form-field">
-                                        <Text size="small" strong>{t('asmScan.create.rolePresetLabel', null, '角色预设')}</Text>
+                                        <Text size="small" strong>{t('asmScan.create.rolePresetLabel', null, "Role preset")}</Text>
                                         <Select value={roleName} onChange={setRoleName} optionList={roleOptions} style={{ width: '100%' }} />
                                     </div>
                                     <div className="asm-form-field">
-                                        <Text size="small" strong>{t('asmScan.create.hitlLabel', null, '人机协同审批 (HITL)')}</Text>
+                                        <Text size="small" strong>{t('asmScan.create.hitlLabel', null, "Human-in-the-loop approval (HITL)")}</Text>
                                         <Select
                                             value={reviewMode}
                                             onChange={setReviewMode}
                                             optionList={[
-                                                { value: 'off', label: t('asmScan.create.reviewOff', null, '免审批自动执行') },
-                                                { value: 'approval', label: t('asmScan.create.reviewApproval', null, '敏感操作需审批') }
+                                                { value: 'off', label: t('asmScan.create.reviewOff', null, "Run automatically without approval") },
+                                                { value: 'approval', label: t('asmScan.create.reviewApproval', null, "Sensitive operations require approval") }
                                             ]}
                                             style={{ width: '100%' }}
                                         />
                                     </div>
                                 </div>
                                 <div className="asm-form-field">
-                                    <Text size="small" strong>{t('asmScan.create.promptLabel', null, '自动分析提示词')}</Text>
+                                    <Text size="small" strong>{t('asmScan.create.promptLabel', null, "Auto-analysis prompt")}</Text>
                                     <TextArea rows={4} value={agentPrompt} onChange={setAgentPrompt} />
                                 </div>
                             </>

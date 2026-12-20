@@ -11,10 +11,10 @@ function authKindOptions(t) {
     return [
         { value: 'bearer', label: 'Bearer Token' },
         { value: 'cookie', label: 'Cookie' },
-        { value: 'password', label: t('projects.credKindPassword', null, '账号密码') },
-        { value: 'header', label: t('projects.credKindHeader', null, '自定义 Header') },
+        { value: 'password', label: t('projects.credKindPassword', null, "Username & password") },
+        { value: 'header', label: t('projects.credKindHeader', null, "Custom header") },
         { value: 'api_key', label: 'API Key' },
-        { value: 'other', label: t('projects.credKindOther', null, '其他') }
+        { value: 'other', label: t('projects.credKindOther', null, "Other") }
     ];
 }
 
@@ -47,7 +47,7 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
             const res = await api.get(`/projects/${projectId}/credentials`);
             setItems(Array.isArray(res?.credentials) ? res.credentials : []);
         } catch (err) {
-            toastError(errText(err, t('projects.credLoadFail', null, '读取项目凭据失败')));
+            toastError(errText(err, t('projects.credLoadFail', null, "Failed to load project credentials")));
         } finally {
             setLoading(false);
         }
@@ -57,7 +57,7 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
 
     const createCredential = async () => {
         if (!draft.label.trim() || !draft.secret.trim()) {
-            toastError(t('projects.credRequired', null, '请填写凭据名称与密钥/密码值'));
+            toastError(t('projects.credRequired', null, "Enter a credential name and secret or password"));
             return;
         }
         setBusy(true);
@@ -77,12 +77,12 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
                 secret: draft.secret,
                 notes: draft.notes.trim()
             });
-            toastSuccess(t('projects.credCreated', null, '项目加密凭据已保存'));
+            toastSuccess(t('projects.credCreated', null, "Encrypted project credential saved"));
             setDraft(EMPTY_DRAFT);
             setShowCreate(false);
             await load();
         } catch (err) {
-            toastError(errText(err, t('projects.credCreateFail', null, '创建凭据失败')));
+            toastError(errText(err, t('projects.credCreateFail', null, "Failed to create credential")));
         } finally {
             setBusy(false);
         }
@@ -90,16 +90,16 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
 
     const revokeCredential = item => {
         confirmAction({
-            title: t('projects.credRevokeTitle', null, '撤销项目凭据'),
-            content: t('projects.credRevokeConfirm', { label: item.label }, `确认立即撤销「${item.label}」？撤销后所有入口的 Agent 将无法再提取该凭据。`),
+            title: t('projects.credRevokeTitle', null, "Revoke project credential"),
+            content: t('projects.credRevokeConfirm', { label: item.label }, "Revoke \"{{label}}\" now? Agents will no longer be able to retrieve this credential from any entry point."),
             type: 'warning',
             onOk: async () => {
                 try {
                     await api.post(`/projects/${projectId}/credentials/${item.id}/revoke`, { reason: 'operator_revoked' });
-                    toastSuccess(t('projects.credRevoked', null, '凭据已撤销'));
+                    toastSuccess(t('projects.credRevoked', null, "Credential revoked"));
                     await load();
                 } catch (err) {
-                    toastError(errText(err, t('projects.credRevokeFail', null, '撤销失败')));
+                    toastError(errText(err, t('projects.credRevokeFail', null, "Revoke failed")));
                 }
             }
         });
@@ -107,16 +107,16 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
 
     const deleteCredential = item => {
         confirmAction({
-            title: t('projects.credDeleteTitle', null, '删除项目凭据'),
-            content: t('projects.credDeleteConfirm', { label: item.label }, `确认永久删除凭据「${item.label}」？`),
+            title: t('projects.credDeleteTitle', null, "Delete project credential"),
+            content: t('projects.credDeleteConfirm', { label: item.label }, "Permanently delete credential \"{{label}}\"?"),
             type: 'danger',
             onOk: async () => {
                 try {
                     await api.delete(`/projects/${projectId}/credentials/${item.id}`);
-                    toastSuccess(t('projects.credDeleted', null, '凭据已删除'));
+                    toastSuccess(t('projects.credDeleted', null, "Credential deleted"));
                     await load();
                 } catch (err) {
-                    toastError(errText(err, t('projects.credDeleteFail', null, '删除失败')));
+                    toastError(errText(err, t('projects.credDeleteFail', null, "Delete failed")));
                 }
             }
         });
@@ -128,16 +128,16 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
             <div className="project-form-field">
                 <Space style={{ justifyContent: 'space-between', width: '100%' }}>
                     <div>
-                        <Text strong>{t('projects.credentialsTitle', null, '项目加密凭据库')}</Text>
+                        <Text strong>{t('projects.credentialsTitle', null, "Encrypted project credentials")}</Text>
                         <div>
                             <Text type="tertiary" size="small">
-                                {t('projects.credentialsHint', null, 'AES-256-GCM 加密保存，供本项目下普通对话、多代理、工作流与批量任务按范围/用途/有效期受控提取（绝不回显明文）。')}
+                                {t('projects.credentialsHint', null, "Stored with AES-256-GCM encryption for controlled retrieval within this project (chat, multi-agent, workflows and batch tasks) by scope, purpose and expiry. Plaintext is never displayed.")}
                             </Text>
                         </div>
                     </div>
                     {canWrite && (
                         <Button size="small" onClick={() => setShowCreate(v => !v)}>
-                            {showCreate ? t('common.cancel', null, '取消') : t('projects.credAddBtn', null, '新增凭据')}
+                            {showCreate ? t('common.cancel', null, "Cancel") : t('projects.credAddBtn', null, "Add credential")}
                         </Button>
                     )}
                 </Space>
@@ -145,21 +145,21 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
                 {showCreate && canWrite && (
                     <div style={{ marginTop: 12, padding: 12, border: '1px solid var(--semi-color-border)', borderRadius: 6 }}>
                         <Space wrap style={{ width: '100%', marginBottom: 8 }}>
-                            <Input placeholder={t('projects.credLabelPlaceholder', null, '名称（如：测试管理员 Token）')} value={draft.label} onChange={v => setDraft(p => ({ ...p, label: v }))} style={{ width: 220 }} />
+                            <Input placeholder={t('projects.credLabelPlaceholder', null, "Name (e.g. test admin token)")} value={draft.label} onChange={v => setDraft(p => ({ ...p, label: v }))} style={{ width: 220 }} />
                             <Select value={draft.auth_kind} onChange={v => setDraft(p => ({ ...p, auth_kind: v }))} optionList={authKindOptions(t)} style={{ width: 150 }} />
-                            <Input placeholder={t('projects.credRoleTagPlaceholder', null, '角色标签（如 admin/user）')} value={draft.role_tag} onChange={v => setDraft(p => ({ ...p, role_tag: v }))} style={{ width: 170 }} />
-                            <Input placeholder={t('projects.credUsernamePlaceholder', null, '用户名（可选）')} value={draft.username} onChange={v => setDraft(p => ({ ...p, username: v }))} style={{ width: 160 }} />
+                            <Input placeholder={t('projects.credRoleTagPlaceholder', null, "Role tag (e.g. admin/user)")} value={draft.role_tag} onChange={v => setDraft(p => ({ ...p, role_tag: v }))} style={{ width: 170 }} />
+                            <Input placeholder={t('projects.credUsernamePlaceholder', null, "Username (optional)")} value={draft.username} onChange={v => setDraft(p => ({ ...p, username: v }))} style={{ width: 160 }} />
                         </Space>
                         <Space wrap style={{ width: '100%', marginBottom: 8 }}>
-                            <Input placeholder={t('projects.credTargetScopePlaceholder', null, '绑定目标范围（如 app.example.com, 10.0.0.0/24）')} value={draft.target_scope} onChange={v => setDraft(p => ({ ...p, target_scope: v }))} style={{ width: 320 }} />
-                            <Input placeholder={t('projects.credPurposesPlaceholder', null, '用途白名单（逗号分隔，如 http_auth,idor_compare）')} value={draft.allowed_purposes} onChange={v => setDraft(p => ({ ...p, allowed_purposes: v }))} style={{ width: 280 }} />
-                            <Input placeholder={t('projects.credExpiresPlaceholder', null, '过期日期（YYYY-MM-DD 或 RFC3339，可选）')} value={draft.expires_at} onChange={v => setDraft(p => ({ ...p, expires_at: v }))} style={{ width: 240 }} />
+                            <Input placeholder={t('projects.credTargetScopePlaceholder', null, "Bound target scope (e.g. app.example.com, 10.0.0.0/24)")} value={draft.target_scope} onChange={v => setDraft(p => ({ ...p, target_scope: v }))} style={{ width: 320 }} />
+                            <Input placeholder={t('projects.credPurposesPlaceholder', null, "Allowed purposes (comma-separated, e.g. http_auth,idor_compare)")} value={draft.allowed_purposes} onChange={v => setDraft(p => ({ ...p, allowed_purposes: v }))} style={{ width: 280 }} />
+                            <Input placeholder={t('projects.credExpiresPlaceholder', null, "Expiry date (YYYY-MM-DD or RFC3339, optional)")} value={draft.expires_at} onChange={v => setDraft(p => ({ ...p, expires_at: v }))} style={{ width: 240 }} />
                         </Space>
                         <Space wrap style={{ width: '100%', marginBottom: 8 }}>
-                            <Input mode="password" placeholder={t('projects.credSecretPlaceholder', null, '密钥 / Token / Cookie / 密码值（加密保存，不回显）')} value={draft.secret} onChange={v => setDraft(p => ({ ...p, secret: v }))} style={{ width: 380 }} />
-                            <Input placeholder={t('projects.credNotesPlaceholder', null, '备注（可选）')} value={draft.notes} onChange={v => setDraft(p => ({ ...p, notes: v }))} style={{ width: 240 }} />
+                            <Input mode="password" placeholder={t('projects.credSecretPlaceholder', null, "Secret / Token / Cookie / password value (stored encrypted, never shown)")} value={draft.secret} onChange={v => setDraft(p => ({ ...p, secret: v }))} style={{ width: 380 }} />
+                            <Input placeholder={t('projects.credNotesPlaceholder', null, "Notes (optional)")} value={draft.notes} onChange={v => setDraft(p => ({ ...p, notes: v }))} style={{ width: 240 }} />
                             <Button theme="solid" loading={busy} onClick={createCredential}>
-                                {t('projects.credSaveBtn', null, '加密保存')}
+                                {t('projects.credSaveBtn', null, "Save encrypted")}
                             </Button>
                         </Space>
                     </div>
@@ -172,10 +172,10 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
                     pagination={false}
                     rowKey="id"
                     dataSource={items}
-                    empty={t('projects.credEmpty', null, '暂无项目加密凭据')}
+                    empty={t('projects.credEmpty', null, "No encrypted project credentials yet")}
                     columns={[
                         {
-                            title: t('projects.credColLabel', null, '名称'),
+                            title: t('projects.credColLabel', null, "Name"),
                             dataIndex: 'label',
                             render: (v, r) => (
                                 <Space spacing={6}>
@@ -184,35 +184,35 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
                                 </Space>
                             )
                         },
-                        { title: t('projects.credColKind', null, '类型'), dataIndex: 'auth_kind', width: 95 },
-                        { title: t('projects.credColMask', null, '掩码'), dataIndex: 'secret_hint', width: 100 },
-                        { title: t('projects.credColTargetScope', null, '目标范围'), dataIndex: 'target_scope', render: v => v || '-' },
+                        { title: t('projects.credColKind', null, "Type"), dataIndex: 'auth_kind', width: 95 },
+                        { title: t('projects.credColMask', null, "Masked"), dataIndex: 'secret_hint', width: 100 },
+                        { title: t('projects.credColTargetScope', null, "Target scope"), dataIndex: 'target_scope', render: v => v || '-' },
                         {
-                            title: t('projects.credColPurposes', null, '用途限制'),
+                            title: t('projects.credColPurposes', null, "Allowed purposes"),
                             dataIndex: 'allowed_purposes',
-                            render: v => (Array.isArray(v) && v.length > 0 ? v.join(', ') : t('projects.credUnlimited', null, '不限'))
+                            render: v => (Array.isArray(v) && v.length > 0 ? v.join(', ') : t('projects.credUnlimited', null, "Unlimited"))
                         },
                         {
-                            title: t('common.status', null, '状态'),
+                            title: t('common.status', null, "Status"),
                             dataIndex: 'status',
                             width: 90,
                             render: v => <Tag size="small" color={STATUS_COLORS[v] || 'grey'}>{v}</Tag>
                         },
                         {
-                            title: t('projects.credColExpires', null, '过期时间'),
+                            title: t('projects.credColExpires', null, "Expires at"),
                             dataIndex: 'expires_at',
                             width: 150,
-                            render: v => (v ? new Date(v).toLocaleDateString() : t('projects.credPermanent', null, '长期'))
+                            render: v => (v ? new Date(v).toLocaleDateString() : t('projects.credPermanent', null, "No expiry"))
                         },
                         {
-                            title: t('common.actions', null, '操作'),
+                            title: t('common.actions', null, "Actions"),
                             width: 130,
                             render: (_, r) => canWrite ? (
                                 <Space spacing={6}>
                                     {r.status !== 'revoked' && (
-                                        <Button size="small" type="warning" onClick={() => revokeCredential(r)}>{t('rbac.revoke', null, '撤销')}</Button>
+                                        <Button size="small" type="warning" onClick={() => revokeCredential(r)}>{t('rbac.revoke', null, "Revoke")}</Button>
                                     )}
-                                    <Button size="small" type="danger" onClick={() => deleteCredential(r)}>{t('common.delete', null, '删除')}</Button>
+                                    <Button size="small" type="danger" onClick={() => deleteCredential(r)}>{t('common.delete', null, "Delete")}</Button>
                                 </Space>
                             ) : null
                         }

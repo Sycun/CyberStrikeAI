@@ -5,9 +5,9 @@ import (
 	"os"
 )
 
-// 这些薄封装存在的目的：
-//   - 让 manager.go / handler 中的逻辑更直观，避免反复 import os；
-//   - 便于将来用接口抽象（譬如改成 internal/storage 的实现）做单元测试。
+// The purpose of these thin wrappers:
+//   - Make logic in manager.go / handlers more straightforward, avoiding repeated `import os`;
+//   - Make it easy to abstract behind interfaces later (e.g. an internal/storage implementation) for unit tests.
 
 func osMkdirAll(path string, perm os.FileMode) error {
 	return os.MkdirAll(path, perm)

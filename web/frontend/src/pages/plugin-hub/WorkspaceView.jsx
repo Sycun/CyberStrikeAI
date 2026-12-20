@@ -56,7 +56,7 @@ export default function WorkspaceView({
                 submitTicketForm(embed.action, embed.ticket, frameName);
             });
         } catch (err) {
-            setError(pluginErrorText(t, err, t('pluginHub.embedInitFailed', null, '无法建立插件工作区会话')));
+            setError(pluginErrorText(t, err, t('pluginHub.embedInitFailed', null, "Failed to create plugin workspace session")));
             setLoading(false);
         }
     }, [install?.id, frameName, t]);
@@ -87,7 +87,7 @@ export default function WorkspaceView({
         if (!binding || binding.mode === 'disabled') {
             return {
                 color: 'amber',
-                text: t('pluginHub.llmUnboundBadge', null, '未启用 CSAI 模型托管（点击配置）')
+                text: t('pluginHub.llmUnboundBadge', null, "CSAI Model Unbound (Configure)")
             };
         }
         let channel = null;
@@ -100,12 +100,12 @@ export default function WorkspaceView({
             const label = channel.model ? `${channel.name} · ${channel.model}` : channel.name;
             return {
                 color: 'blue',
-                text: t('pluginHub.llmReusedBadgeWithModel', { model: label }, `已复用 CSAI 模型: ${label}`)
+                text: t('pluginHub.llmReusedBadgeWithModel', { model: label }, "CSAI Model: {{model}}")
             };
         }
         return {
             color: 'blue',
-            text: t('pluginHub.llmReusedBadge', null, '已复用 CSAI 模型通道')
+            text: t('pluginHub.llmReusedBadge', null, "CSAI Model Active")
         };
     }, [channels, detail, t]);
 
@@ -133,7 +133,7 @@ export default function WorkspaceView({
             window.open('about:blank', winName, 'noopener');
             submitTicketForm(embed.action, embed.ticket, winName);
         } catch (err) {
-            toastError(pluginErrorText(t, err, t('pluginHub.embedInitFailed', null, '无法打开独立窗口')));
+            toastError(pluginErrorText(t, err, t('pluginHub.embedInitFailed', null, "Failed to create plugin workspace session")));
         }
     };
 
@@ -170,11 +170,11 @@ export default function WorkspaceView({
             <div className="cs-ph-workspace-bar">
                 <div className="cs-ph-workspace-title">
                     <Button size="small" theme="light" type="primary" icon={<IconChevronLeft />} onClick={handleBackToHub}>
-                        {t('pluginHub.backToHub', null, '返回能力平台')}
+                        {t('pluginHub.backToHub', null, "Back to Plugin Hub")}
                     </Button>
                     {onBackToChat && (
                         <Button size="small" theme="light" icon={<IconComment />} onClick={handleBackToChat}>
-                            {t('pluginHub.backToCSAI', null, '返回 CSAI 对话')}
+                            {t('pluginHub.backToCSAI', null, "Back to CSAI Chat")}
                         </Button>
                     )}
                     <Text strong ellipsis style={{ maxWidth: 240 }}>{install.title || install.plugin_id}</Text>
@@ -182,7 +182,7 @@ export default function WorkspaceView({
                         {stateLabel(t, install.observed_state)}
                     </Tag>
                     {llmBadge && (
-                        <Tooltip content={t('pluginHub.clickToConfigureLLM', null, '点击查看或切换复用的 CSAI 模型通道')}>
+                        <Tooltip content={t('pluginHub.clickToConfigureLLM', null, "Click to view or switch bound CSAI model channel")}>
                             <Tag
                                 size="small"
                                 color={llmBadge.color}
@@ -201,30 +201,30 @@ export default function WorkspaceView({
                     )}
                 </div>
                 <Space spacing={6} wrap>
-                    <Tooltip content={t('pluginHub.reconnectSession', null, '刷新 / 重新建立隔离会话')}>
+                    <Tooltip content={t('pluginHub.reconnectSession', null, "Refresh / Re-establish Isolated Session")}>
                         <Button size="small" icon={<IconRefresh />} onClick={connect} loading={loading}>
-                            {t('common.refresh', null, '刷新')}
+                            {t('common.refresh', null, "Refresh")}
                         </Button>
                     </Tooltip>
-                    <Tooltip content={t('pluginHub.openFirstPartyTip', null, '若浏览器严格拦截跨站 Cookie，可在独立首方窗口中打开')}>
+                    <Tooltip content={t('pluginHub.openFirstPartyTip', null, "Open in a dedicated first-party window if strict cross-site cookie rules block embedding")}>
                         <Button size="small" icon={<IconExternalOpen />} onClick={openStandaloneWindow}>
-                            {t('pluginHub.openStandalone', null, '独立窗口')}
+                            {t('pluginHub.openStandalone', null, "New Window")}
                         </Button>
                     </Tooltip>
                     {canManage && (
                         <Button size="small" icon={<IconTerminal />} onClick={onOpenLogs}>
-                            {t('pluginHub.logs', null, '日志')}
+                            {t('pluginHub.logs', null, "Logs")}
                         </Button>
                     )}
                     <Button size="small" icon={<IconSetting />} onClick={onOpenLLM || onOpenDetail}>
-                        {t('pluginHub.settingsAndDetail', null, '详情与模型')}
+                        {t('pluginHub.settingsAndDetail', null, "Details & LLM")}
                     </Button>
                     <Button
                         size="small"
                         icon={expanded ? <IconMinimize /> : <IconMaximize />}
                         onClick={toggleFullscreen}
                     >
-                        {expanded ? t('pluginHub.exitFullscreen', null, '退出全屏') : t('mobile.fullscreen', null, '全屏')}
+                        {expanded ? t('pluginHub.exitFullscreen', null, "Exit Fullscreen") : t('mobile.fullscreen', null, "Fullscreen")}
                     </Button>
                 </Space>
             </div>
@@ -241,18 +241,18 @@ export default function WorkspaceView({
                 {loading && !error && (
                     <div className="cs-ph-workspace-overlay">
                         <Spin size="large" />
-                        <Text type="tertiary">{t('pluginHub.connectingWorkspace', null, '正在建立隔离代理会话并加载插件页面…')}</Text>
+                        <Text type="tertiary">{t('pluginHub.connectingWorkspace', null, "Establishing isolated proxy session and loading plugin UI…")}</Text>
                     </div>
                 )}
                 {error && (
                     <div className="cs-ph-workspace-overlay">
                         <Text type="danger" strong>{error}</Text>
                         <Text type="tertiary" size="small">
-                            {t('pluginHub.embedTroubleshooting', null, '请确认插件处于运行中状态；若浏览器限制跨站 Cookie，可点击上方「独立窗口」以首方会话打开。')}
+                            {t('pluginHub.embedTroubleshooting', null, "Ensure the plugin is healthy. If strict browser cookie policies block iframe cookies, use New Window above.")}
                         </Text>
                         <Space>
-                            <Button theme="solid" type="primary" onClick={connect}>{t('pluginHub.retryConnect', null, '重试连接')}</Button>
-                            <Button icon={<IconExternalOpen />} onClick={openStandaloneWindow}>{t('pluginHub.openStandalone', null, '独立窗口')}</Button>
+                            <Button theme="solid" type="primary" onClick={connect}>{t('pluginHub.retryConnect', null, "Retry")}</Button>
+                            <Button icon={<IconExternalOpen />} onClick={openStandaloneWindow}>{t('pluginHub.openStandalone', null, "New Window")}</Button>
                         </Space>
                     </div>
                 )}

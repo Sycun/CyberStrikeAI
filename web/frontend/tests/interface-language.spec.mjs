@@ -194,7 +194,7 @@ for (const lang of locales) {
 
         test('new draft, placeholders, defaults and required fields', async ({ page, mockApi }) => {
             mockApi.respond('GET', '/api/deep-assessments', { json: { tasks: [] } });
-            mockApi.respond('GET', '/api/deep-assessments/options', { json: { models: [], roles: ['默认'], projects: [] } });
+            mockApi.respond('GET', '/api/deep-assessments/options', { json: { models: [], roles: ['Default'], projects: [] } });
             const main = await visit(page, 'deep-assessments');
             await expect(main.locator('.cs-page-title')).toHaveText(DA.title);
             await checkCopy(main, lang);

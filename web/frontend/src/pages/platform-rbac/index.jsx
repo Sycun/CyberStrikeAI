@@ -163,7 +163,7 @@ export default function PlatformRbacPage() {
     return (
         <div>
             <PageHeader
-                title={t('rbac.title', null, '平台权限')}
+                title={t('rbac.title', null, "Platform Access")}
                 description={t('rbac.overview')}
                 extra={<Button icon={<IconRefresh />} onClick={() => { roles.reload(); users.reload(); assignments.reload(); metadata.reload(); }}>{t('common.refresh')}</Button>}
             />

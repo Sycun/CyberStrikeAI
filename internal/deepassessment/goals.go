@@ -23,8 +23,8 @@ var proceduralGoalForbiddenPrefix = []string{
 	"run nmap", "port scan", "reconnaissance", "enumerate endpoints",
 }
 
-// ResolveDeicticTargets replaces deictic target references ("当前目标", "本站", etc.)
-// with concrete declared target hosts so extracted constraints stay self-contained.
+// ResolveDeicticTargets replaces deictic target references (Chinese or English phrases such as
+// "current target" or "this site") with concrete declared target hosts so extracted constraints stay self-contained.
 func ResolveDeicticTargets(text string, targets []string) string {
 	text = strings.Join(strings.Fields(promptguard.Neutralize(text)), " ")
 	if text == "" || len(targets) == 0 {
@@ -192,7 +192,7 @@ func EffectiveNoiseProfile(taskNoise, projectScopeJSON string) string {
 func RenderTaskExecutionPolicy(t *Task, goals []AssessmentGoal, constraints []AssessmentConstraint, projectScopeJSON string) string {
 	var b strings.Builder
 	if len(goals) > 0 {
-		b.WriteString("\n[测评可验证子目标（不替代原始验收条件 Criteria）]\n")
+		b.WriteString("\n[Verifiable Assessment Subgoals (do not replace the original Acceptance Criteria)]\n")
 		for _, g := range goals {
 			if g.RiskClass != "" {
 				fmt.Fprintf(&b, "- [%s | risk=%s] %s\n", g.ID, g.RiskClass, g.Text)
@@ -202,7 +202,7 @@ func RenderTaskExecutionPolicy(t *Task, goals []AssessmentGoal, constraints []As
 		}
 	}
 	if len(constraints) > 0 {
-		b.WriteString("\n[测评任务级操作约束（优先级高于同文项目默认约束；deny 优先）]\n")
+		b.WriteString("\n[Assessment Task-Level Operating Constraints (override same-text project defaults; deny takes precedence)]\n")
 		for _, c := range constraints {
 			fmt.Fprintf(&b, "- [%s/%s] %q\n", c.Kind, c.Origin, c.Text)
 		}

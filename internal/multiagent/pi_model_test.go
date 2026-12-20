@@ -389,14 +389,14 @@ func TestRunSingleAgentFailsOverBetweenSameModelMultiAccountKeysAndEmitsFailover
 		DefaultChannel: "acct-1",
 		Channels: map[string]config.AIChannelConfig{
 			"acct-1": {
-				Name:     "主账号",
+				Name:     "Primary Account",
 				Provider: "openai_compatible",
 				BaseURL:  gateway.URL + "/v1",
 				APIKey:   "sk-account-1",
 				Model:    "deepseek-chat",
 			},
 			"acct-2": {
-				Name:     "备用账号二",
+				Name:     "Backup Account 2",
 				Provider: "openai_compatible",
 				BaseURL:  gateway.URL + "/v1",
 				APIKey:   "sk-account-2",
@@ -406,7 +406,7 @@ func TestRunSingleAgentFailsOverBetweenSameModelMultiAccountKeysAndEmitsFailover
 	}
 	cfg.ApplyDefaultAIChannel()
 	cfg.MultiAgent.Skills.Disable = true
-	cfg.MultiAgent.Runtime.ModelFailoverChannels = []string{"stale-deleted-channel", "备用账号二"}
+	cfg.MultiAgent.Runtime.ModelFailoverChannels = []string{"stale-deleted-channel", "Backup Account 2"}
 	cfg.MultiAgent.Runtime.ModelRetryMaxBackoffSec = 1
 
 	var failoverNotes []string
@@ -428,7 +428,7 @@ func TestRunSingleAgentFailsOverBetweenSameModelMultiAccountKeysAndEmitsFailover
 	if key1Hits != 1 || key2Hits != 1 {
 		t.Fatalf("expected key1Hits=1 key2Hits=1, got key1=%d key2=%d", key1Hits, key2Hits)
 	}
-	if len(failoverNotes) != 1 || !strings.Contains(failoverNotes[0], "备用账号二") {
-		t.Fatalf("expected pi_model_failover progress event naming 备用账号二, got: %#v", failoverNotes)
+	if len(failoverNotes) != 1 || !strings.Contains(failoverNotes[0], "Backup Account 2") {
+		t.Fatalf("expected pi_model_failover progress event naming Backup Account 2, got: %#v", failoverNotes)
 	}
 }

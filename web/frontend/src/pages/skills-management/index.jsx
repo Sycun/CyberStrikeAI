@@ -85,7 +85,7 @@ export default function SkillsManagementPage() {
     return (
         <div>
             <PageHeader
-                title={t('nav.skillsManagement', null, '技能管理')}
+                title={t('nav.skillsManagement', null, "Skills Management")}
                 description={t('skillsPage.catalog.description')}
                 extra={(
                     <Space>

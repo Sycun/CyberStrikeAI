@@ -1,6 +1,6 @@
 /**
- * 资产共用常量：枚举文案、筛选项、导入表头别名。
- * 仅被 asset-overview / asset-library / info-collect 三个页面目录引用。
+ * Shared asset constants: enum labels, filter options, and import header aliases.
+ * Only referenced by the asset-overview, asset-library, and info-collect page directories.
  */
 import { translate } from '../../../lib/messages.js';
 
@@ -20,8 +20,8 @@ const PRODUCT_SOURCE_LABELS = {
 };
 
 export function statusLabel(value, t = translate) {
-    if (value === 'active') return t('assets.statusActive', null, '活跃');
-    if (value === 'inactive') return t('assets.statusInactive', null, '停用');
+    if (value === 'active') return t('assets.statusActive', null, "Active");
+    if (value === 'inactive') return t('assets.statusInactive', null, "Inactive");
     return value || '';
 }
 
@@ -30,11 +30,11 @@ export function statusOptions(t = translate) {
 }
 
 export function environmentLabel(value, t = translate) {
-    if (value === 'production') return t('assets.environmentProduction', null, '生产');
-    if (value === 'staging') return t('assets.environmentStaging', null, '预发布');
-    if (value === 'testing') return t('assets.environmentTesting', null, '测试');
-    if (value === 'development') return t('assets.environmentDevelopment', null, '开发');
-    if (value === 'other') return t('assets.environmentOther', null, '其他');
+    if (value === 'production') return t('assets.environmentProduction', null, "Production");
+    if (value === 'staging') return t('assets.environmentStaging', null, "Staging");
+    if (value === 'testing') return t('assets.environmentTesting', null, "Testing");
+    if (value === 'development') return t('assets.environmentDevelopment', null, "Development");
+    if (value === 'other') return t('assets.environmentOther', null, "Other");
     return value || '';
 }
 
@@ -43,10 +43,10 @@ export function environmentOptions(t = translate) {
 }
 
 export function criticalityLabel(value, t = translate) {
-    if (value === 'critical') return t('assets.criticalityCritical', null, '核心');
-    if (value === 'high') return t('assets.criticalityHigh', null, '重要');
-    if (value === 'medium') return t('assets.criticalityMedium', null, '一般');
-    if (value === 'low') return t('assets.criticalityLow', null, '低');
+    if (value === 'critical') return t('assets.criticalityCritical', null, "Mission critical");
+    if (value === 'high') return t('assets.criticalityHigh', null, "High");
+    if (value === 'medium') return t('assets.criticalityMedium', null, "Medium");
+    if (value === 'low') return t('assets.criticalityLow', null, "Low");
     return value || '';
 }
 
@@ -71,20 +71,20 @@ export function riskLevelOf(asset) {
 
 export function riskLabel(level, t = translate) {
     const key = String(level || '').toLowerCase();
-    if (key === 'critical') return t('assets.riskCritical', null, '严重');
-    if (key === 'high') return t('assets.riskHigh', null, '高危');
-    if (key === 'medium') return t('assets.riskMedium', null, '中危');
-    if (key === 'low') return t('assets.riskLow', null, '低危');
-    if (key === 'info') return t('assets.riskInfo', null, '提示');
-    if (key === 'normal') return t('assets.riskNormal', null, '正常');
-    return t('assets.riskUnassessed', null, '未评估');
+    if (key === 'critical') return t('assets.riskCritical', null, "Critical");
+    if (key === 'high') return t('assets.riskHigh', null, "High");
+    if (key === 'medium') return t('assets.riskMedium', null, "Medium");
+    if (key === 'low') return t('assets.riskLow', null, "Low");
+    if (key === 'info') return t('assets.riskInfo', null, "Info");
+    if (key === 'normal') return t('assets.riskNormal', null, "Clear");
+    return t('assets.riskUnassessed', null, "Unassessed");
 }
 
 export function riskOptions(t = translate) {
     return RISK_VALUES.map(value => ({ value, label: riskLabel(value, t) }));
 }
 
-/** 常见协议（FOFA/资产库里的 protocol 字段值）。 */
+/** Common protocols (protocol field values in FOFA and the asset library). */
 export const PROTOCOL_OPTIONS = [
     'http', 'https', 'ssh', 'ftp', 'smtp', 'dns', 'ldap', 'smb',
     'telnet', 'rdp', 'mysql', 'postgresql', 'mssql', 'redis', 'mongodb'
@@ -92,27 +92,27 @@ export const PROTOCOL_OPTIONS = [
 
 export function sortOptions(t = translate) {
     return [
-        { value: 'last_seen_at:desc', label: t('assets.sortLastSeenDesc', null, '最近发现（新到旧）') },
-        { value: 'last_seen_at:asc', label: t('assets.sortLastSeenAsc', null, '最近发现（旧到新）') },
-        { value: 'last_scan_at:asc', label: t('assets.sortLastScanAsc', null, '最久未扫描优先') },
-        { value: 'last_scan_at:desc', label: t('assets.sortLastScanDesc', null, '最近扫描优先') },
-        { value: 'risk_level:desc', label: t('assets.sortRiskDesc', null, '风险从高到低') },
-        { value: 'vulnerability_count:desc', label: t('assets.sortVulnerabilityDesc', null, '漏洞数量从多到少') },
-        { value: 'first_seen_at:desc', label: t('assets.sortFirstSeenDesc', null, '首次发现（新到旧）') },
-        { value: 'host:asc', label: t('assets.sortHostAsc', null, '目标名称') },
-        { value: 'port:asc', label: t('assets.sortPortAsc', null, '端口') }
+        { value: 'last_seen_at:desc', label: t('assets.sortLastSeenDesc', null, "Last seen (newest)") },
+        { value: 'last_seen_at:asc', label: t('assets.sortLastSeenAsc', null, "Last seen (oldest)") },
+        { value: 'last_scan_at:asc', label: t('assets.sortLastScanAsc', null, "Most overdue scan") },
+        { value: 'last_scan_at:desc', label: t('assets.sortLastScanDesc', null, "Most recently scanned") },
+        { value: 'risk_level:desc', label: t('assets.sortRiskDesc', null, "Risk (high to low)") },
+        { value: 'vulnerability_count:desc', label: t('assets.sortVulnerabilityDesc', null, "Findings (most first)") },
+        { value: 'first_seen_at:desc', label: t('assets.sortFirstSeenDesc', null, "First seen (newest)") },
+        { value: 'host:asc', label: t('assets.sortHostAsc', null, "Target name") },
+        { value: 'port:asc', label: t('assets.sortPortAsc', null, "Port") }
     ];
 }
 
-/** 扫描状态筛选：never / scanned / overdue:N，对应 handler 的 scan_state 与 scan_overdue_days。 */
+/** Scan status filters: never / scanned / overdue:N, mapped to the handler's scan_state and scan_overdue_days. */
 export function scanStateOptions(t = translate) {
     return [
-        { value: '', label: t('assets.allScanStates', null, '全部') },
-        { value: 'never', label: t('assets.neverScannedFilter', null, '从未扫描') },
-        { value: 'scanned', label: t('assets.scannedFilter', null, '已扫描') },
-        { value: 'overdue:30', label: t('assets.overdue30', null, '30 天未扫描') },
-        { value: 'overdue:60', label: t('assets.overdue60', null, '60 天未扫描') },
-        { value: 'overdue:90', label: t('assets.overdue90', null, '90 天未扫描') }
+        { value: '', label: t('assets.allScanStates', null, "All") },
+        { value: 'never', label: t('assets.neverScannedFilter', null, "Never scanned") },
+        { value: 'scanned', label: t('assets.scannedFilter', null, "Scanned") },
+        { value: 'overdue:30', label: t('assets.overdue30', null, "Not scanned for 30 days") },
+        { value: 'overdue:60', label: t('assets.overdue60', null, "Not scanned for 60 days") },
+        { value: 'overdue:90', label: t('assets.overdue90', null, "Not scanned for 90 days") }
     ];
 }
 
@@ -124,7 +124,7 @@ export function applyScanStateParam(query, value) {
     return { ...query, scan_state: raw };
 }
 
-/** 批量导入列（与旧版模板一致）。 */
+/** Bulk import columns (consistent with the legacy template). */
 export const IMPORT_COLUMNS = [
     'target', 'project', 'tags', 'host', 'ip', 'domain', 'port', 'protocol', 'title',
     'server', 'country', 'province', 'city', 'responsible_person', 'department',
@@ -132,31 +132,31 @@ export const IMPORT_COLUMNS = [
 ];
 
 export const IMPORT_HEADER_ALIASES = {
-    target: ['target', 'asset', 'assetaddress', '目标', '资产', '资产地址'],
-    project: ['project', 'projectname', 'projectid', '项目', '项目名称', '项目id', '所属项目'],
-    tags: ['tags', 'tag', '标签'],
-    host: ['host', 'url', '完整url', '完整urlhost', '主机'],
-    ip: ['ip', 'ipaddress', 'ip地址'],
-    domain: ['domain', '域名'],
-    port: ['port', '端口'],
-    protocol: ['protocol', 'scheme', '协议'],
-    title: ['title', 'pagetitle', '标题', '页面标题', '标题指纹'],
-    server: ['server', 'service', 'product', '服务', '产品', '服务指纹'],
-    country: ['country', 'countryregion', '国家', '国家地区'],
-    province: ['province', 'state', '省份', '省份州', '州'],
-    city: ['city', '城市'],
-    responsible_person: ['responsibleperson', 'owner', '负责人', '责任人'],
-    department: ['department', '部门'],
-    business_system: ['businesssystem', 'system', '业务系统', '系统'],
-    environment: ['environment', 'env', '环境'],
-    source: ['source', '来源'],
-    criticality: ['criticality', 'importance', '重要性', '重要等级'],
-    status: ['status', '状态']
+    target: ['target', 'asset', 'assetaddress', 'target', 'asset', 'asset address'],
+    project: ['project', 'projectname', 'projectid', 'project', 'project name', 'project id', 'owning project'],
+    tags: ['tags', 'tag', 'tags'],
+    host: ['host', 'url', 'full url', 'full url host', 'host'],
+    ip: ['ip', 'ipaddress', 'ip address'],
+    domain: ['domain', 'domain'],
+    port: ['port', 'port'],
+    protocol: ['protocol', 'scheme', 'protocol'],
+    title: ['title', 'pagetitle', 'title', 'page title', 'title fingerprint'],
+    server: ['server', 'service', 'product', 'service', 'product', 'service fingerprint'],
+    country: ['country', 'countryregion', 'country', 'country region'],
+    province: ['province', 'state', 'province', 'province state', 'state'],
+    city: ['city', 'city'],
+    responsible_person: ['responsibleperson', 'owner', 'owner', 'responsible person'],
+    department: ['department', 'department'],
+    business_system: ['businesssystem', 'system', 'business system', 'system'],
+    environment: ['environment', 'env', 'environment'],
+    source: ['source', 'source'],
+    criticality: ['criticality', 'importance', 'importance', 'criticality level'],
+    status: ['status', 'status']
 };
 
 export const MAX_IMPORT_ROWS = 100000;
 
-/** 导出列（CSV 全字段）；表头文案由 exportColumns 按当前语言生成。 */
+/** Export columns (all CSV fields); exportColumns generates localized header labels. */
 export const EXPORT_COLUMNS = [
     'target', 'host', 'ip', 'domain', 'port', 'protocol', 'title', 'server',
     'project', 'responsible_person', 'department', 'business_system', 'environment',
@@ -166,31 +166,31 @@ export const EXPORT_COLUMNS = [
 
 export function exportColumns(t = translate) {
     return [
-        ['target', t('assets.target', null, '目标')],
-        ['host', t('assets.hostUrl', null, '完整 URL / Host')],
-        ['ip', t('assets.exportIP', null, 'IP 地址')],
-        ['domain', t('assets.domain', null, '域名')],
-        ['port', t('assets.port', null, '端口')],
-        ['protocol', t('assets.protocol', null, '协议')],
-        ['title', t('assets.title', null, '标题/指纹')],
-        ['server', t('assets.server', null, '服务指纹')],
-        ['project', t('assets.project', null, '所属项目')],
-        ['responsible_person', t('assets.responsiblePerson', null, '负责人')],
-        ['department', t('assets.department', null, '部门')],
-        ['business_system', t('assets.businessSystem', null, '业务系统')],
-        ['environment', t('assets.environment', null, '环境')],
-        ['criticality', t('assets.criticality', null, '重要性')],
-        ['country', t('assets.country', null, '国家/地区')],
-        ['province', t('assets.province', null, '省份/州')],
-        ['city', t('assets.city', null, '城市')],
-        ['source', t('assets.source', null, '来源')],
-        ['status', t('assets.status', null, '状态')],
-        ['tags', t('assets.tagsLabel', null, '标签')],
-        ['risk_level', t('assets.riskLevel', null, '风险等级')],
-        ['vulnerability_count', t('assets.exportVulnerabilityCount', null, '漏洞数量')],
-        ['first_seen_at', t('assets.firstSeen', null, '首次发现')],
-        ['last_seen_at', t('assets.lastSeen', null, '最近发现')],
-        ['last_scan_at', t('assets.lastScan', null, '上次扫描')]
+        ['target', t('assets.target', null, "Target")],
+        ['host', t('assets.hostUrl', null, "Full URL / Host")],
+        ['ip', t('assets.exportIP', null, "IP address")],
+        ['domain', t('assets.domain', null, "Domain")],
+        ['port', t('assets.port', null, "Port")],
+        ['protocol', t('assets.protocol', null, "Protocol")],
+        ['title', t('assets.title', null, "Title / fingerprint")],
+        ['server', t('assets.server', null, "Server fingerprint")],
+        ['project', t('assets.project', null, "Project")],
+        ['responsible_person', t('assets.responsiblePerson', null, "Owner")],
+        ['department', t('assets.department', null, "Department")],
+        ['business_system', t('assets.businessSystem', null, "Business system")],
+        ['environment', t('assets.environment', null, "Environment")],
+        ['criticality', t('assets.criticality', null, "Criticality")],
+        ['country', t('assets.country', null, "Country / region")],
+        ['province', t('assets.province', null, "Province / state")],
+        ['city', t('assets.city', null, "City")],
+        ['source', t('assets.source', null, "Source")],
+        ['status', t('assets.status', null, "Status")],
+        ['tags', t('assets.tagsLabel', null, "Tags")],
+        ['risk_level', t('assets.riskLevel', null, "Risk")],
+        ['vulnerability_count', t('assets.exportVulnerabilityCount', null, "Vulnerability count")],
+        ['first_seen_at', t('assets.firstSeen', null, "First seen")],
+        ['last_seen_at', t('assets.lastSeen', null, "Last seen")],
+        ['last_scan_at', t('assets.lastScan', null, "Last scan")]
     ];
 }
 
@@ -198,8 +198,8 @@ export function sourceLabel(value, t = translate) {
     const raw = String(value || '').trim();
     if (!raw) return '';
     const key = raw.toLowerCase();
-    if (key === 'asm:arl') return t('assets.sourceAsmArl', null, 'ASM · 灯塔');
-    if (key === 'asm:xingrin') return t('assets.sourceAsmXingrin', null, 'ASM · 星环');
-    if (key === 'manual') return t('assets.sourceManual', null, '手动录入');
+    if (key === 'asm:arl') return t('assets.sourceAsmArl', null, "ASM · ARL");
+    if (key === 'asm:xingrin') return t('assets.sourceAsmXingrin', null, "ASM · Xingrin");
+    if (key === 'manual') return t('assets.sourceManual', null, "Manual entry");
     return PRODUCT_SOURCE_LABELS[key] || raw;
 }

@@ -54,12 +54,12 @@ func (m *AgentTurnLoopManager) EnqueueAndWait(
 	execute func(context.Context) error,
 ) error {
 	if m == nil || m.tasks == nil {
-		return fmt.Errorf("Agent TurnLoop 未初始化")
+		return fmt.Errorf("Agent TurnLoop is not initialized")
 	}
 	conversationID = strings.TrimSpace(conversationID)
 	itemID = strings.TrimSpace(itemID)
 	if conversationID == "" || itemID == "" || execute == nil {
-		return fmt.Errorf("Agent TurnLoop 参数不完整")
+		return fmt.Errorf("Agent TurnLoop parameters are incomplete")
 	}
 	if ctx == nil {
 		ctx = context.Background()

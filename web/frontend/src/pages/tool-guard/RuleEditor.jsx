@@ -27,7 +27,7 @@ export default function RuleEditor({ initial, adding, canWrite, onCancel, onAppl
     const modes = preset ? ['preset', 'keyword', 'domain', 'regex'] : ['keyword', 'domain', 'regex'];
 
     const changeMode = next => {
-        // 切换到正则时预填当前表达式，保留用户手写的正则草稿。
+        // Prefill the current expression when switching to regex, preserving the user's handwritten regex draft.
         if (next === 'regex' && !customRegex) setValues({ ...values, regex: rule.pattern });
         setMode(next);
         setError(null);
@@ -44,7 +44,7 @@ export default function RuleEditor({ initial, adding, canWrite, onCancel, onAppl
             setError(new Error(validation));
             return;
         }
-        // 自定义 RE2 由 Go 校验，避免用 JavaScript 的正则语法误判。
+        // Custom RE2 patterns are validated by Go to avoid false rejections from JavaScript regex syntax.
         if (mode === 'regex' && rule.pattern !== initial.pattern) {
             setChecking(true);
             try {

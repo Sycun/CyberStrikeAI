@@ -22,19 +22,19 @@ func (h *ExternalMCPHandler) SetDB(db *database.DB) {
 func (h *ExternalMCPHandler) GetExternalMCPTrust(c *gin.Context) {
 	name := strings.TrimSpace(c.Param("name"))
 	if name == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "缺少外部 MCP 名称"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "missing external MCP name"})
 		return
 	}
 	configs := h.manager.GetConfigs()
 	if _, exists := configs[name]; !exists {
-		c.JSON(http.StatusNotFound, gin.H{"error": "外部 MCP 配置不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "external MCP configuration not found"})
 		return
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 	defer cancel()
 	tools, err := h.manager.GetServerTools(ctx, name)
 	if err != nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "无法获取外部 MCP 工具列表: " + err.Error()})
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "failed to get external MCP tool list: " + err.Error()})
 		return
 	}
 
@@ -58,16 +58,16 @@ func (h *ExternalMCPHandler) GetExternalMCPTrust(c *gin.Context) {
 func (h *ExternalMCPHandler) ApproveExternalMCPTrust(c *gin.Context) {
 	name := strings.TrimSpace(c.Param("name"))
 	if name == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "缺少外部 MCP 名称"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "missing external MCP name"})
 		return
 	}
 	if h.db == nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "数据库未初始化"})
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "database is not initialized"})
 		return
 	}
 	configs := h.manager.GetConfigs()
 	if _, exists := configs[name]; !exists {
-		c.JSON(http.StatusNotFound, gin.H{"error": "外部 MCP 配置不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "external MCP configuration not found"})
 		return
 	}
 	var req struct {
@@ -79,7 +79,7 @@ func (h *ExternalMCPHandler) ApproveExternalMCPTrust(c *gin.Context) {
 	defer cancel()
 	tools, err := h.manager.GetServerTools(ctx, name)
 	if err != nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "无法获取外部 MCP 工具列表: " + err.Error()})
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "failed to get external MCP tool list: " + err.Error()})
 		return
 	}
 	catalogSHA, items := mcp.CatalogFingerprint(tools)
@@ -97,11 +97,11 @@ func (h *ExternalMCPHandler) ApproveExternalMCPTrust(c *gin.Context) {
 		ApprovedAt:    now,
 		Note:          req.Note,
 	}); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "保存外部 MCP 信任基线失败: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save external MCP trust baseline: " + err.Error()})
 		return
 	}
 	if h.audit != nil {
-		h.audit.RecordOK(c, "mcp", "approve_external_mcp_trust", "批准外部 MCP 工具描述与 Schema 基线", "external_mcp", name,
+		h.audit.RecordOK(c, "mcp", "approve_external_mcp_trust", "approve external MCP tool descriptions and schema baseline", "external_mcp", name,
 			gin.H{"catalog_sha256": catalogSHA, "tool_count": len(items), "note": req.Note})
 	}
 	diff := mcp.DiffToolCatalog(name, catalogSHA, items, tools)

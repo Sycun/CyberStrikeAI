@@ -61,7 +61,7 @@ func words(command string) ([]word, error) {
 				quote = 0
 			} else {
 				if quote == '"' && (c == '$' || c == '`') {
-					return nil, errors.New("动态 Shell 展开不能静态审查")
+					return nil, errors.New("dynamic shell expansion cannot be statically reviewed")
 				}
 				b.WriteByte(c)
 			}
@@ -72,7 +72,7 @@ func words(command string) ([]word, error) {
 			continue
 		}
 		if strings.ContainsRune(";&|<>\n\r$`()", rune(c)) {
-			return nil, errors.New("复合或动态 Shell 命令需要人工检查")
+			return nil, errors.New("compound or dynamic shell commands require manual review")
 		}
 		if c == ' ' || c == '\t' {
 			if start >= 0 {
@@ -85,7 +85,7 @@ func words(command string) ([]word, error) {
 		b.WriteByte(c)
 	}
 	if quote != 0 || escape {
-		return nil, errors.New("不完整的 Shell 引号")
+		return nil, errors.New("incomplete shell quotes")
 	}
 	if start >= 0 {
 		out = append(out, word{b.String(), start, len(command)})
@@ -118,7 +118,7 @@ func capture(command, cwd, root string) Snapshot {
 		if wrapper == "sudo" || wrapper == "doas" {
 			s.Applicable = true
 			s.Complete = false
-			s.Problem = "提权包装命令需要人工审查脚本与执行环境"
+			s.Problem = "privilege escalation wrapper commands require manual review of the script and execution environment"
 			return s
 		}
 		if wrapper != "env" && wrapper != "command" && wrapper != "exec" && wrapper != "nohup" {
@@ -131,7 +131,7 @@ func capture(command, cwd, root string) Snapshot {
 		if idx >= len(tokens) || strings.HasPrefix(tokens[idx].text, "-") {
 			s.Applicable = true
 			s.Complete = false
-			s.Problem = "无法完整静态解析命令包装参数"
+			s.Problem = "cannot fully statically parse command wrapper arguments"
 			return s
 		}
 	}
@@ -146,14 +146,14 @@ func capture(command, cwd, root string) Snapshot {
 		for idx < len(tokens) && strings.HasPrefix(tokens[idx].text, "-") {
 			if tokens[idx].text == "-c" || tokens[idx].text == "-m" || tokens[idx].text == "-" {
 				s.Complete = false
-				s.Problem = "内联代码或模块执行需人工检查完整命令"
+				s.Problem = "inline code or module execution requires manual review of the full command"
 				return s
 			}
 			idx++
 		}
 		if idx >= len(tokens) {
 			s.Complete = false
-			s.Problem = "脚本路径缺失"
+			s.Problem = "script path is missing"
 			return s
 		}
 		script = tokens[idx]
@@ -169,7 +169,7 @@ func capture(command, cwd, root string) Snapshot {
 	path, e = filepath.Abs(path)
 	if e != nil {
 		s.Complete = false
-		s.Problem = "脚本路径无效"
+		s.Problem = "invalid script path"
 		return s
 	}
 	var f *os.File
@@ -177,14 +177,14 @@ func capture(command, cwd, root string) Snapshot {
 		confined, err := os.OpenRoot(root)
 		if err != nil {
 			s.Complete = false
-			s.Problem = "无法打开沙箱工作区"
+			s.Problem = "failed to open sandbox workspace"
 			return s
 		}
 		defer confined.Close()
 		relative, err := filepath.Rel(root, path)
 		if err != nil {
 			s.Complete = false
-			s.Problem = "脚本路径无效"
+			s.Problem = "invalid script path"
 			return s
 		}
 		f, e = confined.Open(relative)
@@ -193,25 +193,25 @@ func capture(command, cwd, root string) Snapshot {
 	}
 	if e != nil {
 		s.Complete = false
-		s.Problem = "无法读取脚本"
+		s.Problem = "failed to read script"
 		return s
 	}
 	defer f.Close()
 	info, e := f.Stat()
 	if e != nil || !info.Mode().IsRegular() || info.Size() > 256<<10 {
 		s.Complete = false
-		s.Problem = "脚本不是普通文件或超过 256 KiB"
+		s.Problem = "script is not a regular file or exceeds 256 KiB"
 		return s
 	}
 	data, e := io.ReadAll(io.LimitReader(f, (256<<10)+1))
 	if e != nil {
 		s.Complete = false
-		s.Problem = "脚本读取失败"
+		s.Problem = "failed to read script contents"
 		return s
 	}
 	if len(data) > 256<<10 || !utf8.Valid(data) || strings.IndexByte(string(data), 0) >= 0 {
 		s.Complete = false
-		s.Problem = "二进制文件不能作为脚本审查"
+		s.Problem = "binary files cannot be reviewed as scripts"
 		return s
 	}
 	sum := sha256.Sum256(data)
@@ -253,7 +253,7 @@ func (s Snapshot) Pin() (string, error) {
 	}
 	sum := sha256.Sum256(data)
 	if hex.EncodeToString(sum[:]) != s.SHA256 {
-		return "", errors.New("脚本在审批期间已改变，请重新发起审批")
+		return "", errors.New("script changed during approval; please request approval again")
 	}
 	dir := filepath.Dir(s.Path)
 	prunePinnedScripts(dir, s.root, confined)

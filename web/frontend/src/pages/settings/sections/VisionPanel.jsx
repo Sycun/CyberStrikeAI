@@ -1,7 +1,7 @@
 /**
- * 独立视觉分析模型配置（vision 段 / analyze_image 工具）：
- * 当主对话模型不支持图片输入，或安全测试中需要识别本地截图、验证码文件时，
- * 由独立 VL 模型识图并将文字结果返回给主模型。
+ * Standalone vision analysis model configuration (vision section / analyze_image tool):
+ * When the main chat model does not support image input, or security testing needs to inspect local screenshots or CAPTCHA files,
+ * a separate VL model recognizes the image and returns the text result to the main model.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { Banner, Button, Collapse, Input, Select, Space, Switch, Tag, Typography } from '@douyinfe/semi-ui';
@@ -99,12 +99,12 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
         {
             value: '',
             label: defaultChannel.displayName
-                ? `${t('settingsBasic.visionFollowDefaultChannel', null, '跟随默认 AI 通道')} · ${defaultChannel.displayName}`
-                : t('settingsBasic.visionFollowDefaultChannel', null, '跟随默认 AI 通道')
+                ? `${t('settingsBasic.visionFollowDefaultChannel', null, "Follow default AI channel")} · ${defaultChannel.displayName}`
+                : t('settingsBasic.visionFollowDefaultChannel', null, "Follow default AI channel")
         },
         ...modelChannelOptions(savedChannelEntries).map(opt => {
             const chModel = String(channels[opt.value]?.model || '').trim();
-            return { ...opt, label: chModel ? `${opt.label}（${chModel}）` : opt.label };
+            return { ...opt, label: chModel ? `${opt.label} (${chModel})` : opt.label };
         })
     ];
     const selectedChannelValue = selectedChannel.explicit && !selectedChannel.missing
@@ -113,7 +113,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
     if (selectedChannelValue && !channelOptions.some(opt => opt.value === selectedChannelValue)) {
         channelOptions.push({
             value: selectedChannelValue,
-            label: `${selectedChannelValue}（${t('settingsBasic.visionChannelMissingTag', null, '所选通道不存在')}）`
+            label: `${selectedChannelValue} (${t('settingsBasic.visionChannelMissingTag', null, "Channel missing")})`
         });
     }
 
@@ -126,11 +126,11 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
         {
             value: '',
             label: selectedChannel.displayName && !selectedChannel.missing
-                ? `${t('settingsBasic.visionProviderReuseChannel', null, '复用所选通道')} · ${selectedChannel.displayName}`
-                : t('settingsBasic.visionProviderReuseOpenAI', null, '默认 AI 通道（留空复用）')
+                ? `${t('settingsBasic.visionProviderReuseChannel', null, "Reuse selected channel")} · ${selectedChannel.displayName}`
+                : t('settingsBasic.visionProviderReuseOpenAI', null, "Reuse default AI channel")
         },
-        { value: 'openai_compatible', label: t('settingsProbe.compatible', null, '兼容 OpenAI 的接口') },
-        { value: 'claude', label: t('settingsBasic.providerClaude', null, 'Claude（Anthropic Messages）') }
+        { value: 'openai_compatible', label: t('settingsProbe.compatible', null, "OpenAI-compatible API") },
+        { value: 'claude', label: t('settingsBasic.providerClaude', null, 'Claude (Anthropic Messages API)') }
     ];
     if (form.provider && !providerOptions.some(opt => opt.value === form.provider)) {
         providerOptions.push({ value: form.provider, label: form.provider });
@@ -164,18 +164,18 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
 
     const buildVisionPayload = () => {
         const numericFields = [
-            ['timeout_seconds', t('settingsBasic.visionTimeout', null, '超时（秒）')],
-            ['max_image_bytes', t('settingsBasic.visionMaxImageBytes', null, '原始文件上限（字节）')],
-            ['max_dimension', t('settingsBasic.visionMaxDimension', null, '长边缩放像素')],
-            ['jpeg_quality', t('settingsBasic.visionJpegQuality', null, 'JPEG 质量')],
-            ['max_payload_bytes', t('settingsBasic.visionMaxPayloadBytes', null, '送 API 体积上限（字节）')],
-            ['skip_preprocess_below_bytes', t('settingsBasic.visionSkipPreprocessBytes', null, '低于该字节可原图直传')]
+            ['timeout_seconds', t('settingsBasic.visionTimeout', null, "Timeout (seconds)")],
+            ['max_image_bytes', t('settingsBasic.visionMaxImageBytes', null, "Max original file size (bytes)")],
+            ['max_dimension', t('settingsBasic.visionMaxDimension', null, "Max long-edge pixels")],
+            ['jpeg_quality', t('settingsBasic.visionJpegQuality', null, "JPEG quality")],
+            ['max_payload_bytes', t('settingsBasic.visionMaxPayloadBytes', null, "Max API payload (bytes)")],
+            ['skip_preprocess_below_bytes', t('settingsBasic.visionSkipPreprocessBytes', null, "Passthrough below (bytes)")]
         ];
         const parsedNums = {};
         for (const [key, labelText] of numericFields) {
             const num = parseNonNegInt(form[key]);
             if (num === null) {
-                throw new Error(t('settingsProbe.invalidLimit', { field: labelText }, `${labelText}请输入非负整数`));
+                throw new Error(t('settingsProbe.invalidLimit', { field: labelText }, "Enter a non-negative integer for {{field}}."));
             }
             parsedNums[key] = num;
         }
@@ -211,11 +211,11 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
         if (locked || !dirty) return;
         setSaveError(null);
         if (selectedChannel.missing) {
-            setSaveError(new Error(t('settingsBasic.visionChannelMissingError', null, '视觉分析所选模型通道不存在，请重新选择通道')));
+            setSaveError(new Error(t('settingsBasic.visionChannelMissingError', null, "The selected model channel for Vision analysis no longer exists. Please reselect.")));
             return;
         }
         if (form.enabled && !visionState.model) {
-            setSaveError(new Error(t('settingsBasic.visionModelRequired', null, '启用视觉分析时请填写视觉模型名称，或选择已配置模型的 AI 通道')));
+            setSaveError(new Error(t('settingsBasic.visionModelRequired', null, "Vision model name is required when vision is enabled")));
             return;
         }
         let visionPayload;
@@ -229,7 +229,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
         try {
             await api.put('/config', { vision: visionPayload });
             setDraft({});
-            await applyConfig(t('settingsProbe.visionSaved', null, '视觉模型配置已保存并应用'));
+            await applyConfig(t('settingsProbe.visionSaved', null, "Vision settings saved and applied"));
             await reloadConfig({ silent: true });
         } catch (error) {
             setSaveError(error);
@@ -243,7 +243,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
         setSaving(true);
         setSaveError(null);
         try {
-            await applyConfig(t('settings.apply.applySuccess', null, '配置已成功应用'));
+            await applyConfig(t('settings.apply.applySuccess', null, "Configuration applied successfully!"));
         } finally {
             setSaving(false);
         }
@@ -255,7 +255,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
             setProbe({
                 key: 'vision',
                 payload: null,
-                error: new Error(t('settingsBasic.visionChannelMissingError', null, '视觉分析所选模型通道不存在，请重新选择通道'))
+                error: new Error(t('settingsBasic.visionChannelMissingError', null, "The selected model channel for Vision analysis no longer exists. Please reselect."))
             });
             return;
         }
@@ -263,7 +263,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
             setProbe({
                 key: 'vision',
                 payload: null,
-                error: new Error(t('settingsBasic.visionTestFillRequired', null, '请填写视觉模型或选择已配置模型的通道，并确保 API Key 可用'))
+                error: new Error(t('settingsBasic.visionTestFillRequired', null, "Enter a vision model or select a channel with a configured model, and ensure an API key is available"))
             });
             return;
         }
@@ -290,7 +290,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
             setProbe({
                 key: 'list',
                 payload: null,
-                error: new Error(t('settingsBasic.visionChannelMissingError', null, '视觉分析所选模型通道不存在，请重新选择通道'))
+                error: new Error(t('settingsBasic.visionChannelMissingError', null, "The selected model channel for Vision analysis no longer exists. Please reselect."))
             });
             return;
         }
@@ -315,11 +315,11 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
 
     const statusTag = form.enabled
         ? (selectedChannel.missing
-            ? <Tag color="red" size="small">{t('settingsBasic.visionChannelMissingTag', null, '所选通道不存在')}</Tag>
+            ? <Tag color="red" size="small">{t('settingsBasic.visionChannelMissingTag', null, "Channel missing")}</Tag>
             : visionState.model
-                ? <Tag color="green" size="small">{`${t('common.enabled', null, '已启用')} · ${visionState.model}`}</Tag>
-                : <Tag color="amber" size="small">{t('settingsBasic.visionModelPendingTag', null, '待填写模型')}</Tag>)
-        : <Tag color="grey" size="small">{t('common.disabled', null, '未启用')}</Tag>;
+                ? <Tag color="green" size="small">{`${t('common.enabled', null, "Enabled")} · ${visionState.model}`}</Tag>
+                : <Tag color="amber" size="small">{t('settingsBasic.visionModelPendingTag', null, "Model required")}</Tag>)
+        : <Tag color="grey" size="small">{t('common.disabled', null, "Disabled")}</Tag>;
 
     const warnTextOnlyInherited = form.enabled
         && !form.model.trim()
@@ -333,9 +333,9 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
             <SectionCard
                 title={(
                     <Space wrap spacing={8}>
-                        <span>{t('settingsBasic.visionConfig', null, '视觉分析（analyze_image）')}</span>
+                        <span>{t('settingsBasic.visionConfig', null, "Vision analysis (analyze_image)")}</span>
                         {statusTag}
-                        {dirty && <Tag color="amber" size="small">{t('settings.unsaved', null, '有未保存修改')}</Tag>}
+                        {dirty && <Tag color="amber" size="small">{t('settings.unsaved', null, "Unsaved changes")}</Tag>}
                     </Space>
                 )}
                 description={t('settingsProbe.visionDescription')}
@@ -344,7 +344,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                     <Space wrap>
                         {dirty && (
                             <Button disabled={saving || Boolean(busy)} onClick={discard}>
-                                {t('toolGuard.reset', null, '撤销修改')}
+                                {t('toolGuard.reset', null, "Discard changes")}
                             </Button>
                         )}
                         <Button
@@ -358,7 +358,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                         </Button>
                     </Space>
                 ) : (
-                    <Tag color="grey" size="small">{t('settingsProbe.channelReadOnly', null, '只读')}</Tag>
+                    <Tag color="grey" size="small">{t('settingsProbe.channelReadOnly', null, "Read-only")}</Tag>
                 )}
             >
                 <div className="settings-switch-row">
@@ -366,17 +366,17 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                         checked={form.enabled}
                         disabled={locked}
                         onChange={next => update('enabled', next)}
-                        aria-label={t('settingsBasic.visionEnabled', null, '启用视觉分析工具 analyze_image')}
+                        aria-label={t('settingsBasic.visionEnabled', null, "Enable analyze_image vision tool")}
                     />
                     <div className="settings-switch-copy">
-                        <Text strong>{t('settingsBasic.visionEnabled', null, '启用视觉分析工具 analyze_image')}</Text>
-                        <Hint>{t('settingsBasic.visionEnabledHint', null, '启用后注册 MCP 工具；图片仅在单次 VL 调用中出现，Agent 上下文只保留文字摘要。保存并应用后生效。')}</Hint>
+                        <Text strong>{t('settingsBasic.visionEnabled', null, "Enable analyze_image vision tool")}</Text>
+                        <Hint>{t('settingsBasic.visionEnabledHint', null, "Registers the MCP tool when enabled; images are sent only for one VL call; agent context keeps text summaries only. Save & apply to take effect.")}</Hint>
                     </div>
                 </div>
 
                 <div className="settings-vision-grid">
                     <div className="settings-field">
-                        <Text id={channelLabelId} type="tertiary" size="small">{t('settingsBasic.visionReuseChannel', null, '复用模型通道')}</Text>
+                        <Text id={channelLabelId} type="tertiary" size="small">{t('settingsBasic.visionReuseChannel', null, "Reuse model channel")}</Text>
                         <Select
                             value={selectedChannelValue}
                             onChange={value => update('channel_id', value)}
@@ -387,18 +387,18 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                         />
                     </div>
                     <label className="settings-field">
-                        <Text type="tertiary" size="small">{t('settingsBasic.visionModel', null, '视觉模型')}</Text>
+                        <Text type="tertiary" size="small">{t('settingsBasic.visionModel', null, "Vision model")}</Text>
                         <Input
                             value={form.model}
                             onChange={value => update('model', value)}
                             readOnly={locked}
                             placeholder={!selectedChannel.missing && selectedChannel.openai.model
-                                ? t('settingsBasic.visionModelReuseChannelPlaceholder', { model: selectedChannel.openai.model }, `留空复用通道模型（${selectedChannel.openai.model}）`)
+                                ? t('settingsBasic.visionModelReuseChannelPlaceholder', { model: selectedChannel.openai.model }, "Leave empty to reuse channel model ({{model}})")
                                 : t('settingsBasic.visionModelPlaceholder', null, 'qwen-vl-max')}
                         />
                     </label>
                     <div className="settings-field">
-                        <Text id={providerLabelId} type="tertiary" size="small">{t('settingsBasic.apiProvider', null, 'API 提供商')}</Text>
+                        <Text id={providerLabelId} type="tertiary" size="small">{t('settingsBasic.apiProvider', null, "API Provider")}</Text>
                         <Select
                             value={form.provider}
                             onChange={value => update('provider', value)}
@@ -409,18 +409,18 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                         />
                     </div>
                     <label className="settings-field settings-field-wide">
-                        <Text type="tertiary" size="small">{t('settingsBasic.baseUrl', null, 'API 地址')}</Text>
+                        <Text type="tertiary" size="small">{t('settingsBasic.baseUrl', null, "Base URL")}</Text>
                         <Input
                             value={form.base_url}
                             onChange={value => update('base_url', value)}
                             readOnly={locked}
                             placeholder={!selectedChannel.missing && selectedChannel.openai.base_url
-                                ? t('settingsBasic.visionBaseUrlReuseChannel', { url: selectedChannel.openai.base_url }, `留空复用所选通道（${selectedChannel.openai.base_url}）`)
-                                : t('settingsBasic.visionBaseUrlPlaceholder', null, '留空则复用 OpenAI Base URL')}
+                                ? t('settingsBasic.visionBaseUrlReuseChannel', { url: selectedChannel.openai.base_url }, "Leave empty to reuse selected channel ({{url}})")
+                                : t('settingsBasic.visionBaseUrlPlaceholder', null, "Leave empty to reuse OpenAI Base URL")}
                         />
                     </label>
                     <label className="settings-field">
-                        <Text type="tertiary" size="small">{t('settingsBasic.apiKey', null, 'API 密钥')}</Text>
+                        <Text type="tertiary" size="small">{t('settingsBasic.apiKey', null, "API Key")}</Text>
                         <Input
                             mode="password"
                             autoComplete="new-password"
@@ -428,8 +428,8 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                             onChange={value => update('api_key', value)}
                             readOnly={locked}
                             placeholder={!selectedChannel.missing && selectedChannel.displayName
-                                ? t('settingsBasic.visionApiKeyReuseChannel', { channel: selectedChannel.displayName }, `留空复用所选通道密钥（${selectedChannel.displayName}）`)
-                                : t('settingsBasic.visionApiKeyPlaceholder', null, '留空则复用 OpenAI API Key')}
+                                ? t('settingsBasic.visionApiKeyReuseChannel', { channel: selectedChannel.displayName }, "Leave empty to reuse selected channel key ({{channel}})")
+                                : t('settingsBasic.visionApiKeyPlaceholder', null, "Leave empty to reuse OpenAI API Key")}
                         />
                     </label>
                 </div>
@@ -444,7 +444,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                                 description={t(
                                     'settingsBasic.visionTextOnlyChannelWarn',
                                     { model: selectedChannel.openai.model },
-                                    `当前复用通道的模型（${selectedChannel.openai.model}）通常不支持图片输入。建议在「复用模型通道」中切换到多模态通道，或在「视觉模型」中填写支持识图的模型名称。`
+                                    "The inherited channel model ({{model}}) typically does not support image input. Switch to a multimodal channel or specify a vision-capable model name."
                                 )}
                             />
                         )}
@@ -453,7 +453,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                                 <Space wrap>
                                     <span>{t('settingsProbe.visionApplyFailed')}</span>
                                     <Button size="small" disabled={locked} onClick={retryApply}>
-                                        {t('settingsProbe.retryApply', null, '重试应用')}
+                                        {t('settingsProbe.retryApply', null, "Retry Apply")}
                                     </Button>
                                 </Space>
                             )} />
@@ -468,14 +468,14 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                         disabled={!canWrite || saving || (Boolean(busy) && busy !== 'vision')}
                         onClick={testVision}
                     >
-                        {t('settingsProbe.testVision', null, '测试视觉模型')}
+                        {t('settingsProbe.testVision', null, "Test vision model")}
                     </Button>
                     <Button
                         loading={busy === 'list'}
                         disabled={!canWrite || saving || (Boolean(busy) && busy !== 'list')}
                         onClick={fetchModels}
                     >
-                        {t('settingsBasic.modelsList', null, '获取模型列表')}
+                        {t('settingsBasic.modelsList', null, "Get model list")}
                     </Button>
                 </Space>
 
@@ -486,18 +486,18 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                             <KeyValueList
                                 columns={3}
                                 items={[
-                                    { label: t('settingsProbe.result', null, '测试结果'), value: <Tag color="green">{t('settingsBasic.testSuccess', null, '连接成功')}</Tag> },
-                                    { label: t('settingsBasic.visionModel', null, '视觉模型'), value: probe.payload.model || visionState.model || '—' },
+                                    { label: t('settingsProbe.result', null, "Test result"), value: <Tag color="green">{t('settingsBasic.testSuccess', null, "Connection successful")}</Tag> },
+                                    { label: t('settingsBasic.visionModel', null, "Vision model"), value: probe.payload.model || visionState.model || '—' },
                                     {
-                                        label: t('settingsProbe.latency', null, '响应耗时'),
+                                        label: t('settingsProbe.latency', null, "Response latency"),
                                         value: probe.payload.latency_ms != null
-                                            ? t('settingsProbe.milliseconds', { value: probe.payload.latency_ms }, `${probe.payload.latency_ms} 毫秒`)
+                                            ? t('settingsProbe.milliseconds', { value: probe.payload.latency_ms }, "{{value}} ms")
                                             : '—'
                                     }
                                 ]}
                             />
                         ) : (
-                            <Banner type="danger" bordered closeIcon={null} description={probe.payload.error || t('settingsBasic.testFailed', null, '连接失败')} />
+                            <Banner type="danger" bordered closeIcon={null} description={probe.payload.error || t('settingsBasic.testFailed', null, "Connection failed")} />
                         )}
                     </div>
                 )}
@@ -506,14 +506,14 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                         {probe.payload.success ? (
                             <Space wrap spacing={8}>
                                 <Text>
-                                    {t('settingsBasic.modelsListSuccess', { count: probe.payload.count ?? listedModels.length }, `已获取 ${probe.payload.count ?? listedModels.length} 个模型`)}
+                                    {t('settingsBasic.modelsListSuccess', { count: probe.payload.count ?? listedModels.length }, "Retrieved {{count}} models")}
                                 </Text>
-                                <span id={pickerLabelId} hidden>{t('settingsBasic.modelsListSelectPlaceholder', null, '请选择视觉模型')}</span>
+                                <span id={pickerLabelId} hidden>{t('settingsBasic.modelsListSelectPlaceholder', null, "Select a model")}</span>
                                 {listedModels.length > 0 && (
                                     <Select
                                         filter
                                         aria-labelledby={pickerLabelId}
-                                        placeholder={t('settingsBasic.modelsListSelectPlaceholder', null, '请选择模型')}
+                                        placeholder={t('settingsBasic.modelsListSelectPlaceholder', null, "Select a model")}
                                         value={listedModels.includes(form.model) ? form.model : (listedModels.includes(visionState.model) ? visionState.model : undefined)}
                                         optionList={listedModels.map(id => ({ value: id, label: id }))}
                                         onChange={value => update('model', value)}
@@ -527,7 +527,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                                 type={probe.payload.supported === false ? 'info' : 'danger'}
                                 bordered
                                 closeIcon={null}
-                                description={probe.payload.error || t('settingsBasic.modelsListFailed', null, '获取模型列表失败')}
+                                description={probe.payload.error || t('settingsBasic.modelsListFailed', null, "Failed to fetch model list")}
                             />
                         )}
                     </div>
@@ -536,11 +536,11 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                 <Collapse className="settings-audit-model">
                     <Collapse.Panel
                         itemKey="vision-advanced"
-                        header={<Text strong>{t('settingsBasic.visionAdvanced', null, '高级：预处理与限制')}</Text>}
+                        header={<Text strong>{t('settingsBasic.visionAdvanced', null, "Advanced: preprocessing & limits")}</Text>}
                     >
                         <div className="settings-vision-grid">
                             <div className="settings-field">
-                                <Text id={detailLabelId} type="tertiary" size="small">{t('settingsBasic.visionDetail', null, '图片精度（Detail）')}</Text>
+                                <Text id={detailLabelId} type="tertiary" size="small">{t('settingsBasic.visionDetail', null, "Image detail")}</Text>
                                 <Select
                                     value={form.detail}
                                     onChange={value => update('detail', value)}
@@ -551,12 +551,12 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                                 />
                             </div>
                             {[
-                                ['timeout_seconds', 'visionTimeout', '超时（秒）', '60'],
-                                ['max_image_bytes', 'visionMaxImageBytes', '原始文件上限（字节）', '5242880'],
-                                ['max_dimension', 'visionMaxDimension', '长边缩放像素', '2048'],
-                                ['jpeg_quality', 'visionJpegQuality', 'JPEG 质量', '82'],
-                                ['max_payload_bytes', 'visionMaxPayloadBytes', '送 API 体积上限（字节）', '524288'],
-                                ['skip_preprocess_below_bytes', 'visionSkipPreprocessBytes', '低于该字节可原图直传', '2097152']
+                                ['timeout_seconds', 'visionTimeout', 'Timeout (seconds)', '60'],
+                                ['max_image_bytes', 'visionMaxImageBytes', 'Max original file size (bytes)', '5242880'],
+                                ['max_dimension', 'visionMaxDimension', 'Max long-edge pixels', '2048'],
+                                ['jpeg_quality', 'visionJpegQuality', 'JPEG quality', '82'],
+                                ['max_payload_bytes', 'visionMaxPayloadBytes', 'Max API payload (bytes)', '524288'],
+                                ['skip_preprocess_below_bytes', 'visionSkipPreprocessBytes', 'Passthrough below (bytes)', '2097152']
                             ].map(([field, key, fallback, placeholder]) => (
                                 <label key={field} className="settings-field">
                                     <Text type="tertiary" size="small">{t('settingsBasic.' + key, null, fallback)}</Text>
@@ -570,7 +570,7 @@ export default function VisionPanel({ config, canWrite, reloadConfig, focused })
                                 </label>
                             ))}
                         </div>
-                        <Hint>{t('settingsBasic.visionSkipPreprocessHint', null, '0 表示始终 JPEG 压缩；需同时满足长边与 payload 限制。留空使用系统默认值。')}</Hint>
+                        <Hint>{t('settingsBasic.visionSkipPreprocessHint', null, "0 = always JPEG compress; must also fit long-edge and payload limits.")}</Hint>
                     </Collapse.Panel>
                 </Collapse>
             </SectionCard>

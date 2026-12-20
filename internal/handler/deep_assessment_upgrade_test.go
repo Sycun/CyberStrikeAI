@@ -29,7 +29,7 @@ func TestDeepAssessmentUpgradeEndpointsEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := &config.Config{}
-	cfg.Roles = map[string]config.RoleConfig{"默认": {Enabled: true}}
+	cfg.Roles = map[string]config.RoleConfig{"Default": {Enabled: true}}
 	h := &AgentHandler{db: db, config: cfg, logger: zap.NewNop()}
 	if err := h.InitDeepAssessments(func() (*config.Config, error) { return cfg, nil }); err != nil {
 		t.Fatal(err)
@@ -155,7 +155,7 @@ func TestDeepAssessmentUpgradeEndpointsEndToEnd(t *testing.T) {
 		t.Fatalf("consolidate failed (%d): %s", w.Code, w.Body.String())
 	}
 	w = doJSON(http.MethodGet, "/api/deep-assessments/"+taskID+"/vulnerabilities/"+f1.ID+"/export", nil)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "```mermaid") || !strings.Contains(w.Body.String(), "归并案件") {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "```mermaid") || !strings.Contains(w.Body.String(), "Consolidated case") {
 		t.Fatalf("markdown export missing mermaid or case info (%d): %s", w.Code, w.Body.String())
 	}
 }

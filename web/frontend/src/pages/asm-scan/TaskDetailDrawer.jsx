@@ -111,7 +111,7 @@ export default function TaskDetailDrawer({
                 setActiveType(def.id);
             }
         } catch (err) {
-            toastError(err, t('asmScan.detail.loadFailed', null, '读取 ASM 任务详情失败'));
+            toastError(err, t('asmScan.detail.loadFailed', null, "Failed to load ASM task details"));
         } finally {
             setLoadingTask(false);
         }
@@ -124,7 +124,7 @@ export default function TaskDetailDrawer({
             const res = await asmApi.listTaskResults(id, { asset_type: rType, query: q, page: p, page_size: 20 });
             setResultsData(res);
         } catch (err) {
-            toastError(err, t('asmScan.detail.loadResultsFailed', null, '读取本地化扫描结果失败'));
+            toastError(err, t('asmScan.detail.loadResultsFailed', null, "Failed to load localized scan results"));
         } finally {
             setLoadingResults(false);
         }
@@ -148,7 +148,7 @@ export default function TaskDetailDrawer({
     const resultTypes = useMemo(() => {
         if (Array.isArray(resultsData?.result_types) && resultsData.result_types.length > 0) return resultsData.result_types;
         if (Array.isArray(task?.result_types)) return task.result_types;
-        return [{ id: 'site', label: t('asmScan.detail.defaultTypeSite', null, '站点') }];
+        return [{ id: 'site', label: t('asmScan.detail.defaultTypeSite', null, "Site") }];
     }, [resultsData, task, t]);
 
     const syncMap = useMemo(() => {
@@ -169,7 +169,7 @@ export default function TaskDetailDrawer({
     const screenshots = Array.isArray(resultsData?.screenshots) ? resultsData.screenshots : [];
 
     const projectName = useMemo(() => {
-        if (!task?.project_id) return t('vulnerabilityPage.projectUnbound', null, '未绑定项目');
+        if (!task?.project_id) return t('vulnerabilityPage.projectUnbound', null, "No project");
         const matched = (Array.isArray(projects) ? projects : []).find(p => p.id === task.project_id);
         return matched?.name || task.project_id;
     }, [projects, task?.project_id, t]);
@@ -196,9 +196,9 @@ export default function TaskDetailDrawer({
             const updated = await asmApi.syncTask(task.id);
             setTask(updated);
             onReloadList?.();
-            toastSuccess(t('asmScan.detail.statusSynced', null, '已从上游同步任务最新进度'));
+            toastSuccess(t('asmScan.detail.statusSynced', null, "Latest task progress synced from upstream"));
         } catch (err) {
-            toastError(err, t('asmScan.tasks.syncFailed', null, '同步任务状态失败'));
+            toastError(err, t('asmScan.tasks.syncFailed', null, "Failed to sync task status"));
         } finally {
             setSyncingAction('');
         }
@@ -209,13 +209,13 @@ export default function TaskDetailDrawer({
         setSyncingAction('results');
         try {
             await asmApi.syncTaskResults(task.id);
-            toastSuccess(t('asmScan.detail.resyncTriggered', null, '已触发后台全量结果重同步'));
+            toastSuccess(t('asmScan.detail.resyncTriggered', null, "Background full result resync triggered"));
             setTimeout(() => {
                 loadTask(task.id);
                 loadResults(task.id, activeType, appliedQuery, page);
             }, 1200);
         } catch (err) {
-            toastError(err, t('asmScan.detail.resyncFailed', null, '触发结果同步失败'));
+            toastError(err, t('asmScan.detail.resyncFailed', null, "Failed to trigger result sync"));
         } finally {
             setSyncingAction('');
         }
@@ -226,10 +226,10 @@ export default function TaskDetailDrawer({
         setSyncingAction('screenshots');
         try {
             await asmApi.syncTaskScreenshots(task.id);
-            toastSuccess(t('asmScan.detail.screenshotsSynced', null, '站点截图缓存已同步'));
+            toastSuccess(t('asmScan.detail.screenshotsSynced', null, "Site screenshot cache synced"));
             loadResults(task.id, activeType, appliedQuery, page);
         } catch (err) {
-            toastError(err, t('asmScan.detail.screenshotsFailed', null, '同步站点截图失败'));
+            toastError(err, t('asmScan.detail.screenshotsFailed', null, "Failed to sync site screenshots"));
         } finally {
             setSyncingAction('');
         }
@@ -238,16 +238,16 @@ export default function TaskDetailDrawer({
     const triggerStop = () => {
         if (!task) return;
         confirmAction({
-            title: t('asmScan.detail.stopConfirmTitle', { name: task.name || task.target }, '确定停止远端扫描任务「{{name}}」？'),
-            content: t('asmScan.detail.stopConfirmContent', null, '该操作会向上游 ASM 平台发送终止请求。'),
+            title: t('asmScan.detail.stopConfirmTitle', { name: task.name || task.target }, "Stop remote scan task \"{{name}}\"?"),
+            content: t('asmScan.detail.stopConfirmContent', null, "This will send a termination request to the upstream ASM platform."),
             onOk: async () => {
                 try {
                     const updated = await asmApi.stopTask(task.id);
                     setTask(updated);
                     onReloadList?.();
-                    toastSuccess(t('asmScan.detail.stopped', null, '任务已停止'));
+                    toastSuccess(t('asmScan.detail.stopped', null, "Task stopped"));
                 } catch (err) {
-                    toastError(err, t('asmScan.tasks.stopFailed', null, '停止任务失败'));
+                    toastError(err, t('asmScan.tasks.stopFailed', null, "Failed to stop task"));
                 }
             }
         });
@@ -261,14 +261,7 @@ export default function TaskDetailDrawer({
             task_id: task.id,
             task_name: task.name || '—',
             targets: task.target || '—'
-        }, `请使用 ASM MCP 工具分析以下已完成/运行中的外部 ASM 扫描任务：
-- 资源 ID: {{resource_id}}
-- 平台: {{provider}}
-- 本地任务 ID: {{task_id}}
-- 任务名称: {{task_name}}
-- 目标: {{targets}}
-
-请先读取已本地化的关键资产与风险结果，梳理高价值攻击面，并按需整理导入项目资产库或漏洞管理。`);
+        }, "Use ASM MCP tools to analyze the following completed or running external ASM scan task:\n- Resource ID: {{resource_id}}\n- Platform: {{provider}}\n- Local task ID: {{task_id}}\n- Task name: {{task_name}}\n- Targets: {{targets}}\n\nFirst read the localized key assets and risk results, map the high-value attack surface, and organize and import them into the project asset library or vulnerability management as needed.");
         queueAgentHandoff({ prompt, autoSend: false });
         navigate('/chat');
     };
@@ -279,7 +272,7 @@ export default function TaskDetailDrawer({
     return (
         <>
             <Drawer
-                title={task ? t('asmScan.detail.title', { name: task.name || task.target }, 'ASM 任务详情 · {{name}}') : t('asmScan.detail.titlePlain', null, 'ASM 任务详情')}
+                title={task ? t('asmScan.detail.title', { name: task.name || task.target }, "ASM task details · {{name}}") : t('asmScan.detail.titlePlain', null, "ASM task details")}
                 visible={visible}
                 onCancel={onClose}
                 width={900}
@@ -292,52 +285,52 @@ export default function TaskDetailDrawer({
                             <Space wrap style={{ justifyContent: 'space-between' }}>
                                 <Space wrap>
                                     <Tag color={stMeta.color}>{stMeta.label}</Tag>
-                                    <Tag color={syncMeta.color}>{t('asmScan.detail.localizedTag', { label: syncMeta.label }, '本地化：{{label}}')}</Tag>
+                                    <Tag color={syncMeta.color}>{t('asmScan.detail.localizedTag', { label: syncMeta.label }, "Localization: {{label}}")}</Tag>
                                     <Text type="tertiary" size="small" className="asm-mono">{task.id}</Text>
                                 </Space>
                                 <Space wrap>
                                     <Button size="small" icon={<IconRefresh />} loading={syncingAction === 'status'} onClick={triggerSyncStatus}>
-                                        {t('asmScan.tasks.syncProgress', null, '同步进度')}
+                                        {t('asmScan.tasks.syncProgress', null, "Sync progress")}
                                     </Button>
                                     <Button size="small" icon={<IconSync />} loading={syncingAction === 'results'} onClick={triggerResyncResults}>
-                                        {t('asmScan.detail.resyncBtn', null, '重同步全量结果')}
+                                        {t('asmScan.detail.resyncBtn', null, "Resync all results")}
                                     </Button>
                                     <Button size="small" loading={syncingAction === 'screenshots'} onClick={triggerSyncScreenshots}>
-                                        {t('asmScan.detail.cacheScreenshotsBtn', null, '缓存截图')}
+                                        {t('asmScan.detail.cacheScreenshotsBtn', null, "Cache screenshots")}
                                     </Button>
                                     {canManage && ['running', 'submitted', 'waiting'].includes(task.status) && (
                                         <Button size="small" type="danger" icon={<IconStop />} onClick={triggerStop}>
-                                            {t('asmScan.detail.stopScanBtn', null, '停止扫描')}
+                                            {t('asmScan.detail.stopScanBtn', null, "Stop scan")}
                                         </Button>
                                     )}
                                 </Space>
                             </Space>
 
-                            <Progress percent={Number(task.progress || 0)} showInfo aria-label={t('asmScan.detail.scanProgressAria', null, '扫描进度')} />
+                            <Progress percent={Number(task.progress || 0)} showInfo aria-label={t('asmScan.detail.scanProgressAria', null, "Scan progress")} />
 
                             <KeyValueList
                                 columns={2}
                                 items={[
-                                    { label: t('asmScan.common.platform', null, 'ASM 平台'), value: `${providerMeta(task.provider).label} · ${task.resource_name || ''}` },
-                                    { label: t('assets.project', null, '所属项目'), value: projectName },
-                                    { label: t('asmScan.detail.kvRemoteTaskId', null, '远程任务 ID'), value: <span className="asm-mono">{task.remote_task_id || '—'}</span> },
-                                    { label: t('asmScan.common.scanTarget', null, '扫描目标'), value: <span className="asm-mono">{task.target || '—'}</span> },
+                                    { label: t('asmScan.common.platform', null, "ASM platform"), value: `${providerMeta(task.provider).label} · ${task.resource_name || ''}` },
+                                    { label: t('assets.project', null, "Project"), value: projectName },
+                                    { label: t('asmScan.detail.kvRemoteTaskId', null, "Remote task ID"), value: <span className="asm-mono">{task.remote_task_id || '—'}</span> },
+                                    { label: t('asmScan.common.scanTarget', null, "Scan target"), value: <span className="asm-mono">{task.target || '—'}</span> },
                                     {
-                                        label: t('asmScan.detail.kvLocalizedStats', null, '本地化统计'),
+                                        label: t('asmScan.detail.kvLocalizedStats', null, "Localization stats"),
                                         value: t('asmScan.detail.localizedStatsValue', {
                                             completed: task.result_sync?.completed_types || 0,
                                             total: task.result_sync?.total_types || 0,
                                             count: task.result_sync?.item_count || 0
-                                        }, '{{completed}}/{{total}} 类已就绪 · 共 {{count}} 条本地记录')
+                                        }, "{{completed}}/{{total}} types ready · {{count}} local records in total")
                                     },
                                     {
-                                        label: t('asmScan.detail.kvEcosystem', null, '全局生态汇入'),
+                                        label: t('asmScan.detail.kvEcosystem', null, "Global ecosystem ingestion"),
                                         value: task.auto_ingest === false
-                                            ? t('asmScan.detail.ecosystemValueManual', { assets: task.ingested_assets || 0, vulns: task.ingested_vulns || 0 }, '已汇入 {{assets}} 资产 · {{vulns}} 漏洞（已关闭自动入库）')
-                                            : t('asmScan.detail.ecosystemValueAuto', { assets: task.ingested_assets || 0, vulns: task.ingested_vulns || 0 }, '已汇入 {{assets}} 资产 · {{vulns}} 漏洞（自动入库）')
+                                            ? t('asmScan.detail.ecosystemValueManual', { assets: task.ingested_assets || 0, vulns: task.ingested_vulns || 0 }, "Ingested {{assets}} assets · {{vulns}} vulnerabilities (auto ingest disabled)")
+                                            : t('asmScan.detail.ecosystemValueAuto', { assets: task.ingested_assets || 0, vulns: task.ingested_vulns || 0 }, "Ingested {{assets}} assets · {{vulns}} vulnerabilities (auto ingest)")
                                     },
-                                    { label: t('asmScan.detail.kvStage', null, '当前阶段'), value: task.stage || '—' },
-                                    { label: t('asmScan.detail.kvLastSync', null, '最后同步时间'), value: task.last_synced_at ? formatDateTime(task.last_synced_at) : '—' }
+                                    { label: t('asmScan.detail.kvStage', null, "Current stage"), value: task.stage || '—' },
+                                    { label: t('asmScan.detail.kvLastSync', null, "Last sync time"), value: task.last_synced_at ? formatDateTime(task.last_synced_at) : '—' }
                                 ]}
                             />
 
@@ -350,7 +343,7 @@ export default function TaskDetailDrawer({
                                         icon={<IconCloudUploadStroked />}
                                         onClick={() => onOpenImportAssets?.(task, selectedKeys)}
                                     >
-                                        {selectedKeys.length > 0 ? t('asmScan.detail.importSelectedAssets', { count: selectedKeys.length }, '将勾选 {{count}} 项导入资产库') : t('asmScan.ecosystem.importAssetsTitle', null, '导入统一资产库')}
+                                        {selectedKeys.length > 0 ? t('asmScan.detail.importSelectedAssets', { count: selectedKeys.length }, "Import {{count}} selected items into asset library") : t('asmScan.ecosystem.importAssetsTitle', null, "Import into unified asset library")}
                                     </Button>
                                 )}
                                 {canImportVulns && (
@@ -361,7 +354,7 @@ export default function TaskDetailDrawer({
                                         icon={<IconShield />}
                                         onClick={() => onOpenImportVulns?.(task, selectedKeys)}
                                     >
-                                        {selectedKeys.length > 0 ? t('asmScan.detail.importSelectedVulns', { count: selectedKeys.length }, '将勾选 {{count}} 项导入漏洞管理') : t('asmScan.detail.importVulnsBtn', null, '导入漏洞管理（支持复测）')}
+                                        {selectedKeys.length > 0 ? t('asmScan.detail.importSelectedVulns', { count: selectedKeys.length }, "Import {{count}} selected items into vulnerability management") : t('asmScan.detail.importVulnsBtn', null, "Import into vulnerability management (supports retest)")}
                                     </Button>
                                 )}
                                 {canReadAssets && (
@@ -374,7 +367,7 @@ export default function TaskDetailDrawer({
                                             navigate(qs.toString() ? `/asset-library?${qs}` : '/asset-library');
                                         }}
                                     >
-                                        {t('assets.viewLibrary', null, '查看资产库')}
+                                        {t('assets.viewLibrary', null, "View asset library")}
                                     </Button>
                                 )}
                                 {canReadVulns && (
@@ -387,7 +380,7 @@ export default function TaskDetailDrawer({
                                             navigate(qs.toString() ? `/vulnerabilities?${qs}` : '/vulnerabilities');
                                         }}
                                     >
-                                        {t('asmScan.detail.viewVulns', null, '查看漏洞与复测')}
+                                        {t('asmScan.detail.viewVulns', null, "View vulnerabilities and retest")}
                                     </Button>
                                 )}
                                 {canAssess && task.project_id && (
@@ -396,22 +389,22 @@ export default function TaskDetailDrawer({
                                         icon={<IconArrowRight />}
                                         onClick={() => navigate(`/deep-assessments?create=1&project_id=${encodeURIComponent(task.project_id)}`)}
                                     >
-                                        {t('asmScan.detail.startAssessment', null, '发起深度测评')}
+                                        {t('asmScan.detail.startAssessment', null, "Start deep assessment")}
                                     </Button>
                                 )}
                                 {canHandoffAgent && (
                                     <Button size="small" icon={<IconComment />} onClick={handoffToChat}>
-                                        {t('asmScan.detail.handoffBtn', null, '交给 Agent 对话分析')}
+                                        {t('asmScan.detail.handoffBtn', null, "Send to Agent chat for analysis")}
                                     </Button>
                                 )}
                             </Space>
                         </div>
 
                         {task.last_error && (
-                            <Banner type="warning" bordered closeIcon={null} description={t('asmScan.detail.lastError', { error: task.last_error }, '最近提示：{{error}}')} />
+                            <Banner type="warning" bordered closeIcon={null} description={t('asmScan.detail.lastError', { error: task.last_error }, "Latest notice: {{error}}")} />
                         )}
 
-                        <SectionCard title={t('asmScan.detail.resultsTitle', null, '分类结果浏览（本地 SQLite 快照分页）')}>
+                        <SectionCard title={t('asmScan.detail.resultsTitle', null, "Category result browser (local SQLite snapshot pagination)")}>
                             <div className="asm-type-pills">
                                 {resultTypes.map(rt => {
                                     const state = syncMap.get(rt.id);
@@ -454,16 +447,16 @@ export default function TaskDetailDrawer({
                                             value={query}
                                             onChange={setQuery}
                                             onEnterPress={() => { setAppliedQuery(query.trim()); setPage(1); }}
-                                            placeholder={t('asmScan.detail.searchPlaceholder', null, '在本地快照中搜索 URL / 域名 / IP / 指纹 / 漏洞名')}
+                                            placeholder={t('asmScan.detail.searchPlaceholder', null, "Search URL / domain / IP / fingerprint / vulnerability name in local snapshot")}
                                             style={{ width: 320 }}
                                             showClear
                                         />
-                                        <Button size="small" onClick={() => { setAppliedQuery(query.trim()); setPage(1); }}>{t('asmScan.common.query', null, '查询')}</Button>
+                                        <Button size="small" onClick={() => { setAppliedQuery(query.trim()); setPage(1); }}>{t('asmScan.common.query', null, "Query")}</Button>
                                     </div>
                                 )}
                                 columns={[
                                     {
-                                        title: t('asmScan.detail.colPrimary', null, '目标 / 主标识'),
+                                        title: t('asmScan.detail.colPrimary', null, "Target / Primary ID"),
                                         key: 'primary',
                                         render: (_, row) => {
                                             const s = summarizeResultItem(activeType, row);
@@ -476,7 +469,7 @@ export default function TaskDetailDrawer({
                                         }
                                     },
                                     {
-                                        title: t('asmScan.detail.colMeta', null, '属性 / 等级'),
+                                        title: t('asmScan.detail.colMeta', null, "Attributes / Severity"),
                                         key: 'meta',
                                         width: 220,
                                         render: (_, row) => {
@@ -491,11 +484,11 @@ export default function TaskDetailDrawer({
                                         }
                                     },
                                     {
-                                        title: t('common.details', null, '详情'),
+                                        title: t('common.details', null, "Details"),
                                         key: 'inspect',
                                         width: 90,
                                         render: (_, row) => (
-                                            <Button size="small" onClick={() => inspectRowDetail(row)}>{t('common.expand', null, '展开')}</Button>
+                                            <Button size="small" onClick={() => inspectRowDetail(row)}>{t('common.expand', null, "Expand")}</Button>
                                         )
                                     }
                                 ]}
@@ -503,11 +496,11 @@ export default function TaskDetailDrawer({
                         </SectionCard>
 
                         {detailItem && (
-                            <JsonViewer title={t('asmScan.detail.detailTitle', { title: detailItem.title }, '记录详情 · {{title}}')} value={detailItem.payload} />
+                            <JsonViewer title={t('asmScan.detail.detailTitle', { title: detailItem.title }, "Record details · {{title}}")} value={detailItem.payload} />
                         )}
 
                         {screenshots.length > 0 && (
-                            <SectionCard title={t('asmScan.detail.screenshotsTitle', { count: screenshots.length }, '已缓存站点截图 ({{count}})')}>
+                            <SectionCard title={t('asmScan.detail.screenshotsTitle', { count: screenshots.length }, "Cached site screenshots ({{count}})")}>
                                 <div className="asm-screenshot-grid">
                                     {screenshots.map(sc => (
                                         <AuthenticatedScreenshot
@@ -520,18 +513,18 @@ export default function TaskDetailDrawer({
                             </SectionCard>
                         )}
                         {activeType === 'screenshot' && screenshots.length === 0 && !loadingResults && (
-                            <Empty description={t('asmScan.detail.screenshotsEmpty', null, '当前任务暂无已缓存截图，可点击上方「缓存截图」拉取')} />
+                            <Empty description={t('asmScan.detail.screenshotsEmpty', null, "No cached screenshots for this task yet. Click \"Cache screenshots\" above to fetch them.")} />
                         )}
 
                         {task.execution_profile && (
-                            <JsonViewer title={t('asmScan.detail.profileTitle', null, '任务生效执行配置 (Execution Profile)')} value={task.execution_profile} collapsed />
+                            <JsonViewer title={t('asmScan.detail.profileTitle', null, "Task execution profile (Execution Profile)")} value={task.execution_profile} collapsed />
                         )}
                     </div>
                 )}
             </Drawer>
 
             <Modal
-                title={previewImage?.title || t('asmScan.detail.previewTitle', null, '站点截图预览')}
+                title={previewImage?.title || t('asmScan.detail.previewTitle', null, "Site screenshot preview")}
                 visible={Boolean(previewImage)}
                 onCancel={() => setPreviewImage(null)}
                 footer={null}

@@ -1,5 +1,5 @@
 /**
- * WebShell 命令历史：记录本连接执行过的命令，随连接状态一起持久化。
+ * WebShell command history: records commands run on this connection and persists them with connection state.
  */
 import { Button, Space, Typography } from '@douyinfe/semi-ui';
 import { useT } from '../../lib/i18n';
@@ -14,35 +14,35 @@ export default function HistoryTab({ history, onClear, onRemove, onRun }) {
 
     const columns = [
         {
-            title: t('webshell.colCommand', null, '命令'),
+            title: t('webshell.colCommand', null, "Command"),
             dataIndex: 'command',
             render: command => <code className="webshell-history-cmd">{command}</code>
         },
         {
-            title: t('webshell.colExecutedAt', null, '执行时间'),
+            title: t('webshell.colExecutedAt', null, "Executed"),
             dataIndex: 'at',
             width: 200,
             render: at => formatDateTime(at)
         },
         {
-            title: t('webshell.moreActions', null, '操作'),
+            title: t('webshell.moreActions', null, "More actions"),
             dataIndex: 'ops',
             width: 220,
             render: (_, row) => (
                 <Space spacing={4}>
-                    <CopyButton text={row.command} label={t('common.copied', null, '复制')} size="small" />
-                    {onRun && <Button size="small" theme="borderless" onClick={() => onRun(row.command)}>{t('webshell.rerun', null, '再执行')}</Button>}
+                    <CopyButton text={row.command} label={t('common.copied', null, "Copied")} size="small" />
+                    {onRun && <Button size="small" theme="borderless" onClick={() => onRun(row.command)}>{t('webshell.rerun', null, "Run again")}</Button>}
                     <Button
                         size="small"
                         theme="borderless"
                         type="danger"
                         onClick={() => confirmAction({
-                            title: t('webshell.deleteHistory', null, '删除该条历史'),
+                            title: t('webshell.deleteHistory', null, "Delete this entry"),
                             content: row.command,
                             onOk: () => onRemove(row.rowId)
                         })}
                     >
-                        {t('webshell.deleteFile', null, '删除')}
+                        {t('webshell.deleteFile', null, "Delete")}
                     </Button>
                 </Space>
             )
@@ -52,9 +52,9 @@ export default function HistoryTab({ history, onClear, onRemove, onRun }) {
     return (
         <div className="webshell-history">
             <div className="webshell-history-toolbar">
-                <Text type="tertiary">{t('webshell.historyHint', null, '仅记录本连接在当前浏览器执行过的命令')}</Text>
+                <Text type="tertiary">{t('webshell.historyHint', null, "Only commands run in this browser for this connection are recorded")}</Text>
                 <Space spacing={8}>
-                    {onClear && <Button size="small" disabled={!rows.length} onClick={() => onClear()}>{t('webshell.clearHistory', null, '清空历史')}</Button>}
+                    {onClear && <Button size="small" disabled={!rows.length} onClick={() => onClear()}>{t('webshell.clearHistory', null, "Clear history")}</Button>}
                 </Space>
             </div>
             <DataTable
@@ -62,7 +62,7 @@ export default function HistoryTab({ history, onClear, onRemove, onRun }) {
                 dataSource={rows}
                 rowKey="rowId"
                 pagination={{ pageSize: 15 }}
-                emptyText={t('webshell.noHistory', null, '暂无命令历史')}
+                emptyText={t('webshell.noHistory', null, "No command history yet")}
             />
         </div>
     );

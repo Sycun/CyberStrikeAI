@@ -1,10 +1,10 @@
 /**
- * WebShell 页面接口封装：连接管理、状态持久化、命令执行、文件操作与 AI 历史。
- * 所有请求走统一 http 层，不直接使用 fetch。
+ * WebShell page API wrapper: connection management, state persistence, command execution, file operations, and AI history.
+ * All requests go through the shared http layer; do not call fetch directly.
  */
 import { api } from '../../lib/http';
 
-/** 后端返回口令时使用的掩码，回写时原样提交表示“保持原口令”。 */
+/** Mask returned by the backend for passwords; submitting it unchanged keeps the existing password. */
 export const MASKED_SECRET = '********';
 
 export function listConnections(query) {
@@ -83,12 +83,12 @@ export async function listProjects() {
     }
 }
 
-/** 探活令牌：随机串，避免固定回显被外层包装误判。 */
+/** Probe token: a random string so wrapper output cannot be mistaken for a fixed echo. */
 export function probeToken() {
     return `__CSAI_PROBE_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}__`;
 }
 
-/** 通过一次 echo 判定连接是否可用。 */
+/** Determine whether a connection is usable via a single echo. */
 export async function probeConnection(connection) {
     const token = probeToken();
     const result = await execCommand({ connection, command: `echo ${token}` });

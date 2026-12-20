@@ -1,11 +1,11 @@
-/** 调用拦截页的工具函数：配置归一化、字节长度、规则校验与草稿比较。 */
+/** Helper functions for the tool guard page: config normalization, byte length, rule validation, and draft comparison. */
 import { translate } from '../../lib/messages.js';
 
 export const MAX_RULES = 100;
 const NAME_LIMIT = 200;
 const TEXT_LIMIT = 4096;
 
-/** 与服务端 Session.ScopeFor 一致，多个角色的总范围不能扩大写权限范围。 */
+/** Matches server-side Session.ScopeFor: combining roles must not widen the write permission scope. */
 export function configWriteScope(access) {
     if (!Array.isArray(access?.permissions)) return null;
     if (!access.permissions.includes('config:write')) return 'none';
@@ -15,7 +15,7 @@ export function configWriteScope(access) {
 
 export function normalizeConfig(raw) {
     if (!raw || typeof raw.enabled !== 'boolean' || (raw.rules != null && !Array.isArray(raw.rules))) {
-        throw new Error(translate('toolGuard.invalidResponse', null, '服务端返回的配置格式不正确'));
+        throw new Error(translate('toolGuard.invalidResponse', null, "The server returned an invalid configuration"));
     }
     return {
         enabled: raw.enabled,
@@ -67,7 +67,7 @@ export function requestConfig(config) {
     };
 }
 
-/** 单条规则校验时使用：忽略总开关与规则启停，只看这一条。 */
+/** Used when validating a single rule: ignore the global switch and rule enabled state, and check only this rule. */
 export function singleRuleConfig(rule) {
     return {
         enabled: true,

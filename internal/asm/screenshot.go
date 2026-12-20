@@ -44,22 +44,22 @@ type screenshotReference struct {
 func resolveScreenshotURL(baseURL, reference string) (string, error) {
 	base, err := url.Parse(strings.TrimSpace(baseURL))
 	if err != nil || base.Scheme == "" || base.Host == "" {
-		return "", fmt.Errorf("ASM 基础地址无效")
+		return "", fmt.Errorf("invalid ASM base URL")
 	}
 	reference = strings.TrimSpace(reference)
 	if reference == "" || len(reference) > 4096 {
-		return "", fmt.Errorf("截图地址为空或过长")
+		return "", fmt.Errorf("screenshot URL is empty or too long")
 	}
 	ref, err := url.Parse(reference)
 	if err != nil {
-		return "", fmt.Errorf("截图地址无效: %w", err)
+		return "", fmt.Errorf("invalid screenshot URL: %w", err)
 	}
 	resolved := base.ResolveReference(ref)
 	if resolved.User != nil || !strings.EqualFold(resolved.Scheme, base.Scheme) || !strings.EqualFold(resolved.Host, base.Host) {
-		return "", fmt.Errorf("截图地址必须与 ASM 资源同源")
+		return "", fmt.Errorf("screenshot URL must have the same origin as the ASM resource")
 	}
 	if resolved.Scheme != "http" && resolved.Scheme != "https" {
-		return "", fmt.Errorf("截图地址仅支持 http 或 https")
+		return "", fmt.Errorf("screenshot URL only supports http or https")
 	}
 	return resolved.String(), nil
 }
@@ -71,7 +71,7 @@ func resolveARLScreenshotURL(baseURL, reference string) (string, error) {
 	}
 	parsed, err := url.Parse(endpoint)
 	if err != nil {
-		return "", fmt.Errorf("解析 ARL 截图地址失败: %w", err)
+		return "", fmt.Errorf("failed to parse ARL screenshot URL: %w", err)
 	}
 	// ARL 2.6.x stores screenshot references as /image/<task>/<file>, while
 	// nginx only proxies its Flask image namespace below /api/. Requesting the
@@ -93,14 +93,14 @@ func imageContentType(data []byte) (string, string, error) {
 	case len(data) >= 12 && bytes.Equal(data[:4], []byte("RIFF")) && bytes.Equal(data[8:12], []byte("WEBP")):
 		return "image/webp", ".webp", nil
 	default:
-		return "", "", fmt.Errorf("返回内容不是支持的图片格式")
+		return "", "", fmt.Errorf("response content is not a supported image format")
 	}
 }
 
 func downloadScreenshot(ctx context.Context, client *http.Client, endpoint string, headers map[string]string) ([]byte, string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return nil, "", fmt.Errorf("创建截图请求失败: %w", err)
+		return nil, "", fmt.Errorf("failed to create screenshot request: %w", err)
 	}
 	// XingRin's DRF image action negotiates a binary renderer and returns 406
 	// for a browser-style enumerated image list. Keep image preferred while
@@ -112,18 +112,18 @@ func downloadScreenshot(ctx context.Context, client *http.Client, endpoint strin
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, "", fmt.Errorf("请求 ASM 截图失败: %w", err)
+		return nil, "", fmt.Errorf("failed to request ASM screenshot: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, "", fmt.Errorf("ASM 截图 HTTP %d", resp.StatusCode)
+		return nil, "", fmt.Errorf("ASM screenshot HTTP %d", resp.StatusCode)
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, asmScreenshotMaxBytes+1))
 	if err != nil {
-		return nil, "", fmt.Errorf("读取 ASM 截图失败: %w", err)
+		return nil, "", fmt.Errorf("failed to read ASM screenshot: %w", err)
 	}
 	if len(data) > asmScreenshotMaxBytes {
-		return nil, "", fmt.Errorf("ASM 截图超过 10 MiB 限制")
+		return nil, "", fmt.Errorf("ASM screenshot exceeds the 10 MiB limit")
 	}
 	contentType, _, err := imageContentType(data)
 	if err != nil {
@@ -242,7 +242,7 @@ func (s *Service) cacheTaskScreenshotPayload(ctx context.Context, id string, pay
 	}
 	fetcher, ok := adapter.(screenshotFetcher)
 	if !ok {
-		return result, fmt.Errorf("%s 适配器不支持截图同步", providerDisplayName(item.Provider))
+		return result, fmt.Errorf("%s adapter does not support screenshot sync", providerDisplayName(item.Provider))
 	}
 	existing, _ := s.db.ListASMScreenshots(item.ID)
 	existingBySource := make(map[string]*database.ASMScreenshot, len(existing))
@@ -370,7 +370,7 @@ func (s *Service) enqueueTaskScreenshotCache(id string, payload interface{}) {
 		defer cancel()
 		result, err := s.cacheTaskScreenshotPayload(ctx, id, payload)
 		if err == nil && len(result.Errors) > 0 {
-			err = fmt.Errorf("%d 张 ASM 截图缓存失败: %s", len(result.Errors), strings.Join(result.Errors, "; "))
+			err = fmt.Errorf("failed to cache %d ASM screenshots: %s", len(result.Errors), strings.Join(result.Errors, "; "))
 		}
 		s.screenshotMu.Lock()
 		delete(s.screenshotJobs, id)
@@ -379,7 +379,7 @@ func (s *Service) enqueueTaskScreenshotCache(id string, payload interface{}) {
 		}
 		s.screenshotMu.Unlock()
 		if err != nil {
-			s.logger.Warn("自动缓存 ASM 截图失败", zap.String("task_id", id), zap.Error(err))
+			s.logger.Warn("failed to automatically cache ASM screenshots", zap.String("task_id", id), zap.Error(err))
 		}
 	}()
 }
@@ -397,18 +397,18 @@ func (s *Service) GetScreenshotFile(id string) (*database.ASMScreenshot, error) 
 	}
 	base, err := filepath.Abs(s.screenshotDir)
 	if err != nil {
-		return nil, fmt.Errorf("解析截图根目录失败: %w", err)
+		return nil, fmt.Errorf("failed to resolve screenshot root directory: %w", err)
 	}
 	path, err := filepath.Abs(item.FilePath)
 	if err != nil {
-		return nil, fmt.Errorf("解析截图路径失败: %w", err)
+		return nil, fmt.Errorf("failed to resolve screenshot path: %w", err)
 	}
 	relative, err := filepath.Rel(base, path)
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		return nil, fmt.Errorf("截图路径超出允许目录")
+		return nil, fmt.Errorf("screenshot path escapes the allowed directory")
 	}
 	if info, statErr := os.Stat(path); statErr != nil || !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("ASM 截图文件不存在")
+		return nil, fmt.Errorf("ASM screenshot file does not exist")
 	}
 	item.FilePath = path
 	return item, nil

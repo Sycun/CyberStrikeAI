@@ -165,5 +165,5 @@ func (m *ExternalMCPManager) GetServerTools(ctx context.Context, name string) ([
 	if cached, hasCache := m.getAnyCachedTools(name); hasCache {
 		return cached, nil
 	}
-	return nil, fmt.Errorf("外部 MCP %s 未连接且无工具缓存", name)
+	return nil, fmt.Errorf("external MCP %s is not connected and has no cached tools", name)
 }

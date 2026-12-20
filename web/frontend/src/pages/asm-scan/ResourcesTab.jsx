@@ -17,31 +17,31 @@ const { Text, Paragraph } = Typography;
 
 function buildProviderOptions(t) {
     return [
-        { value: 'arl', label: t('asmScan.resources.providerArlOption', null, 'ARL / 灯塔 (2.6.3)') },
-        { value: 'xingrin', label: t('asmScan.resources.providerXingrinOption', null, 'XingRin / 星环 (v1.5.8)') },
+        { value: 'arl', label: t('asmScan.resources.providerArlOption', null, "ARL / Lighthouse (2.6.3)") },
+        { value: 'xingrin', label: t('asmScan.resources.providerXingrinOption', null, "XingRin (v1.5.8)") },
         { value: 'scopesentry', label: 'ScopeSentry (v1.9.3)' }
     ];
 }
 
 function buildAuthOptions(t) {
     return [
-        { value: 'password', label: t('asmScan.resources.authPasswordOption', null, '账号密码登录 (password)') },
+        { value: 'password', label: t('asmScan.resources.authPasswordOption', null, "Username & password login (password)") },
         { value: 'api_key', label: 'API Key / Token (api_key)' }
     ];
 }
 
 function buildContinuationBehaviorOptions(t) {
     return [
-        { value: 'auto', label: t('asmScan.resources.behaviorAutoOption', null, '自动恢复来源对话分析 (auto)') },
-        { value: 'notify_only', label: t('asmScan.resources.behaviorNotifyOption', null, '仅记录就绪状态，不自动唤醒 (notify_only)') },
-        { value: 'none', label: t('asmScan.resources.behaviorNoneOption', null, '关闭 Agent 联动 (none)') }
+        { value: 'auto', label: t('asmScan.resources.behaviorAutoOption', null, "Auto-resume the source conversation for analysis (auto)") },
+        { value: 'notify_only', label: t('asmScan.resources.behaviorNotifyOption', null, "Only record ready status without auto wake-up (notify_only)") },
+        { value: 'none', label: t('asmScan.resources.behaviorNoneOption', null, "Disable Agent linkage (none)") }
     ];
 }
 
 function buildDeliveryModeOptions(t) {
     return [
-        { value: 'after_turn', label: t('asmScan.resources.deliveryAfterTurnOption', null, '当前回合结束后排队续跑 (after_turn)') },
-        { value: 'next_checkpoint', label: t('asmScan.resources.deliveryCheckpointOption', null, '活跃回合下一个安全点立即注入 (next_checkpoint)') }
+        { value: 'after_turn', label: t('asmScan.resources.deliveryAfterTurnOption', null, "Queue continuation after the current turn ends (after_turn)") },
+        { value: 'next_checkpoint', label: t('asmScan.resources.deliveryCheckpointOption', null, "Inject immediately at the next safe point of an active turn (next_checkpoint)") }
     ];
 }
 
@@ -110,7 +110,7 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
 
     const saveResource = async () => {
         if (!form.name.trim() || !form.base_url.trim()) {
-            toastError(t('asmScan.resources.nameUrlRequired', null, '请填写资源名称与服务地址'));
+            toastError(t('asmScan.resources.nameUrlRequired', null, "Enter resource name and service address"));
             return;
         }
         setSaving(true);
@@ -135,15 +135,15 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
             }
             if (editingItem) {
                 await asmApi.updateResource(editingItem.id, payload);
-                toastSuccess(t('asmScan.resources.updated', null, 'ASM 资源已更新'));
+                toastSuccess(t('asmScan.resources.updated', null, "ASM resource updated"));
             } else {
                 await asmApi.createResource(payload);
-                toastSuccess(t('asmScan.resources.created', null, 'ASM 资源已创建'));
+                toastSuccess(t('asmScan.resources.created', null, "ASM resource created"));
             }
             setEditorOpen(false);
             resourcesRes.reload({ silent: true });
         } catch (err) {
-            toastError(err, t('asmScan.resources.saveFailed', null, '保存 ASM 资源失败'));
+            toastError(err, t('asmScan.resources.saveFailed', null, "Failed to save ASM resource"));
         } finally {
             setSaving(false);
         }
@@ -153,10 +153,10 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
         setTestingId(item.id);
         try {
             await asmApi.testResource(item.id);
-            toastSuccess(t('asmScan.resources.testSuccess', { name: item.name }, '连接成功：{{name}}'));
+            toastSuccess(t('asmScan.resources.testSuccess', { name: item.name }, "Connection succeeded: {{name}}"));
             resourcesRes.reload({ silent: true });
         } catch (err) {
-            toastError(err, t('asmScan.resources.testFailed', { name: item.name }, '连接测试失败：{{name}}'));
+            toastError(err, t('asmScan.resources.testFailed', { name: item.name }, "Connection test failed: {{name}}"));
             resourcesRes.reload({ silent: true });
         } finally {
             setTestingId('');
@@ -165,15 +165,15 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
 
     const removeResource = item => {
         confirmAction({
-            title: t('asmScan.resources.deleteConfirmTitle', { name: item.name }, '确定删除 ASM 资源「{{name}}」？'),
-            content: t('asmScan.resources.deleteConfirmContent', null, '删除后关联凭据立即销毁，本地已缓存历史任务结果仍保留备查。'),
+            title: t('asmScan.resources.deleteConfirmTitle', { name: item.name }, "Delete ASM resource \"{{name}}\"?"),
+            content: t('asmScan.resources.deleteConfirmContent', null, "Linked credentials are destroyed immediately after deletion; locally cached historical task results are kept for reference."),
             onOk: async () => {
                 try {
                     await asmApi.deleteResource(item.id);
-                    toastSuccess(t('asmScan.resources.deleted', null, 'ASM 资源已删除'));
+                    toastSuccess(t('asmScan.resources.deleted', null, "ASM resource deleted"));
                     resourcesRes.reload({ silent: true });
                 } catch (err) {
-                    toastError(err, t('projects.deleteFailed', null, '删除失败'));
+                    toastError(err, t('projects.deleteFailed', null, "Delete failed"));
                 }
             }
         });
@@ -199,7 +199,7 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                 : (Array.isArray(upRes?.options?.items) ? upRes.options.items : []);
             setUpstreamItems(upList);
         } catch (err) {
-            toastError(err, t('asmScan.resources.loadTemplatesFailed', null, '读取模板与预设失败'));
+            toastError(err, t('asmScan.resources.loadTemplatesFailed', null, "Failed to read templates and presets"));
         } finally {
             setTemplateLoading(false);
         }
@@ -216,10 +216,10 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
         setCalibratingPreset(preset.id);
         try {
             const created = await asmApi.createTemplate(templateResource.id, { preset_id: preset.id });
-            toastSuccess(t('asmScan.resources.calibrated', { name: created.template_name || preset.name }, '已同步校准上游模板：{{name}}'));
+            toastSuccess(t('asmScan.resources.calibrated', { name: created.template_name || preset.name }, "Calibrated upstream template synced: {{name}}"));
             await loadTemplatesForResource(templateResource);
         } catch (err) {
-            toastError(err, t('asmScan.resources.calibrateFailed', null, '创建或校准预设模板失败'));
+            toastError(err, t('asmScan.resources.calibrateFailed', null, "Failed to create or calibrate preset template"));
         } finally {
             setCalibratingPreset('');
         }
@@ -229,7 +229,7 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
         if (!templateResource) return;
         const id = row.id || row._id || row.policy_id || row.template_id;
         if (!id) {
-            setInspectTarget({ title: row.name || t('asmScan.resources.upstreamConfig', null, '上游配置'), data: row });
+            setInspectTarget({ title: row.name || t('asmScan.resources.upstreamConfig', null, "Upstream configuration"), data: row });
             return;
         }
         const detailKind = templateResource.provider === 'arl'
@@ -237,15 +237,15 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
             : (templateResource.provider === 'scopesentry' ? 'template_detail' : 'engines');
         try {
             const detail = await asmApi.listTaskOptions(templateResource.id, { kind: detailKind, option_id: String(id) });
-            setInspectTarget({ title: t('asmScan.resources.liveDetail', { name: row.name || id }, '{{name}} 实时详情'), data: detail });
+            setInspectTarget({ title: t('asmScan.resources.liveDetail', { name: row.name || id }, "Live details of {{name}}"), data: detail });
         } catch (err) {
-            toastError(err, t('asmScan.resources.loadUpstreamDetailFailed', null, '读取上游配置详情失败'));
+            toastError(err, t('asmScan.resources.loadUpstreamDetailFailed', null, "Failed to read upstream configuration details"));
         }
     };
 
     const columns = [
         {
-            title: t('asmScan.resources.colName', null, '资源名称 / 平台'),
+            title: t('asmScan.resources.colName', null, "Resource name / Platform"),
             dataIndex: 'name',
             render: (_, item) => {
                 const meta = providerMeta(item.provider);
@@ -261,19 +261,19 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
             }
         },
         {
-            title: t('asmScan.resources.colAddress', null, '服务地址 / 认证'),
+            title: t('asmScan.resources.colAddress', null, "Service address / Authentication"),
             dataIndex: 'base_url',
             render: (_, item) => (
                 <div>
                     <div className="asm-mono">{item.base_url}</div>
                     <Text type="tertiary" size="small">
-                        {item.auth_type || 'password'}{item.username ? ` · ${item.username}` : ''} · {item.verify_tls ? t('asmScan.resources.verifyTls', null, '校验 TLS') : t('asmScan.resources.skipTlsVerify', null, '跳过 TLS 校验')}
+                        {item.auth_type || 'password'}{item.username ? ` · ${item.username}` : ''} · {item.verify_tls ? t('asmScan.resources.verifyTls', null, "Verify TLS") : t('asmScan.resources.skipTlsVerify', null, "Skip TLS verification")}
                     </Text>
                 </div>
             )
         },
         {
-            title: t('asmScan.resources.colStatus', null, '连接状态'),
+            title: t('asmScan.resources.colStatus', null, "Connection status"),
             dataIndex: 'status',
             width: 150,
             render: (_, item) => {
@@ -287,7 +287,7 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
             }
         },
         {
-            title: t('asmScan.resources.colAgentPolicy', null, 'Agent 联动策略'),
+            title: t('asmScan.resources.colAgentPolicy', null, "Agent linkage policy"),
             dataIndex: 'agent_continuation',
             width: 190,
             render: cont => {
@@ -302,7 +302,7 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
             }
         },
         {
-            title: t('common.actions', null, '操作'),
+            title: t('common.actions', null, "Actions"),
             key: 'actions',
             width: 310,
             render: (_, item) => (
@@ -314,7 +314,7 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                             loading={testingId === item.id}
                             onClick={() => testConnection(item)}
                         >
-                            {t('settingsBasic.testConnection', null, '测试连接')}
+                            {t('settingsBasic.testConnection', null, "Test Connection")}
                         </Button>
                     )}
                     <Button
@@ -322,7 +322,7 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                         icon={<IconLayers />}
                         onClick={() => loadTemplatesForResource(item)}
                     >
-                        {t('asmScan.resources.templatesBtn', null, '模板与策略')}
+                        {t('asmScan.resources.templatesBtn', null, "Templates & policies")}
                     </Button>
                     {canManage && item.enabled && (
                         <Button
@@ -332,14 +332,14 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                             icon={<IconBolt />}
                             onClick={() => onSelectResourceForTask?.(item)}
                         >
-                            {t('asmScan.resources.dispatchScan', null, '下发扫描')}
+                            {t('asmScan.resources.dispatchScan', null, "Dispatch scan")}
                         </Button>
                     )}
                     {canManage && (
-                        <Button size="small" theme="borderless" icon={<IconEdit />} onClick={() => openEdit(item)} aria-label={t('common.edit', null, '编辑')} />
+                        <Button size="small" theme="borderless" icon={<IconEdit />} onClick={() => openEdit(item)} aria-label={t('common.edit', null, "Edit")} />
                     )}
                     {canManage && (
-                        <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => removeResource(item)} aria-label={t('common.delete', null, '删除')} />
+                        <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => removeResource(item)} aria-label={t('common.delete', null, "Delete")} />
                     )}
                 </Space>
             )
@@ -350,10 +350,10 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
         <>
             <ErrorBanner error={resourcesRes.error} onRetry={resourcesRes.reload} />
             <SectionCard
-                title={t('asmScan.resources.configuredTitle', null, '已配置 ASM 平台资源')}
+                title={t('asmScan.resources.configuredTitle', null, "Configured ASM platform resources")}
                 extra={canManage && (
                     <Button theme="solid" type="primary" icon={<IconPlus />} onClick={openCreate}>
-                        {t('asmScan.resources.addTitle', null, '新增 ASM 资源')}
+                        {t('asmScan.resources.addTitle', null, "Add ASM resource")}
                     </Button>
                 )}
             >
@@ -361,27 +361,27 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                     columns={columns}
                     dataSource={resources}
                     loading={resourcesRes.loading}
-                    emptyText={t('asmScan.resources.emptyText', null, '尚未配置外部 ASM 平台资源，点击右上角「新增 ASM 资源」接入 ARL、星环或 ScopeSentry')}
+                    emptyText={t('asmScan.resources.emptyText', null, "No external ASM platform resources configured yet. Click \"Add ASM resource\" in the top right to connect ARL, XingRin or ScopeSentry")}
                 />
             </SectionCard>
 
             <Drawer
-                title={editingItem ? t('asmScan.resources.editTitle', { name: editingItem.name }, '编辑 ASM 资源 · {{name}}') : t('asmScan.resources.addTitle', null, '新增 ASM 资源')}
+                title={editingItem ? t('asmScan.resources.editTitle', { name: editingItem.name }, "Edit ASM resource · {{name}}") : t('asmScan.resources.addTitle', null, "Add ASM resource")}
                 visible={editorOpen}
                 onCancel={() => setEditorOpen(false)}
                 width={620}
                 confirmLoading={saving}
                 onOk={saveResource}
-                okText={editingItem ? t('projects.saveSettings', null, '保存更改') : t('asmScan.resources.createBtn', null, '创建资源')}
+                okText={editingItem ? t('projects.saveSettings', null, "Save changes") : t('asmScan.resources.createBtn', null, "Create resource")}
             >
                 <div className="asm-form-stack">
                     <div className="asm-form-grid-2">
                         <div className="asm-form-field">
-                            <Text strong>{t('asmScan.resources.nameLabel', null, '资源名称')}</Text>
-                            <Input value={form.name} onChange={v => setForm(p => ({ ...p, name: v }))} placeholder={t('asmScan.resources.namePlaceholder', null, '例如：内网灯塔 ARL')} />
+                            <Text strong>{t('asmScan.resources.nameLabel', null, "Resource name")}</Text>
+                            <Input value={form.name} onChange={v => setForm(p => ({ ...p, name: v }))} placeholder={t('asmScan.resources.namePlaceholder', null, "e.g. Intranet Lighthouse ARL")} />
                         </div>
                         <div className="asm-form-field">
-                            <Text strong>{t('asmScan.resources.providerLabel', null, '平台类型')}</Text>
+                            <Text strong>{t('asmScan.resources.providerLabel', null, "Platform type")}</Text>
                             <Select
                                 optionList={buildProviderOptions(t)}
                                 value={form.provider}
@@ -392,13 +392,13 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                     </div>
 
                     <div className="asm-form-field">
-                        <Text strong>{t('asmScan.resources.baseUrlLabel', null, '服务地址 (Base URL)')}</Text>
+                        <Text strong>{t('asmScan.resources.baseUrlLabel', null, "Service address (Base URL)")}</Text>
                         <Input value={form.base_url} onChange={v => setForm(p => ({ ...p, base_url: v }))} placeholder="https://arl.example.internal:5003" />
                     </div>
 
                     <div className="asm-form-grid-2">
                         <div className="asm-form-field">
-                            <Text strong>{t('asmScan.resources.authLabel', null, '认证方式')}</Text>
+                            <Text strong>{t('asmScan.resources.authLabel', null, "Authentication")}</Text>
                             <Select
                                 optionList={buildAuthOptions(t)}
                                 value={form.auth_type}
@@ -407,40 +407,40 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                             />
                         </div>
                         <div className="asm-form-field">
-                            <Text strong>{t('asmScan.resources.usernameLabel', null, '登录账号（Password 模式填写）')}</Text>
+                            <Text strong>{t('asmScan.resources.usernameLabel', null, "Login username (for Password mode)")}</Text>
                             <Input value={form.username} onChange={v => setForm(p => ({ ...p, username: v }))} placeholder="admin" />
                         </div>
                     </div>
 
                     <div className="asm-form-field">
-                        <Text strong>{editingItem ? t('asmScan.resources.credentialEditLabel', null, '密码 / API Token（留空保持原加密凭据不变）') : t('asmScan.resources.credentialLabel', null, '密码 / API Token')}</Text>
+                        <Text strong>{editingItem ? t('asmScan.resources.credentialEditLabel', null, "Password / API Token (leave empty to keep the existing encrypted credential)") : t('asmScan.resources.credentialLabel', null, "Password / API Token")}</Text>
                         <Input
                             mode="password"
                             value={form.credential}
                             onChange={v => setForm(p => ({ ...p, credential: v }))}
-                            placeholder={editingItem?.has_credential ? t('asmScan.resources.credentialPlaceholderExisting', null, '已配置加密凭据，如需更换请输入新值') : t('asmScan.resources.credentialPlaceholder', null, '输入登录密码或 Token')}
+                            placeholder={editingItem?.has_credential ? t('asmScan.resources.credentialPlaceholderExisting', null, "Encrypted credential is configured; enter a new value to replace it") : t('asmScan.resources.credentialPlaceholder', null, "Enter login password or token")}
                         />
                     </div>
 
                     <div className="asm-form-grid-2">
                         <div className="asm-switch-item">
-                            <Text strong>{t('asmScan.resources.enabledLabel', null, '启用该资源（对 Agent 与任务中心可见）')}</Text>
+                            <Text strong>{t('asmScan.resources.enabledLabel', null, "Enable this resource (visible to Agent and task center)")}</Text>
                             <Switch checked={form.enabled} onChange={v => setForm(p => ({ ...p, enabled: v }))} />
                         </div>
                         <div className="asm-switch-item">
-                            <Text strong>{t('asmScan.resources.verifyTlsLabel', null, '严格校验上游 HTTPS 证书')}</Text>
+                            <Text strong>{t('asmScan.resources.verifyTlsLabel', null, "Strictly verify upstream HTTPS certificates")}</Text>
                             <Switch checked={form.verify_tls} onChange={v => setForm(p => ({ ...p, verify_tls: v }))} />
                         </div>
                     </div>
 
                     <div className="asm-subcard">
-                        <Text strong>{t('asmScan.resources.continuationTitle', null, 'Agent 扫描完成自动联动设置')}</Text>
+                        <Text strong>{t('asmScan.resources.continuationTitle', null, "Auto-linkage settings after Agent scan completes")}</Text>
                         <Text type="tertiary" size="small">
-                            {t('asmScan.resources.continuationDesc', null, '当 Agent 通过 MCP 创建或恢复任务后，后台等待远端扫描和结果/截图本地化全部完成，再按以下策略恢复原对话。')}
+                            {t('asmScan.resources.continuationDesc', null, "After the Agent creates or resumes a task via MCP, the backend waits until remote scanning and result/screenshot localization finish, then resumes the original conversation according to the policy below.")}
                         </Text>
                         <div className="asm-form-grid-2">
                             <div className="asm-form-field">
-                                <Text size="small" strong>{t('asmScan.resources.behaviorLabel', null, '完成动作')}</Text>
+                                <Text size="small" strong>{t('asmScan.resources.behaviorLabel', null, "Completion action")}</Text>
                                 <Select
                                     optionList={buildContinuationBehaviorOptions(t)}
                                     value={form.behavior}
@@ -449,7 +449,7 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                                 />
                             </div>
                             <div className="asm-form-field">
-                                <Text size="small" strong>{t('asmScan.resources.deliveryLabel', null, '投递时机（Pi Runtime）')}</Text>
+                                <Text size="small" strong>{t('asmScan.resources.deliveryLabel', null, "Delivery timing (Pi Runtime)")}</Text>
                                 <Select
                                     optionList={buildDeliveryModeOptions(t)}
                                     value={form.delivery_mode}
@@ -461,12 +461,12 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                         {form.behavior === 'auto' && (
                             <>
                                 <div className="asm-form-field">
-                                    <Text size="small" strong>{t('asmScan.resources.idlePromptLabel', null, '对话空闲时的唤醒提示词（留空采用系统默认模板）')}</Text>
-                                    <TextArea rows={3} value={form.idle_prompt} onChange={v => setForm(p => ({ ...p, idle_prompt: v }))} placeholder={t('asmScan.resources.promptPlaceholders', null, '支持占位符：{{provider}} {{task_id}} {{task_name}} {{targets}} {{sync_status}}')} />
+                                    <Text size="small" strong>{t('asmScan.resources.idlePromptLabel', null, "Wake-up prompt when the conversation is idle (leave empty for the system default template)")}</Text>
+                                    <TextArea rows={3} value={form.idle_prompt} onChange={v => setForm(p => ({ ...p, idle_prompt: v }))} placeholder={t('asmScan.resources.promptPlaceholders', null, "Supported placeholders: {{provider}} {{task_id}} {{task_name}} {{targets}} {{sync_status}}")} />
                                 </div>
                                 <div className="asm-form-field">
-                                    <Text size="small" strong>{t('asmScan.resources.runningPromptLabel', null, '对话仍在运行时的提示词（留空采用系统默认模板）')}</Text>
-                                    <TextArea rows={3} value={form.running_prompt} onChange={v => setForm(p => ({ ...p, running_prompt: v }))} placeholder={t('asmScan.resources.promptPlaceholders', null, '支持占位符：{{provider}} {{task_id}} {{task_name}} {{targets}} {{sync_status}}')} />
+                                    <Text size="small" strong>{t('asmScan.resources.runningPromptLabel', null, "Prompt while the conversation is still running (leave empty for the system default template)")}</Text>
+                                    <TextArea rows={3} value={form.running_prompt} onChange={v => setForm(p => ({ ...p, running_prompt: v }))} placeholder={t('asmScan.resources.promptPlaceholders', null, "Supported placeholders: {{provider}} {{task_id}} {{task_name}} {{targets}} {{sync_status}}")} />
                                 </div>
                             </>
                         )}
@@ -475,7 +475,7 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
             </Drawer>
 
             <Drawer
-                title={templateResource ? t('asmScan.resources.templatesDrawerTitle', { name: templateResource.name }, '扫描模板与策略库 · {{name}}') : t('asmScan.resources.templatesDrawerTitlePlain', null, '模板与策略库')}
+                title={templateResource ? t('asmScan.resources.templatesDrawerTitle', { name: templateResource.name }, "Scan templates & policy library · {{name}}") : t('asmScan.resources.templatesDrawerTitlePlain', null, "Templates & policy library")}
                 visible={Boolean(templateResource)}
                 onCancel={() => setTemplateResource(null)}
                 width={760}
@@ -486,8 +486,8 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                     <div className="asm-form-stack">
                         {providerMeta(templateResource?.provider).supportsPresets ? (
                             <SectionCard
-                                title={t('asmScan.resources.presetsTitle', null, 'CyberStrikeAI 内置四级预设模板')}
-                                description={t('asmScan.resources.presetsDesc', null, '与 MCP 工具 asm_create_template 共用同一份受控预设；重复点击会自动校准同名上游策略/模板。')}
+                                title={t('asmScan.resources.presetsTitle', null, "CyberStrikeAI built-in four-tier preset templates")}
+                                description={t('asmScan.resources.presetsDesc', null, "Shares the same controlled presets as the MCP tool asm_create_template; clicking again automatically calibrates the upstream policy/template with the same name.")}
                             >
                                 <div className="asm-preset-grid">
                                     {presets.map(preset => {
@@ -512,14 +512,14 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                                                             loading={calibratingPreset === preset.id}
                                                             onClick={() => handleCalibratePreset(preset)}
                                                         >
-                                                            {t('asmScan.resources.calibrateBtn', null, '一键创建/校准到上游')}
+                                                            {t('asmScan.resources.calibrateBtn', null, "Create / calibrate upstream in one click")}
                                                         </Button>
                                                     )}
                                                     <Button
                                                         size="small"
-                                                        onClick={() => setInspectTarget({ title: t('asmScan.resources.presetConfigTitle', { name: preset.name || preset.id }, '{{name}} 精确平台配置'), data: preset })}
+                                                        onClick={() => setInspectTarget({ title: t('asmScan.resources.presetConfigTitle', { name: preset.name || preset.id }, "Exact platform configuration of {{name}}"), data: preset })}
                                                     >
-                                                        {t('asmScan.resources.viewConfig', null, '查看配置')}
+                                                        {t('asmScan.resources.viewConfig', null, "View configuration")}
                                                     </Button>
                                                 </Space>
                                             </div>
@@ -528,12 +528,12 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                                 </div>
                             </SectionCard>
                         ) : (
-                            <Banner type="info" bordered closeIcon={null} description={t('asmScan.resources.xingrinNoTemplate', null, 'XingRin 平台使用受控 YAML 与上游扫描引擎配置，不开放模板克隆保存接口。')} />
+                            <Banner type="info" bordered closeIcon={null} description={t('asmScan.resources.xingrinNoTemplate', null, "The XingRin platform uses controlled YAML and upstream scan engine configuration; template clone/save API is not exposed.")} />
                         )}
 
                         <SectionCard
-                            title={t('asmScan.resources.upstreamListTitle', null, '上游现有策略 / 模板 / 引擎列表')}
-                            extra={<Button size="small" icon={<IconSync />} onClick={() => loadTemplatesForResource(templateResource)}>{t('asmScan.resources.refreshUpstream', null, '刷新上游列表')}</Button>}
+                            title={t('asmScan.resources.upstreamListTitle', null, "Existing upstream policies / templates / engines")}
+                            extra={<Button size="small" icon={<IconSync />} onClick={() => loadTemplatesForResource(templateResource)}>{t('asmScan.resources.refreshUpstream', null, "Refresh upstream list")}</Button>}
                         >
                             <DataTable
                                 size="small"
@@ -541,13 +541,13 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                                 rowKey={row => String(row.id || row._id || row.name)}
                                 pagination={{ pageSize: 8 }}
                                 columns={[
-                                    { title: t('webshell.colName', null, '名称'), dataIndex: 'name', render: (v, r) => <Text strong>{v || r.title || r.id}</Text> },
-                                    { title: t('asmScan.resources.upstreamId', null, '上游 ID'), dataIndex: 'id', render: (v, r) => <span className="asm-mono">{v || r._id || '—'}</span> },
+                                    { title: t('webshell.colName', null, "Name"), dataIndex: 'name', render: (v, r) => <Text strong>{v || r.title || r.id}</Text> },
+                                    { title: t('asmScan.resources.upstreamId', null, "Upstream ID"), dataIndex: 'id', render: (v, r) => <span className="asm-mono">{v || r._id || '—'}</span> },
                                     {
-                                        title: t('common.actions', null, '操作'),
+                                        title: t('common.actions', null, "Actions"),
                                         width: 120,
                                         render: (_, r) => (
-                                            <Button size="small" onClick={() => inspectUpstreamDetail(r)}>{t('asmScan.resources.readDetail', null, '读取详情')}</Button>
+                                            <Button size="small" onClick={() => inspectUpstreamDetail(r)}>{t('asmScan.resources.readDetail', null, "Load details")}</Button>
                                         )
                                     }
                                 ]}
@@ -555,7 +555,7 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                         </SectionCard>
 
                         {inspectTarget && (
-                            <KeyValueList items={[{ label: t('asmScan.resources.currentView', null, '当前查看'), value: inspectTarget.title }]} columns={1} />
+                            <KeyValueList items={[{ label: t('asmScan.resources.currentView', null, "Currently viewing"), value: inspectTarget.title }]} columns={1} />
                         )}
                         {inspectTarget && <JsonViewer title={inspectTarget.title} value={inspectTarget.data} />}
                     </div>

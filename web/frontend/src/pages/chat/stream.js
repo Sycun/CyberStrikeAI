@@ -1,8 +1,8 @@
 /**
- * 对话流式事件归约。
- * 后端（/agent/stream、/multi-agent/stream）逐条推送 { type, message, data }，
- * 这里把事件折叠成可直接渲染的块列表（正文 / 推理 / 工具 / 迭代 / 提示）。
- * 未识别的复杂事件不丢弃：统一收进 events，由界面折叠展示原始 JSON。
+ * Conversation stream event reduction.
+ * The backend (/agent/stream, /multi-agent/stream) pushes { type, message, data } records,
+ * and here events are folded into renderable block lists (text / reasoning / tools / iterations / notices).
+ * Unrecognized complex events are not dropped: they are all collected into events and shown as raw JSON in a collapsible UI.
  */
 import { translate } from '../../lib/messages.js';
 
@@ -30,7 +30,7 @@ function asObject(value) {
 export function truncateText(value, limit = MAX_BLOCK_TEXT) {
     const text = str(value);
     if (text.length <= limit) return text;
-    return `${text.slice(0, limit)}${translate('chat.truncatedNotice', { count: text.length }, `\n…（已截断，共 ${text.length} 字符）`)}`;
+    return `${text.slice(0, limit)}${translate('chat.truncatedNotice', { count: text.length }, "\n… (truncated, {{count}} characters in total)")}`;
 }
 
 export function prettyJson(value, limit = 6000) {
@@ -217,8 +217,8 @@ function addToolEvent(timeline, type, data, message, key, processDetailId) {
 }
 
 /**
- * 归约单个 SSE 事件（原地修改 state，调用方负责触发重渲染）。
- * 返回 state 本身，便于链式使用。
+ * Reduce a single SSE event (mutates state in place; callers are responsible for triggering a re-render).
+ * Returns state itself for convenient chaining.
  */
 export function applyStreamEvent(state, event) {
     if (!state || !event || typeof event !== 'object') return state;
@@ -243,12 +243,12 @@ export function applyStreamEvent(state, event) {
             const n = Number(data.iteration) || 1;
             const scope = str(data.piScope).trim();
             const agentName = str(data.agentName).trim();
-            const mainLabel = translate('agentsPage.badgeOrchestrator', null, '主代理');
-            const subLabel = translate('agentsPage.badgeSub', null, '子代理');
+            const mainLabel = translate('agentsPage.badgeOrchestrator', null, "Orchestrator");
+            const subLabel = translate('agentsPage.badgeSub', null, "Sub-agent");
             const phase = scope === 'main'
                 ? (agentName ? `${mainLabel} · ${agentName}` : mainLabel)
                 : (scope === 'sub' ? `${subLabel}${agentName ? ` · ${agentName}` : ''}` : '');
-            const iterationLabel = translate('chat.iterationRound', { n }, `第 ${n} 轮迭代`);
+            const iterationLabel = translate('chat.iterationRound', { n }, "Iteration {{n}}");
             state.blocks.push({
                 kind: 'iteration',
                 id: nextKey(state, 'iter'),
@@ -289,7 +289,7 @@ export function applyStreamEvent(state, event) {
         }
         case 'response_start':
             if (data.conversationId) state.conversationId = str(data.conversationId);
-            if (!state.statusText) state.statusText = translate('chat.streamGeneratingReply', null, '正在生成回复…');
+            if (!state.statusText) state.statusText = translate('chat.streamGeneratingReply', null, "Generating reply…");
             break;
         case 'response_delta': {
             const accumulated = typeof data.accumulated === 'string' ? data.accumulated : null;
@@ -310,28 +310,28 @@ export function applyStreamEvent(state, event) {
             addToolEvent(state, type, data, event.message, prefix => nextKey(state, prefix), data.processDetailId);
             break;
         case 'tool_calls_detected':
-            pushNote(state, { title: translate('chat.streamToolCallsDetected', null, '🔧 检测到工具调用'), message: event.message, data });
+            pushNote(state, { title: translate('chat.streamToolCallsDetected', null, "🔧 Tool calls detected"), message: event.message, data });
             break;
         case 'hitl_interrupt':
             pushNote(state, {
-                title: translate('chat.streamWaitingApproval', null, '🧑‍⚖️ 等待人工审批'),
-                message: `${str(data.toolName) || translate('chat.streamToolFallback', null, '工具')} · ${str(event.message) || translate('chat.streamApprovalPolicyHit', null, '命中审批策略')}`,
+                title: translate('chat.streamWaitingApproval', null, "🧑‍⚖️ Waiting for human approval"),
+                message: `${str(data.toolName) || translate('chat.streamToolFallback', null, "Tool")} · ${str(event.message) || translate('chat.streamApprovalPolicyHit', null, "Matched approval policy")}`,
                 tone: 'warning',
                 data
             });
             break;
         case 'hitl_resumed':
-            pushNote(state, { title: translate('chat.streamApprovalPassed', null, '✅ 审批通过'), message: str(event.message), tone: 'success', data });
+            pushNote(state, { title: translate('chat.streamApprovalPassed', null, "✅ Approved"), message: str(event.message), tone: 'success', data });
             break;
         case 'hitl_rejected':
-            pushNote(state, { title: translate('chat.streamApprovalRejected', null, '⛔ 审批被拒绝'), message: str(event.message), tone: 'danger', data });
+            pushNote(state, { title: translate('chat.streamApprovalRejected', null, "⛔ Approval rejected"), message: str(event.message), tone: 'danger', data });
             break;
         case 'hitl_audit_agent_started':
-            pushNote(state, { title: translate('chat.streamAuditAgentReviewing', null, '🛡 审计代理审查中'), message: str(event.message), tone: 'info', data });
+            pushNote(state, { title: translate('chat.streamAuditAgentReviewing', null, "🛡 Audit agent reviewing"), message: str(event.message), tone: 'info', data });
             break;
         case 'hitl_audit_agent':
             pushNote(state, {
-                title: translate('chat.streamAuditAgentDecided', null, '🛡 审计代理已裁决'),
+                title: translate('chat.streamAuditAgentDecided', null, "🛡 Audit agent decided"),
                 message: `${str(data.decision) || '-'}${data.comment ? ` · ${str(data.comment)}` : ''}`,
                 tone: 'info',
                 data
@@ -340,10 +340,10 @@ export function applyStreamEvent(state, event) {
         case 'warning':
         case 'iteration_limit_reached':
         case 'pi_pending_orphaned':
-            pushNote(state, { title: `⚠️ ${str(event.message) || translate('chat.streamNoticeFallback', null, '提示')}`, message: str(event.message), tone: 'warning', data });
+            pushNote(state, { title: `⚠️ ${str(event.message) || translate('chat.streamNoticeFallback', null, "Note")}`, message: str(event.message), tone: 'warning', data });
             break;
         case 'finalization_check':
-            pushNote(state, { title: translate('chat.streamFinalizationFailed', null, '🔎 最终化校验未通过'), message: str(event.message), tone: 'warning', data });
+            pushNote(state, { title: translate('chat.streamFinalizationFailed', null, "🔎 Finalization check failed"), message: str(event.message), tone: 'warning', data });
             if (data.finalizable === false) state.finalizable = false;
             break;
         case 'finalization_auto_continue':
@@ -353,17 +353,17 @@ export function applyStreamEvent(state, event) {
         case 'pi_model_retry':
         case 'pi_model_failover':
         case 'pi_stream_error':
-            pushNote(state, { title: str(event.message) || translate('chat.streamRunNoticeFallback', null, '运行提示'), message: str(event.message), tone: 'warning', data });
+            pushNote(state, { title: str(event.message) || translate('chat.streamRunNoticeFallback', null, "Run notice"), message: str(event.message), tone: 'warning', data });
             break;
         case 'agent_usage_summary':
             state.blocks.push({ kind: 'usage', id: nextKey(state, 'usage'), data });
             break;
         case 'user_interrupt_continue':
-            pushNote(state, { title: translate('chat.userInterruptContinueTitle', null, '⏸️ 用户中断并继续'), message: str(event.message), tone: 'info', data });
+            pushNote(state, { title: translate('chat.userInterruptContinueTitle', null, "⏸️ User interrupt & continue"), message: str(event.message), tone: 'info', data });
             break;
         case 'agent_reply':
             pushNote(state, {
-                title: translate('chat.streamSubAgentReply', { agent: str(data.agentName) || translate('agentsPage.badgeSub', null, '子代理') }, `💬 ${str(data.agentName) || '子代理'}回复`),
+                title: translate('chat.streamSubAgentReply', { agent: str(data.agentName) || translate('agentsPage.badgeSub', null, "Sub-agent") }, "💬 {{agent}} reply"),
                 message: str(event.message),
                 data
             });
@@ -385,7 +385,7 @@ export function applyStreamEvent(state, event) {
             break;
         case 'cancelled':
             state.status = 'cancelled';
-            state.notice = str(event.message) || translate('chat.taskCancelled', null, '任务已取消');
+            state.notice = str(event.message) || translate('chat.taskCancelled', null, "Task cancelled");
             if (data.messageId) state.messageId = str(data.messageId);
             if (data.conversationId) state.conversationId = str(data.conversationId);
             state.statusText = '';
@@ -393,7 +393,7 @@ export function applyStreamEvent(state, event) {
             break;
         case 'error':
             state.status = 'error';
-            state.error = str(event.message) || translate('chat.executionFailed', null, '执行失败');
+            state.error = str(event.message) || translate('chat.executionFailed', null, "Execution failed");
             if (data.messageId) state.messageId = str(data.messageId);
             if (data.conversationId) state.conversationId = str(data.conversationId);
             state.statusText = '';
@@ -405,11 +405,11 @@ export function applyStreamEvent(state, event) {
             }
             if (data.messageId) state.messageId = str(data.messageId);
             if (data.conversationId) state.conversationId = str(data.conversationId);
-            state.statusText = data.workflowStatus === 'awaiting_hitl' ? translate('chat.streamWorkflowAwaitingHitl', null, '工作流等待审批') : '';
+            state.statusText = data.workflowStatus === 'awaiting_hitl' ? translate('chat.streamWorkflowAwaitingHitl', null, "Workflow awaiting approval") : '';
             state.endedAt = Date.now();
             break;
         default:
-            // 已知但未单独建模的事件（agent_trace_*、iteration 之外的诊断事件）只进原始日志。
+            // Known but unmodeled events (diagnostic events other than agent_trace_* and iteration) go only into the raw log.
             break;
     }
     return state;
@@ -421,15 +421,15 @@ export function isLiveStreaming(live) {
 
 // Labels are getters so the badge follows the active language on every render.
 export const LIVE_STATUS_META = {
-    streaming: { get label() { return translate('chat.liveStatus.streaming', null, '生成中'); }, color: 'blue' },
-    done: { get label() { return translate('chat.liveStatus.done', null, '已完成'); }, color: 'green' },
-    blocked: { get label() { return translate('chat.liveStatus.blocked', null, '未完成'); }, color: 'orange' },
-    disconnected: { get label() { return translate('chat.liveStatus.disconnected', null, '连接已结束'); }, color: 'grey' },
-    error: { get label() { return translate('chat.liveStatus.error', null, '失败'); }, color: 'red' },
-    cancelled: { get label() { return translate('chat.liveStatus.cancelled', null, '已取消'); }, color: 'grey' }
+    streaming: { get label() { return translate('chat.liveStatus.streaming', null, "Generating"); }, color: 'blue' },
+    done: { get label() { return translate('chat.liveStatus.done', null, "Completed"); }, color: 'green' },
+    blocked: { get label() { return translate('chat.liveStatus.blocked', null, "Incomplete"); }, color: 'orange' },
+    disconnected: { get label() { return translate('chat.liveStatus.disconnected', null, "Connection ended"); }, color: 'grey' },
+    error: { get label() { return translate('chat.liveStatus.error', null, "Failed"); }, color: 'red' },
+    cancelled: { get label() { return translate('chat.liveStatus.cancelled', null, "Cancelled"); }, color: 'grey' }
 };
 
-/** 历史消息的过程详情 → 统一渲染块（与流式块的字段保持一致）。 */
+/** History message process details → unified render blocks (fields kept consistent with streaming blocks). */
 export function buildHistoryBlocks(message) {
     const blocks = [];
     const timeline = { blocks, toolsByCallId: new Map() };
@@ -456,12 +456,12 @@ export function buildHistoryBlocks(message) {
                 const scope = str(data.piScope).trim();
                 const agent = str(data.agentName).trim();
                 const scopeLabel = scope === 'main'
-                    ? translate('agentsPage.badgeOrchestrator', null, '主代理')
-                    : (scope === 'sub' ? translate('agentsPage.badgeSub', null, '子代理') : '');
+                    ? translate('agentsPage.badgeOrchestrator', null, "Orchestrator")
+                    : (scope === 'sub' ? translate('agentsPage.badgeSub', null, "Sub-agent") : '');
                 blocks.push({
                     kind: 'iteration',
                     id: key('iter'),
-                    title: `${translate('chat.iterationRound', { n }, `第 ${n} 轮迭代`)}${scopeLabel ? ` · ${scopeLabel}` : ''}${agent ? ` · ${agent}` : ''}`,
+                    title: `${translate('chat.iterationRound', { n }, "Iteration {{n}}")}${scopeLabel ? ` · ${scopeLabel}` : ''}${agent ? ` · ${agent}` : ''}`,
                     message: truncateText(text, 2000)
                 });
                 break;
@@ -489,7 +489,7 @@ export function buildHistoryBlocks(message) {
                 break;
             case 'planning': {
                 if (!text.trim()) break;
-                blocks.push({ kind: 'note', id: key('note'), title: translate('chat.streamPlanningTitle', null, '📝 规划'), message: truncateText(text, 4000), tone: 'info', data: null });
+                blocks.push({ kind: 'note', id: key('note'), title: translate('chat.streamPlanningTitle', null, "📝 Planning"), message: truncateText(text, 4000), tone: 'info', data: null });
                 break;
             }
             case 'hitl_interrupt':
@@ -499,12 +499,12 @@ export function buildHistoryBlocks(message) {
             case 'hitl_audit_agent_started': {
                 const tone = eventType === 'hitl_rejected' ? 'danger' : (eventType === 'hitl_resumed' ? 'success' : 'info');
                 const title = eventType === 'hitl_interrupt'
-                    ? translate('chat.streamHumanApprovalTitle', null, '🧑‍⚖️ 人工审批')
+                    ? translate('chat.streamHumanApprovalTitle', null, "🧑‍⚖️ Human approval")
                     : (eventType === 'hitl_rejected'
-                        ? translate('chat.streamApprovalRejected', null, '⛔ 审批被拒绝')
+                        ? translate('chat.streamApprovalRejected', null, "⛔ Approval rejected")
                         : (eventType === 'hitl_resumed'
-                            ? translate('chat.streamApprovalPassed', null, '✅ 审批通过')
-                            : translate('chat.streamAuditAgentTitle', null, '🛡 审计代理')));
+                            ? translate('chat.streamApprovalPassed', null, "✅ Approved")
+                            : translate('chat.streamAuditAgentTitle', null, "🛡 Audit agent")));
                 blocks.push({
                     kind: 'note',
                     id: key('note'),
@@ -522,8 +522,8 @@ export function buildHistoryBlocks(message) {
                     kind: 'note',
                     id: key('note'),
                     title: eventType === 'cancelled'
-                        ? translate('chat.streamCancelledTitle', null, '⏹ 已取消')
-                        : translate('chat.streamErrorTitle', null, '❌ 执行异常'),
+                        ? translate('chat.streamCancelledTitle', null, "⏹ Cancelled")
+                        : translate('chat.streamErrorTitle', null, "❌ Execution error"),
                     message: text,
                     tone: 'danger',
                     data: null
@@ -533,7 +533,7 @@ export function buildHistoryBlocks(message) {
                 blocks.push({
                     kind: 'note',
                     id: key('note'),
-                    title: translate('chat.streamSubAgentReply', { agent: translate('agentsPage.badgeSub', null, '子代理') }, '💬 子代理回复'),
+                    title: translate('chat.streamSubAgentReply', { agent: translate('agentsPage.badgeSub', null, "Sub-agent") }, "💬 {{agent}} reply"),
                     message: truncateText(text, 6000),
                     tone: 'info',
                     data: null
@@ -543,14 +543,14 @@ export function buildHistoryBlocks(message) {
                 blocks.push({ kind: 'usage', id: key('usage'), data });
                 break;
             case 'progress':
-                // 心跳/进度文案不入时间线，避免历史回放噪音。
+                // Heartbeat/progress text is not added to the timeline, to avoid noise during history replay.
                 break;
             default:
                 if (text.trim() || Object.keys(data).length) {
                     blocks.push({
                         kind: 'note',
                         id: key('note'),
-                        title: str(eventType) || translate('chat.streamProcessEventTitle', null, '过程事件'),
+                        title: str(eventType) || translate('chat.streamProcessEventTitle', null, "Process event"),
                         message: truncateText(text, 4000),
                         tone: 'info',
                         data: Object.keys(data).length ? data : null

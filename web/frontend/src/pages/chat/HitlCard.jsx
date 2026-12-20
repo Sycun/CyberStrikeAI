@@ -1,4 +1,4 @@
-/** 内联 HITL 审批卡：显示待审批工具与参数，支持批准 / 拒绝 / 忽略。 */
+/** Inline HITL approval card: shows pending tools and arguments, supporting approve / reject / ignore. */
 import { useMemo, useState } from 'react';
 import { Button, Card, Collapse, Input, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { IconTick, IconClose } from '@douyinfe/semi-icons';
@@ -46,7 +46,7 @@ export default function HitlCard({ item, busy, readOnly, onApprove, onReject, on
             bordered
             title={(
                 <span className="chat-hitl-title">
-                    <span>{t('chat.hitlTitle', null, '人工审批')}</span>
+                    <span>{t('chat.hitlTitle', null, "Human-in-the-loop")}</span>
                     <Tag size="small" color="orange" shape="circle">{modeLabel}</Tag>
                     <span className="chat-hitl-tool">{data.toolName || t('chat.unknownTool')}</span>
                 </span>
@@ -69,7 +69,7 @@ export default function HitlCard({ item, busy, readOnly, onApprove, onReject, on
                         {data.payload.scriptSnapshot?.applicable && (
                             <details>
                                 <summary>
-                                    {t('hitl.scriptSnapshotTitle', null, '脚本审查快照')} · {data.payload.scriptSnapshot.complete ? t('hitl.scriptSnapshotComplete', null, '完整') : t('hitl.scriptSnapshotManual', null, '需人工核对')}
+                                    {t('hitl.scriptSnapshotTitle', null, "Script Review Snapshot")} · {data.payload.scriptSnapshot.complete ? t('hitl.scriptSnapshotComplete', null, "Complete") : t('hitl.scriptSnapshotManual', null, "Manual Verification Required")}
                                 </summary>
                                 <pre className="chat-pre">
                                     {[data.payload.scriptSnapshot.path, data.payload.scriptSnapshot.sha256, data.payload.scriptSnapshot.problem, data.payload.scriptSnapshot.content].filter(Boolean).join('\n')}
@@ -82,7 +82,7 @@ export default function HitlCard({ item, busy, readOnly, onApprove, onReject, on
             <div className="chat-hitl-actions">
                 <Input
                     size="small"
-                    placeholder={t('chat.hitlComment', null, '审批备注（拒绝时建议填写原因）')}
+                    placeholder={t('chat.hitlComment', null, "Review note (include a reason if declining)")}
                     disabled={readOnly}
                     value={comment}
                     onChange={setComment}
@@ -96,7 +96,7 @@ export default function HitlCard({ item, busy, readOnly, onApprove, onReject, on
                         disabled={disabled}
                         onClick={() => onApprove(data, comment)}
                     >
-                        {t('chat.hitlApprove', null, '批准')}
+                        {t('chat.hitlApprove', null, "Approve")}
                     </Button>
                     <Button
                         type="danger"
@@ -105,10 +105,10 @@ export default function HitlCard({ item, busy, readOnly, onApprove, onReject, on
                         disabled={disabled}
                         onClick={() => onReject(data, comment)}
                     >
-                        {t('chat.hitlReject', null, '拒绝')}
+                        {t('chat.hitlReject', null, "Reject")}
                     </Button>
                     <Button size="small" theme="borderless" disabled={disabled} onClick={() => onDismiss(data)}>
-                        {t('chat.hitlDismiss', null, '忽略')}
+                        {t('chat.hitlDismiss', null, "Dismiss")}
                     </Button>
                 </Space>
             </div>

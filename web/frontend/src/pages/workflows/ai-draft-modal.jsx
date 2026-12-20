@@ -1,4 +1,4 @@
-/** 自然语言生成可执行渗透工作流草稿弹窗。 */
+/** Modal for generating an executable penetration-testing workflow draft from natural language. */
 import { useEffect, useState } from 'react';
 import { Banner, Button, Checkbox, Space, Tag, TextArea, Typography } from '@douyinfe/semi-ui';
 import { api } from '../../lib/http';
@@ -65,30 +65,30 @@ export default function WorkflowAiModal({ visible, onCancel, onApply }) {
     const examples = [
         {
             key: 'domainMonitor',
-            label: t('workflows.ai.exampleDomain', null, '域名监控'),
-            text: t('workflows.ai.examples.domainMonitor', null, '持续监控一个域名的子域名、证书和暴露页面，发现新增资产后生成报告')
+            label: t('workflows.ai.exampleDomain', null, "Domain monitor"),
+            text: t('workflows.ai.examples.domainMonitor', null, "Continuously monitor a domain's subdomains, certificates, and exposed pages, then generate a report when new assets appear")
         },
         {
             key: 'pentestChain',
-            label: t('workflows.ai.examplePentest', null, '渗透工作流'),
-            text: t('workflows.ai.examples.pentestChain', null, '对目标资产执行子域名发现、端口扫描、目录探测与漏洞扫描，发现高危漏洞时提交人工审批并输出渗透测试报告')
+            label: t('workflows.ai.examplePentest', null, "Pentest workflow"),
+            text: t('workflows.ai.examples.pentestChain', null, "Run subdomain discovery, port scanning, directory discovery and vulnerability scanning on the target assets; submit high-risk findings for human approval and output a penetration test report")
         },
         {
             key: 'reportReview',
-            label: t('workflows.ai.exampleReport', null, '报告审批'),
-            text: t('workflows.ai.examples.reportReview', null, '每天收集威胁情报，生成报告后交给安全负责人审批')
+            label: t('workflows.ai.exampleReport', null, "Report approval"),
+            text: t('workflows.ai.examples.reportReview', null, "Collect threat intelligence every day, generate a report, and send it to the security owner for approval")
         },
         {
             key: 'assetTriage',
-            label: t('workflows.ai.exampleTriage', null, '资产研判'),
-            text: t('workflows.ai.examples.assetTriage', null, '从扫描结果中提取高风险资产，去重后输出处置建议')
+            label: t('workflows.ai.exampleTriage', null, "Asset triage"),
+            text: t('workflows.ai.examples.assetTriage', null, "Extract high-risk assets from scan results, deduplicate them, and output remediation suggestions")
         }
     ];
 
     const generate = async () => {
         const text = prompt.trim();
         if (!text) {
-            toastWarning(t('workflows.ai.promptRequired', null, '请先描述工作流需求。'));
+            toastWarning(t('workflows.ai.promptRequired', null, "Describe the workflow request first."));
             return;
         }
         setGenerating(true);
@@ -111,16 +111,16 @@ export default function WorkflowAiModal({ visible, onCancel, onApply }) {
             setActiveStep('audit');
             const draft = response?.result || response;
             if (!draft?.graph) {
-                throw new Error(t('workflows.ai.generateFailed', null, '生成失败'));
+                throw new Error(t('workflows.ai.generateFailed', null, "Generation failed"));
             }
             setResult(draft);
             setActiveStep('done');
             if (Array.isArray(draft.audit?.validation) && draft.audit.validation.length > 0) {
-                toastWarning(t('workflows.ai.generatedWithIssues', null, '草稿仍有校验问题，请调整需求后重试。'));
+                toastWarning(t('workflows.ai.generatedWithIssues', null, "The draft still has validation issues. Adjust the request and try again."));
             }
         } catch (error) {
             setActiveStep('');
-            toastError(errText(error, t('workflows.ai.generateFailed', null, '生成失败')));
+            toastError(errText(error, t('workflows.ai.generateFailed', null, "Generation failed")));
         } finally {
             setGenerating(false);
         }
@@ -136,7 +136,7 @@ export default function WorkflowAiModal({ visible, onCancel, onApply }) {
         if (Array.isArray(cap.tool_candidates) && cap.tool_candidates.length) {
             const label = cap.label || '';
             const candidates = cap.tool_candidates.join(', ');
-            return t('workflows.ai.toolCandidates', { label, candidates }, `${cap.label}（候选：${candidates}）`);
+            return t('workflows.ai.toolCandidates', { label, candidates }, "{{label}} (candidates: {{candidates}})");
         }
         return cap.label || '';
     }).filter(Boolean);
@@ -145,51 +145,51 @@ export default function WorkflowAiModal({ visible, onCancel, onApply }) {
     const riskWarnings = result?.audit?.risk_warnings || [];
     const highRisk = Boolean(result?.audit?.high_risk || riskWarnings.length);
     const generatorLabel = result?.generator === 'llm'
-        ? t('workflows.ai.generatorLLM', null, '大模型生成')
+        ? t('workflows.ai.generatorLLM', null, "Model generated")
         : (result?.fallback_reason
-            ? t('workflows.ai.generatorFallback', null, '确定性兜底')
-            : t('workflows.ai.generatorServer', null, '服务端草稿生成器'));
+            ? t('workflows.ai.generatorFallback', null, "Deterministic fallback")
+            : t('workflows.ai.generatorServer', null, "Server draft generator"));
 
     return (
         <Drawer
             visible={visible}
-            title={t('workflows.ai.title', null, '用自然语言创建工作流')}
+            title={t('workflows.ai.title', null, "Create Workflow from Natural Language")}
             onCancel={onCancel}
             width={780}
             footer={(
                 <Space>
-                    <Button onClick={onCancel}>{t('common.cancel', null, '取消')}</Button>
+                    <Button onClick={onCancel}>{t('common.cancel', null, "Cancel")}</Button>
                     <Button
                         disabled={!savable || generating}
                         onClick={() => result && onApply?.(result)}
                     >
-                        {t('workflows.ai.apply', null, '渲染到画布')}
+                        {t('workflows.ai.apply', null, "Render to canvas")}
                     </Button>
                     <Button type="primary" loading={generating} onClick={generate}>
-                        {generating ? t('workflows.ai.generating', null, '正在生成…') : t('workflows.ai.generate', null, '生成草稿')}
+                        {generating ? t('workflows.ai.generating', null, "Generating…") : t('workflows.ai.generate', null, "Generate draft")}
                     </Button>
                 </Space>
             )}
         >
             <div className="workflow-ai-stack">
                 <Text type="tertiary" size="small">
-                    {t('workflows.ai.subtitle', null, 'AI 会生成可编辑草稿，不会自动保存或运行。')}
+                    {t('workflows.ai.subtitle', null, "AI generates an editable draft and will not save or run it automatically.")}
                 </Text>
 
                 <div className="workflow-form-field">
-                    <Text strong size="small">{t('workflows.ai.promptLabel', null, '工作流需求')}</Text>
+                    <Text strong size="small">{t('workflows.ai.promptLabel', null, "Workflow request")}</Text>
                     <TextArea
-                        aria-label={t('workflows.ai.promptLabel', null, '工作流需求')}
+                        aria-label={t('workflows.ai.promptLabel', null, "Workflow request")}
                         rows={4}
                         value={prompt}
                         disabled={generating}
-                        placeholder={t('workflows.ai.promptPlaceholder', null, '例如：持续监控一个域名的子域名、证书和暴露页面，发现新增资产后生成报告')}
+                        placeholder={t('workflows.ai.promptPlaceholder', null, "Example: continuously monitor a domain's subdomains, certificates, and exposed pages, then generate a report when new assets appear")}
                         onChange={setPrompt}
                     />
                 </div>
 
                 <Space wrap>
-                    <Text type="tertiary" size="small">{t('workflows.ai.examplesLabel', null, '示例需求')}：</Text>
+                    <Text type="tertiary" size="small">{t('workflows.ai.examplesLabel', null, "Example requests")}:</Text>
                     {examples.map(item => (
                         <Button key={item.key} size="small" disabled={generating} onClick={() => setPrompt(item.text)}>
                             {item.label}
@@ -199,16 +199,16 @@ export default function WorkflowAiModal({ visible, onCancel, onApply }) {
 
                 <div className="workflow-ai-options">
                     <Checkbox checked={includeObjective} disabled={generating} onChange={e => setIncludeObjective(e.target.checked)}>
-                        {t('workflows.ai.includeObjective', null, '同时生成 objective 配置')}
+                        {t('workflows.ai.includeObjective', null, "Generate objective configuration too")}
                     </Checkbox>
                     <Checkbox checked={allowSchedule} disabled={generating} onChange={e => setAllowSchedule(e.target.checked)}>
-                        {t('workflows.ai.allowSchedule', null, '允许生成定时触发建议')}
+                        {t('workflows.ai.allowSchedule', null, "Allow scheduled trigger suggestions")}
                     </Checkbox>
                     <Checkbox checked={allowHighRisk} disabled={generating} onChange={e => setAllowHighRisk(e.target.checked)}>
-                        {t('workflows.ai.allowHighRisk', null, '允许包含高风险节点草稿')}
+                        {t('workflows.ai.allowHighRisk', null, "Allow high-risk node drafts")}
                     </Checkbox>
                     <Checkbox checked={allowFallback} disabled={generating} onChange={e => setAllowFallback(e.target.checked)}>
-                        {t('workflows.ai.allowFallback', null, 'AI 失败时允许确定性兜底')}
+                        {t('workflows.ai.allowFallback', null, "Allow deterministic fallback if AI fails")}
                     </Checkbox>
                 </div>
 
@@ -235,23 +235,23 @@ export default function WorkflowAiModal({ visible, onCancel, onApply }) {
                                 type="warning"
                                 bordered
                                 closeIcon={null}
-                                description={t('workflows.ai.serverFallbackNotice', { reason: result.fallback_reason }, `大模型生成不可用：${result.fallback_reason}`)}
+                                description={t('workflows.ai.serverFallbackNotice', { reason: result.fallback_reason }, "Model generation is unavailable: {{reason}}")}
                             />
                         ) : null}
 
                         <Space wrap>
                             <Tag size="small" color="blue">{generatorLabel}</Tag>
                             <Tag size="small" color="cyan">
-                                {t('workflows.ai.resultNodes', null, '节点')}：{result.stats?.nodes ?? nodes.length}
+                                {t('workflows.ai.resultNodes', null, "Nodes")}: {result.stats?.nodes ?? nodes.length}
                             </Tag>
                             <Tag size="small" color="cyan">
-                                {t('workflows.ai.resultEdges', null, '连线')}：{result.stats?.edges ?? edges.length}
+                                {t('workflows.ai.resultEdges', null, "Edges")}: {result.stats?.edges ?? edges.length}
                             </Tag>
                             <Tag size="small" color={highRisk ? 'orange' : 'green'}>
-                                {t('workflows.ai.resultRisk', null, '风险')}：{highRisk ? t('workflows.ai.riskHigh', null, '高') : t('workflows.ai.riskLow', null, '低')}
+                                {t('workflows.ai.resultRisk', null, "Risk")}: {highRisk ? t('workflows.ai.riskHigh', null, "High") : t('workflows.ai.riskLow', null, "Low")}
                             </Tag>
                             <Tag size="small" color={savable ? 'green' : 'red'}>
-                                {t('workflows.ai.resultSaveState', null, '可保存')}：{savable ? t('workflows.ai.yes', null, '是') : t('workflows.ai.no', null, '否')}
+                                {t('workflows.ai.resultSaveState', null, "Savable")}: {savable ? t('workflows.ai.yes', null, "Yes") : t('workflows.ai.no', null, "No")}
                             </Tag>
                         </Space>
 
@@ -259,7 +259,7 @@ export default function WorkflowAiModal({ visible, onCancel, onApply }) {
 
                         {capabilities.length > 0 ? (
                             <div className="workflow-ai-section">
-                                <Text strong size="small">{t('workflows.ai.capabilityTrace', null, '能力工具链')}</Text>
+                                <Text strong size="small">{t('workflows.ai.capabilityTrace', null, "Capability toolchain")}</Text>
                                 <ul className="workflow-link-list">
                                     {capabilities.map((item, idx) => <li key={idx}>{item}</li>)}
                                 </ul>
@@ -268,7 +268,7 @@ export default function WorkflowAiModal({ visible, onCancel, onApply }) {
 
                         {missingFields.length > 0 ? (
                             <div className="workflow-ai-section">
-                                <Text strong size="small" type="warning">{t('workflows.ai.missingFields', null, '缺失配置')}</Text>
+                                <Text strong size="small" type="warning">{t('workflows.ai.missingFields', null, "Missing configuration")}</Text>
                                 <ul className="workflow-link-list">
                                     {missingFields.map((item, idx) => <li key={idx}>{item}</li>)}
                                 </ul>
@@ -277,7 +277,7 @@ export default function WorkflowAiModal({ visible, onCancel, onApply }) {
 
                         {assumptions.length > 0 ? (
                             <div className="workflow-ai-section">
-                                <Text strong size="small">{t('workflows.ai.assumptions', null, '生成假设')}</Text>
+                                <Text strong size="small">{t('workflows.ai.assumptions', null, "Assumptions")}</Text>
                                 <ul className="workflow-link-list">
                                     {assumptions.map((item, idx) => <li key={idx}>{item}</li>)}
                                 </ul>
@@ -289,7 +289,7 @@ export default function WorkflowAiModal({ visible, onCancel, onApply }) {
                                 type="warning"
                                 bordered
                                 closeIcon={null}
-                                description={riskWarnings.join('；')}
+                                description={riskWarnings.join('; ')}
                             />
                         ) : null}
 
@@ -298,7 +298,7 @@ export default function WorkflowAiModal({ visible, onCancel, onApply }) {
                                 type="danger"
                                 bordered
                                 closeIcon={null}
-                                description={validationErrors.join('；')}
+                                description={validationErrors.join('; ')}
                             />
                         ) : null}
                     </div>

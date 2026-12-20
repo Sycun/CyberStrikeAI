@@ -80,7 +80,7 @@ public class BurpExtender implements IBurpExtender, IContextMenuFactory {
         String prompt = HttpMessageFormatter.toPrompt(helpers, msg, options.instruction);
         String title = HttpMessageFormatter.getRequestTitle(helpers, msg);
         String agentModeStr = options.agentMode.displayName;
-        String roleLabel = options.role.isEmpty() ? "默认" : options.role;
+        String roleLabel = options.role.isEmpty() ? "Default" : options.role;
         String runId = tab.startNewRun(title, agentModeStr + " · " + roleLabel, msg);
         tab.appendProgressToRun(runId, "\n[server] " + cfg.baseUrl);
         if (!options.projectId.isEmpty()) {
@@ -95,7 +95,7 @@ public class BurpExtender implements IBurpExtender, IContextMenuFactory {
                 if (type == null) type = "";
                 switch (type) {
                     case "response_start":
-                        tab.appendProgressToRun(runId, "\n\n[主回复]\n");
+                        tab.appendProgressToRun(runId, "\n\n[Main Response]\n");
                         break;
                     case "response_delta":
                         if (message != null && !message.isEmpty()) {
@@ -108,7 +108,7 @@ public class BurpExtender implements IBurpExtender, IContextMenuFactory {
                         break;
                     case "eino_agent_reply_stream_start":
                     case "agent_reply_stream_start":
-                        tab.appendProgressToRun(runId, "\n\n[子代理回复]\n");
+                        tab.appendProgressToRun(runId, "\n\n[Sub-agent Response]\n");
                         break;
                     case "eino_agent_reply_stream_delta":
                     case "agent_reply_stream_delta":
@@ -123,7 +123,7 @@ public class BurpExtender implements IBurpExtender, IContextMenuFactory {
                     case "eino_agent_reply":
                     case "agent_reply":
                         if (message != null && !message.isEmpty()) {
-                            tab.appendProgressToRun(runId, "\n\n[子代理回复]\n" + message + "\n");
+                            tab.appendProgressToRun(runId, "\n\n[Sub-agent Response]\n" + message + "\n");
                         }
                         break;
                     case "progress":
@@ -139,7 +139,7 @@ public class BurpExtender implements IBurpExtender, IContextMenuFactory {
                         tab.setRunStatus(runId, "error");
                         break;
                     case "reasoning_chain_stream_start":
-                        tab.appendProgressToRun(runId, "\n\n[推理过程]\n");
+                        tab.appendProgressToRun(runId, "\n\n[Reasoning Process]\n");
                         break;
                     case "reasoning_chain_stream_delta":
                         if (message != null && !message.isEmpty()) {
@@ -153,7 +153,7 @@ public class BurpExtender implements IBurpExtender, IContextMenuFactory {
                         if (message != null && !message.isEmpty()) {
                             String streamId = rawJson != null ? SimpleJson.extractStringField(rawJson, "streamId") : "";
                             if (streamId == null || streamId.isEmpty()) {
-                                tab.appendProgressToRun(runId, "\n\n[推理过程]\n" + message + "\n");
+                                tab.appendProgressToRun(runId, "\n\n[Reasoning Process]\n" + message + "\n");
                             }
                         }
                         break;
@@ -232,7 +232,7 @@ public class BurpExtender implements IBurpExtender, IContextMenuFactory {
             projects = client.fetchProjects(cfg, token);
         } catch (Exception ex) {
             projects = new ArrayList<>();
-            projects.add(new CyberStrikeAIClient.ProjectOption("", "(无)"));
+            projects.add(new CyberStrikeAIClient.ProjectOption("", "(None)"));
         }
 
         JComboBox<CyberStrikeAIClient.ProjectOption> projectBox = new JComboBox<>(projects.toArray(new CyberStrikeAIClient.ProjectOption[0]));

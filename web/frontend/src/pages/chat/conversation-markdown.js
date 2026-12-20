@@ -3,11 +3,16 @@ import { api } from '../../lib/http';
 import { saveMarkdownFile } from '../../lib/save-markdown';
 
 const ROLE_LABELS = { user: 'User', assistant: 'Assistant', system: 'System' };
+const FOLLOW_UP_MARKERS = [
+    '[User follow-up / Continue after interrupt]',
+    // Legacy marker persisted by earlier versions; keep hiding it in old histories.
+    String.fromCodePoint(0x3010, 0x7528, 0x6237, 0x8865, 0x5145, 0x20, 0x2f, 0x20, 0x4e2d, 0x65ad, 0x540e, 0x7ee7, 0x7eed, 0x3011)
+];
 
 function formatMarkdown(conversation, includeToolDetails, locale) {
     // Older histories contain an internal continuation prompt, already represented in the timeline.
     const messages = (conversation.messages || []).filter(message =>
-        !(message.role === 'user' && message.content?.trimStart().startsWith('【用户补充 / 中断后继续】'))
+        !(message.role === 'user' && FOLLOW_UP_MARKERS.some(marker => message.content?.trimStart().startsWith(marker)))
     );
     const lines = [
         `# ${conversation.title?.trim() || 'Untitled Conversation'}`, '',

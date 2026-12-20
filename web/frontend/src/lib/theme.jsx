@@ -1,6 +1,7 @@
 /**
- * 主题：沿用既有偏好键 cyberstrike-theme（system/light/dark），
- * 通过 body[theme-mode] 驱动 Semi Design 暗色变量，同时同步 html[data-theme]。
+ * Theme: reuses the existing preference key cyberstrike-theme (system/light/dark);
+ * drives Semi Design dark-mode variables through body[theme-mode] and keeps
+ * html[data-theme] in sync.
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 

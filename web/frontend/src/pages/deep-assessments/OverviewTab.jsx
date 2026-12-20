@@ -1,4 +1,4 @@
-/** 概览：统计、目标与验收要求、事件时间线。 */
+/** Overview: stats, objective and acceptance requirements, and event timeline. */
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/http';
 import { Button, Empty, Space, Switch, Tag, Timeline, Typography } from '@douyinfe/semi-ui';
@@ -45,7 +45,7 @@ function CollectionNote({ id }) {
     const observed = info.observed || 0;
     return (
         <Text type="tertiary">
-            {t('deepAssessments.overviewTab.collectionNote', { name: info.name, total, observed }, `本次范围 ${info.name}：可见资产 ${total} 个，已确认观察 ${observed} 个。项目历史观察和逐项验收分开统计，缺证据的必验项保持未完成。`)}
+            {t('deepAssessments.overviewTab.collectionNote', { name: info.name, total, observed }, "Scope {{name}}: {{total}} visible assets, {{observed}} with confirmed observations. Project history observations and item-by-item acceptance are counted separately; mandatory items missing evidence stay incomplete.")}
         </Text>
     );
 }
@@ -66,50 +66,50 @@ export default function OverviewTab({
     const startedAt = isActive(task) ? Date.parse(task.run_started_at) : NaN;
     let statusDetail = formatElapsed(activeSeconds, t);
     if (task.archived) {
-        statusDetail = t('deepAssessments.states.archived', null, '已归档');
+        statusDetail = t('deepAssessments.states.archived', null, "Archived");
     } else if (Number.isFinite(startedAt)) {
         statusDetail = <ActiveElapsed key={startedAt} startedAt={startedAt} seconds={activeSeconds} />;
     }
     const metrics = [
         {
             id: 'status',
-            label: t('deepAssessments.status', null, '状态'),
+            label: t('deepAssessments.status', null, "Status"),
             value: <span className="assessment-status-value">{statusText(t, task.status)}</span>,
             detail: statusDetail
         },
         {
             id: 'progress',
-            label: t('deepAssessments.overviewTab.progressLabel', null, '意图完成度'),
+            label: t('deepAssessments.overviewTab.progressLabel', null, "Intent completion"),
             value: `${progress.percent}%`,
-            detail: t('deepAssessments.overviewTab.progressDetail', { done: progress.done, total: progress.total }, `${progress.done} / ${progress.total} 已结束`)
+            detail: t('deepAssessments.overviewTab.progressDetail', { done: progress.done, total: progress.total }, "{{done}} / {{total}} finished")
         },
         {
             id: 'rounds',
-            label: t('deepAssessments.rounds', null, '规划轮次'),
+            label: t('deepAssessments.rounds', null, "Planning rounds"),
             value: formatNumber(task.rounds || 0)
         },
         {
             id: 'tokens',
-            label: t('deepAssessments.tokens', null, '累计 Token'),
+            label: t('deepAssessments.tokens', null, "Tokens used"),
             value: formatNumber(task.tokens_used || 0)
         },
         {
             id: 'review',
-            label: t('deepAssessments.overviewTab.reviewLabel', null, '待核对'),
+            label: t('deepAssessments.overviewTab.reviewLabel', null, "Pending reconciliation"),
             value: formatNumber(reviewCount),
             detail: reviewCount
-                ? t('deepAssessments.overviewTab.reviewNeeded', null, '需要人工确认工具结果')
-                : t('deepAssessments.overviewTab.reviewNone', null, '无待核对记录')
+                ? t('deepAssessments.overviewTab.reviewNeeded', null, "Manual confirmation of tool results required")
+                : t('deepAssessments.overviewTab.reviewNone', null, "No pending reconciliation records")
         }
     ];
 
     const briefItems = [
         {
-            label: t('deepAssessments.objective', null, '目标'),
+            label: t('deepAssessments.objective', null, "Objective"),
             value: <Paragraph className="assessment-pre">{task.objective || '—'}</Paragraph>
         },
         {
-            label: t('deepAssessments.scope', null, '补充限制与排除项'),
+            label: t('deepAssessments.scope', null, "Additional restrictions and exclusions"),
             value: (
                 <Paragraph className="assessment-pre">
                     {task.scope && task.scope.trim() !== (task.objective || '').trim() ? task.scope : '—'}
@@ -117,21 +117,21 @@ export default function OverviewTab({
             )
         },
         {
-            label: t('deepAssessments.criteria', null, '验收条件'),
+            label: t('deepAssessments.criteria', null, "Acceptance criteria"),
             value: <Paragraph className="assessment-pre">{task.criteria || '—'}</Paragraph>
         },
         {
-            label: t('deepAssessments.strategy', null, '最近规划路线'),
+            label: t('deepAssessments.strategy', null, "Last planned approach"),
             value: <Paragraph className="assessment-pre">{task.strategy || '—'}</Paragraph>
         },
         {
-            label: t('deepAssessments.summary', null, '当前结论 / 缺口'),
+            label: t('deepAssessments.summary', null, "Current findings / gaps"),
             value: <Paragraph className="assessment-pre">{task.summary || '—'}</Paragraph>
         }
     ];
     if (task.question) {
         briefItems.push({
-            label: t('deepAssessments.question', null, '待补充信息'),
+            label: t('deepAssessments.question', null, "Information needed"),
             value: <Paragraph className="assessment-pre">{task.question}</Paragraph>
         });
     }
@@ -145,28 +145,28 @@ export default function OverviewTab({
             {task.collection_id ? <CollectionNote id={task.collection_id} /> : null}
 
             <SectionCard
-                title={t('deepAssessments.workbench.brief', null, '目标与测评要求')}
+                title={t('deepAssessments.workbench.brief', null, "Objective and assessment requirements")}
                 extra={(
                     <Space>
                         {canWrite && !task.archived && task.status !== 'completed' && task.status !== 'cancelled' ? (
-                            <Button size="small" onClick={onGuidance}>{t('deepAssessments.workbenchPage.guidance', null, '补充方向')}</Button>
+                            <Button size="small" onClick={onGuidance}>{t('deepAssessments.workbenchPage.guidance', null, "Add guidance")}</Button>
                         ) : null}
-                        {task.question ? <Button size="small" theme="solid" type="primary" onClick={onAnswer}>{t('deepAssessments.overviewTab.answer', null, '答复')}</Button> : null}
-                        <Button size="small" onClick={() => onGoTab?.('intents')}>{t('deepAssessments.overviewTab.viewIntents', null, '查看意图')}</Button>
+                        {task.question ? <Button size="small" theme="solid" type="primary" onClick={onAnswer}>{t('deepAssessments.overviewTab.answer', null, "Answer")}</Button> : null}
+                        <Button size="small" onClick={() => onGoTab?.('intents')}>{t('deepAssessments.overviewTab.viewIntents', null, "View intents")}</Button>
                     </Space>
                 )}
             >
                 <KeyValueList items={briefItems} columns={1} />
                 <div className="assessment-facts-row">
-                    <Text type="tertiary">{t('deepAssessments.overviewTab.autoResume', null, '自动续跑')}：{task.auto_resume ? t('deepAssessments.enabled', null, '已开启') : t('deepAssessments.disabled', null, '已关闭')}</Text>
-                    <Text type="tertiary">{t('deepAssessments.concurrency', null, '并行步骤')}：{task.concurrency || '—'}</Text>
-                    <Text type="tertiary">{t('deepAssessments.overviewTab.humanApproval', null, '人工审批')}：{task.hitl_policy || t('deepAssessments.default', null, '系统默认')}</Text>
-                    {task.noise_profile ? <Text type="tertiary">{t('projects.noiseProfile', null, '噪音档位')}：{task.noise_profile}</Text> : null}
-                    <Text type="tertiary">{t('deepAssessments.overviewTab.lastUpdated', null, '最近更新')}：{formatDateTime(task.updated_at)}</Text>
+                    <Text type="tertiary">{t('deepAssessments.overviewTab.autoResume', null, "Auto-resume")}: {task.auto_resume ? t('deepAssessments.enabled', null, "Enabled") : t('deepAssessments.disabled', null, "Disabled")}</Text>
+                    <Text type="tertiary">{t('deepAssessments.concurrency', null, "Parallel steps")}: {task.concurrency || '—'}</Text>
+                    <Text type="tertiary">{t('deepAssessments.overviewTab.humanApproval', null, "Human approval")}: {task.hitl_policy || t('deepAssessments.default', null, "System default")}</Text>
+                    {task.noise_profile ? <Text type="tertiary">{t('projects.noiseProfile', null, "Noise profile")}: {task.noise_profile}</Text> : null}
+                    <Text type="tertiary">{t('deepAssessments.overviewTab.lastUpdated', null, "Last updated")}: {formatDateTime(task.updated_at)}</Text>
                 </div>
                 {Array.isArray(task.guidance) && task.guidance.length ? (
                     <div className="assessment-guidance">
-                        <Text strong>{t('deepAssessments.overviewTab.humanNotes', null, '人工补充')}</Text>
+                        <Text strong>{t('deepAssessments.overviewTab.humanNotes', null, "Human notes")}</Text>
                         {task.guidance.map((note, index) => (
                             <div key={`${index}-${note.slice(0, 8)}`} className="assessment-guidance-item">
                                 <Text type="tertiary">#{index + 1}</Text>
@@ -176,7 +176,7 @@ export default function OverviewTab({
                     </div>
                 ) : null}
                 <Paragraph type="tertiary" className="assessment-hint">
-                    {t('deepAssessments.overviewTab.autoResumeHint', null, '打开页面不会自动启动任务；自动续跑只针对服务重启前的执行，草稿、手动暂停和待核对任务不会自动开始。')}
+                    {t('deepAssessments.overviewTab.autoResumeHint', null, "Opening the page does not start the task automatically; auto-resume only applies to runs from before a service restart, while drafts, manually paused, and pending-review tasks do not start automatically.")}
                 </Paragraph>
             </SectionCard>
 
@@ -185,19 +185,19 @@ export default function OverviewTab({
             <CoverageLedger key={task.id} id={task.id} reloadToken={reloadToken} onView={() => onGoTab?.('acceptance')} />
 
             <SectionCard
-                title={t('deepAssessments.activity', null, '运行记录')}
-                description={t('deepAssessments.overviewTab.activityDescription', null, '事件按时间倒序展示；运行中每 10 秒自动拉取，页面隐藏时跳过。')}
+                title={t('deepAssessments.activity', null, "Activity")}
+                description={t('deepAssessments.overviewTab.activityDescription', null, "Events are shown in reverse chronological order; while running they are fetched every 10 seconds, skipped when the page is hidden.")}
                 extra={(
                     <Space>
-                        <Text type="tertiary" size="small">{t('deepAssessments.graphPanel.autoRefresh', null, '自动刷新')}</Text>
+                        <Text type="tertiary" size="small">{t('deepAssessments.graphPanel.autoRefresh', null, "Auto refresh")}</Text>
                         <Switch size="small" checked={autoRefresh} onChange={value => onAutoRefreshChange?.(Boolean(value))} />
-                        <Button size="small" onClick={onRefreshEvents}>{t('deepAssessments.overviewTab.refreshNow', null, '立即刷新')}</Button>
+                        <Button size="small" onClick={onRefreshEvents}>{t('deepAssessments.overviewTab.refreshNow', null, "Refresh now")}</Button>
                     </Space>
                 )}
             >
                 <ErrorBanner error={eventsError} onRetry={onRefreshEvents} />
                 {shown.length === 0 ? (
-                    <Empty title={t('deepAssessments.overviewTab.noEventsTitle', null, '暂无运行记录')} description={t('deepAssessments.overviewTab.noEventsDesc', null, '开始测评后，规划、执行与核对事件会显示在这里。')} style={{ padding: 32 }} />
+                    <Empty title={t('deepAssessments.overviewTab.noEventsTitle', null, "No activity records yet")} description={t('deepAssessments.overviewTab.noEventsDesc', null, "Once the assessment starts, planning, execution, and reconciliation events will appear here.")} style={{ padding: 32 }} />
                 ) : (
                     <div className="assessment-timeline">
                         <Timeline>

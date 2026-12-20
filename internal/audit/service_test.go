@@ -91,11 +91,11 @@ func TestServiceRecordThrottlesAuthFailuresAndPurgesExpired(t *testing.T) {
 	c.Set(security.ContextAuthTokenKey, "raw-session-token-secret")
 
 	// First login failure from IP should be recorded; immediate duplicate should be throttled.
-	svc.RecordFail(c, "auth", "login", "密码错误", map[string]interface{}{"password": "bad"})
-	svc.RecordFail(c, "auth", "login", "密码错误", map[string]interface{}{"password": "bad2"})
+	svc.RecordFail(c, "auth", "login", "incorrect password", map[string]interface{}{"password": "bad"})
+	svc.RecordFail(c, "auth", "login", "incorrect password", map[string]interface{}{"password": "bad2"})
 
 	// Non-throttled action must always record.
-	svc.RecordOK(c, "project", "update", "更新项目", "project", "proj-1", map[string]interface{}{"name": "demo"})
+	svc.RecordOK(c, "project", "update", "update project", "project", "proj-1", map[string]interface{}{"name": "demo"})
 
 	rows, err := db.ListAuditLogs(database.ListAuditLogsFilter{Limit: 20})
 	if err != nil {
@@ -153,7 +153,7 @@ func TestServiceRecordThrottlesAuthFailuresAndPurgesExpired(t *testing.T) {
 	// Explicit disable stops recording.
 	disabled := false
 	cfg.Audit.Enabled = &disabled
-	svc.RecordOK(c, "project", "create", "不会写入", "project", "proj-2", nil)
+	svc.RecordOK(c, "project", "create", "should not be written", "project", "proj-2", nil)
 	afterDisable, _ := db.CountAuditLogs(database.ListAuditLogsFilter{})
 	if afterDisable != 2 {
 		t.Fatalf("disabled audit service still wrote row: count=%d", afterDisable)

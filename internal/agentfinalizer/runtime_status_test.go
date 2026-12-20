@@ -25,9 +25,9 @@ func TestTruncatedOutputRetainsReasonWithoutFinalText(t *testing.T) {
 }
 
 func TestTruncatedOutputKeepsCandidateText(t *testing.T) {
-	result := &multiagent.RunResult{Response: "已生成的前半段", RuntimeStatus: StatusBlocked, RuntimeCompletionReason: multiagent.ReasonModelOutputTruncated}
+	result := &multiagent.RunResult{Response: "Generated first half", RuntimeStatus: StatusBlocked, RuntimeCompletionReason: multiagent.ReasonModelOutputTruncated}
 	decision := FromRunResult(nil, result, Input{})
-	if decision.Finalizable || decision.Finalized || decision.FinalText != "已生成的前半段" || decision.CompletionReason != multiagent.ReasonModelOutputTruncated {
+	if decision.Finalizable || decision.Finalized || decision.FinalText != "Generated first half" || decision.CompletionReason != multiagent.ReasonModelOutputTruncated {
 		t.Fatalf("unexpected delivery: %+v", decision)
 	}
 }

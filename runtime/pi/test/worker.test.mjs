@@ -97,7 +97,7 @@ function userTexts(body) {
 test("OpenAI-compatible text streams ending with DONE do not require finish_reason", { timeout: 30000 }, async t => {
   const fixture = await startFixture(t, (_body, res) => {
     res.writeHead(200, { "Content-Type": "text/event-stream" });
-    res.write('data: {"id":"done-only","choices":[{"index":0,"delta":{"content":"完整回复"},"finish_reason":null}]}\n\n');
+    res.write('data: {"id":"done-only","choices":[{"index":0,"delta":{"content":"complete response"},"finish_reason":null}]}\n\n');
     res.write('data: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":3,"total_tokens":8}}\n\n');
     res.end("data: [DONE]\n\n");
   });
@@ -105,7 +105,7 @@ test("OpenAI-compatible text streams ending with DONE do not require finish_reas
     const req = { ...request(fixture.url), tools: [], generateOnly, retryMax: 1 };
     const { result, records } = await invoke(t, req);
     assert.equal(result.status, "completed", result.error);
-    assert.equal(result.response, "完整回复");
+    assert.equal(result.response, "complete response");
     assert.equal(result.totalTokens, 8);
     assert.ok(!records.some(record => record.event?.type === "auto_retry_start"));
   }
@@ -1227,10 +1227,10 @@ test("failover switches on quota exhaustion, 401 auth errors, structured delta.r
     ...request(primaryQuota.url),
     retryMax: 1,
     retryMaxDelayMs: 50,
-    model: { ...request(primaryQuota.url).model, channelId: "primary", channelName: "主通道" },
+    model: { ...request(primaryQuota.url).model, channelId: "primary", channelName: "Primary" },
     fallbackModels: [
-      { ...request(deadMiddleAuth.url).model, id: "mid-model", channelId: "mid", channelName: "备用一" },
-      { ...request(healthyBackup.url).model, id: "good-model", channelId: "good", channelName: "备用二" },
+      { ...request(deadMiddleAuth.url).model, id: "mid-model", channelId: "mid", channelName: "Backup 1" },
+      { ...request(healthyBackup.url).model, id: "good-model", channelId: "good", channelName: "Backup 2" },
     ],
   };
   const { result: hopResult, records: hopRecords } = await invoke(t, multiHopReq, (r, send) => {
@@ -1244,7 +1244,7 @@ test("failover switches on quota exhaustion, 401 auth errors, structured delta.r
   const failoverEvents = hopRecords.filter(r => r.event?.type === "model_failover").map(r => r.event.data);
   assert.equal(failoverEvents.length, 2);
   assert.equal(failoverEvents[1].channelId, "good");
-  assert.equal(failoverEvents[1].channelName, "备用二");
+  assert.equal(failoverEvents[1].channelName, "Backup 2");
 
   // Single-shot generateOnly mode also fails over on quota / 401 errors.
   const singleShotRun = await invoke(t, {

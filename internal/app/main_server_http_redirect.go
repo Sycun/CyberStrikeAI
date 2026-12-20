@@ -15,7 +15,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// peekedConn 在已预读首字节后仍将连接交给 net/http 或 crypto/tls。
+// peekedConn hands the connection to net/http or crypto/tls after the first byte has been pre-read.
 type peekedConn struct {
 	net.Conn
 	r *bufio.Reader
@@ -25,8 +25,8 @@ func (c *peekedConn) Read(p []byte) (int, error) {
 	return c.r.Read(p)
 }
 
-// chanListener 将嗅探分流后的连接投递给单个常驻 http.Server.Serve，
-// 保留 http.Server 内部未导出的 HTTP/2 配置与 Shutdown 连接跟踪状态。
+// chanListener delivers sniffed and redirected connections to a single long-lived http.Server.Serve,
+// preserving http.Server's unexported HTTP/2 configuration and Shutdown connection-tracking state.
 type chanListener struct {
 	addr      net.Addr
 	conns     chan net.Conn
@@ -168,14 +168,14 @@ func (m *mainServerMux) Serve() error {
 	go func() {
 		if err := m.httpsSrv.Serve(tlsListener); err != nil && !errors.Is(err, net.ErrClosed) && !errors.Is(err, http.ErrServerClosed) {
 			if m.logger != nil {
-				m.logger.Error("HTTPS 分流服务异常退出", zap.Error(err))
+				m.logger.Error("HTTPS split service exited unexpectedly", zap.Error(err))
 			}
 		}
 	}()
 	go func() {
 		if err := m.redirectSrv.Serve(m.httpLis); err != nil && !errors.Is(err, net.ErrClosed) && !errors.Is(err, http.ErrServerClosed) {
 			if m.logger != nil {
-				m.logger.Debug("HTTP 重定向服务退出", zap.Error(err))
+				m.logger.Debug("HTTP redirect service exited", zap.Error(err))
 			}
 		}
 	}()

@@ -289,7 +289,7 @@ func TestScopeSentryAdapterProtocol(t *testing.T) {
 		Name: "must be full ports", Target: "192.0.2.11", Options: map[string]interface{}{
 			"template_id": defaultID, "template_verification_token": defaultToken, "required_port_scope": "all",
 		},
-	}); err == nil || !strings.Contains(err.Error(), "实际 top1000") {
+	}); err == nil || !strings.Contains(err.Error(), "actual top1000") {
 		t.Fatalf("template with top1000 must fail full-port assertion, err=%v", err)
 	}
 	if _, err := adapter.CreateTask(ctx, connection, TaskRequest{
@@ -344,7 +344,7 @@ func TestScopeSentryAdapterProtocol(t *testing.T) {
 	if result, err := adapter.GetTask(ctx, connection, scheduledID); err != nil || !strings.Contains(fmt.Sprint(result), "scheduled") {
 		t.Fatalf("GetTask scheduled result=%#v err=%v", result, err)
 	}
-	if _, err := adapter.StopTask(ctx, connection, scheduledID); err == nil || !strings.Contains(err.Error(), "不支持 stop") {
+	if _, err := adapter.StopTask(ctx, connection, scheduledID); err == nil || !strings.Contains(err.Error(), "do not support stop") {
 		t.Fatalf("scheduled stop must be rejected, err=%v", err)
 	}
 	if result, err := adapter.ManageTask(ctx, connection, TaskManageRequest{Action: "delete", TaskID: scheduledID}); err != nil || !strings.Contains(fmt.Sprint(result), "delete") {

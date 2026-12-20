@@ -1,5 +1,5 @@
 /**
- * 更新源配置、远端版本检查和更新进度。
+ * Update source configuration, remote version check, and update progress.
  */
 import { useEffect, useState } from 'react';
 import { Banner, Button, Input, Select, Space, Tag, Timeline, Typography } from '@douyinfe/semi-ui';
@@ -21,15 +21,15 @@ function shortCommit(commit) {
 
 function yesNo(t, value) {
     return value
-        ? <Tag size="small" color="green">{t('common.yes', null, '是')}</Tag>
-        : <Tag size="small" color="grey">{t('common.no', null, '否')}</Tag>;
+        ? <Tag size="small" color="green">{t('common.yes', null, "Yes")}</Tag>
+        : <Tag size="small" color="grey">{t('common.no', null, "No")}</Tag>;
 }
 
 function jobStateLabel(t, state) {
-    if (state === 'running') return t('update.stateRunning', null, '进行中');
-    if (state === 'succeeded') return t('update.stateSucceeded', null, '已完成');
-    if (state === 'failed') return t('update.stateFailed', null, '失败');
-    return t('update.stateUnknown', null, '未知状态');
+    if (state === 'running') return t('update.stateRunning', null, "Running");
+    if (state === 'succeeded') return t('update.stateSucceeded', null, "Succeeded");
+    if (state === 'failed') return t('update.stateFailed', null, "Failed");
+    return t('update.stateUnknown', null, "Unknown state");
 }
 
 function jobStateColor(state) {
@@ -209,14 +209,14 @@ export default function UpdateSection() {
             if (status.channelDowngrade) {
                 const tagLabel = status.targetTag || '—';
                 confirmAction({
-                    title: t('updateUi.confirmDowngradeTitle', { tag: tagLabel }, `回退至正式版 ${tagLabel}`),
+                    title: t('updateUi.confirmDowngradeTitle', { tag: tagLabel }, "Return to Stable Release {{tag}}"),
                     content: t(
                         'updateUi.confirmDowngradeDesc',
                         { tag: tagLabel, n: status.ahead || 0 },
-                        `当前代码包含领先正式版 ${tagLabel} 的 ${status.ahead || 0} 个开发提交。确认后将切换到正式版标签 ${tagLabel} 并重新编译（配置文件、数据、角色与技能等本地内容会自动保留）。`
+                        "Your tree has {{n}} Beta development commits ahead of stable release {{tag}}. Confirming will switch to tag {{tag}} and rebuild (your config, data, roles, and skills are preserved)."
                     ),
-                    okText: t('updateUi.confirmDowngradeBtn', null, '确认回退并更新'),
-                    cancelText: t('common.cancel', null, '取消'),
+                    okText: t('updateUi.confirmDowngradeBtn', null, "Confirm & Switch to Stable"),
+                    cancelText: t('common.cancel', null, "Cancel"),
                     onOk: async () => {
                         setAction('starting');
                         try {
@@ -281,7 +281,7 @@ export default function UpdateSection() {
             const list = Array.isArray(payload?.branches) ? payload.branches : [];
             setRemoteBranches(list);
             setRemoteDefaultBranch(payload?.defaultBranch || '');
-            toastSuccess(t('updateUi.branchesLoaded', { n: list.length }, `已获取 ${list.length} 个远端分支`));
+            toastSuccess(t('updateUi.branchesLoaded', { n: list.length }, "Loaded {{n}} remote branches"));
         } catch (error) {
             setSourceError(error);
         } finally {
@@ -302,7 +302,7 @@ export default function UpdateSection() {
                 proxy: proxyValue.trim()
             });
             if (!payload?.source || typeof payload.source.repo !== 'string') {
-                throw new Error(t('updateUi.sourceResponseMissing', null, '服务端未返回更新源，刷新后可核对配置。'));
+                throw new Error(t('updateUi.sourceResponseMissing', null, "The server did not return the update source. Refresh to verify the configuration."));
             }
             consoleRes.setData(previous => ({ ...previous, source: payload.source }));
             setSourceDraft(null);
@@ -311,7 +311,7 @@ export default function UpdateSection() {
             setProxyDraft(null);
             setCheckResult(null);
             setActionError(null);
-            toastSuccess(t('update.sourceSaveOk', null, '更新源已保存'));
+            toastSuccess(t('update.sourceSaveOk', null, "Update source saved"));
         } catch (error) {
             setSourceError(error);
         } finally {
@@ -320,7 +320,7 @@ export default function UpdateSection() {
     };
 
     if (!canRead) {
-        return <PermissionBanner permission="update:read" label={t('settings.nav.update', null, '读取安装树版本')} />;
+        return <PermissionBanner permission="update:read" label={t('settings.nav.update', null, "One-Click Update")} />;
     }
     if (consoleRes.loading && !consoleRes.data) return <LoadingBlock rows={6} />;
 
@@ -330,52 +330,52 @@ export default function UpdateSection() {
     const activeChannel = source?.channel || snapshot.channel || 'stable';
 
     const facts = [
-        { label: t('update.root', null, '安装目录'), value: <Mono>{snapshot.root || '—'}</Mono> },
-        { label: t('update.gitTree', null, 'Git 安装树'), value: yesNo(t, snapshot.installed) },
+        { label: t('update.root', null, "Install directory"), value: <Mono>{snapshot.root || '—'}</Mono> },
+        { label: t('update.gitTree', null, "git work tree"), value: yesNo(t, snapshot.installed) },
         {
-            label: t('updateUi.channel', null, '更新通道'),
+            label: t('updateUi.channel', null, "Update channel"),
             value: activeChannel === 'beta'
-                ? <Tag size="small" color="amber">{t('updateUi.channelBetaTag', null, 'Beta 版（开发提交）')}</Tag>
-                : <Tag size="small" color="green">{t('updateUi.channelStableTag', null, '正式版（稳定标签）')}</Tag>
+                ? <Tag size="small" color="amber">{t('updateUi.channelBetaTag', null, "Beta (branch commits)")}</Tag>
+                : <Tag size="small" color="green">{t('updateUi.channelStableTag', null, "Stable (release tags)")}</Tag>
         },
-        { label: t('update.branch', null, '当前分支'), value: snapshot.branch || '—' },
+        { label: t('update.branch', null, "Local branch"), value: snapshot.branch || '—' },
         activeChannel === 'beta'
             ? {
-                label: t('updateUi.targetBranch', null, '目标分支'),
+                label: t('updateUi.targetBranch', null, "Target Branch"),
                 value: sourceBranch
-                    ? <Space spacing={4}><Mono>{sourceBranch}</Mono>{snapshot.branch && sourceBranch !== snapshot.branch && <Tag size="small" color="amber">{t('updateUi.branchSwitchPending', null, '待切换')}</Tag>}</Space>
-                    : <Text type="tertiary">{t('updateUi.followDefaultBranch', null, '跟随仓库默认分支')}</Text>
+                    ? <Space spacing={4}><Mono>{sourceBranch}</Mono>{snapshot.branch && sourceBranch !== snapshot.branch && <Tag size="small" color="amber">{t('updateUi.branchSwitchPending', null, "Switch Pending")}</Tag>}</Space>
+                    : <Text type="tertiary">{t('updateUi.followDefaultBranch', null, "Follow default branch")}</Text>
             }
             : {
-                label: t('updateUi.targetRelease', null, '目标正式版'),
+                label: t('updateUi.targetRelease', null, "Target release"),
                 value: snapshot.targetTag
                     ? <Mono>{snapshot.targetTag}</Mono>
-                    : <Text type="tertiary">{t('updateUi.followLatestStableTag', null, '跟随最新正式版标签（vX.Y.Z）')}</Text>
+                    : <Text type="tertiary">{t('updateUi.followLatestStableTag', null, "Follow latest stable tag (vX.Y.Z)")}</Text>
             },
-        { label: t('updateUi.repo', null, '更新源仓库'), value: <Mono>{source?.repo || source?.defaultRepo || snapshot.repo || '—'}</Mono> },
+        { label: t('updateUi.repo', null, "Update repository"), value: <Mono>{source?.repo || source?.defaultRepo || snapshot.repo || '—'}</Mono> },
         {
-            label: t('updateUi.proxy', null, '更新代理'),
+            label: t('updateUi.proxy', null, "Update proxy"),
             value: (source?.proxy || snapshot.proxy)
                 ? <Mono>{source?.proxy || snapshot.proxy}</Mono>
-                : <Text type="tertiary">{t('updateUi.followSystemEnv', null, '跟随系统环境')}</Text>
+                : <Text type="tertiary">{t('updateUi.followSystemEnv', null, "Follow system environment")}</Text>
         },
-        { label: t('update.commit', null, '当前提交'), value: <Mono>{shortCommit(snapshot.commit)}</Mono> },
+        { label: t('update.commit', null, "Current commit"), value: <Mono>{shortCommit(snapshot.commit)}</Mono> },
         !containerMode && { label: t('update.previousVersion'), value: rollbackTarget ? <Mono>{rollbackLabel}</Mono> : t('update.rollbackMissing') },
-        { label: t('update.subject', null, '提交说明'), value: truncate(snapshot.subject || '—', 80) },
-        { label: t('update.committedAt', null, '提交时间'), value: snapshot.committedAt ? formatDateTime(snapshot.committedAt) : '—' },
-        { label: t('update.runningBuild', null, '运行构建'), value: consoleRes.data?.buildRevision ? shortCommit(consoleRes.data.buildRevision) : '—' },
-        { label: t('update.toolchainFound', null, 'Go 工具链'), value: yesNo(t, snapshot.canBuild) },
-        { label: t('update.binaryPresent', null, '已构建二进制'), value: yesNo(t, snapshot.hasBinary) },
-        { label: t('updateUi.buildPending', null, '待编译'), value: yesNo(t, snapshot.buildPending) },
+        { label: t('update.subject', null, "Commit subject"), value: truncate(snapshot.subject || '—', 80) },
+        { label: t('update.committedAt', null, "Committed at"), value: snapshot.committedAt ? formatDateTime(snapshot.committedAt) : '—' },
+        { label: t('update.runningBuild', null, "Running build"), value: consoleRes.data?.buildRevision ? shortCommit(consoleRes.data.buildRevision) : '—' },
+        { label: t('update.toolchainFound', null, "Go toolchain present"), value: yesNo(t, snapshot.canBuild) },
+        { label: t('update.binaryPresent', null, "Binary present"), value: yesNo(t, snapshot.hasBinary) },
+        { label: t('updateUi.buildPending', null, "Build pending"), value: yesNo(t, snapshot.buildPending) },
         {
-            label: t('update.restartPending', null, '需重启激活'),
+            label: t('update.restartPending', null, "Restart required"),
             value: needsRestart
-                ? <Space spacing={4}><Tag size="small" color="amber">{t('common.yes', null, '是')}</Tag>
+                ? <Space spacing={4}><Tag size="small" color="amber">{t('common.yes', null, "Yes")}</Tag>
                     {binaryBuiltAt && <Text type="tertiary" size="small">{formatDateTime(binaryBuiltAt)}</Text>}</Space>
-                : <Tag size="small" color="green">{t('common.no', null, '否')}</Tag>
+                : <Tag size="small" color="green">{t('common.no', null, "No")}</Tag>
         },
-        { label: t('updateUi.localChanges', null, '本机改动文件数'), value: formatNumber((snapshot.localChanges || []).length) },
-        { label: t('updateUi.blockingChanges', null, '阻止更新的文件数'), value: formatNumber((snapshot.blockingChanges || []).length) }
+        { label: t('updateUi.localChanges', null, "Locally changed files"), value: formatNumber((snapshot.localChanges || []).length) },
+        { label: t('updateUi.blockingChanges', null, "Files blocking updates"), value: formatNumber((snapshot.blockingChanges || []).length) }
     ];
 
     const incoming = Array.isArray(checkResult?.incoming) ? checkResult.incoming : [];
@@ -384,12 +384,12 @@ export default function UpdateSection() {
         <>
             <ErrorBanner error={consoleRes.error} onRetry={consoleRes.reload} />
             <SectionCard
-                title={t('update.installTitle', null, '安装信息')}
+                title={t('update.installTitle', null, "This installation")}
                 description={t('updateUi.pageHint')}
                 extra={(
                     <Space wrap>
                         <Button icon={<IconRefresh aria-hidden="true" />} onClick={() => { setCheckResult(null); reloadStatus(); }} loading={consoleRes.loading} disabled={savingSource || busy}>
-                            {t('common.refresh', null, '刷新')}
+                            {t('common.refresh', null, "Refresh")}
                         </Button>
                         <Button disabled={!canRollback} loading={action === 'rollback'} onClick={confirmRollback}>
                             {t('update.rollbackBtn')}
@@ -418,7 +418,7 @@ export default function UpdateSection() {
                         description={t(
                             'updateUi.containerModeHint',
                             null,
-                            '当前实例运行在 Docker 容器模式，容器内源码拉取与重编译已禁用。请通过拉取新镜像或重新构建升级（如 docker compose pull && docker compose up -d），挂载的数据卷与配置会自动保留。'
+                            "This instance is running in Docker container mode, where in-container source pulls and recompilation are disabled. Upgrade by pulling or rebuilding the image (for example: docker compose pull && docker compose up -d); mounted volumes and configuration are preserved automatically."
                         )}
                     />
                 )}
@@ -428,15 +428,15 @@ export default function UpdateSection() {
                 {sourceChanged && <Hint>{t('updateUi.saveSourceFirst')}</Hint>}
                 <KeyValueList items={facts} columns={3} />
                 {snapshot.goToolchain && (
-                    <Hint>{t('updateUi.toolchainPath', null, 'Go 工具链路径')} <Mono>{snapshot.goToolchain}</Mono></Hint>
+                    <Hint>{t('updateUi.toolchainPath', null, "Go toolchain path")} <Mono>{snapshot.goToolchain}</Mono></Hint>
                 )}
             </SectionCard>
 
             {source && (
-                <SectionCard title={t('update.sourceTitle', null, '更新源')}>
+                <SectionCard title={t('update.sourceTitle', null, "Update source")}>
                     <form className="settings-update-source-form" onSubmit={saveSource}>
                         <label className="settings-field">
-                            <Text size="small" type="tertiary">{t('update.sourceUrlLabel', null, '更新源仓库地址')}</Text>
+                            <Text size="small" type="tertiary">{t('update.sourceUrlLabel', null, "Update source repository address")}</Text>
                             <Input
                                 value={sourceValue}
                                 onChange={value => {
@@ -450,7 +450,7 @@ export default function UpdateSection() {
                             />
                         </label>
                         <div className="settings-field" style={{ marginTop: 12 }}>
-                            <Text size="small" type="tertiary">{t('updateUi.channelLabel', null, '更新通道')}</Text>
+                            <Text size="small" type="tertiary">{t('updateUi.channelLabel', null, "Update Channel")}</Text>
                             <div>
                                 <Select
                                     value={channelValue}
@@ -460,15 +460,15 @@ export default function UpdateSection() {
                                     }}
                                     disabled={!canManage || savingSource}
                                     style={{ width: 420, maxWidth: '100%' }}
-                                    aria-label={t('updateUi.channelLabel', null, '更新通道')}
+                                    aria-label={t('updateUi.channelLabel', null, "Update Channel")}
                                     optionList={[
                                         {
                                             value: 'stable',
-                                            label: t('updateUi.channelStableOption', null, '正式版 — 仅更新已打 vX.Y.Z 标签的稳定版本（默认）')
+                                            label: t('updateUi.channelStableOption', null, "Stable — Only install tagged vX.Y.Z releases (default)")
                                         },
                                         {
                                             value: 'beta',
-                                            label: t('updateUi.channelBetaOption', null, 'Beta 版 — 随时跟随开发者最新分支提交')
+                                            label: t('updateUi.channelBetaOption', null, "Beta — Follow latest developer branch commits")
                                         }
                                     ]}
                                 />
@@ -476,7 +476,7 @@ export default function UpdateSection() {
                         </div>
                         {isBetaChannel && (
                             <div className="settings-field" style={{ marginTop: 12 }}>
-                                <Text size="small" type="tertiary">{t('updateUi.targetBranchLabel', null, '目标分支（留空 = 跟随仓库默认分支）')}</Text>
+                                <Text size="small" type="tertiary">{t('updateUi.targetBranchLabel', null, "Target Branch (empty = repository default branch)")}</Text>
                                 <Space style={{ width: '100%' }} wrap>
                                     <Select
                                         value={branchValue || undefined}
@@ -491,7 +491,7 @@ export default function UpdateSection() {
                                                 fetchBranches();
                                             }
                                         }}
-                                        placeholder={t('updateUi.targetBranchPlaceholder', null, '留空跟随默认分支，或选择/输入分支名')}
+                                        placeholder={t('updateUi.targetBranchPlaceholder', null, "Leave empty for default branch, or select/type a branch")}
                                         filter
                                         showClear
                                         loading={loadingBranches}
@@ -507,7 +507,7 @@ export default function UpdateSection() {
                                         ].map(name => ({
                                             value: name,
                                             label: name === remoteDefaultBranch
-                                                ? `${name} (${t('updateUi.defaultBranchTag', null, '默认')})`
+                                                ? `${name} (${t('updateUi.defaultBranchTag', null, "Default")})`
                                                 : name
                                         }))}
                                     />
@@ -517,14 +517,14 @@ export default function UpdateSection() {
                                         disabled={savingSource}
                                         onClick={fetchBranches}
                                     >
-                                        {t('updateUi.fetchBranches', null, '获取远端分支')}
+                                        {t('updateUi.fetchBranches', null, "Fetch Branches")}
                                     </Button>
                                 </Space>
-                                <Hint>{t('updateUi.betaChannelHint', null, 'Beta 通道会直接拉取所选分支上的最新开发提交；若后续切回正式版，确认后可回退至最新稳定标签。')}</Hint>
+                                <Hint>{t('updateUi.betaChannelHint', null, "Beta pulls the latest commits on the selected branch; switching back to Stable lets you confirm a reset to the newest release tag.")}</Hint>
                             </div>
                         )}
                         <label className="settings-field" style={{ marginTop: 12 }}>
-                            <Text size="small" type="tertiary">{t('updateUi.proxyLabel', null, '更新代理（留空 = 跟随系统环境）')}</Text>
+                            <Text size="small" type="tertiary">{t('updateUi.proxyLabel', null, "Update Proxy (empty = follow system environment)")}</Text>
                             <Input
                                 value={proxyValue}
                                 onChange={value => {
@@ -532,7 +532,7 @@ export default function UpdateSection() {
                                     setRemoteBranches([]);
                                     setSourceError(null);
                                 }}
-                                placeholder={t('updateUi.proxyPlaceholder', null, '例如 http://192.168.1.2:7890 或 socks5://127.0.0.1:1080（虚拟机/WSL 请填宿主机局域网 IP）')}
+                                placeholder={t('updateUi.proxyPlaceholder', null, "e.g. http://192.168.1.2:7890 or socks5://127.0.0.1:1080 (use host LAN IP inside VM/WSL)")}
                                 showClear={canManage}
                                 readOnly={!canManage}
                                 disabled={savingSource}
@@ -540,28 +540,28 @@ export default function UpdateSection() {
                         </label>
                         {canManage ? (
                             <>
-                                <Hint>{t('update.sourceRepoHint', null, '留空即使用官方仓库（支持 HTTPS、镜像加速地址或 git@host:owner/repo.git）；分支留空即跟随默认分支。')}</Hint>
-                                <Hint>{t('updateUi.sourceSaveBranchHint', null, '保存会修改配置文件中的 update.repo、update.branch 与 update.proxy，下次点击「更新」时自动生效（Git 拉取与编译均走该代理）。')}</Hint>
+                                <Hint>{t('update.sourceRepoHint', null, "Leave empty to use the official repository; point it at your own fork, SSH address (git@host:owner/repo.git), or a mirror instead.")}</Hint>
+                                <Hint>{t('updateUi.sourceSaveBranchHint', null, "Saving writes update.repo, update.channel, update.branch, and update.proxy to config.yaml; the next Update applies them.")}</Hint>
                                 <div>
                                     <Button htmlType="submit" theme="solid" loading={savingSource}
                                         disabled={!sourceChanged || sourceBusy}>
-                                        {t('update.sourceSaveBtn', null, '保存更新源')}
+                                        {t('update.sourceSaveBtn', null, "Save source")}
                                     </Button>
                                 </div>
-                                {running && <Hint>{t('update.blockedJobRunning', null, '已有更新在进行中，请等它结束。')}</Hint>}
+                                {running && <Hint>{t('update.blockedJobRunning', null, "An update is already running; wait for it to finish.")}</Hint>}
                             </>
                         ) : (
-                            <Hint>{t('updateUi.sourcePermission', null, '需要更新管理权限才能在这里保存地址。')}</Hint>
+                            <Hint>{t('updateUi.sourcePermission', null, "Saving a URL here requires update management permission. You can also change update.repo in the configuration file the service uses.")}</Hint>
                         )}
                         <ErrorBanner error={sourceError} />
                     </form>
                 </SectionCard>
             )}
 
-            <SectionCard title={t('update.remoteTitle', null, '远端版本')}>
+            <SectionCard title={t('update.remoteTitle', null, "Against the update source")}>
                 <ErrorBanner error={actionError} onRetry={canManage && !sourceBusy && !sourceChanged && !localStatus?.rollbackPending ? update : undefined} />
                 {!checkResult && !actionError && (
-                    <Text type="tertiary">{t('updateUi.versionUnchecked', null, '尚未检查远端版本。')}</Text>
+                    <Text type="tertiary">{t('updateUi.versionUnchecked', null, "The remote version has not been checked.")}</Text>
                 )}
                 {checkResult && (
                     <>
@@ -570,18 +570,18 @@ export default function UpdateSection() {
                                 type="warning"
                                 bordered
                                 closeIcon={null}
-                                description={t('update.checkFailed', { reason: checkResult.checkError }, `检查失败：${checkResult.checkError}`)}
+                                description={t('update.checkFailed', { reason: checkResult.checkError }, "Check failed: {{reason}}")}
                             />
                         ) : (
                             <Space wrap spacing={8}>
                                 {checkResult.installed && (
                                     <Tag size="small" color={checkResult.updateAvailable || checkResult.buildPending || needsRestart ? 'amber' : 'green'}>
                                         {checkResult.channelDowngrade
-                                            ? t('updateUi.channelDowngradeTag', { tag: checkResult.targetTag || '—', n: checkResult.ahead || 0 }, `可回退至正式版 ${checkResult.targetTag || ''}（回退 ${checkResult.ahead || 0} 个提交）`)
+                                            ? t('updateUi.channelDowngradeTag', { tag: checkResult.targetTag || '—', n: checkResult.ahead || 0 }, "Reset to release {{tag}} ({{n}} commits back)")
                                             : checkResult.branchSwitch
-                                            ? t('updateUi.branchSwitchTag', { from: checkResult.branch, to: checkResult.targetBranch }, `切换分支：${checkResult.branch} → ${checkResult.targetBranch}`)
+                                            ? t('updateUi.branchSwitchTag', { from: checkResult.branch, to: checkResult.targetBranch }, "Switch branch: {{from}} → {{to}}")
                                             : checkResult.updateAvailable && checkResult.targetTag
-                                            ? t('updateUi.stableBehindTag', { tag: checkResult.targetTag, n: checkResult.behind }, `发现新正式版 ${checkResult.targetTag}（落后 ${checkResult.behind} 个提交）`)
+                                            ? t('updateUi.stableBehindTag', { tag: checkResult.targetTag, n: checkResult.behind }, "New release {{tag}} ({{n}} commits behind)")
                                             : checkResult.updateAvailable ? t('update.behindCount', { n: checkResult.behind })
                                             : checkResult.buildPending ? t('updateUi.buildPending')
                                             : needsRestart ? t('update.restartNeeded')
@@ -589,18 +589,18 @@ export default function UpdateSection() {
                                     </Tag>
                                 )}
                                 {checkResult.ahead > 0 && (
-                                    <Tag size="small" color="blue">{t('update.aheadCount', { n: checkResult.ahead }, `领先 ${checkResult.ahead} 个提交`)}</Tag>
+                                    <Tag size="small" color="blue">{t('update.aheadCount', { n: checkResult.ahead }, "{{n}} commits ahead locally")}</Tag>
                                 )}
-                                {checkResult.diverged && <Tag size="small" color="red">{t('updateUi.diverged', null, '本机与远端提交历史已分叉')}</Tag>}
+                                {checkResult.diverged && <Tag size="small" color="red">{t('updateUi.diverged', null, "Local and remote histories have diverged")}</Tag>}
                                 <Text type="tertiary">
-                                    {t('update.remoteHead', null, '远端 HEAD')}：<Mono>{shortCommit(checkResult.remoteCommit)}</Mono>
-                                    {(checkResult.targetTag || checkResult.targetBranch) ? `（${checkResult.targetTag || checkResult.targetBranch}）` : ''}
+                                    {t('update.remoteHead', null, "Source head")}: <Mono>{shortCommit(checkResult.remoteCommit)}</Mono>
+                                    {(checkResult.targetTag || checkResult.targetBranch) ? ` (${checkResult.targetTag || checkResult.targetBranch})` : ''}
                                 </Text>
                             </Space>
                         )}
                         {(checkResult.remoteSubject || incoming.length > 0) && (
                             <div className="settings-incoming">
-                                <Text type="tertiary" size="small">{t('update.incomingTitle', null, '待合入提交')}</Text>
+                                <Text type="tertiary" size="small">{t('update.incomingTitle', null, "Incoming commits")}</Text>
                                 <ul>
                                     {incoming.slice(0, 10).map((item, index) => (
                                         <li key={`${item.commit || 'commit'}-${index}`}>
@@ -618,24 +618,24 @@ export default function UpdateSection() {
             </SectionCard>
 
             <SectionCard
-                title={t('update.jobTitle', null, '更新任务进度')}
+                title={t('update.jobTitle', null, "Update progress")}
                 extra={job ? <Tag size="small" color={jobStateColor(job.state)}>{jobStateLabel(t, job.state)}</Tag> : null}
             >
                 {restarting && <Hint>{t('update.restartRequestedToast')}</Hint>}
                 {needsRestart && !busy && <Hint>{t('update.needsRestartToast')}</Hint>}
                 {snapshot.buildPending && !busy && <Hint>{t('updateUi.resumeBuild')}</Hint>}
-                {!job && <Text type="tertiary">{t('update.noJob', null, '暂无更新任务记录。')}</Text>}
+                {!job && <Text type="tertiary">{t('update.noJob', null, "No update has run yet")}</Text>}
                 {job && (
                     <>
                         <KeyValueList
                             columns={3}
                             items={[
-                                { label: t('updateUi.taskId', null, '任务编号'), value: <Mono>{shortCommit(job.id)}</Mono> },
-                                { label: t('updateUi.kind', null, '任务类型'), value: job.kind ? t('updateUi.kinds.' + job.kind, null, job.kind) : '—' },
-                                { label: t('updateUi.started', null, '开始时间'), value: job.started ? formatDateTime(job.started) : '—' },
-                                { label: t('updateUi.finished', null, '结束时间'), value: job.finished ? formatDateTime(job.finished) : '—' },
-                                { label: t('updateUi.restartRequested', null, '已请求重启'), value: yesNo(t, job.restartRequested) },
-                                { label: t('updateUi.restartError', null, '重启错误'), value: job.restartError || '—' }
+                                { label: t('updateUi.taskId', null, "Job ID"), value: <Mono>{shortCommit(job.id)}</Mono> },
+                                { label: t('updateUi.kind', null, "Job type"), value: job.kind ? t('updateUi.kinds.' + job.kind, null, job.kind) : '—' },
+                                { label: t('updateUi.started', null, "Started at"), value: job.started ? formatDateTime(job.started) : '—' },
+                                { label: t('updateUi.finished', null, "Finished at"), value: job.finished ? formatDateTime(job.finished) : '—' },
+                                { label: t('updateUi.restartRequested', null, "Restart requested"), value: yesNo(t, job.restartRequested) },
+                                { label: t('updateUi.restartError', null, "Restart error"), value: job.restartError || '—' }
                             ]}
                         />
                         {Array.isArray(job.steps) && job.steps.length > 0 && (
@@ -653,12 +653,12 @@ export default function UpdateSection() {
                             <KeyValueList
                                 columns={3}
                                 items={[
-                                    { label: t('updateUi.fromCommit', null, '更新前提交'), value: <Mono>{shortCommit(job.result.fromCommit)}</Mono> },
-                                    { label: t('updateUi.toCommit', null, '更新后提交'), value: <Mono>{shortCommit(job.result.toCommit)}</Mono> },
-                                    { label: t('update.resultCommits', null, '并入提交数'), value: formatNumber(job.result.commits) },
-                                    { label: t('update.resultFiles', null, '改动文件数'), value: formatNumber(job.result.filesTouched) },
-                                    { label: t('updateUi.keptContent', null, '保留的本机文件数'), value: formatNumber((job.result.keptContent || []).length) },
-                                    { label: t('updateUi.overwritten', null, '覆盖的文件数'), value: formatNumber((job.result.overwritten || []).length) }
+                                    { label: t('updateUi.fromCommit', null, "Previous commit"), value: <Mono>{shortCommit(job.result.fromCommit)}</Mono> },
+                                    { label: t('updateUi.toCommit', null, "New commit"), value: <Mono>{shortCommit(job.result.toCommit)}</Mono> },
+                                    { label: t('update.resultCommits', null, "Commits brought in"), value: formatNumber(job.result.commits) },
+                                    { label: t('update.resultFiles', null, "Files touched"), value: formatNumber(job.result.filesTouched) },
+                                    { label: t('updateUi.keptContent', null, "Local files kept"), value: formatNumber((job.result.keptContent || []).length) },
+                                    { label: t('updateUi.overwritten', null, "Files overwritten"), value: formatNumber((job.result.overwritten || []).length) }
                                 ]}
                             />
                         )}

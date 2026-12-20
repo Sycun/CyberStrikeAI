@@ -14,18 +14,18 @@ import (
 	"go.uber.org/zap"
 )
 
-// AttackChainHandler 攻击链处理器
+// AttackChainHandler handles attack chain requests.
 type AttackChainHandler struct {
 	db           *database.DB
 	logger       *zap.Logger
 	openAIConfig *config.OpenAIConfig
 	agentRuntime config.AgentRuntimeConfig
-	mu           sync.RWMutex // 保护 openAIConfig / agentRuntime 的并发访问
-	// 用于防止同一对话的并发生成
+	mu           sync.RWMutex // Protects concurrent access to openAIConfig / agentRuntime.
+	// Prevents concurrent generation for the same conversation.
 	generatingLocks sync.Map // map[string]*sync.Mutex
 }
 
-// NewAttackChainHandler 创建新的攻击链处理器
+// NewAttackChainHandler creates a new attack chain handler.
 func NewAttackChainHandler(db *database.DB, openAIConfig *config.OpenAIConfig, logger *zap.Logger) *AttackChainHandler {
 	return &AttackChainHandler{
 		db:           db,
@@ -34,18 +34,18 @@ func NewAttackChainHandler(db *database.DB, openAIConfig *config.OpenAIConfig, l
 	}
 }
 
-// UpdateConfig 更新OpenAI配置
+// UpdateConfig updates the OpenAI configuration.
 func (h *AttackChainHandler) UpdateConfig(cfg *config.OpenAIConfig) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.openAIConfig = cfg
-	h.logger.Info("AttackChainHandler配置已更新",
+	h.logger.Info("AttackChainHandler configuration updated",
 		zap.String("base_url", cfg.BaseURL),
 		zap.String("model", cfg.Model),
 	)
 }
 
-// SetAgentRuntime 更新 Pi 运行时路径配置。
+// SetAgentRuntime updates the Pi runtime path configuration.
 func (h *AttackChainHandler) SetAgentRuntime(rt config.AgentRuntimeConfig) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -58,14 +58,14 @@ func (h *AttackChainHandler) getAgentRuntime() config.AgentRuntimeConfig {
 	return h.agentRuntime
 }
 
-// getOpenAIConfig 获取OpenAI配置（线程安全）
+// getOpenAIConfig gets the OpenAI configuration (thread-safe).
 func (h *AttackChainHandler) getOpenAIConfig() *config.OpenAIConfig {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.openAIConfig
 }
 
-// GetAttackChain 获取攻击链（按需生成）
+// GetAttackChain gets the attack chain (generated on demand).
 // GET /api/attack-chain/:conversationId
 func (h *AttackChainHandler) GetAttackChain(c *gin.Context) {
 	conversationID := c.Param("conversationId")
@@ -74,66 +74,66 @@ func (h *AttackChainHandler) GetAttackChain(c *gin.Context) {
 		return
 	}
 
-	// 检查对话是否存在（轻量校验，避免在命中缓存时加载全量过程详情）
+	// Check that the conversation exists (lightweight check to avoid loading full process details on cache hits).
 	if exists, err := h.db.ConversationExists(conversationID); err != nil || !exists {
-		h.logger.Warn("对话不存在", zap.String("conversationId", conversationID), zap.Error(err))
-		c.JSON(http.StatusNotFound, gin.H{"error": "对话不存在"})
+		h.logger.Warn("conversation not found", zap.String("conversationId", conversationID), zap.Error(err))
+		c.JSON(http.StatusNotFound, gin.H{"error": "conversation not found"})
 		return
 	}
 
-	// 先尝试从数据库加载（如果已生成过）
+	// First try loading from the database (if it has already been generated).
 	openAIConfig := h.getOpenAIConfig()
 	builder := attackchain.NewBuilder(h.db, openAIConfig, h.logger)
 	builder.SetAgentRuntime(h.getAgentRuntime())
 	chain, err := builder.LoadCachedChainIfPresent(conversationID)
 	if err == nil && chain != nil {
-		// 如果已存在，直接返回
-		h.logger.Info("返回已存在的攻击链", zap.String("conversationId", conversationID))
+		// If it already exists, return it directly.
+		h.logger.Info("returning existing attack chain", zap.String("conversationId", conversationID))
 		c.JSON(http.StatusOK, chain)
 		return
 	}
 
-	// 如果不存在，则生成新的攻击链（按需生成）
-	// 使用锁机制防止同一对话的并发生成
+	// Otherwise, generate a new attack chain (on demand).
+	// Use a lock to prevent concurrent generation for the same conversation.
 	lockInterface, _ := h.generatingLocks.LoadOrStore(conversationID, &sync.Mutex{})
 	lock := lockInterface.(*sync.Mutex)
 
-	// 尝试获取锁，如果正在生成则返回错误
+	// Try to acquire the lock; if generation is already in progress, return an error.
 	acquired := lock.TryLock()
 	if !acquired {
-		h.logger.Info("攻击链正在生成中，请稍后再试", zap.String("conversationId", conversationID))
-		c.JSON(http.StatusConflict, gin.H{"error": "攻击链正在生成中，请稍后再试"})
+		h.logger.Info("attack chain is being generated, please try again later", zap.String("conversationId", conversationID))
+		c.JSON(http.StatusConflict, gin.H{"error": "attack chain is being generated, please try again later"})
 		return
 	}
 	defer lock.Unlock()
 
-	// 再次检查是否已生成（可能在等待锁的过程中已经生成完成）
+	// Check again whether it has been generated (it may have completed while waiting for the lock).
 	chain, err = builder.LoadCachedChainIfPresent(conversationID)
 	if err == nil && chain != nil {
-		h.logger.Info("返回已存在的攻击链（在锁等待期间已生成）", zap.String("conversationId", conversationID))
+		h.logger.Info("returning existing attack chain (generated while waiting for the lock)", zap.String("conversationId", conversationID))
 		c.JSON(http.StatusOK, chain)
 		return
 	}
 
-	h.logger.Info("开始生成攻击链", zap.String("conversationId", conversationID))
+	h.logger.Info("starting attack chain generation", zap.String("conversationId", conversationID))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
 	chain, err = builder.BuildChainFromConversation(ctx, conversationID)
 	if err != nil {
-		h.logger.Error("生成攻击链失败", zap.String("conversationId", conversationID), zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "生成攻击链失败: " + err.Error()})
+		h.logger.Error("failed to generate attack chain", zap.String("conversationId", conversationID), zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate attack chain: " + err.Error()})
 		return
 	}
 
-	// 生成完成后，从锁映射中删除（可选，保留也可以用于防止短时间内重复生成）
+	// Remove from the lock map after generation completes (optional; keeping it also prevents rapid regeneration).
 	// h.generatingLocks.Delete(conversationID)
 
 	c.JSON(http.StatusOK, chain)
 }
 
-// RegenerateAttackChain 重新生成攻击链
+// RegenerateAttackChain regenerates the attack chain.
 // POST /api/attack-chain/:conversationId/regenerate
 func (h *AttackChainHandler) RegenerateAttackChain(c *gin.Context) {
 	conversationID := c.Param("conversationId")
@@ -142,32 +142,32 @@ func (h *AttackChainHandler) RegenerateAttackChain(c *gin.Context) {
 		return
 	}
 
-	// 检查对话是否存在（轻量校验，避免在命中缓存时加载全量过程详情）
+	// Check that the conversation exists (lightweight check to avoid loading full process details on cache hits).
 	if exists, err := h.db.ConversationExists(conversationID); err != nil || !exists {
-		h.logger.Warn("对话不存在", zap.String("conversationId", conversationID), zap.Error(err))
-		c.JSON(http.StatusNotFound, gin.H{"error": "对话不存在"})
+		h.logger.Warn("conversation not found", zap.String("conversationId", conversationID), zap.Error(err))
+		c.JSON(http.StatusNotFound, gin.H{"error": "conversation not found"})
 		return
 	}
 
-	// 使用锁机制防止并发生成
+	// Use a lock to prevent concurrent generation.
 	lockInterface, _ := h.generatingLocks.LoadOrStore(conversationID, &sync.Mutex{})
 	lock := lockInterface.(*sync.Mutex)
 
 	acquired := lock.TryLock()
 	if !acquired {
-		h.logger.Info("攻击链正在生成中，请稍后再试", zap.String("conversationId", conversationID))
-		c.JSON(http.StatusConflict, gin.H{"error": "攻击链正在生成中，请稍后再试"})
+		h.logger.Info("attack chain is being generated, please try again later", zap.String("conversationId", conversationID))
+		c.JSON(http.StatusConflict, gin.H{"error": "attack chain is being generated, please try again later"})
 		return
 	}
 	defer lock.Unlock()
 
-	// 只有持锁的生成请求可以删除旧图；返回 409 的请求不得修改缓存。
+	// Only the request holding the lock may delete the old graph; requests returning 409 must not modify the cache.
 	if err := h.db.DeleteAttackChain(conversationID); err != nil {
-		h.logger.Warn("删除旧攻击链失败", zap.Error(err))
+		h.logger.Warn("failed to delete old attack chain", zap.Error(err))
 	}
 
-	// 生成新的攻击链
-	h.logger.Info("重新生成攻击链", zap.String("conversationId", conversationID))
+	// Generate a new attack chain.
+	h.logger.Info("regenerating attack chain", zap.String("conversationId", conversationID))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
@@ -177,8 +177,8 @@ func (h *AttackChainHandler) RegenerateAttackChain(c *gin.Context) {
 	builder.SetAgentRuntime(h.getAgentRuntime())
 	chain, err := builder.BuildChainFromConversation(ctx, conversationID)
 	if err != nil {
-		h.logger.Error("生成攻击链失败", zap.String("conversationId", conversationID), zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "生成攻击链失败: " + err.Error()})
+		h.logger.Error("failed to generate attack chain", zap.String("conversationId", conversationID), zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate attack chain: " + err.Error()})
 		return
 	}
 

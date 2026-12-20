@@ -1,4 +1,4 @@
-/* 信息收集页面私有布局样式。 */
+/* Layout styles private to the info collection page. */
 .info-collect-page { display: flex; flex-direction: column; }
 
 .info-collect-permission { margin-bottom: 12px; }

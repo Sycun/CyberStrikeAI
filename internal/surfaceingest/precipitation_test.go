@@ -3,12 +3,13 @@ package surfaceingest
 import "testing"
 
 func TestExtractPrecipitatedTargetsFiltersNoiseAndKeepsProjectAssets(t *testing.T) {
+	// The Chinese prose fixtures intentionally exercise target extraction from non-English text; they are test data, not UI strings.
 	structured := []string{
-		"主域名 cargosmart.com，发现子域 portal.cargosmart.com、https://api.cargosmart.com:8443/v1/auth 和后台 203.0.113.25:8080",
-		"脚本 exploit.py 读取 config.json、web.xml、login.jsp、spac.do，本地 127.0.0.1:4444，参考 https://github.com/projectdiscovery/httpx 与 xxx.dnslog.cn",
+		"\u4e3b\u57df\u540d cargosmart.com\uff0c\u53d1\u73b0\u5b50\u57df portal.cargosmart.com\u3001https://api.cargosmart.com:8443/v1/auth \u548c\u540e\u53f0 203.0.113.25:8080",
+		"\u811a\u672c exploit.py \u8bfb\u53d6 config.json\u3001web.xml\u3001login.jsp\u3001spac.do\uff0c\u672c\u5730 127.0.0.1:4444\uff0c\u53c2\u8003 https://github.com/projectdiscovery/httpx \u4e0e xxx.dnslog.cn",
 	}
 	prose := []string{
-		"subfinder 结果：edi.cargosmart.com\nhttps://owasp.org/www-project-top-ten/\nhttp://169.254.169.254/latest/meta-data/\nhttps://admin.hxt.com.cn/console\n无关裸词 other-company.org",
+		"subfinder \u7ed3\u679c\uff1aedi.cargosmart.com\nhttps://owasp.org/www-project-top-ten/\nhttp://169.254.169.254/latest/meta-data/\nhttps://admin.hxt.com.cn/console\n\u65e0\u5173\u88f8\u8bcd other-company.org",
 	}
 	excluded := []ScopeSeed{{Domain: "skip.cargosmart.com"}}
 

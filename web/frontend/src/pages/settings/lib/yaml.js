@@ -1,12 +1,12 @@
 /**
- * 极简 YAML 子集：只服务于「系统设置 → 原始配置」编辑框。
+ * Minimal YAML subset: only for the "System Settings → Raw Config" editor.
  *
- * 覆盖 config.yaml 实际用到的写法：块映射、块列表、行内注释、引号字符串、
- * 多行 `|` / `>` 文本块、以及 `[]` / `{}` 行内集合。不支持锚点、别名、多文档
- * 合并键——遇到直接报错并给出行号，避免静默丢字段。
+ * Covers syntax used by config.yaml: block mappings, block sequences, inline comments, quoted strings,
+ * multiline `|` / `>` text blocks, and inline `[]` / `{}` collections. Does not support anchors, aliases, or multi-document
+ * merge keys—those raise an error with a line number to avoid silently dropping fields.
  *
- * 解析语义对齐 Go 的 gopkg.in/yaml.v3（YAML 1.2 core schema）：
- * 只有 true/false 视为布尔，yes/no/on/off 保持字符串。
+ * Parsing semantics align with Go's gopkg.in/yaml.v3 (YAML 1.2 core schema):
+ * only true/false are booleans; yes/no/on/off remain strings.
  */
 
 export class YamlError extends Error {
@@ -25,7 +25,7 @@ export class YamlError extends Error {
 }
 
 /* ------------------------------------------------------------------ */
-/* 序列化                                                              */
+/* Serialization                                                       */
 /* ------------------------------------------------------------------ */
 
 const NEEDS_QUOTE = /^(?:[-?:,\[\]{}#&*!|>'"%@`]|.*[:\s]$|.*\s#|.*[\n\r\t])/;
@@ -118,7 +118,7 @@ function dumpArray(value, indent, lines) {
     for (const item of value) dumpArrayItem(item, indent, lines);
 }
 
-/** 对象 → YAML 文本。空对象返回 `{}`，空数组返回 `[]`。 */
+/** Object → YAML text. Empty objects return `{}`; empty arrays return `[]`. */
 export function dumpYaml(value, { header } = {}) {
     const out = [];
     if (header) {
@@ -143,7 +143,7 @@ export function dumpYaml(value, { header } = {}) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 解析                                                                */
+/* Parsing                                                             */
 /* ------------------------------------------------------------------ */
 
 function stripComment(text) {
@@ -334,7 +334,7 @@ function readBlockString(state, parentIndent, header, headerLine) {
     if (style === '|') {
         body = raw.join('\n');
     } else {
-        // 折叠：相邻非空行合并为空格，空行保留为段落分隔（空行数 = 换行数）。
+        // Folding: merge adjacent non-empty lines with spaces; blank lines remain paragraph breaks (blank line count = newline count).
         body = raw[0] ?? '';
         for (let i = 1; i < raw.length; i += 1) {
             body += raw[i] === '' || raw[i - 1] === '' ? `\n${raw[i]}` : ` ${raw[i]}`;
@@ -414,7 +414,7 @@ function parseSequence(state, indent) {
     return list;
 }
 
-/** YAML 文本 → JS 值。空文档返回 null；语法问题抛 YamlError（含行号）。 */
+/** YAML text → JS value. Empty documents return null; syntax errors throw YamlError (with line number). */
 export function parseYaml(text) {
     const source = String(text ?? '').replace(/\r\n?/g, '\n');
     const rawLines = source.split('\n');

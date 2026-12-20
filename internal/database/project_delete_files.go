@@ -16,7 +16,7 @@ import (
 	"go.uber.org/zap"
 )
 
-var ErrProjectCleanupPending = errors.New("项目记录已删除，服务器将重试文件清理")
+var ErrProjectCleanupPending = errors.New("project records deleted; the server will retry file cleanup")
 
 type deletionRoot struct {
 	Root        string
@@ -370,7 +370,7 @@ func (db *DB) FinishProjectDeletion(id string) error {
 		_, err = db.Exec("DELETE FROM project_deletion_cleanup WHERE project_id=?", id)
 	}
 	if err != nil {
-		db.logger.Warn("项目清理待重试", zap.String("projectId", id), zap.Error(err))
+		db.logger.Warn("project cleanup pending retry", zap.String("projectId", id), zap.Error(err))
 		return fmt.Errorf("%w: %v", ErrProjectCleanupPending, err)
 	}
 	return nil
@@ -379,7 +379,7 @@ func (db *DB) FinishProjectDeletion(id string) error {
 func (db *DB) retryProjectDeletions() {
 	ids, err := deletionIDs(db.DB, "SELECT project_id FROM project_deletion_cleanup")
 	if err != nil {
-		db.logger.Warn("读取待清理项目失败", zap.Error(err))
+		db.logger.Warn("failed to read project pending cleanup", zap.Error(err))
 		return
 	}
 	for _, id := range ids {

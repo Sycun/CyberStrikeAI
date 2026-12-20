@@ -11,14 +11,14 @@ import (
 )
 
 const (
-	surfaceTextLimit       = 200000
-	surfaceLineLimit       = 4000
-	surfaceLineMatchLimit  = 500
-	surfaceHostLimit       = 40
-	declaredHostLimit      = 5000
-	surfaceEndpointLimit   = 200
-	declaredEndpointLimit  = 2000
-	surfaceEndpointsOnHit  = 50
+	surfaceTextLimit      = 200000
+	surfaceLineLimit      = 4000
+	surfaceLineMatchLimit = 500
+	surfaceHostLimit      = 40
+	declaredHostLimit     = 5000
+	surfaceEndpointLimit  = 200
+	declaredEndpointLimit = 2000
+	surfaceEndpointsOnHit = 50
 )
 
 // ScopeSeed is an existing project or objective host. Tool output may add

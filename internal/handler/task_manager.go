@@ -15,15 +15,15 @@ import (
 	"cyberstrike-ai/internal/security"
 )
 
-// ErrTaskCancelled 用户取消任务的错误
+// ErrTaskCancelled is returned when the user cancels a task
 var ErrTaskCancelled = errors.New("agent task cancelled by user")
 
-// ErrTaskAlreadyRunning 会话已有任务正在执行
+// ErrTaskAlreadyRunning indicates a task is already running for the conversation
 var ErrTaskAlreadyRunning = errors.New("agent task already running for conversation")
 
-// shouldPersistAgentAgentTraceAfterRunError：Agent 相关 Run 非成功返回时，是否仍写入 last_react_* 供下轮 loadHistoryFromAgentTrace。
-// 当前策略：无论正常结束、异常结束或用户主动停止，都尽量保留最后可用轨迹，
-// 以便在同一会话继续时可基于原始上下文续跑，而不是回退到仅消息文本历史。
+// shouldPersistAgentAgentTraceAfterRunError: whether to still write last_react_* for loadHistoryFromAgentTrace on the next turn when an Agent Run returns unsuccessfully.
+// Current policy: whether the run ends normally, errors, or is stopped by the user, retain the last usable trace
+// so continuing the same conversation can resume from the original context instead of falling back to message-text-only history.
 func shouldPersistAgentAgentTraceAfterRunError(baseCtx context.Context) bool {
 	return true
 }
@@ -33,7 +33,7 @@ type taskCleanupAttempt struct {
 	err  error
 }
 
-// AgentTask 描述正在运行的Agent任务
+// AgentTask describes a running Agent task
 type AgentTask struct {
 	RunID            string `json:"runId"`
 	CleanupError     string `json:"cleanupError,omitempty"`
@@ -49,34 +49,34 @@ type AgentTask struct {
 	Message          string    `json:"message,omitempty"`
 	StartedAt        time.Time `json:"startedAt"`
 	Status           string    `json:"status"`
-	CancellingAt     time.Time `json:"-"` // 进入 cancelling 状态的时间，用于清理长时间卡住的任务
+	CancellingAt     time.Time `json:"-"` // Time the task entered cancelling status, used to clean up long-stuck tasks
 
-	// ActiveMCPExecutionID 当前正在执行的 MCP 工具 executionId（仅内存，供「中断并继续」= 仅掐当前工具）
+	// ActiveMCPExecutionID is the executionId of the currently running MCP tool (in-memory only; for "interrupt and continue" = abort only the current tool)
 	ActiveMCPExecutionID string `json:"-"`
 
-	// InterruptContinueNote 无 MCP 时「中断并继续」由用户在弹窗中填写的补充说明（Cancel 前写入，续跑轮次读取后清空）
+	// InterruptContinueNote is the supplementary note the user entered in the dialog for "interrupt and continue" when no MCP tool is running (written before Cancel, read and cleared by the continuation turn)
 	InterruptContinueNote string `json:"-"`
 
-	// activeAgentExecuteCancel 当前进行中的 Agent filesystem execute 取消函数（与 MCP 工具并行，供中断并继续）
+	// activeAgentExecuteCancel is the cancel function for the currently running Agent filesystem execute (parallel to MCP tools, for interrupt and continue)
 	activeAgentExecuteCancel context.CancelFunc
-	// activeAgentExecuteAbortNote AbortActiveAgentExecute 写入的用户说明，由 execute 收尾时合并进工具结果
+	// activeAgentExecuteAbortNote is the user note written by AbortActiveAgentExecute, merged into the tool result when execute finishes
 	activeAgentExecuteAbortNote string
 
-	// hitlCognition 本轮运行中供 HITL/审计 Agent 读取的上下文（用户原话 + 思考，不含会话历史）
+	// hitlCognition is the context available to HITL/audit agent during this run (user message + thinking, excluding conversation history)
 	hitlCognition *hitlCognitionState
 
-	// agentRuntimeCancel 当前 Pi 原生 AgentCancelFunc 包装；取消任务时先触发它，再走 context 兜底。
+	// agentRuntimeCancel wraps the current native Pi AgentCancelFunc; when cancelling a task it is triggered first, then the context fallback is used.
 	agentRuntimeCancel        func(error) bool
 	agentRuntimeCancelVersion uint64
 
-	// agentTurnLoopInterrupt 当前 Agent TurnLoop 用户补充 push hook；中断并继续时优先将补充作为新 turn item 入队。
+	// agentTurnLoopInterrupt is the current Agent TurnLoop user-supplement push hook; on interrupt and continue it enqueues the supplement as a new turn item with priority.
 	agentTurnLoopInterrupt        func(string) bool
 	agentTurnLoopInterruptVersion uint64
 
 	cancel func(error)
 }
 
-// RegisterRunningTool 实现 mcp.ToolRunRegistry：工具开始时登记本会话当前 executionId。
+// RegisterRunningTool implements mcp.ToolRunRegistry: records the conversation's current executionId when a tool starts.
 func (m *AgentTaskManager) RegisterRunningTool(conversationID, executionID string) {
 	conversationID = strings.TrimSpace(conversationID)
 	executionID = strings.TrimSpace(executionID)
@@ -90,7 +90,7 @@ func (m *AgentTaskManager) RegisterRunningTool(conversationID, executionID strin
 	}
 }
 
-// UnregisterRunningTool 工具结束时清除登记（仅当 id 仍匹配时清除，避免并发串单）。
+// UnregisterRunningTool clears the registration when a tool ends (only if the id still matches, avoiding concurrent cross-talk).
 func (m *AgentTaskManager) UnregisterRunningTool(conversationID, executionID string) {
 	conversationID = strings.TrimSpace(conversationID)
 	executionID = strings.TrimSpace(executionID)
@@ -106,7 +106,7 @@ func (m *AgentTaskManager) UnregisterRunningTool(conversationID, executionID str
 	}
 }
 
-// RegisterActiveAgentExecute 登记进行中的 Agent filesystem execute（每会话同时仅一条）。
+// RegisterActiveAgentExecute registers an in-progress Agent filesystem execute (only one per conversation at a time).
 func (m *AgentTaskManager) RegisterActiveAgentExecute(conversationID string, cancel context.CancelFunc) {
 	conversationID = strings.TrimSpace(conversationID)
 	if conversationID == "" || cancel == nil {
@@ -120,7 +120,7 @@ func (m *AgentTaskManager) RegisterActiveAgentExecute(conversationID string, can
 	}
 }
 
-// UnregisterActiveAgentExecute execute 正常结束或已取消后清除登记。
+// UnregisterActiveAgentExecute clears the registration after execute finishes normally or is cancelled.
 func (m *AgentTaskManager) UnregisterActiveAgentExecute(conversationID string) {
 	conversationID = strings.TrimSpace(conversationID)
 	if conversationID == "" {
@@ -134,7 +134,7 @@ func (m *AgentTaskManager) UnregisterActiveAgentExecute(conversationID string) {
 	}
 }
 
-// ConversationIDForActiveMCPExecution 根据当前登记的工具 executionId 反查会话 ID（供 MCP 监控页按 executionId 终止）。
+// ConversationIDForActiveMCPExecution looks up the conversation ID from the currently registered tool executionId (for terminating from the MCP monitor page by executionId).
 func (m *AgentTaskManager) ConversationIDForActiveMCPExecution(executionID string) string {
 	executionID = strings.TrimSpace(executionID)
 	if executionID == "" {
@@ -150,7 +150,7 @@ func (m *AgentTaskManager) ConversationIDForActiveMCPExecution(executionID strin
 	return ""
 }
 
-// ConversationIDForActiveAgentExecute 返回当前唯一进行 Agent execute 的会话 ID；多会话并行时返回空。
+// ConversationIDForActiveAgentExecute returns the conversation ID with the single active Agent execute; returns empty when multiple conversations run in parallel.
 func (m *AgentTaskManager) ConversationIDForActiveAgentExecute() (string, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -168,7 +168,7 @@ func (m *AgentTaskManager) ConversationIDForActiveAgentExecute() (string, bool) 
 	return "", false
 }
 
-// AbortActiveAgentExecute 终止当前 Agent execute 并暂存用户说明（与 MCP 工具终止一致）。
+// AbortActiveAgentExecute aborts the current Agent execute and stores the user note (consistent with MCP tool termination).
 func (m *AgentTaskManager) AbortActiveAgentExecute(conversationID, note string) bool {
 	conversationID = strings.TrimSpace(conversationID)
 	if conversationID == "" {
@@ -187,7 +187,7 @@ func (m *AgentTaskManager) AbortActiveAgentExecute(conversationID, note string) 
 	return true
 }
 
-// TakeAgentExecuteAbortNote 读取并清空 execute 终止说明（execute 收尾时调用一次）。
+// TakeAgentExecuteAbortNote reads and clears the execute abort note (called once when execute wraps up).
 func (m *AgentTaskManager) TakeAgentExecuteAbortNote(conversationID string) string {
 	conversationID = strings.TrimSpace(conversationID)
 	if conversationID == "" {
@@ -203,7 +203,7 @@ func (m *AgentTaskManager) TakeAgentExecuteAbortNote(conversationID string) stri
 	return ""
 }
 
-// SetInterruptContinueNote 在发起 ErrInterruptContinue 取消前写入用户补充说明（仅内存）。
+// SetInterruptContinueNote stores the user's supplementary note before initiating an ErrInterruptContinue cancel (in-memory only).
 func (m *AgentTaskManager) SetInterruptContinueNote(conversationID, note string) {
 	conversationID = strings.TrimSpace(conversationID)
 	if conversationID == "" {
@@ -216,7 +216,7 @@ func (m *AgentTaskManager) SetInterruptContinueNote(conversationID, note string)
 	}
 }
 
-// TakeInterruptContinueNote 读取并清空补充说明（续跑开始时调用一次）。
+// TakeInterruptContinueNote reads and clears the supplementary note (called once when the continuation starts).
 func (m *AgentTaskManager) TakeInterruptContinueNote(conversationID string) string {
 	conversationID = strings.TrimSpace(conversationID)
 	if conversationID == "" {
@@ -232,7 +232,7 @@ func (m *AgentTaskManager) TakeInterruptContinueNote(conversationID string) stri
 	return ""
 }
 
-// BindTaskCancel 在同一运行任务内替换与 context 绑定的 cancel 函数（用于中断后继续时换新 baseCtx）。
+// BindTaskCancel replaces the context-bound cancel function within the same running task (used to swap in a new baseCtx when continuing after an interrupt).
 func (m *AgentTaskManager) BindTaskCancel(conversationID string, cancel context.CancelCauseFunc) {
 	conversationID = strings.TrimSpace(conversationID)
 	if conversationID == "" || cancel == nil {
@@ -247,7 +247,7 @@ func (m *AgentTaskManager) BindTaskCancel(conversationID string, cancel context.
 	}
 }
 
-// BindAgentRuntimeCancel 登记当前运行段的 Agent 原生 cancel hook。
+// BindAgentRuntimeCancel registers the native Agent cancel hook for the current run segment.
 func (m *AgentTaskManager) BindAgentRuntimeCancel(conversationID string, cancel func(error) bool) func() {
 	conversationID = strings.TrimSpace(conversationID)
 	if conversationID == "" || cancel == nil {
@@ -273,7 +273,7 @@ func (m *AgentTaskManager) BindAgentRuntimeCancel(conversationID string, cancel 
 	}
 }
 
-// BindAgentTurnLoopInterrupt 登记当前运行任务的 Agent TurnLoop 用户补充入队 hook。
+// BindAgentTurnLoopInterrupt registers the Agent TurnLoop user-supplement enqueue hook for the current running task.
 func (m *AgentTaskManager) BindAgentTurnLoopInterrupt(conversationID string, push func(string) bool) func() {
 	conversationID = strings.TrimSpace(conversationID)
 	if conversationID == "" || push == nil {
@@ -320,7 +320,7 @@ func (m *AgentTaskManager) PushAgentTurnLoopSafePoint(conversationID, prompt str
 	return push(prompt)
 }
 
-// ActiveMCPExecutionID 返回当前会话进行中的工具 executionId，无则空串。
+// ActiveMCPExecutionID returns the conversation's current tool executionId, or an empty string when none.
 func (m *AgentTaskManager) ActiveMCPExecutionID(conversationID string) string {
 	conversationID = strings.TrimSpace(conversationID)
 	if conversationID == "" {
@@ -334,7 +334,7 @@ func (m *AgentTaskManager) ActiveMCPExecutionID(conversationID string) string {
 	return ""
 }
 
-// CompletedTask 已完成的任务（用于历史记录）
+// CompletedTask is a completed task (used for history)
 type CompletedTask struct {
 	CleanupError     string    `json:"cleanupError,omitempty"`
 	IsolationBackend string    `json:"isolationBackend,omitempty"`
@@ -347,17 +347,17 @@ type CompletedTask struct {
 	Status           string    `json:"status"`
 }
 
-// AgentTaskManager 管理正在运行的Agent任务
+// AgentTaskManager manages running Agent tasks
 type AgentTaskManager struct {
 	conversationExists func(string) (bool, error)
 	mu                 sync.RWMutex
 	tasks              map[string]*AgentTask
 	idleWaiters        map[string][]chan struct{}
-	completedTasks     []*CompletedTask // 最近完成的任务历史
-	maxHistorySize     int              // 最大历史记录数
-	historyRetention   time.Duration    // 历史记录保留时间
-	eventBus           *TaskEventBus    // 可选：任务结束时关闭镜像 SSE 订阅
-	// toolCanceler 在用户整轮停止任务或会话结束时终止该会话仍在运行的 MCP 工具（非「中断并继续」）。
+	completedTasks     []*CompletedTask // Recently completed task history
+	maxHistorySize     int              // Maximum history entries
+	historyRetention   time.Duration    // History retention duration
+	eventBus           *TaskEventBus    // Optional: closes mirrored SSE subscriptions when the task ends
+	// toolCanceler terminates MCP tools still running for the conversation when the user stops the whole task or the conversation ends (not "interrupt and continue").
 	toolCanceler func(conversationID string)
 	shuttingDown bool
 	shutdown     chan struct{}
@@ -365,50 +365,50 @@ type AgentTaskManager struct {
 }
 
 const (
-	// cancellingStuckThreshold 处于「取消中」超过此时长则强制从运行列表移除。正常取消会在当前步骤内返回，
-	// 超过则视为卡住，尽快释放会话。常见做法多为 30–60s 内释放。
+	// cancellingStuckThreshold: if a task stays in "cancelling" longer than this, force-remove it from the running list. A normal cancel returns within the current step;
+	// beyond this it is considered stuck, freeing the conversation quickly. Typical release is within 30–60s.
 	cancellingStuckThreshold = 45 * time.Second
-	// cancellingStuckThresholdLegacy 未记录 CancellingAt 时用 StartedAt 判断的兜底时长
+	// cancellingStuckThresholdLegacy is the fallback duration based on StartedAt when CancellingAt was not recorded
 	cancellingStuckThresholdLegacy = 2 * time.Minute
-	cleanupInterval                = 15 * time.Second // 与上面阈值配合，最长约 60s 内移除
+	cleanupInterval                = 15 * time.Second // Works with the thresholds above, removing within about 60s max
 )
 
-// NewAgentTaskManager 创建任务管理器
+// NewAgentTaskManager creates a task manager
 func NewAgentTaskManager() *AgentTaskManager {
 	m := &AgentTaskManager{
 		tasks:            make(map[string]*AgentTask),
 		idleWaiters:      make(map[string][]chan struct{}),
 		shutdown:         make(chan struct{}),
 		completedTasks:   make([]*CompletedTask, 0),
-		maxHistorySize:   50,             // 最多保留50条历史记录
-		historyRetention: 24 * time.Hour, // 保留24小时
+		maxHistorySize:   50,             // Keep at most 50 history entries
+		historyRetention: 24 * time.Hour, // Keep for 24 hours
 	}
 	go m.runStuckCancellingCleanup()
 	return m
 }
 
-// SetTaskEventBus 设置任务事件总线（与 AgentHandler 共用同一实例）。
+// SetTaskEventBus sets the task event bus (shared with AgentHandler).
 func (m *AgentTaskManager) SetTaskEventBus(b *TaskEventBus) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.eventBus = b
 }
 
-// SetToolCanceler 设置整轮停止任务/会话结束时终止仍在运行 MCP 工具的回调（由 AgentHandler 注入）。
+// SetToolCanceler sets the callback that terminates still-running MCP tools when the whole task is stopped or the conversation ends (injected by AgentHandler).
 func (m *AgentTaskManager) SetToolCanceler(fn func(conversationID string)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.toolCanceler = fn
 }
 
-// GetTask 返回运行中任务（无则 nil）。
+// GetTask returns the running task (nil if none).
 func (m *AgentTaskManager) GetTask(conversationID string) *AgentTask {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.tasks[conversationID]
 }
 
-// GetTaskSnapshot 返回运行任务的只读副本，供状态展示使用，避免锁外读取可变任务字段。
+// GetTaskSnapshot returns a read-only copy of the running task for status display, avoiding reads of mutable task fields outside the lock.
 func (m *AgentTaskManager) GetTaskSnapshot(conversationID string) *AgentTask {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -421,7 +421,7 @@ func (m *AgentTaskManager) GetTaskSnapshot(conversationID string) *AgentTask {
 	return &snapshot
 }
 
-// runStuckCancellingCleanup 定期将长时间处于「取消中」的任务强制结束，避免卡住无法发新消息
+// runStuckCancellingCleanup periodically force-finishes tasks stuck in "cancelling" so the conversation is not blocked from sending new messages
 func (m *AgentTaskManager) runStuckCancellingCleanup() {
 	ticker := time.NewTicker(cleanupInterval)
 	defer ticker.Stop()
@@ -468,12 +468,12 @@ func (m *AgentTaskManager) cleanupStuckCancelling() {
 	}
 }
 
-// StartTask 注册并开始一个新的任务
+// StartTask registers and starts a new task
 func (m *AgentTaskManager) StartTask(conversationID, message string, cancel context.CancelCauseFunc) (*AgentTask, error) {
 	return m.StartTaskAt(conversationID, message, cancel, time.Time{})
 }
 
-// StartTaskAt 注册并开始一个新任务，允许保留逻辑起始时间（如 ASM 异步续跑）。
+// StartTaskAt registers and starts a new task, allowing the logical start time to be preserved (e.g. ASM asynchronous continuation).
 func (m *AgentTaskManager) StartTaskAt(conversationID, message string, cancel context.CancelCauseFunc, startedAt time.Time) (*AgentTask, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -491,7 +491,7 @@ func (m *AgentTaskManager) StartTaskAt(conversationID, message string, cancel co
 			return nil, err
 		}
 		if !exists {
-			return nil, errors.New("对话不存在")
+			return nil, errors.New("conversation not found")
 		}
 	}
 	if startedAt.IsZero() {
@@ -550,7 +550,7 @@ func (m *AgentTaskManager) WaitConversationIdle(ctx context.Context, conversatio
 	}
 }
 
-// CancelTask 取消指定会话的任务。若任务已在取消中，仍返回 (true, nil) 以便接口幂等、前端不报错。
+// CancelTask cancels the task for the given conversation. If the task is already cancelling, it still returns (true, nil) so the API is idempotent and the frontend does not error.
 func (m *AgentTaskManager) CancelTask(conversationID string, cause error) (bool, error) {
 	m.mu.Lock()
 	task, exists := m.tasks[conversationID]
@@ -559,7 +559,7 @@ func (m *AgentTaskManager) CancelTask(conversationID string, cause error) (bool,
 		return false, nil
 	}
 
-	// 如果已经处于取消流程，视为成功（幂等），避免前端重复点击报「未找到任务」
+	// If already cancelling, treat as success (idempotent) so repeated frontend clicks do not show "task not found"
 	if task.Status == "cancelling" || task.finishing != nil {
 		m.mu.Unlock()
 		return true, nil
@@ -570,7 +570,7 @@ func (m *AgentTaskManager) CancelTask(conversationID string, cause error) (bool,
 		task.finalStatus = "cancelled"
 	}
 
-	// ErrInterruptContinue：仅掐断当前推理步骤，随后由处理器续跑，不进入长时间「取消中」态。
+	// ErrInterruptContinue: only breaks the current reasoning step, then the handler continues; it does not enter the long-lived "cancelling" state.
 	if cause != nil && errors.Is(cause, multiagent.ErrInterruptContinue) {
 		task.Status = "running"
 	} else {
@@ -613,9 +613,9 @@ func (m *AgentTaskManager) CancelTask(conversationID string, cause error) (bool,
 	if runtimeCancel != nil {
 		runtimeHandled = runtimeCancel(cause)
 	}
-	// 「彻底停止」必须同时取消宿主 context：原生 Agent Cancel 即使已受理，
-	// 也可能只在安全点返回或报告超时，不能据此让整条任务继续存活。
-	// 中断并继续仍保留原语义：原生取消已处理时由运行时负责恢复。
+	// "Full stop" must also cancel the host context: even if the native Agent Cancel accepts,
+	// it may only return at a safe point or report a timeout, which must not keep the whole task alive.
+	// Interrupt-and-continue keeps its original semantics: if the native cancel handled it, the runtime resumes.
 	if cancel != nil && (!runtimeHandled || errors.Is(cause, ErrTaskCancelled)) {
 		cancel(cause)
 	}
@@ -632,7 +632,7 @@ func (m *AgentTaskManager) CancelTask(conversationID string, cause error) (bool,
 	return true, nil
 }
 
-// UpdateTaskStatus 更新任务状态但不删除任务（用于在发送事件前更新状态）
+// UpdateTaskStatus updates task status without removing the task (used to update status before sending events)
 func (m *AgentTaskManager) UpdateTaskStatus(conversationID string, status string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -664,8 +664,8 @@ func (m *AgentTaskManager) UpdateTaskStatus(conversationID string, status string
 // BindProcessScope snapshots ownership once at task start. Continuations must
 // derive from this context, never resolve ownership again using conversation ID.
 func (m *AgentTaskManager) BindProcessScope(ctx context.Context, conversationID, runID string) context.Context {
-	// 把对话 ID 放进 ctx：自定义请求头的 %session_id% 占位符据此替换，
-	// 保证每次对话发出的 x-opencode-session 等头对应当前 session。
+	// Put the conversation ID into ctx: custom request headers substitute the %session_id% placeholder with it,
+	// ensuring per-conversation headers such as x-opencode-session correspond to the current session.
 	ctx = openai.WithSessionID(ctx, conversationID)
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -820,12 +820,12 @@ func (m *AgentTaskManager) Shutdown() {
 	wg.Wait()
 }
 
-// cleanupHistory 清理过期的历史记录
+// cleanupHistory removes expired history records
 func (m *AgentTaskManager) cleanupHistory() {
 	now := time.Now()
 	cutoffTime := now.Add(-m.historyRetention)
 
-	// 过滤掉过期的记录
+	// Filter out expired records
 	validTasks := make([]*CompletedTask, 0, len(m.completedTasks))
 	for _, task := range m.completedTasks {
 		if task.CompletedAt.After(cutoffTime) {
@@ -833,10 +833,10 @@ func (m *AgentTaskManager) cleanupHistory() {
 		}
 	}
 
-	// 如果仍然超过最大数量，只保留最新的
+	// If still above the maximum count, keep only the newest
 	if len(validTasks) > m.maxHistorySize {
-		// 按完成时间排序，保留最新的
-		// 由于是追加的，最新的在最后，所以直接取最后N个
+		// Sorted by completion time, keeping the newest;
+		// since entries are appended, the newest are at the end, so take the last N
 		start := len(validTasks) - m.maxHistorySize
 		validTasks = validTasks[start:]
 	}
@@ -844,7 +844,7 @@ func (m *AgentTaskManager) cleanupHistory() {
 	m.completedTasks = validTasks
 }
 
-// GetActiveTasks 返回所有正在运行的任务
+// GetActiveTasks returns all running tasks
 func (m *AgentTaskManager) GetActiveTasks() []*AgentTask {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -868,14 +868,14 @@ func (m *AgentTaskManager) GetActiveTasks() []*AgentTask {
 	return result
 }
 
-// GetCompletedTasks 返回最近完成的任务历史
+// GetCompletedTasks returns recently completed task history
 func (m *AgentTaskManager) GetCompletedTasks() []*CompletedTask {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	// 清理过期记录（只读锁，不影响其他操作）
-	// 注意：这里不能直接调用cleanupHistory，因为需要写锁
-	// 所以返回时过滤过期记录
+	// Prune expired records (read-only lock, does not affect other operations)
+	// Note: cleanupHistory cannot be called directly here because it needs the write lock,
+	// so expired records are filtered out in the return value
 	now := time.Now()
 	cutoffTime := now.Add(-m.historyRetention)
 
@@ -886,13 +886,13 @@ func (m *AgentTaskManager) GetCompletedTasks() []*CompletedTask {
 		}
 	}
 
-	// 按完成时间倒序排序（最新的在前）
-	// 由于是追加的，最新的在最后，需要反转
+	// Sort by completion time descending (newest first)
+	// Since entries are appended, the newest are at the end and need to be reversed
 	for i, j := 0, len(result)-1; i < j; i, j = i+1, j-1 {
 		result[i], result[j] = result[j], result[i]
 	}
 
-	// 限制返回数量
+	// Limit the returned count
 	if len(result) > m.maxHistorySize {
 		result = result[:m.maxHistorySize]
 	}

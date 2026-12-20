@@ -1,4 +1,4 @@
-/** 运行历史：待审批运行列表 + 运行详情（replay）抽屉。 */
+/** Run history: pending-approval run list + run detail (replay) drawer. */
 import { useSearchParams } from 'react-router-dom';
 import { Button, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { IconRefresh } from '@douyinfe/semi-icons';
@@ -53,7 +53,7 @@ export default function RunsPanel({ canExecute }) {
             render: value => <Text type="tertiary" size="small"><code>{value || '—'}</code></Text>
         },
         {
-            title: t('projects.status', null, '状态'),
+            title: t('projects.status', null, "Status"),
             dataIndex: 'status',
             width: 110,
             render: value => {
@@ -74,13 +74,13 @@ export default function RunsPanel({ canExecute }) {
             render: value => <Text size="small">{formatDateTime(value)}</Text>
         },
         {
-            title: t('common.actions', null, '操作'),
+            title: t('common.actions', null, "Actions"),
             dataIndex: 'id',
             width: 120,
             render: value => (
                 <Space>
                     <Button size="small" theme="borderless" onClick={() => openRun(value)}>
-                        {t('projects.details', null, '详情')}
+                        {t('projects.details', null, "Details")}
                     </Button>
                 </Space>
             )
@@ -90,11 +90,11 @@ export default function RunsPanel({ canExecute }) {
     return (
         <>
             <SectionCard
-                title={t('workflows.runsPending', null, '待审批运行')}
+                title={t('workflows.runsPending', null, "Awaiting approval")}
                 description={t('workflows.approvalStatus')}
                 extra={(
                     <Button icon={<IconRefresh />} theme="borderless" loading={pending.loading} onClick={() => pending.reload()}>
-                        {t('common.refresh', null, '刷新')}
+                        {t('common.refresh', null, "Refresh")}
                     </Button>
                 )}
             >

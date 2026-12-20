@@ -377,23 +377,23 @@ func (t *Task) DependedByPending(stepID string) []string {
 func stepStatusLabelZH(status string) string {
 	switch status {
 	case "blocked":
-		return "受阻"
+		return "blocked"
 	case "failed":
-		return "失败"
+		return "failed"
 	case "retired":
-		return "已撤下"
+		return "retired"
 	case "interrupted":
-		return "已中断"
+		return "interrupted"
 	case "paused", "pausing":
-		return "手动暂停"
+		return "manually paused"
 	case "pending":
-		return "待执行"
+		return "pending"
 	case "running":
-		return "执行中"
+		return "running"
 	case "uncertain", "cleanup_unconfirmed":
-		return "待核对"
+		return "needs review"
 	case "missing":
-		return "不存在"
+		return "missing"
 	default:
 		return status
 	}
@@ -401,9 +401,9 @@ func stepStatusLabelZH(status string) string {
 
 func formatIDPreview(ids []string, limit int) string {
 	if len(ids) <= limit {
-		return strings.Join(ids, "、")
+		return strings.Join(ids, ", ")
 	}
-	return fmt.Sprintf("%s 等 %d 项", strings.Join(ids[:limit], "、"), len(ids))
+	return fmt.Sprintf("%s (total %d)", strings.Join(ids[:limit], ", "), len(ids))
 }
 
 // StallDiagnostic inspects queue readiness, deadlocked pending chains, and
@@ -458,7 +458,7 @@ func (t *Task) StallDiagnostic() StallDiagnostic {
 	if d.RunningCount == 0 && len(t.Steps) > 0 {
 		if d.ReadyCount > 0 {
 			if unretiredDead > 0 {
-				d.Summary = fmt.Sprintf("已有 %d 条待执行意图前置已就绪；队列另有 %d 条受阻/失败意图未撤下，可一键清理受阻分支并立即继续执行。", d.ReadyCount, unretiredDead)
+				d.Summary = fmt.Sprintf("%d pending intents are ready to run; %d blocked/failed intents remain in the queue and can be cleared in one click to continue execution immediately.", d.ReadyCount, unretiredDead)
 			}
 			return d
 		}
@@ -473,41 +473,41 @@ func (t *Task) StallDiagnostic() StallDiagnostic {
 				for _, u := range blk.UnmetDependsOn {
 					depTags = append(depTags, fmt.Sprintf("%s:%s", u.ID, stepStatusLabelZH(u.Status)))
 				}
-				previews = append(previews, fmt.Sprintf("%s（等待 %s）", blk.ID, strings.Join(depTags, ", ")))
+				previews = append(previews, fmt.Sprintf("%s (waiting on %s)", blk.ID, strings.Join(depTags, ", ")))
 			}
 			more := ""
 			if len(d.DeadlockedPending) > 3 {
-				more = fmt.Sprintf(" 等 %d 条", len(d.DeadlockedPending))
+				more = fmt.Sprintf(" (%d total)", len(d.DeadlockedPending))
 			}
-			parts = append(parts, fmt.Sprintf("待执行意图 %s%s 因前置未完成无法启动", strings.Join(previews, "、"), more))
+			parts = append(parts, fmt.Sprintf("Pending intent %s%s cannot start because prerequisites are incomplete", strings.Join(previews, ", "), more))
 		}
 		if len(d.WaitingPending) > 0 && len(d.DeadlockedPending) == 0 {
 			ids := make([]string, 0, len(d.WaitingPending))
 			for _, w := range d.WaitingPending {
 				ids = append(ids, w.ID)
 			}
-			parts = append(parts, fmt.Sprintf("待执行意图 %s 正在等待前置方向恢复", formatIDPreview(ids, 3)))
+			parts = append(parts, fmt.Sprintf("Pending intent %s is waiting for a prerequisite direction to recover", formatIDPreview(ids, 3)))
 		}
 		if len(d.BlockedIDs) > 0 {
-			parts = append(parts, fmt.Sprintf("%d 条受阻意图（%s）未撤下", len(d.BlockedIDs), formatIDPreview(d.BlockedIDs, 3)))
+			parts = append(parts, fmt.Sprintf("%d blocked intents (%s) have not been retired", len(d.BlockedIDs), formatIDPreview(d.BlockedIDs, 3)))
 		}
 		if len(d.FailedIDs) > 0 {
-			parts = append(parts, fmt.Sprintf("%d 条失败意图（%s）未处理", len(d.FailedIDs), formatIDPreview(d.FailedIDs, 3)))
+			parts = append(parts, fmt.Sprintf("%d failed intents (%s) are unresolved", len(d.FailedIDs), formatIDPreview(d.FailedIDs, 3)))
 		}
 		if len(d.InterruptedIDs) > 0 {
-			parts = append(parts, fmt.Sprintf("%d 条中断意图（%s）未处理", len(d.InterruptedIDs), formatIDPreview(d.InterruptedIDs, 3)))
+			parts = append(parts, fmt.Sprintf("%d interrupted intents (%s) are unresolved", len(d.InterruptedIDs), formatIDPreview(d.InterruptedIDs, 3)))
 		}
 		if len(d.PausedIDs) > 0 {
-			parts = append(parts, fmt.Sprintf("存在手动暂停意图（%s）", formatIDPreview(d.PausedIDs, 3)))
+			parts = append(parts, fmt.Sprintf("Manually paused intents exist (%s)", formatIDPreview(d.PausedIDs, 3)))
 		}
 		if len(parts) > 0 {
-			hint := "可补充新方向或调整意图状态后继续。"
+			hint := "Add a new direction or adjust intent status to continue."
 			if d.CanAutoResolve {
-				hint = "可一键解除阻塞并继续，或在意图队列中逐项处理。"
+				hint = "Resolve blocks in one click to continue, or handle items individually in the intent queue."
 			} else if len(d.PausedIDs) > 0 && unretiredDead == 0 {
-				hint = "可在意图队列中恢复已暂停意图，或补充新方向。"
+				hint = "Resume paused intents in the intent queue, or add a new direction."
 			}
-			d.Summary = "当前无就绪意图可执行：" + strings.Join(parts, "；") + "。" + hint
+			d.Summary = "No ready intents to execute: " + strings.Join(parts, "; ") + ". " + hint
 		}
 	}
 	return d

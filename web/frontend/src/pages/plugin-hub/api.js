@@ -9,33 +9,33 @@ export function newIdempotencyKey(prefix = 'op') {
 }
 
 const ERROR_KEYS = {
-    plugin_bearer_required: ['pluginHub.errorBearerRequired', '需要 Bearer 登录凭据才能访问插件平台'],
-    plugin_invalid_request: ['pluginHub.errorInvalidRequest', '请求参数不合法，请检查插件 ID（仅限小写字母、数字和连字符）、标题与仓库地址'],
-    plugin_invalid_source: ['pluginHub.errorInvalidSource', '仅支持公开的 GitHub HTTPS 仓库地址及合法分支/Tag/Commit'],
-    plugin_ambiguous_git_ref: ['pluginHub.errorAmbiguousRef', '分支与 Tag 同名，请填写完整引用（如 refs/tags/xxx 或 refs/heads/xxx）'],
-    plugin_source_not_found: ['pluginHub.errorSourceNotFound', '未找到目标仓库或指定版本'],
-    plugin_invalid_manifest: ['pluginHub.errorInvalidManifest', '插件 Manifest 格式或字段校验未通过'],
-    plugin_github_rate_limited: ['pluginHub.errorRateLimited', 'GitHub API 触发限流，建议配置 plugins.egress.github_token_env 后重试'],
-    plugin_source_unavailable: ['pluginHub.errorSourceUnavailable', '无法连接上游仓库，请检查网络或插件代理配置'],
-    plugin_manifest_required: ['pluginHub.errorManifestRequired', '该仓库未自带 csai-plugin.yaml，请先补全 Manifest 草案'],
-    plugin_manifest_source_mismatch: ['pluginHub.errorSourceMismatch', 'Manifest 中的仓库地址或版本与探测结果不一致'],
-    plugin_artifact_not_approved: ['pluginHub.errorArtifactNotApproved', '当前宿主策略未批准该制品摘要，请联系管理员或核对批准策略'],
-    plugin_operation_conflict: ['pluginHub.errorOperationConflict', '该插件已有正在执行的变更任务，请等待当前操作完成'],
-    plugin_plan_stale: ['pluginHub.errorPlanStale', '安装计划已过期或已被消费，请重新生成锁定计划'],
-    plugin_runtime_unavailable: ['pluginHub.errorRuntimeUnavailable', '插件运行调度器尚未就绪，请稍后重试'],
-    plugin_artifact_unavailable: ['pluginHub.errorArtifactUnavailable', '未找到适配当前系统架构的可安装制品或镜像'],
-    plugin_llm_binding_invalid: ['pluginHub.errorLLMBindingInvalid', '所选模型通道无效或与该插件声明的协议不兼容'],
-    plugin_llm_gateway_unavailable: ['pluginHub.errorLLMGatewayUnavailable', 'CSAI 插件模型网关未就绪'],
-    plugin_web_unavailable: ['pluginHub.errorWebUnavailable', '插件 WebUI 代理未就绪或应用尚未健康启动'],
-    plugin_embed_origin_or_permission_rejected: ['pluginHub.errorEmbedRejected', '无权访问该插件工作区或请求来源校验未通过'],
-    plugin_record_not_found: ['pluginHub.errorNotFound', '未找到对应的插件记录或计划已过期'],
-    docker_cli_missing: ['pluginHub.errorDockerCliMissing', '宿主未安装 Docker CLI / Engine，容器类插件无法启动'],
-    docker_daemon_unavailable: ['pluginHub.errorDockerDaemonUnavailable', '宿主 Docker 服务未启动，或当前运行用户无权访问 docker.sock'],
-    docker_compose_missing: ['pluginHub.errorDockerComposeMissing', '宿主缺少 Docker Compose v2 插件'],
-    docker_engine_unsupported: ['pluginHub.errorDockerEngineUnsupported', '宿主 Docker Engine 版本过低或不满足隔离档位要求'],
-    docker_socket_missing: ['pluginHub.errorDockerSocketMissing', '容器内未挂载 /var/run/docker.sock'],
-    git_missing: ['pluginHub.errorGitMissing', '宿主未安装 Git 工具'],
-    plugin_install_failed: ['pluginHub.errorInstallFailed', '插件安装失败，请查看运行日志或交给 Agent 排错修复']
+    plugin_bearer_required: ['pluginHub.errorBearerRequired', 'Bearer authentication is required for Plugin Hub'],
+    plugin_invalid_request: ['pluginHub.errorInvalidRequest', 'Invalid request parameters. Check plugin ID (lowercase letters, digits, hyphens), title, and repository URL'],
+    plugin_invalid_source: ['pluginHub.errorInvalidSource', 'Only public GitHub HTTPS URLs and valid Git refs are supported'],
+    plugin_ambiguous_git_ref: ['pluginHub.errorAmbiguousRef', 'Ref matches both a branch and a tag; specify refs/heads/... or refs/tags/...'],
+    plugin_source_not_found: ['pluginHub.errorSourceNotFound', 'Repository or revision not found'],
+    plugin_invalid_manifest: ['pluginHub.errorInvalidManifest', 'Plugin manifest failed schema or security validation'],
+    plugin_github_rate_limited: ['pluginHub.errorRateLimited', 'GitHub API rate limit exceeded; configure plugins.egress.github_token_env'],
+    plugin_source_unavailable: ['pluginHub.errorSourceUnavailable', 'Upstream repository unreachable; check network or plugin proxy settings'],
+    plugin_manifest_required: ['pluginHub.errorManifestRequired', 'Repository has no csai-plugin.yaml; provide a manifest draft'],
+    plugin_manifest_source_mismatch: ['pluginHub.errorSourceMismatch', 'Manifest repository or revision does not match the inspected source'],
+    plugin_artifact_not_approved: ['pluginHub.errorArtifactNotApproved', 'Host approval policy rejected this artifact digest'],
+    plugin_operation_conflict: ['pluginHub.errorOperationConflict', 'Another operation is already in progress for this plugin'],
+    plugin_plan_stale: ['pluginHub.errorPlanStale', 'Install plan expired or already consumed; generate a new plan'],
+    plugin_runtime_unavailable: ['pluginHub.errorRuntimeUnavailable', 'Plugin runtime supervisor is not ready'],
+    plugin_artifact_unavailable: ['pluginHub.errorArtifactUnavailable', 'No matching artifact or container image for this host architecture'],
+    plugin_llm_binding_invalid: ['pluginHub.errorLLMBindingInvalid', 'Invalid channel or protocol incompatible with this plugin'],
+    plugin_llm_gateway_unavailable: ['pluginHub.errorLLMGatewayUnavailable', 'CSAI plugin LLM gateway is unavailable'],
+    plugin_web_unavailable: ['pluginHub.errorWebUnavailable', 'Plugin WebUI proxy is unavailable or app is not healthy'],
+    plugin_embed_origin_or_permission_rejected: ['pluginHub.errorEmbedRejected', 'Permission denied or invalid origin for plugin workspace'],
+    plugin_record_not_found: ['pluginHub.errorNotFound', 'Plugin record or plan not found'],
+    docker_cli_missing: ['pluginHub.errorDockerCliMissing', 'Docker CLI / Engine is not installed on this host; container plugins cannot start'],
+    docker_daemon_unavailable: ['pluginHub.errorDockerDaemonUnavailable', 'Docker daemon is not running or the current user lacks permission to access docker.sock'],
+    docker_compose_missing: ['pluginHub.errorDockerComposeMissing', 'Docker Compose v2 CLI plugin is missing on this host'],
+    docker_engine_unsupported: ['pluginHub.errorDockerEngineUnsupported', 'Host Docker Engine version does not meet the isolation requirement'],
+    docker_socket_missing: ['pluginHub.errorDockerSocketMissing', '/var/run/docker.sock is not mounted inside the container'],
+    git_missing: ['pluginHub.errorGitMissing', 'Git is not installed on this host'],
+    plugin_install_failed: ['pluginHub.errorInstallFailed', 'Plugin installation failed; inspect logs or hand off to CSAI Agent to diagnose']
 };
 
 export function pluginErrorText(t, error, fallback) {
@@ -46,7 +46,7 @@ export function pluginErrorText(t, error, fallback) {
     if (entry) {
         return t(entry[0], null, entry[1]);
     }
-    return (typeof error === 'string' ? error : error?.message) || fallback || t('common.loadFailed', null, '操作失败');
+    return (typeof error === 'string' ? error : error?.message) || fallback || t('common.loadFailed', null, "Load failed");
 }
 
 export function buildDriverFixPrompt({ driver, probe, hostOS, hostArch, pluginTitle }) {
@@ -54,22 +54,22 @@ export function buildDriverFixPrompt({ driver, probe, hostOS, hostArch, pluginTi
     const arch = hostArch || 'unknown';
     const code = probe?.code || 'unavailable';
     const lines = [
-        translate('pluginHub.fixPromptIntro', { driver }, `请帮我在当前 CyberStrikeAI 宿主机上安装并配置插件平台缺少的运行驱动「${driver}」。`),
+        translate('pluginHub.fixPromptIntro', { driver }, "Please install and configure the missing runtime driver \"{{driver}}\" for the plugin platform on this CyberStrikeAI host."),
         '',
-        translate('pluginHub.fixPromptDiagHeading', null, '### 当前诊断信息'),
-        translate('pluginHub.fixPromptHostLine', { os, arch }, `- 宿主机平台：${os}/${arch}`),
-        translate('pluginHub.fixPromptDriverLine', { driver }, `- 缺少驱动：${driver}`),
-        translate('pluginHub.fixPromptCodeLine', { code }, `- 预检错误码：${code}`),
-        probe?.guidance ? translate('pluginHub.fixPromptGuidanceLine', { guidance: probe.guidance }, `- 官方提示：${probe.guidance}`) : '',
-        probe?.install_command ? translate('pluginHub.fixPromptInstallCommandLine', { command: probe.install_command }, `- 参考安装命令：\`${probe.install_command}\``) : '',
-        pluginTitle ? translate('pluginHub.fixPromptPluginLine', { title: pluginTitle }, `- 待安装插件：${pluginTitle}`) : '',
+        translate('pluginHub.fixPromptDiagHeading', null, "### Current diagnostics"),
+        translate('pluginHub.fixPromptHostLine', { os, arch }, "- Host platform: {{os}}/{{arch}}"),
+        translate('pluginHub.fixPromptDriverLine', { driver }, "- Missing driver: {{driver}}"),
+        translate('pluginHub.fixPromptCodeLine', { code }, "- Probe error code: {{code}}"),
+        probe?.guidance ? translate('pluginHub.fixPromptGuidanceLine', { guidance: probe.guidance }, "- Official guidance: {{guidance}}") : '',
+        probe?.install_command ? translate('pluginHub.fixPromptInstallCommandLine', { command: probe.install_command }, "- Reference install command: `{{command}}`") : '',
+        pluginTitle ? translate('pluginHub.fixPromptPluginLine', { title: pluginTitle }, "- Plugin to install: {{title}}") : '',
         '',
-        translate('pluginHub.fixPromptStepsHeading', null, '### 请按以下步骤协助完成'),
-        translate('pluginHub.fixPromptStep1', null, '1. 先检查当前宿主机系统发行版、当前运行用户、包管理器以及目标依赖（如 Docker / Docker Compose / Git）与服务/权限状态；'),
-        translate('pluginHub.fixPromptStep2', null, '2. 使用官方软件源或受信任方式安装并启动缺少的依赖（涉及 sudo 或系统变更时请清晰说明并走审批确认）；'),
-        translate('pluginHub.fixPromptStep3', null, '3. 如果安装了 Docker，请同时确认 `dockerd` 已开机自启、Compose v2 可用，并检查当前运行 CyberStrikeAI 的用户是否有权限访问 `/var/run/docker.sock`；'),
-        translate('pluginHub.fixPromptStep4', null, '4. 执行验证命令确认驱动已正常可用（例如 `docker version && docker compose version` 或 `git --version`）；'),
-        translate('pluginHub.fixPromptStep5', null, '5. 完成后告诉我是否需要重启 CyberStrikeAI 服务（例如新增 `docker` 用户组后），以便我回到「能力平台」继续一键安装插件。')
+        translate('pluginHub.fixPromptStepsHeading', null, "### Please help with the following steps"),
+        translate('pluginHub.fixPromptStep1', null, "1. First check the host OS distribution, the current user, the package manager, the target dependencies (such as Docker / Docker Compose / Git), and the service/permission status;"),
+        translate('pluginHub.fixPromptStep2', null, "2. Install and start the missing dependencies using official package sources or trusted methods (clearly explain any sudo or system changes and obtain approval);"),
+        translate('pluginHub.fixPromptStep3', null, "3. If Docker is installed, also confirm that `dockerd` starts on boot, Compose v2 is available, and that the user running CyberStrikeAI has permission to access `/var/run/docker.sock`;"),
+        translate('pluginHub.fixPromptStep4', null, "4. Run verification commands to confirm the driver works properly (for example `docker version && docker compose version` or `git --version`);"),
+        translate('pluginHub.fixPromptStep5', null, "5. When done, tell me whether the CyberStrikeAI service needs to be restarted (for example after adding the `docker` user group) so I can return to the Capability Platform and continue the one-click plugin installation.")
     ].filter(Boolean);
     return lines.join('\n');
 }
@@ -79,29 +79,29 @@ export function buildPluginTroubleshootPrompt({ install, logs, hostOS, hostArch 
         .slice(-40)
         .map(item => `[${item.created_at || ''}] ${item.line}`)
         .join('\n');
-    const title = install?.title || install?.plugin_id || translate('pluginHub.troubleshootUnknownPlugin', null, '未知插件');
+    const title = install?.title || install?.plugin_id || translate('pluginHub.troubleshootUnknownPlugin', null, "Unknown plugin");
     const hostArchSuffix = hostArch || '';
     const lines = [
-        translate('pluginHub.troubleshootPromptIntro', { title }, `我在 CyberStrikeAI 插件化能力平台中安装/运行插件「${title}」失败，请帮我排查根因并直接在宿主机上修复缺少的运行环境或依赖。`),
+        translate('pluginHub.troubleshootPromptIntro', { title }, "Installing/running the plugin \"{{title}}\" failed in the CyberStrikeAI plugin capability platform. Please help me find the root cause and fix the missing runtime environment or dependencies directly on the host."),
         '',
-        translate('pluginHub.troubleshootDiagHeading', null, '### 插件状态与诊断信息'),
-        translate('pluginHub.troubleshootNameLine', { name: install?.title || '—', id: install?.plugin_id || '—' }, `- 插件名称：${install?.title || '—'} (${install?.plugin_id || '—'})`),
-        translate('pluginHub.troubleshootInstanceLine', { id: install?.id || '—' }, `- 实例 ID：${install?.id || '—'}`),
-        translate('pluginHub.troubleshootDriverLine', { driver: install?.driver || '—' }, `- 运行驱动：${install?.driver || '—'}`),
-        translate('pluginHub.troubleshootStateLine', { state: install?.observed_state || 'failed' }, `- 当前状态：${install?.observed_state || 'failed'}`),
-        translate('pluginHub.troubleshootErrorCodeLine', { code: install?.last_error_code || 'plugin_install_failed' }, `- 最近错误码：${install?.last_error_code || 'plugin_install_failed'}`),
-        install?.repository ? translate('pluginHub.troubleshootRepoLine', { repo: install.repository }, `- 源码仓库：${install.repository}`) : '',
-        hostOS ? translate('pluginHub.troubleshootHostLine', { os: hostOS, arch: hostArchSuffix }, `- 宿主机平台：${hostOS}/${hostArchSuffix}`) : '',
+        translate('pluginHub.troubleshootDiagHeading', null, "### Plugin status and diagnostics"),
+        translate('pluginHub.troubleshootNameLine', { name: install?.title || '—', id: install?.plugin_id || '—' }, "- Plugin name: {{name}} ({{id}})"),
+        translate('pluginHub.troubleshootInstanceLine', { id: install?.id || '—' }, "- Instance ID: {{id}}"),
+        translate('pluginHub.troubleshootDriverLine', { driver: install?.driver || '—' }, "- Runtime driver: {{driver}}"),
+        translate('pluginHub.troubleshootStateLine', { state: install?.observed_state || 'failed' }, "- Current state: {{state}}"),
+        translate('pluginHub.troubleshootErrorCodeLine', { code: install?.last_error_code || 'plugin_install_failed' }, "- Latest error code: {{code}}"),
+        install?.repository ? translate('pluginHub.troubleshootRepoLine', { repo: install.repository }, "- Source repository: {{repo}}") : '',
+        hostOS ? translate('pluginHub.troubleshootHostLine', { os: hostOS, arch: hostArchSuffix }, "- Host platform: {{os}}/{{arch}}") : '',
         '',
-        translate('pluginHub.troubleshootLogsHeading', null, '### 最近插件脱敏日志'),
+        translate('pluginHub.troubleshootLogsHeading', null, "### Latest redacted plugin logs"),
         '```text',
-        tail || translate('pluginHub.troubleshootLogsEmpty', null, '(暂无日志输出，请直接检查对应驱动的宿主机运行环境)'),
+        tail || translate('pluginHub.troubleshootLogsEmpty', null, "(No log output yet; please inspect the host runtime environment for this driver directly)"),
         '```',
         '',
-        translate('pluginHub.troubleshootStepsHeading', null, '### 请协助完成'),
-        translate('pluginHub.troubleshootStep1', null, '1. 根据错误码和日志定位失败根因（例如缺少 Docker / Compose / Git / Go / Node.js、dockerd 未启动、docker.sock 权限不足、端口或网络问题等）；'),
-        translate('pluginHub.troubleshootStep2', null, '2. 如果缺少运行环境或依赖，请直接帮我在宿主机上安装并配置就绪（涉及提权或系统改动时按审批确认）；'),
-        translate('pluginHub.troubleshootStep3', null, '3. 验证宿主机依赖已恢复正常，并告诉我接下来回到「能力平台」直接点击重试/启动即可。')
+        translate('pluginHub.troubleshootStepsHeading', null, "### Please help with the following"),
+        translate('pluginHub.troubleshootStep1', null, "1. Locate the root cause from the error code and logs (for example missing Docker / Compose / Git / Go / Node.js, dockerd not running, insufficient docker.sock permissions, port or network issues);"),
+        translate('pluginHub.troubleshootStep2', null, "2. If the runtime environment or dependencies are missing, please install and configure them directly on the host (confirm any privilege escalation or system changes through approval);"),
+        translate('pluginHub.troubleshootStep3', null, "3. Verify that the host dependencies are working again and tell me that I can go back to the Capability Platform and click Retry/Start directly.")
     ].filter(Boolean);
     return lines.join('\n');
 }
@@ -123,15 +123,15 @@ export function stateColor(state) {
 
 export function stateLabel(t, state) {
     const map = {
-        healthy: ['pluginHub.stateHealthy', '运行中'],
-        starting: ['pluginHub.stateStarting', '启动中'],
-        installing: ['pluginHub.stateInstalling', '安装中'],
-        stopping: ['pluginHub.stateStopping', '停止中'],
-        stopped: ['pluginHub.stateStopped', '已停止'],
-        degraded: ['pluginHub.stateDegraded', '状态异常'],
-        failed: ['pluginHub.stateFailed', '失败'],
-        cleanup_pending: ['pluginHub.stateCleanupPending', '待清理'],
-        removed: ['pluginHub.stateRemoved', '已卸载']
+        healthy: ['pluginHub.stateHealthy', 'Running'],
+        starting: ['pluginHub.stateStarting', 'Starting'],
+        installing: ['pluginHub.stateInstalling', 'Installing'],
+        stopping: ['pluginHub.stateStopping', 'Stopping'],
+        stopped: ['pluginHub.stateStopped', 'Stopped'],
+        degraded: ['pluginHub.stateDegraded', 'Degraded'],
+        failed: ['pluginHub.stateFailed', 'Failed'],
+        cleanup_pending: ['pluginHub.stateCleanupPending', 'Cleanup Pending'],
+        removed: ['pluginHub.stateRemoved', 'Removed']
     };
     const item = map[String(state || '').toLowerCase()];
     return item ? t(item[0], null, item[1]) : (state || '—');
@@ -139,10 +139,10 @@ export function stateLabel(t, state) {
 
 export function driverLabel(t, driver) {
     const map = {
-        auto: ['pluginHub.driverAuto', '自动择优（Release → Git → 容器）'],
-        release: ['pluginHub.driverRelease', 'Release 预编译包'],
-        git: ['pluginHub.driverGit', 'Git 源码构建'],
-        container: ['pluginHub.driverContainer', 'Docker / Compose 容器'],
+        auto: ['pluginHub.driverAuto', 'Auto (Release → Git → Container)'],
+        release: ['pluginHub.driverRelease', 'Release Binary'],
+        git: ['pluginHub.driverGit', 'Git Source Build'],
+        container: ['pluginHub.driverContainer', 'Docker / Compose'],
         compose: ['pluginHub.driverCompose', 'Docker Compose']
     };
     const item = map[String(driver || '').toLowerCase()];
@@ -185,7 +185,7 @@ export const pluginApi = {
 };
 
 /**
- * 订阅插件脱敏日志 SSE 流（使用 fetch + Bearer Token，避免 EventSource 无法带 Authorization 头）。
+ * Subscribe to the redacted plugin log SSE stream (uses fetch + Bearer token because EventSource cannot send an Authorization header).
  */
 export function streamPluginLogs(installId, { after = 0, onEntry, onError, onClose } = {}) {
     const controller = new AbortController();

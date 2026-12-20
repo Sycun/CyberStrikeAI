@@ -14,8 +14,8 @@ import (
 	"go.uber.org/zap"
 )
 
-// agentSessionContextBlock 注入会话工作目录与项目黑板（用于 system prompt 追加块）。
-// 用户输入由 message history 承载；压缩后由 summarization 摘要指令保留关键约束。
+// agentSessionContextBlock injects the conversation workspace directory and project blackboard (as an appended system prompt block).
+// User input is carried by the message history; after compaction, the summarization instruction preserves key constraints.
 func (h *AgentHandler) agentSessionContextBlock(conversationID string) string {
 	var parts []string
 	if ws := h.buildWorkspaceBlock(conversationID); ws != "" {
@@ -40,7 +40,7 @@ func (h *AgentHandler) buildWorkspaceBlock(conversationID string) string {
 	abs, err := project.EnsureWorkspace(rel)
 	if err != nil {
 		if h.logger != nil {
-			h.logger.Warn("创建会话工作目录失败",
+			h.logger.Warn("failed to create conversation workspace directory",
 				zap.String("conversationId", conversationID),
 				zap.String("projectId", projectID),
 				zap.String("path", rel),
@@ -51,10 +51,10 @@ func (h *AgentHandler) buildWorkspaceBlock(conversationID string) string {
 	return project.BuildWorkspaceBlock(abs) + "\n\n" + project.BuildWorkspaceInventoryBlock(abs)
 }
 
-// projectBlackboardBlock 根据对话 ID 构建项目测试范围与事实索引块（用于注入 system prompt）。
-// 注意：项目 scope_json 属于管理员/用户配置的 operator 授权范围，必须置于 CSAI_DATA 不可信数据包络之外，
-// 且不受 project.enabled 开关屏蔽（与全入口 EvaluateProjectScope 硬门禁保持一致）；
-// 事实黑板、资产库、检索集合和处置经验属于运行期派生数据，继续使用 CSAI_DATA 包络隔离。
+// projectBlackboardBlock builds the project test scope and fact index block from the conversation ID (for injection into the system prompt).
+// Note: project scope_json is an operator authorization scope configured by an admin/user and must remain outside the untrusted CSAI_DATA envelope,
+// and must not be disabled by the project.enabled switch (consistent with the EvaluateProjectScope hard gate at all entry points);
+// The fact blackboard, asset library, retrieval collection, and handling lessons are runtime-derived data and remain isolated in the CSAI_DATA envelope.
 func (h *AgentHandler) projectBlackboardBlock(conversationID string) string {
 	if h == nil || h.db == nil || h.config == nil {
 		return ""
@@ -79,7 +79,7 @@ func (h *AgentHandler) projectBlackboardBlock(conversationID string) string {
 	}
 	if proj.Status == database.ProjectStatusArchived {
 		if h.config.Project.Enabled || len(sections) > 0 {
-			sections = append(sections, "项目已归档。项目事实和续接记忆可从控制台查阅。")
+			sections = append(sections, "The project is archived. Project facts and continuation memory can be viewed in the console.")
 		}
 		return strings.Join(sections, "\n\n")
 	}
@@ -90,14 +90,14 @@ func (h *AgentHandler) projectBlackboardBlock(conversationID string) string {
 	derived, err := project.BuildProjectDerivedLedgerBlock(h.db, projectID, h.config.Project, conversationID)
 	if err != nil {
 		if h.logger != nil {
-			h.logger.Warn("构建项目黑板索引失败", zap.String("conversationId", conversationID), zap.Error(err))
+			h.logger.Warn("failed to build project blackboard index", zap.String("conversationId", conversationID), zap.Error(err))
 		}
 		return strings.Join(sections, "\n\n")
 	}
 	derived = strings.TrimSpace(derived)
 	lessons, lessonErr := h.db.BuildProjectLessonsPrompt(projectID, conversationID)
 	if lessonErr != nil && h.logger != nil {
-		h.logger.Warn("构建项目经验块失败", zap.String("projectId", projectID), zap.Error(lessonErr))
+		h.logger.Warn("failed to build project lessons block", zap.String("projectId", projectID), zap.Error(lessonErr))
 	}
 	lessons = strings.TrimSpace(lessons)
 	if derived == "" && lessons == "" {
@@ -117,7 +117,7 @@ func (h *AgentHandler) projectBlackboardBlock(conversationID string) string {
 	return strings.Join(sections, "\n\n")
 }
 
-// conversationProjectID 返回对话绑定的项目 ID；未绑定或查询失败时返回空字符串。
+// conversationProjectID returns the project ID bound to the conversation; returns an empty string if unbound or the lookup fails.
 func (h *AgentHandler) conversationProjectID(conversationID string) string {
 	if h == nil || h.db == nil {
 		return ""
@@ -134,9 +134,9 @@ func (h *AgentHandler) conversationProjectID(conversationID string) string {
 }
 
 // resolveMCPToolProjectID resolves the target project for task/assessment creation tools:
-// - Bound conversations automatically inherit their bound project (and reject cross-project overrides).
-// - Unbound conversations resolve an explicit project ID or unique accessible project name,
-//   or optionally fall back to config.project.default_project_id.
+//   - Bound conversations automatically inherit their bound project (and reject cross-project overrides).
+//   - Unbound conversations resolve an explicit project ID or unique accessible project name,
+//     or optionally fall back to config.project.default_project_id.
 func (h *AgentHandler) resolveMCPToolProjectID(ctx context.Context, explicitRaw, permission string, useDefaultIfUnbound bool) (string, error) {
 	if h == nil || h.db == nil {
 		return strings.TrimSpace(explicitRaw), nil
@@ -155,7 +155,7 @@ func (h *AgentHandler) resolveMCPToolProjectID(ctx context.Context, explicitRaw,
 	if boundID != "" {
 		if explicit != "" && explicit != boundID {
 			if proj, err := h.db.GetProject(boundID); err != nil || proj == nil || !strings.EqualFold(strings.TrimSpace(proj.Name), explicit) {
-				return "", fmt.Errorf("当前对话已绑定项目 %s，不能跨项目指定 %s", boundID, explicit)
+				return "", fmt.Errorf("current conversation is bound to project %s and cannot target %s from another project", boundID, explicit)
 			}
 		}
 		return boundID, nil

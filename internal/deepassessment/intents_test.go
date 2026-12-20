@@ -240,8 +240,8 @@ func TestWaitingProgressDoesNotSpinWithoutGraphChangeAndWakesOnGuidance(t *testi
 		t.Fatalf("waiting_progress spun without any state change (round %d)", r)
 	case <-time.After(2500 * time.Millisecond):
 	}
-	if err := s.Change(task.ID, "", "guidance", "优先检查鉴权接口", func(v *Task) error {
-		v.Guidance = append(v.Guidance, "优先检查鉴权接口")
+	if err := s.Change(task.ID, "", "guidance", "Prioritize checking authentication endpoints", func(v *Task) error {
+		v.Guidance = append(v.Guidance, "Prioritize checking authentication endpoints")
 		return nil
 	}); err != nil {
 		t.Fatal(err)

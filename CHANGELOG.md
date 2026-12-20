@@ -2,189 +2,189 @@
 
 ## Unreleased
 
-- **界面多语言一致性彻底修复（#24）**：补齐剩余页面的国际化，覆盖 ASM 扫描、C2、WebShell、深度测评各标签页、项目凭据库、批量任务、工作流、信息收集与资产库；将状态/选项/校验/提示等模块级文案改为按当前语言动态解析，新增 `messages.js` 运行时翻译桥接，并补全 `en-US` / `ru-RU` / `ar-SA` 语言包缺失词条（四语键集合与变量占位完全一致）。扩展多语言浏览器回归与 `audit:i18n --strict` 全量校验，防止硬编码中文与词条缺口回流。
-- **深度测评探索图语言一致性（#23）**：支持任务级输出语言 `language`（`zh-CN` / `en-US` / `ru-RU` / `ar-SA`），可在创建和运行期间通过 Web、API 或 MCP 设置。节点类别和状态跟随界面语言，模型输出要求、系统进度提示及归档标题跟随任务语言。修复自动刷新重置未保存的语言选择、快速保存提交旧值，以及切换语言后归档标题和详情不一致的问题。
-- **深度测评串行依赖防死锁、前置重绑（`rebind`）与一键解除阻塞交互**：修复前置意图落入 `blocked/failed`（即使已落库事实）导致下游 `pending` 链永不满足 `Ready`、而规划器提交空增量使任务反复挂起在「等待新进展」的死锁问题；新增 `Proposal.Rebind` 原地重绑待执行意图前置、统一停滞诊断 `StallDiagnostic`、规划器 `ready/unmet_depends_on` 上下文透传与 `submit_plan` 空增量死锁拦截自愈，同步在 Web 工作台新增停滞诊断横幅与「一键解除阻塞并继续」、意图队列受阻标签及单意图「解除受阻前置 / 继续 / 重试 / 撤下」操作（同步支持 HTTP 控制与 `deep_assessment_steer` `resolve_deadlock`）。
-- **漏洞管理与深度测评表格固定布局及等级列可见性修复**：修复漏洞管理（列表/按域名/按任务）与深度测评（关联漏洞、归并案件及同工作台长文本列表）未启用 Semi `<Table>` 固定布局（`table-layout: fixed`）导致超长标题撑开首列并将 `严重度` / `严重级别` 等后续列挤出视口的问题；补充超长标题悬停全文提示、`SeverityTag` 四语种词条兼容与 `1280×800` 视口回归测试。
-- **对话工作台与侧栏交互优化及滚动条统一**：桌面端将通知/语言/主题/账号操作整合至侧栏底部并在展开与折叠态均保持可访问且自适应弹层方向；新建对话默认进入本地草稿态（发送首条消息时落库），会话分组按最近活跃排序并在默认工作区为空时自动收起，补齐会话与分组的运行中/未读四语种状态标记、`项目 / 会话标题` 路径头部、漏洞列表所属项目副行及全局细胶囊滚动条（Thanks @Whbgz for the UX proposal in #19）。
-- **全局联网搜索新增可选来源 Keenable**：`web_search.provider` 新增可选 `keenable`（默认仍为 DuckDuckGo）；配置 `keenable_api_key` 时请求 `POST /v1/search`（`X-API-Key`），未配置密钥时可使用免 Key 公共端点 `POST /v1/search/public`（`X-Keenable-Title: CyberStrikeAI`），同步更新设置页、国际化文案、示例配置、文档与单元测试（Thanks @KGKallasmaa for #14）。
+- **Complete fix for UI localization consistency (#24)**: Filled in i18n for the remaining pages, covering ASM scan, C2, WebShell, all Deep Assessments tabs, project credential store, batch tasks, workflows, information gathering, and asset library; made module-level copy for statuses/options/validation/hints resolve dynamically in the current language, added the `messages.js` runtime translation bridge, and completed missing entries in the `en-US` / `ru-RU` / `ar-SA` language packs (all four locales now have identical key sets and variable placeholders). Expanded multilingual browser regression tests and the full `audit:i18n --strict` check to prevent hardcoded Chinese and missing-key regressions.
+- **Deep Assessments exploration graph language consistency (#23)**: Added per-task output language `language` (`zh-CN` / `en-US` / `ru-RU` / `ar-SA`), configurable at creation time and during execution via Web, API, or MCP. Node categories and statuses follow the UI language, while model output requirements, system progress hints, and archive titles follow the task language. Fixed auto-refresh resetting unsaved language selections, quick-save submitting stale values, and inconsistent archive titles/details after switching languages.
+- **Deep Assessments serial-dependency deadlock prevention, prerequisite rebinding (`rebind`), and one-click unblock interaction**: Fixed the deadlock where a prerequisite intent fell into `blocked/failed` (even if facts were already persisted), so downstream `pending` chains could never satisfy `Ready`, while the planner submitted empty deltas and left the task repeatedly hanging at "waiting for new progress"; added `Proposal.Rebind` to rebind prerequisites of pending intents in place, unified stall diagnostics `StallDiagnostic`, planner `ready/unmet_depends_on` context pass-through, and `submit_plan` empty-delta deadlock interception and self-healing. Added a stall diagnosis banner and "Unblock and continue" action to the Web workbench, blocked labels in the intent queue, and per-intent "Unblock prerequisites / Continue / Retry / Withdraw" actions (also supported via HTTP control and `deep_assessment_steer` `resolve_deadlock`).
+- **Fixed table layout and severity column visibility in vulnerability management and Deep Assessments**: Fixed vulnerability management (list/by domain/by task) and Deep Assessments (related vulnerabilities, consolidated cases, and long-text lists in the same workbench) not enabling Semi `<Table>` fixed layout (`table-layout: fixed`), which let overlong titles expand the first column and push later columns such as `Severity` / `Severity Level` out of the viewport; added hover tooltips showing full text for overlong titles, multilingual support in `SeverityTag`, and a `1280×800` viewport regression test.
+- **Chat workbench and sidebar interaction improvements, unified scrollbars**: On desktop, consolidated notification/language/theme/account actions at the bottom of the sidebar, keeping them accessible in both expanded and collapsed states with adaptive popover direction; new conversations default to a local draft state (persisted when the first message is sent), conversation groups are sorted by recent activity and auto-collapse when the default workspace is empty, and added four-language running/unread status markers for conversations and groups, a `Project / Conversation Title` breadcrumb-style header, a project subline in the vulnerability list, and global thin capsule scrollbars (Thanks @Whbgz for the UX proposal in #19).
+- **Added Keenable as an optional global web search provider**: Added optional `keenable` to `web_search.provider` (default remains DuckDuckGo); when `keenable_api_key` is configured, requests go to `POST /v1/search` (`X-API-Key`), and without a key the keyless public endpoint `POST /v1/search/public` (`X-Keenable-Title: CyberStrikeAI`) can be used. Updated the settings page, i18n copy, example configuration, docs, and unit tests (Thanks @KGKallasmaa for #14).
 
-## 2026-12-11 · v1.8.5 全局安全治理、加密备份与证据闭环、联网研究、项目凭据库及 Pi 1.8.0 升级
+## 2026-12-11 · v1.8.5 Global security governance, encrypted backups and evidence loop, web research, project credential store, and Pi 1.8.0 upgrade
 
-- **Pi SDK `1.8.0` 与 MCP Go SDK `v1.9.0` 升级及流式韧性修复**：升级 Pi SDK 至 `1.8.0`、MCP Go SDK 至 `v1.9.0`（支持每外部 MCP 服务器可选 `protocol` 协议版本开关，默认 `2025-11-25` 兼容旧版服务），补全 Pi 原生工具桥接（`createReadTool`/`Write`/`Edit`/`Ls`/`Find`/`Grep`/`Bash` 委托宿主权限与沙箱）、子代理 `appendUsage` 原生用量归集、流式文本缺失 finish reason 时的显式 `DONE` 兼容、关停时截断 JSONL 诊断与 `.builds` 构建缓存自动淘汰。
-- **统一 HTTP / LLM 证据库、来源元数据与插件入库闭环**：新增 `internal/evidence`（AES-256-GCM 静态加密 + SHA-256 校验 + 认证头脱敏 + 漏洞绑定 + 重发器 + 报告导出），统一覆盖 `http_request`、`http-framework-test`、`web_fetch` 及模型诊断；新增 `provenance` 来源元数据（区分直连抓包、工具输出解析、外部导入与截断/脱敏状态）与 `POST /api/evidence/import` 统一入库接口，浏览器扩展与 Burp Suite 插件可直接将捕获流量写入同一证据账本。
-- **全入口统一目标范围门禁与 Go 宿主运行时节奏限速**：新增 `internal/project.TargetScopeGuard`（默认强制拦截 `exclude`/`deny` 黑名单，项目设置页可选开启 `strict_targets` 白名单严格模式），全入口覆盖普通对话、Pi 多代理、深度测评、工作流、批量任务、机器人、内置/外部 MCP、Pi 本机 `execute` 与手动重发器；新增跨会话共享的 `NoiseGovernor`（每主机令牌桶 RPS、并发上限与 `429`/`503` `Retry-After` 冷却退避），使 `quiet/balanced/aggressive` 在 Go 宿主 HTTP 请求上真正生效。
-- **加密实例备份恢复与 `data/secret.key` 隔离**：新增停机一致快照备份与离线恢复（`-restore-backup`），强制采用独立口令加密（`Argon2id` + 分块流式 `AES-256-GCM`，输出 `.csai-backup`）；导出时绝不打包明文 `data/secret.key`，仅记录 SHA-256 指纹并在恢复时保留宿主机现有 `secret.key` 并校验一致性。
-- **全局项目加密凭据库、外部 MCP 信任基线、能力巡检与统一复盘**：将加密测试凭据从深度测评扩展为全项目共享服务（`/api/projects/:id/credentials` + `project_credentials` 工具 + 项目设置页 UI，支持用途白名单、有效期、目标范围强匹配与一键撤销）；新增外部 MCP 工具描述与 Schema 规范化 SHA-256 信任基线与漂移检测（`/api/external-mcp/:name/trust` 与 `approve`）；新增跨入口能力与边界健康巡检（`GET /api/config/operations/health` 与设置页展示）以及单会话统一复盘时间线（`GET /api/evidence/review`，聚合工具执行、HITL 审批、HTTP 证据与漏洞发现）。
-- **可选任务容器、审批脚本快照与全局联网研究**：新增基于非 root 只读 Docker 容器的可选任务沙箱（失败即停不静默回退宿主，并明确 Go 宿主内置网络工具与外部 MCP 的隔离边界）、HITL 审批入口脚本快照执行绑定、全局联网搜索（`web_search`）与公开网页读取（`web_fetch`），以及项目数据/工作区永久删除；`artex.yaml` 目录插件同步切换至社区维护线 `BaaRai/ARTEX`（`ghcr.io/baarai/artex:0.7.1`）。
-- **依赖安全、HTTPS 与稳定性加固**：清零 `govulncheck` 可达漏洞（升级 `x/net`、`x/image`、`x/text`、`gorilla/websocket`、`dompurify`，Go 基线升至 `1.26`）；修复同端口 HTTP→HTTPS 复用下的 Go 1.26 HTTP/2 状态、请求头超时、跨页看板统计、模型测试错误透出、原地升级旧前端资源离线清理、预 TLS 握手 `ECONNRESET` IPv4 回退与 CI 质量门禁（`ci-quality.yml`）。
+- **Pi SDK `1.8.0` and MCP Go SDK `v1.9.0` upgrade and streaming resilience fixes**: Upgraded Pi SDK to `1.8.0` and MCP Go SDK to `v1.9.0` (supporting an optional per-external-MCP-server `protocol` version switch, defaulting to `2025-11-25` for compatibility with older services), completed the Pi native tool bridge (`createReadTool`/`Write`/`Edit`/`Ls`/`Find`/`Grep`/`Bash` delegating to host permissions and sandbox), native sub-agent usage aggregation via `appendUsage`, explicit `DONE` compatibility when streaming text lacks a finish reason, truncated JSONL diagnostics on shutdown, and automatic eviction of `.builds` build cache.
+- **Unified HTTP / LLM evidence store, provenance metadata, and plugin ingestion loop**: Added `internal/evidence` (AES-256-GCM encryption at rest + SHA-256 verification + auth header redaction + vulnerability binding + replay tool + report export), uniformly covering `http_request`, `http-framework-test`, `web_fetch`, and model diagnostics; added `provenance` metadata (distinguishing direct capture, tool-output parsing, external import, and truncation/redaction status) and the unified `POST /api/evidence/import` ingestion endpoint, so browser extensions and the Burp Suite plugin can write captured traffic directly into the same evidence ledger.
+- **Unified target-scope guard across all entry points and Go-host runtime rate pacing**: Added `internal/project.TargetScopeGuard` (blocking `exclude`/`deny` blacklists by default, with an optional `strict_targets` allowlist strict mode in project settings), covering all entry points: regular chat, Pi multi-agent, Deep Assessments, workflows, batch tasks, robots, built-in/external MCP, Pi local `execute`, and the manual replay tool; added cross-session shared `NoiseGovernor` (per-host token-bucket RPS, concurrency limits, and `429`/`503` `Retry-After` cooldown backoff), making `quiet/balanced/aggressive` actually take effect on Go-host HTTP requests.
+- **Encrypted instance backup/restore and `data/secret.key` isolation**: Added shutdown-consistent snapshot backup and offline restore (`-restore-backup`), always using independent passphrase encryption (`Argon2id` + chunked streaming `AES-256-GCM`, outputting `.csai-backup`); exports never package plaintext `data/secret.key`, recording only its SHA-256 fingerprint, and restore preserves the host's existing `secret.key` and verifies consistency.
+- **Global project encrypted credential store, external MCP trust baseline, capability inspection, and unified review**: Extended encrypted test credentials from Deep Assessments to a project-wide shared service (`/api/projects/:id/credentials` + `project_credentials` tool + project settings UI, supporting purpose allowlists, expiration, strict target-scope matching, and one-click revocation); added a normalized SHA-256 trust baseline and drift detection for external MCP tool descriptions and schemas (`/api/external-mcp/:name/trust` and `approve`); added cross-entry capability and boundary health inspection (`GET /api/config/operations/health` and settings page display) and a per-conversation unified review timeline (`GET /api/evidence/review`, aggregating tool execution, HITL approvals, HTTP evidence, and vulnerability findings).
+- **Optional task containers, approval script snapshots, and global web research**: Added an optional task sandbox based on a non-root read-only Docker container (fails closed without silently falling back to the host, with clear isolation boundaries for Go-host built-in network tools and external MCP), HITL approval entry script snapshot execution binding, global web search (`web_search`) and public web page fetching (`web_fetch`), and permanent deletion of project data/workspaces; switched the `artex.yaml` catalog plugin to the community-maintained line `BaaRai/ARTEX` (`ghcr.io/baarai/artex:0.7.1`).
+- **Dependency security, HTTPS, and stability hardening**: Reduced reachable `govulncheck` vulnerabilities to zero (upgraded `x/net`, `x/image`, `x/text`, `gorilla/websocket`, `dompurify`, and raised the Go baseline to `1.26`); fixed Go 1.26 HTTP/2 state on same-port HTTP→HTTPS reuse, request header timeouts, cross-page dashboard statistics, surfacing model test errors, offline cleanup of old frontend assets during in-place upgrades, IPv4 fallback for pre-TLS-handshake `ECONNRESET`, and the CI quality gate (`ci-quality.yml`).
 
-## 2026-12-05 · v1.8.4 外部攻击面测绘（ASM）全链路融合、深度测评规划账本升级与一键版本回滚
+## 2026-12-05 · v1.8.4 Full-pipeline external attack surface management (ASM) integration, Deep Assessments planner ledger upgrade, and one-click version rollback
 
-- **外部攻击面测绘（ASM）全平台融合与 Semi Design 工作台**：统一纳管 `ARL 2.6.3`（灯塔）、`XingRin v1.5.8`（星环）与 `ScopeSentry v1.9.3` 测绘平台，支持加密凭据托管、连接测试、四级内置预设策略一键校准、ScopeSentry 模板校验令牌与受控引擎参数编排，并在 `资产管理` 下提供与全站视觉一致的 `ASM 扫描` 工作台与系统设置快捷配置入口。
-- **零孤岛全局数据流转与闭环复测**：ASM 扫描任务完成后自动将全量站点/IP/服务/漏洞快照与鉴权页面截图拉回本地 SQLite，并默认自动汇入统一 `assets` 表与 `vulnerabilities` 表（支持展开 `provider_detail` 请求/响应包证据、确定性指纹幂等去重、自动创建或复用项目资产集合），实时驱动全局漏洞看板统计、资产扫描覆盖率、资产风险等级与机器人新漏洞告警；打通「资产库勾选推送至 ASM 扫描 → 深度测评 / 漏洞一键复测」双向链路及统一可读来源标签。
-- **Pi Agent 运行时原生续跑与 13 项内置 ASM MCP 工具**：面向 Pi Runtime 实现无外部框架耦合的会话串行续跑队列（`after_turn` 毫秒级唤醒）与活跃会话安全点立即注入（`next_checkpoint` -> `Steer`），保留完整 HITL 人工审批拦截与前端对话实时流广播；新增 13 项细粒度 RBAC 鉴权的 `asm_*` 内置 MCP 工具并联动侦察/情报角色提示词。
-- **深度测评规划账本、AI 案件归并、热调参与范围护栏**：升级深度测评规划账本（Planner Ledger）、任务级测试凭据安全托管、AI 漏洞案件自动归并（Case Consolidation）、运行时热调参抽屉、模型故障自动切换及严格目标范围护栏。
-- **插件能力平台扩展与一键版本回滚**：能力中心内置 `Full-Chain-Sentinel` 目录插件（支持一键安装/进入并复用宿主 LLM 通道）并优化安装计划审查抽屉交互；「系统设置 · 更新状态」支持一键回滚至上一已安装版本，同时恢复 AI 工作流草稿生成、队列定时编辑与会话侧栏 Markdown 导出。
+- **Full-platform external attack surface management (ASM) integration and Semi Design workbench**: Unified management of the `ARL 2.6.3` (Lighthouse), `XingRin v1.5.8` (Star Ring), and `ScopeSentry v1.9.3` mapping platforms, supporting encrypted credential hosting, connection testing, one-click calibration of four built-in preset policies, ScopeSentry template validation tokens and controlled engine parameter orchestration, and providing an `ASM Scan` workbench consistent with the site-wide visual style under `Asset Management` plus a system settings quick-configuration entry.
+- **Zero-silo global data flow and closed-loop retesting**: After an ASM scan task completes, all site/IP/service/vulnerability snapshots and authenticated page screenshots are automatically pulled back into local SQLite and, by default, automatically merged into the unified `assets` and `vulnerabilities` tables (supporting expansion of `provider_detail` request/response packet evidence, deterministic-fingerprint idempotent deduplication, and automatic creation or reuse of project asset collections), driving global vulnerability dashboard statistics, asset scan coverage, asset risk levels, and robot new-vulnerability alerts in real time; connected the two-way flow "select in asset library and push to ASM scan → Deep Assessments / one-click vulnerability retest" and unified readable source labels.
+- **Native continuation in Pi Agent runtime and 13 built-in ASM MCP tools**: Implemented an external-framework-free serial conversation continuation queue for Pi Runtime (`after_turn` millisecond-level wakeup) and immediate injection at active-session safe points (`next_checkpoint` -> `Steer`), preserving full HITL manual approval interception and real-time frontend chat stream broadcasting; added 13 fine-grained RBAC-authorized `asm_*` built-in MCP tools integrated with reconnaissance/intelligence role prompts.
+- **Deep Assessments planner ledger, AI case consolidation, live tuning, and scope guardrails**: Upgraded the Deep Assessments planner ledger (Planner Ledger), task-level secure test credential hosting, automatic AI vulnerability case consolidation (Case Consolidation), runtime live-tuning drawer, automatic model failover, and strict target scope guardrails.
+- **Plugin capability platform expansion and one-click version rollback**: Built the `Full-Chain-Sentinel` catalog plugin into the capability center (supporting one-click install/open and reusing the host LLM channel) and improved the install plan review drawer interaction; "System Settings · Update Status" now supports one-click rollback to the previous installed version, while restoring AI workflow draft generation, queue schedule editing, and conversation sidebar Markdown export.
 
-## 2026-12-02 · v1.8.3 容器化部署、Pi 1.7 运行时升级、插件平台与图谱/验收增强
+## 2026-12-02 · v1.8.3 Containerized deployment, Pi 1.7 runtime upgrade, plugin platform, and graph/acceptance enhancements
 
-- **Docker / Docker Compose 双档位容器部署与 GHCR 多架构发布**：新增多阶段 `Dockerfile`（默认 `slim` 轻量版与 `--target kali` 全量安全工具增强版）、`docker-compose.yml`、`.env.example` 与容器启动/健康检查脚本，支持 `linux/amd64` 与 `linux/arm64` 自动构建推送 GHCR；通过配置目录挂载与符号链接规避单文件 bind-mount 原子写 `EBUSY`，镜像升级时自动同步 `config.yaml` 版本号；新增 `CYBERSTRIKE_CONTAINER` 容器模式识别与 `CYBERSTRIKE_HTTP` 环境变量开关，拦截容器内源码重编译并在「更新状态」页给出镜像升级指引。
-- **Pi 1.7.0 运行时升级、热进程池与网络韧性增强**：升级 Pi SDK 至 `1.7.0`（`undici` `8.12.4`），统一技能加载至原生 `loadSkills`，移除旧 LLM 客户端冗余路径并支持宿主工具返回原生图片块与 QuickJS-WASI `codemode` 批量编排；引入严格取消隔离的 Pi Worker 热进程池复用，升级宿主文件/编辑/`glob`/`grep` 流式边界与图片读取回执；修复分片后量子 TLS `ClientHello`、握手 `ECONNRESET`、过期 Fake-IP DNS 与失效本地代理导致的模型连接失败，新增 IPv4 / TLS 1.2 / 直连回退。
-- **深度测评交互式 DAG 图谱、成果溯源与验收自动关联加固**：恢复并升级深度测评探索图与项目资产关系交互式有向无环图（DAG），支持已记录漏洞/发现的链路溯源与关联成果聚焦；修复零意图规划空转、未关联声明目标提取与经典对话沉淀资产同步至项目范围；`Plan-Execute` 编排器轮次预算对齐 `max_iterations` 并在触顶时保留阶段产出；支持 Agent 生命周期内自动绑定验收证据，并将 `GET /deep-assessments/:id/acceptance` 与阶段报告改为纯只读，无模型关键词匹配降级为「待人工复核」，自动关联拒绝失败回执、扩大窗口至 100 条事实并补充 30 秒限流与取消保护。
-- **插件能力平台（Plugin Hub）**：新增插件能力平台与市场目录管理（默认精选保留 ARTEX，支持自定义新增、删除与恢复目录项），提供嵌入式 WebUI 端口/主机代理、统一受控 LLM 网关、驱动修复指引、故障诊断、一键移交 CSAI Agent 排障及 Docker 不可用时的异常容器插件卸载能力。
-- **系统设置、一键更新分支切换与前端性能治理**：控制台支持新建与删除模型通道，增加视觉模型与知识库 GUI 快捷配置入口；「一键更新」支持拉取远端分支列表并选择/切换目标分支；全局透传 `GET` 请求 `AbortSignal`，消除历史长会话全量加载卡顿、轮询活锁与跨页切换 HTTP 阻塞，并在聊天工作台顶部恢复活跃任务状态栏。
+- **Docker / Docker Compose two-tier container deployment and multi-architecture GHCR publishing**: Added a multi-stage `Dockerfile` (default `slim` lightweight edition and `--target kali` full security-tool enhanced edition), `docker-compose.yml`, `.env.example`, and container startup/health-check scripts, supporting automatic builds and pushes to GHCR for `linux/amd64` and `linux/arm64`; avoided single-file bind-mount atomic-write `EBUSY` via config-directory mounts and symlinks, and automatically synced the `config.yaml` version number during image upgrades; added `CYBERSTRIKE_CONTAINER` container-mode detection and the `CYBERSTRIKE_HTTP` environment variable switch, blocking source recompilation inside containers and showing image upgrade guidance on the "Update Status" page.
+- **Pi 1.7.0 runtime upgrade, hot worker pool, and network resilience improvements**: Upgraded Pi SDK to `1.7.0` (`undici` `8.12.4`), unified skill loading on native `loadSkills`, removed redundant legacy LLM client paths, and supported native image blocks returned by host tools plus QuickJS-WASI `codemode` batch orchestration; introduced strict cancellation-isolated Pi Worker hot process pool reuse, upgraded host file/edit/`glob`/`grep` streaming boundaries and image read receipts; fixed model connection failures caused by fragmented post-quantum TLS `ClientHello`, handshake `ECONNRESET`, stale Fake-IP DNS, and invalid local proxies, adding IPv4 / TLS 1.2 / direct-connection fallbacks.
+- **Deep Assessments interactive DAG graph, provenance tracing, and acceptance auto-association hardening**: Restored and upgraded the interactive directed acyclic graph (DAG) for the Deep Assessments exploration graph and project asset relationships, supporting lineage tracing for recorded vulnerabilities/findings and focusing on related outcomes; fixed zero-intent planning spinning, extraction of unassociated declared goals, and synchronization of assets accumulated from classic conversations into project scope; aligned the `Plan-Execute` orchestrator turn budget with `max_iterations` and preserved stage outputs when the limit is reached; added automatic binding of acceptance evidence during the Agent lifecycle, changed `GET /deep-assessments/:id/acceptance` and stage reports to read-only, downgraded no-model keyword matches to "pending manual review", made auto-association reject failure receipts, expanded the window to 100 facts, and added 30-second rate limiting and cancellation protection.
+- **Plugin Hub**: Added the plugin capability platform and marketplace catalog management (curated defaults keep ARTEX, supporting custom add, delete, and restore of catalog entries), providing embedded WebUI port/host proxying, a unified controlled LLM gateway, driver repair guidance, fault diagnosis, one-click handoff to a CSAI Agent for troubleshooting, and cleanup of abnormal container plugins when Docker is unavailable.
+- **System settings, one-click update branch switching, and frontend performance improvements**: The console now supports creating and deleting model channels and adds GUI quick-configuration entries for vision models and the knowledge base; "One-Click Update" can fetch the remote branch list and select/switch the target branch; propagated `AbortSignal` for `GET` requests globally, eliminating full-load lag on long conversation histories, polling livelocks, and HTTP blocking during cross-page switching, and restored the active task status bar at the top of the chat workbench.
 
-## 2026-11-27 · v1.8.2 全局安全底座融合与深度测评增强
+## 2026-11-27 · v1.8.2 Global security foundation integration and Deep Assessments enhancements
 
-- **全局非受信数据隔离与扫描面收敛**：新增 `internal/promptguard` 随机 16 字节（32 位十六进制）Nonce 包络（`[[CSAI_DATA nonce=... field=...]]`），自动中性化目标可控标记词干并支持可选工具回执隔离（`multi_agent.runtime.prompt_guard_tool_results`）；新增 `internal/surfaceingest` 结构化解析 `nmap`、`nuclei`、`httpx`、`ffuf` 输出，剥离 URL 凭据、过滤排除范围并通过 `Claim(executionID)` 跨普通 MCP 与深度测评幂等去重入库。
-- **确定性漏洞指纹去重与五维对抗复核**：`record_vulnerability`、状态流转、一键复测与深度测评独立复核共享同一套确定性三轴指纹（规范化位置 + 漏洞机制类 + 参数/组件锚点，按 `project_id` / `assessment_id` / `conversation_id` 作用域合并并保留 `force_distinct_reason` 显式拆分）与五维质量校验（可达性、前置条件、可复现性、授权范围、真实影响，区分控制有效拦截与机制不成立），漏洞详情抽屉同步展示结构化复核字段。
-- **项目级结构化约束、扫描噪声档位与经验沉淀**：项目 `scope_json` 扩展结构化 `constraints`（`allow` / `deny`）与 `noise_profile`（`off` / `quiet` / `balanced` / `aggressive`），为常用扫描器提供具体速率/并发参数及 `429`/`503` `Retry-After` 退避指引；新增基于回执证据的项目级经验库（`off` / `shadow` / `inject` 三态切换，规则失败时自动撤回淘汰，`inject` 模式下按 `CSAI_DATA` 包络安全注入）。
-- **离线安全分类标准与 Pi 提示词缓存前缀拆分**：内置离线 `lookup_security_taxonomy` 工具（打包 OWASP WSTG v4.2、核心 CWE 与 MITRE ATT&CK 技术摘要及来源许可说明）；Pi 运行时支持紧凑排序技能索引与 `prompt_cache_prefix_split` 静态角色前缀 / 动态上下文拆分。
-- **深度测评目标拆解、覆盖率账本与分段优雅收尾**：新增规划前 `set_goals` / `set_constraints` 控制会话（拦截过程性伪目标、消解指代目标，弱模型解析失败自动单次重试并平滑回退，支持任务级噪声档位覆盖）；新增持久化覆盖率账本与计划笔记工具（`record_coverage`、`assessment_coverage_ledger`、`assessment_plan_notes`），识别四类覆盖缺口并在验收门禁（`AcceptanceGate`）阻断未覆盖必测风险类的过早结项（历史无目标任务完全兼容）；Pi 执行分段耗尽前提供只读优雅收尾轮次（`WrapupPrompt`），服务端 `BeforeTool` 同步拦截收尾期新扫描与外部命令。
+- **Global untrusted-data isolation and scan-surface convergence**: Added `internal/promptguard` with a random 16-byte (32-hex-character) Nonce envelope (`[[CSAI_DATA nonce=... field=...]]`), automatically neutralizing target-controllable marker stems and supporting optional tool-receipt isolation (`multi_agent.runtime.prompt_guard_tool_results`); added `internal/surfaceingest` to structurally parse `nmap`, `nuclei`, `httpx`, and `ffuf` output, strip URL credentials, filter excluded scopes, and store results idempotently via `Claim(executionID)` across regular MCP and Deep Assessments.
+- **Deterministic vulnerability fingerprint deduplication and five-dimensional adversarial review**: `record_vulnerability`, status transitions, one-click retesting, and Deep Assessments independent review now share the same deterministic three-axis fingerprint (normalized location + vulnerability mechanism class + parameter/component anchor, merged by `project_id` / `assessment_id` / `conversation_id` scope while preserving explicit splits via `force_distinct_reason`) and five-dimensional quality checks (reachability, preconditions, reproducibility, authorization scope, and real impact, distinguishing effective control interception from invalid mechanisms); the vulnerability detail drawer now displays structured review fields.
+- **Project-level structured constraints, scan noise profiles, and experience accumulation**: Extended project `scope_json` with structured `constraints` (`allow` / `deny`) and `noise_profile` (`off` / `quiet` / `balanced` / `aggressive`), providing concrete rate/concurrency parameters and `429`/`503` `Retry-After` backoff guidance for common scanners; added a receipt-evidence-based project-level experience library (`off` / `shadow` / `inject` three-state switch, automatically withdrawing and retiring failing rules, and safely injecting under the `CSAI_DATA` envelope in `inject` mode).
+- **Offline security taxonomy and Pi prompt cache prefix splitting**: Built-in offline `lookup_security_taxonomy` tool (bundling OWASP WSTG v4.2, core CWE, MITRE ATT&CK technique summaries, and source license notices); Pi runtime supports a compact ordered skill index and `prompt_cache_prefix_split` static role prefix / dynamic context splitting.
+- **Deep Assessments goal decomposition, coverage ledger, and graceful segment wrap-up**: Added pre-planning `set_goals` / `set_constraints` control conversations (blocking process-level pseudo-goals, resolving referential goals, automatically retrying once with smooth fallback when weak models fail to parse, and supporting task-level noise profile overrides); added a persistent coverage ledger and planning notes tools (`record_coverage`, `assessment_coverage_ledger`, `assessment_plan_notes`) to identify four types of coverage gaps and block premature closure when mandatory risk classes are uncovered in the acceptance gate (`AcceptanceGate`) (fully compatible with historical goal-less tasks); Pi provides a read-only graceful wrap-up round before execution segments are exhausted (`WrapupPrompt`), and server-side `BeforeTool` simultaneously blocks new scans and external commands during wrap-up.
 
-## 2026-11-19 · 前端整体迁移到 React + Semi Design
+## 2026-11-19 · Frontend fully migrated to React + Semi Design
 
-- Web 界面重写为 Vite 构建的 React 19 单页应用，组件统一使用 Semi Design；页面按 `#/<页面 id>` 路由，
-  深链接（会话、漏洞、项目、测评、设置分区、MCP 执行、HITL 审批）保持可分享。
-- 服务端不再渲染业务模板：`GET /` 直接返回 `web/static/app/index.html`，`/api-docs` 302 到 `/#/api-docs`，
-  API 文档改为应用内 OpenAPI 浏览器（含在线调试）。
-- 复用既有 REST 接口、`cyberstrike-auth` 会话令牌、`cyberstrike-theme` 主题偏好与 `web/static/i18n` 词条；
-  新增 `src/lib/http.js` 统一注入令牌、错误与 SSE 解析，`components/ui.jsx` 统一页面骨架、表格、指标卡、
-  Markdown/JSON 视图与抽屉。
-- 30 个业务页面 + API 文档全部由 React 组件实现，覆盖对话流式回复与内联审批、深度测评图谱与验收、
-  资产/漏洞/项目/任务/工作流、WebShell 与 C2、MCP 与 HITL、知识与技能、角色与平台权限、系统设置。
-- 新增 `internal/app/spa_test.go` 校验构建产物与入口路由；CI 增加 `frontend-build.yml`，
-  `self-update.yml` 的前端回归改为构建校验，移除依赖旧模板的 `task-ui.yml` 与浏览器夹具测试。
+- Rewrote the Web UI as a Vite-built React 19 single-page application with components uniformly using Semi Design; pages are routed by `#/<page id>`,
+  and deep links (conversations, vulnerabilities, projects, assessments, settings sections, MCP executions, HITL approvals) remain shareable.
+- The server no longer renders business templates: `GET /` returns `web/static/app/index.html` directly, `/api-docs` 302-redirects to `/#/api-docs`,
+  and API docs are now an in-app OpenAPI browser (including live debugging).
+- Reuses existing REST APIs, the `cyberstrike-auth` session token, `cyberstrike-theme` theme preference, and `web/static/i18n` entries;
+  added `src/lib/http.js` for unified token injection, error handling, and SSE parsing, and `components/ui.jsx` for unified page shells, tables, metric cards,
+  Markdown/JSON views, and drawers.
+- All 30 business pages + API docs are implemented as React components, covering streaming chat replies and inline approvals, Deep Assessments graph and acceptance,
+  assets/vulnerabilities/projects/tasks/workflows, WebShell and C2, MCP and HITL, knowledge and skills, roles and platform permissions, and system settings.
+- Added `internal/app/spa_test.go` to verify build artifacts and entry routing; added `frontend-build.yml` to CI,
+  changed frontend regression in `self-update.yml` to build validation, and removed the legacy-template-dependent `task-ui.yml` and browser fixture tests.
 
-## 2026-11-15 · 深度测评工作台与完整链路
+## 2026-11-15 · Deep Assessments workbench and complete pipeline
 
-- 探索图增加主链路/执行记录两种视图，跨页引用和原始上下游分页导航；归档按真实分支分组，重新引用后重新计冷却轮次，漏洞与人工线索保持可见，旧归档链接继续可读。
-- 详情默认展示运行概览：规划/验收阶段、活跃意图、工具活动、Pi 原生会话状态、队列数量、最近进展和下次唤醒；无变化时不重建正文，保留定向补充草稿和阅读位置。
-- 增加单条意图暂停、继续、优先级和定向补充。独立取消执行上下文，补充持久化后通过 Pi 原生 steer 只发送到目标会话；手动暂停不会被整任务继续或规划器绕过。
-- 测评报告补齐当前账号可读的关联漏洞、全部独立复核记录、已保存回执摘录和来源链接；原有批量任务行为保持不变。
+- Added two views to the exploration graph (main path / execution records), with cross-page references and paginated navigation of raw upstream/downstream nodes; archives are grouped by actual branches, cooldown rounds restart after re-referencing, vulnerabilities and manual leads stay visible, and old archive links remain readable.
+- Details now show the run overview by default: planning/acceptance phase, active intents, tool activity, Pi native session status, queue counts, latest progress, and next wakeup; when nothing changes, the body is not rebuilt, preserving targeted-supplement drafts and reading position.
+- Added per-intent pause, resume, priority, and targeted supplement; execution contexts are cancelled independently, supplements are persisted and sent only to the target session via Pi native steer; manual pauses cannot be bypassed by resuming the whole task or by the planner.
+- Assessment reports now include related vulnerabilities readable by the current account, all independent review records, saved receipt excerpts, and source links; existing batch task behavior remains unchanged.
 
-## 2026-11-15 · 深度测评开始与整任务暂停
+## 2026-11-15 · Deep Assessments start and whole-task pause
 
-- 开始/继续统一续接原 Pi 会话；暂停同时取消本测评的规划与执行步骤、清除自动重试安排，阻止晚到重试及后台恢复队列覆盖手动暂停。
-- 修复正常取消被一律记为结果不明的问题：资源清理后或手动开始时，按同任务、步骤、会话和工具的终态执行回执自动核对。已取消调用保留为错误回执，不计作成功证据；远端未确认和无可靠回执的调用仍需核对。
-- 列表与详情保留开始、暂停入口，待核对状态可直接查看相关步骤及回执；概览展示实际状态和重启恢复设置，避免将历史路线误认为正在执行。原批量任务保持不变。
+- Start/continue uniformly resumes the original Pi session; pause simultaneously cancels this assessment's planning and execution steps, clears scheduled automatic retries, and prevents late retries and background recovery queues from overriding manual pause.
+- Fixed normal cancellation always being recorded as an unknown result: after resource cleanup or on manual start, terminal execution receipts matching the same task, step, session, and tool are automatically checked. Cancelled calls remain error receipts and do not count as success evidence; calls unconfirmed remotely or without reliable receipts still require verification.
+- List and detail views retain start and pause entries, and verification-pending states can directly show related steps and receipts; the overview shows actual status and restart recovery settings, avoiding mistaking historical routes for active execution. Existing batch tasks remain unchanged.
 
-## 2026-11-15 · 大规模探索链路与节点阅读修复
+## 2026-11-15 · Large-scale exploration paths and node reading fixes
 
-- 修复循环引用将整组节点排成单列的问题；布局只避开回边的层级计算，原始节点、连线和证据保持完整，同层大量节点采用紧凑排列。
-- 新增可定位的图缩略导航和关系着色；选中画布外或过小的节点时定位到可读尺度，自动刷新继续保留用户视图。
-- 将多个目标资产链接放入详情正文的折叠区，避免固定操作区挤压正文；切换双图时不再继承空白详情栏。
+- Fixed cyclic references stacking the whole group of nodes into a single column; layout now skips only back-edge hierarchy calculations, original nodes, edges, and evidence remain intact, and large numbers of nodes on the same layer use compact arrangement.
+- Added locatable graph minimap navigation and relationship coloring; selecting a node outside the canvas or too small automatically locates it at a readable scale, and auto-refresh continues to preserve the user's view.
+- Moved multiple target asset links into a collapsible section of the detail body to prevent the fixed action area from squeezing the body; switching between the two graphs no longer inherits a blank detail pane.
 
-## 2026-11-15 · 深度测评图阅读体验
+## 2026-11-15 · Deep Assessments graph reading experience
 
-- 整理任务标题、图工具栏及搜索间距，修复资产搜索焦点边框被裁切和控件挤靠，补充空资产提示。
-- 扩大节点详情栏，支持拖动调整和页面内展开阅读；按摘要、执行说明、回执及来源组织内容，刷新保留滚动位置与展开状态。
-- 资产节点使用字段式详情，保留原始记录及意图、证据和漏洞跳转；原批量任务逻辑不变。
+- Tidied task title, graph toolbar, and search spacing; fixed clipped focus borders on asset search and cramped controls, and added an empty-asset hint.
+- Enlarged the node detail pane, supporting drag resizing and in-page expanded reading; organized content by summary, execution instructions, receipts, and sources, preserving scroll position and expanded state on refresh.
+- Asset nodes use field-based details, preserving raw records and links to intents, evidence, and vulnerabilities; existing batch task logic remains unchanged.
 
-## 2026-11-15 · 深度测评工作区与归档
+## 2026-11-15 · Deep Assessments workspace and archiving
 
-- 测评详情改为主内容区的完整工作区，保留深链、漏洞返回及列表筛选；扩大图画布，支持收起节点详情，保持刷新和视图切换后的缩放位置。
-- 行尾提供开始/继续、暂停、详情及归档操作；归档保留证据和关联，可筛选、恢复，恢复不自动执行。
-- 执行中或结果不明的任务不能归档，归档任务不参与自动恢复；原批量任务逻辑保持不变。
+- Changed assessment details into a full workspace in the main content area, preserving deep links, vulnerability back navigation, and list filters; enlarged the graph canvas, allowed collapsing node details, and preserved zoom position after refresh and view switching.
+- Row actions now provide start/continue, pause, details, and archive; archiving preserves evidence and associations, and archived items can be filtered and restored without automatically executing.
+- Running tasks or tasks with unknown results cannot be archived, and archived tasks do not participate in automatic recovery; existing batch task logic remains unchanged.
 
-## 2026-11-15 · 简化新建深度测评
+## 2026-11-15 · Simplified new Deep Assessment creation
 
-- 将允许范围调整为「补充限制与排除项（选填）」，验收条件也标记选填，提供简短说明和示例。
-- 两项留空时沿用完整目标，显式填写的内容保持独立；保存草稿与原批量任务行为不变。
+- Changed allowed scope to "Additional restrictions and exclusions (optional)" and also marked acceptance criteria as optional, with brief explanations and examples.
+- When both fields are left empty, the full target is used; explicitly entered content remains independent. Saving drafts and existing batch task behavior remain unchanged.
 
-## 2026-11-15 · 深度测评关联跳转实机修复
+## 2026-11-15 · Live fixes for Deep Assessments related-link navigation
 
-- 定时刷新保留已展开的独立复核记录和探索图来源引用，避免返回链接在阅读时消失。
-- 会话失效后重新登录，恢复测评深链定位及当前账号的新建入口；批量任务逻辑保持不变。
+- Periodic refresh now preserves expanded independent review records and exploration graph source references, preventing back links from disappearing while reading.
+- After session expiry and re-login, restores assessment deep-link positioning and the current account's creation entry; batch task logic remains unchanged.
 
-## 2026-11-15 · 深度测评双图与意图队列
+## 2026-11-15 · Deep Assessments dual graphs and intent queue
 
-- 复用现有资产库建立共享资产图，关联测评资产、服务端点及首次执行快照；探索图增加事实、漏洞和来源关系。
-- 步骤扩展为持久意图队列，支持资产锚定、优先级、依赖和状态筛选；规划/验收每轮使用新的 Pi 原生会话，worker 继续使用原生恢复与压缩。
-- 事实、漏洞和资产变更按持久版本触发重规划，拒绝过时计划与完成结论；新变化可唤醒等待任务，手动暂停保持暂停。
-- 测评漏洞登记绑定本意图原始回执，独立复核来自另一意图，追加记录并同步漏洞状态；保留旧漏洞链接和原批量任务行为。
+- Reused the existing asset library to build a shared asset graph linking assessment assets, service endpoints, and first-execution snapshots; the exploration graph now includes facts, vulnerabilities, and source relationships.
+- Expanded steps into a persistent intent queue supporting asset anchoring, priority, dependencies, and status filtering; planning/acceptance uses a new Pi native session each round, while workers continue to use native resume and compaction.
+- Fact, vulnerability, and asset changes trigger replanning by persistent version, rejecting stale plans and completion conclusions; new changes can wake waiting tasks, while manual pause stays paused.
+- Registered assessment vulnerabilities bind the intent's original receipt, with independent review coming from another intent, appending records and syncing vulnerability status; legacy vulnerability links and existing batch task behavior are preserved.
 
-## 2026-11-14 · 深度测评漏洞关联
+## 2026-11-14 · Deep Assessments vulnerability association
 
-- 已登记漏洞自动绑定来源测评与步骤，漏洞管理按测评名称分组，支持测评名称搜索及测评 ID 筛选；批量任务的 ID、队列和分组语义保持不变。
-- 测评详情新增关联漏洞入口；漏洞详情可跳回具体步骤及复现证据，支持跨分页和刷新定位。
-- 补建已有记录的可信来源关联，分别校验漏洞与测评权限；删除测评后保留漏洞及来源快照。
+- Registered vulnerabilities automatically bind their source assessment and step; vulnerability management groups by assessment name and supports search by assessment name and filtering by assessment ID; batch task ID, queue, and grouping semantics remain unchanged.
+- Added a related vulnerabilities entry in assessment details; vulnerability details can jump back to the specific step and reproduction evidence, with positioning preserved across pagination and refresh.
+- Backfilled trusted source associations for existing records, validating vulnerability and assessment permissions separately; deleting an assessment preserves the vulnerability and a source snapshot.
 
-## 2026-11-14 · 持续探索与图记忆
+## 2026-11-14 · Continuous exploration and graph memory
 
-- 深度测评取消任务时间、累计 Token、规划轮数、总步骤及累计分段次数上限；保留用量统计和手动暂停/停止。旧预算耗尽记录迁移为暂停，可直接继续。
-- 新增可交互探索图，持久化步骤、观察、执行回执、人工线索和 Pi 原生压缩摘要；冷历史按引用折叠，活跃依赖重新展开，支持按节点检索原文。
-- 暂无新进展时保存状态并定时重评，临时模型故障退避后继续；现有任务管理保持不变。
+- Removed Deep Assessments limits on task duration, cumulative tokens, planning rounds, total steps, and cumulative segment count; usage statistics and manual pause/stop are retained. Old budget-exhausted records are migrated to paused and can be resumed directly.
+- Added an interactive exploration graph persisting steps, observations, execution receipts, manual leads, and Pi native compaction summaries; cold history collapses by reference, active dependencies re-expand, and original text can be searched by node.
+- When there is no new progress, state is saved and periodically re-evaluated; transient model failures back off and then continue. Existing task management remains unchanged.
 
-## 2026-11-14 · 深度测评界面统一
+## 2026-11-14 · Unified Deep Assessments interface
 
-- 将深度测评入口移到对话下方，主页面采用整行列表，详情、新建和预算调整统一为右侧抽屉。
-- 支持点击遮罩、Esc 与关闭按钮退出当前抽屉，保留原批量任务行为。
+- Moved the Deep Assessments entry below Chat, changed the main page to a full-width row list, and unified details, creation, and budget adjustment into right-side drawers.
+- Supports closing the current drawer via overlay click, Esc, and the close button, preserving existing batch task behavior.
 
-## 2026-11-14 · 独立深度测评
+## 2026-11-14 · Standalone Deep Assessments
 
-- 新增独立深度测评栏目，默认 48 小时任务窗口，持久计划、证据回执、分段续跑、模型故障退避和重启恢复；现有批量任务管理保持不变。
-- 复用 Pi 原生会话、压缩、Skills、工具搜索、结构化工具和生命周期接口；工具结果不明时等待核对，阶段结束及预算耗尽不报告为完成。
-- 增加隔离恢复测试、真实 Pi SDK 模拟模型集成及独立页面浏览器回归。真实目标的 48 小时效果尚待验收，详见 [深度测评](docs/zh-CN/deep-assessments.md)。
+- Added a standalone Deep Assessments section with a default 48-hour task window, persistent plans, evidence receipts, segmented continuation, model failure backoff, and restart recovery; existing batch task management remains unchanged.
+- Reuses Pi native session, compaction, Skills, tool search, structured tools, and lifecycle APIs; ambiguous tool results wait for verification, and phase end or budget exhaustion is not reported as completion.
+- Added isolated recovery tests, real Pi SDK mock-model integration, and browser regression for the standalone page. The 48-hour effectiveness against real targets still awaits acceptance; see [Deep Assessments](docs/zh-CN/deep-assessments.md).
 
-## 2026-11-14 · 恢复批量任务管理
+## 2026-11-14 · Restored batch task management
 
-- 按 v1.8.0 恢复批量队列、创建窗口和详情操作，撤回目标任务及后续统一列表与布局改造。
-- 保留深度测评移除和 PR #383 关闭状态；不删除已有任务、会话及历史数据，不回退其他模块的修复。
+- Restored the v1.8.0 batch queue, creation window, and detail actions, and reverted goal tasks and the subsequent unified list and layout changes.
+- Kept Deep Assessments removed and PR #383 closed; existing tasks, conversations, and historical data are not deleted, and fixes in other modules are not reverted.
 
-## 2026-11-13 · 任务管理
+## 2026-11-13 · Task Management
 
-- 移除深度测评模块；关闭上游 PR #383，保留通用授权及资产归属修复。
-- 任务管理新增目标任务：持久计划与依赖、完整 Pi Agent 步骤、有限并发、结果触发再规划、任务内过程检索、独立验收、暂停恢复和补充方向。
-- 保留批量队列；目标任务创建为草稿，中断/受阻/预算耗尽与完成分别显示。
+- Removed the Deep Assessments module; closed upstream PR #383 while keeping the general authorization and asset-ownership fixes.
+- Task Management added goal tasks: persistent plans and dependencies, full Pi Agent steps, limited concurrency, result-triggered replanning, in-task process retrieval, independent acceptance, pause/resume, and direction supplements.
+- Retained the batch queue; goal tasks are created as drafts, with interrupted/blocked/budget-exhausted states displayed separately from completed.
 
 ## Unreleased
 
-- 当前任务管理恢复批量队列逻辑，见 `docs/zh-CN/task-management.md`。
+- Task management currently restores the batch queue logic; see `docs/zh-CN/task-management.md`.
 
 ### Added
 
-- 个人版上下文优化统一采用 #399 的 Pi 自动策略，清理 #367 遗留的摘要、消息和工具输出预算覆盖及辅助请求适配。DeepSeek 输入节省、本地服务窗口检测和已有通道配置兼容继续由自动策略处理。
+- Personal-edition context optimization now uniformly uses the Pi automatic policy from #399, removing legacy summary, message, and tool-output budget overrides and auxiliary request adaptations from #367. DeepSeek input savings, local-service window detection, and existing channel configuration compatibility continue to be handled by the automatic policy.
 
-- 默认 Agent 运行时迁移为 Pi 1.5.2：Go 工具网关继续处理角色、审批、监控与证据；聊天及子代理接入 Pi。新增按源码指纹发布的 Node Worker、流式协议、会话恢复和原生工具检索。部署需 Node.js >=22.19；已删除 Eino 内核、模型适配、桥接和全部依赖，运行时仅支持 Pi。
-- Workflow 改用原生 DAG 与版本化检查点，知识库改用自身文档、切分、Embedding 和检索组件。旧 Eino Workflow 检查点无法由新版直接恢复，升级前需完成或导出旧任务，详见 [Pi 迁移说明](docs/zh-CN/pi-runtime.md)。
-- 个人仓库正式命名为 `Sycun/CyberStrikeAI`，原上游贡献 fork 改为 `Sycun/CyberStrikeAI-upstream-fork`。新增任务接单、阶段汇报与主动请示的设计调研文档（尚未作为产品功能上线）。
+- Migrated the default Agent runtime to Pi 1.5.2: the Go tool gateway continues to handle roles, approvals, monitoring, and evidence, while chat and sub-agents connect to Pi. Added a Node Worker published by source fingerprint, streaming protocol, session recovery, and native tool search. Deployment requires Node.js >=22.19; the Eino kernel, model adapters, bridge, and all related dependencies have been removed, and the runtime supports Pi only.
+- Workflow now uses a native DAG and versioned checkpoints, and the knowledge base uses its own documents, chunking, embeddings, and retrieval components. Old Eino Workflow checkpoints cannot be restored directly by the new version; complete or export old tasks before upgrading. See [Pi Migration Guide](docs/zh-CN/pi-runtime.md).
+- The personal repository is officially named `Sycun/CyberStrikeAI`, and the original upstream contribution fork is renamed to `Sycun/CyberStrikeAI-upstream-fork`. Added design research documentation for task intake, phase reporting, and proactive requests (not yet launched as product features).
 
-- AI 渠道支持自定义 HTTP 请求头、环境变量和会话 ID 占位符；保存后的鉴权头可安全用于连接测试，独立审计身份隔离主渠道请求头，自定义头不会跟随跨源重定向。
-- 系统设置新增代理二级菜单，提供固定出口、代理池、最短切换间隔及凭证脱敏；配置仅注入后续 HTTP 工具进程，不影响 Kali 其他工具和模型 API。`http-framework-test` 新增可选代理池：支持静态/结构化代理列表与供应商接口、粘性/轮询策略、供应商故障静态回退、失败冷却及有界切换；仅自动重放 GET/HEAD/OPTIONS，遵守 429 Retry-After，切换失败时返回响应或错误且不回退直连。附中英文指南与本地 HTTP/HTTPS/SOCKS5 回归测试（#357）。
+- AI channels support custom HTTP headers, environment variables, and session ID placeholders; saved auth headers can be safely used for connection tests, independent audit identities isolate main-channel request headers, and custom headers are not forwarded across cross-origin redirects.
+- Added a proxy submenu in system settings providing fixed egress, proxy pools, minimum switch interval, and credential masking; configuration is injected only into subsequent HTTP tool processes and does not affect other Kali tools or model APIs. `http-framework-test` now supports an optional proxy pool: static/structured proxy lists and provider APIs, sticky/round-robin strategies, static fallback on provider failure, failure cooldown, and bounded switching; only GET/HEAD/OPTIONS are automatically replayed, 429 Retry-After is respected, and switch failures return a response or error without falling back to direct connections. Includes Chinese/English guides and local HTTP/HTTPS/SOCKS5 regression tests (#357).
 
-- 支持通过 `agent.task_timeout_minutes` 配置单代理、多代理、工作流及异步任务执行超时：未配置默认 600 分钟，`0` 表示不限时，负数拒绝加载；续跑保留重新计时行为，单次工具超时仍独立生效。
+- Added support for configuring single-agent, multi-agent, workflow, and asynchronous task execution timeout via `agent.task_timeout_minutes`: defaults to 600 minutes when unset, `0` means unlimited, and negative values are rejected at load time; continuation preserves the timer reset behavior, and per-tool timeouts still apply independently.
 
-- 漏洞列表的单条下载按钮新增格式选择弹窗，支持 Markdown 与 Word（.docx），Word 下载复用漏洞读取权限并仅包含所选漏洞（#365）。
+- The single-item download button in the vulnerability list now opens a format selection dialog supporting Markdown and Word (`.docx`); Word downloads reuse vulnerability read permissions and include only the selected vulnerability (#365).
 
-- 新增单代理与多代理异步对话 API：接收后返回任务回执，客户端断线不停止执行；支持按用户隔离的幂等提交、持久状态与结果查询、显式取消以及服务重启后的中断状态。同步接口保持兼容。
+- Added single-agent and multi-agent asynchronous conversation APIs: they return a task receipt on acceptance, and execution continues if the client disconnects; supports user-isolated idempotent submission, persistent status and result queries, explicit cancellation, and interrupted state after service restart. Synchronous APIs remain compatible.
 
-- 启动时以统一最新 SQLite 定义自动检查全部项目管理表，缺表建表、缺字段补字段，无需维护逐字段迁移列表；保留已有数据和额外表/字段，结构补齐失败回滚并阻止启动。HITL 与通知表纳入统一初始化，历史漏洞外键迁移保留额外列、索引、触发器及依赖记录。
+- On startup, automatically checks all project management tables against the unified latest SQLite definition, creating missing tables and adding missing columns without maintaining a field-by-field migration list; preserves existing data and extra tables/columns, and rolls back and blocks startup if schema completion fails. HITL and notification tables are included in unified initialization, and historical vulnerability foreign-key migrations preserve extra columns, indexes, triggers, and dependency records.
 
 ### Fixed
 
-- 修复 WebShell 批量探活因请求构建异常一直停留在“探活中”的问题；使用连接自身 ID 读取已保存凭据，并在探活失败后恢复按钮、继续处理其他连接。
+- Fixed WebShell batch liveness checks getting stuck in "checking" when request construction failed; now uses the connection's own ID to read saved credentials and restores the button and continues processing other connections after a liveness check fails.
 
-- 修复审计 Agent 向不支持 thinking 字段的兼容网关发起请求失败的问题；支持独立兼容 profile，并按模型和地址识别默认行为。
+- Fixed audit Agent requests failing against compatible gateways that do not support the thinking field; added support for an independent compatibility profile and detects default behavior by model and endpoint.
 
-- 修复已知支持 `none` 的官方 OpenAI 模型在关闭推理后仍使用服务端默认推理的问题（#366）：按提供商、端点和模型发送并保留显式关闭参数，覆盖 Planner 和强制工具选择；保留 DeepSeek 与第三方兼容网关行为，并明确提示需要 Responses 的工具调用限制。
+- Fixed official OpenAI models known to support `none` still using server-default reasoning after reasoning was disabled (#366): sends and preserves the explicit disabled parameter by provider, endpoint, and model, covering Planner and forced tool selection; preserves DeepSeek and third-party compatible gateway behavior and clearly warns about tool-calling restrictions requiring Responses.
 
-- 防止内置管理员失权：拒绝停用内置 `admin` 或移除其系统管理员角色，失败时保留原资料、权限和会话；界面同步禁用对应操作。
+- Prevented built-in administrator lockout: rejects disabling the built-in `admin` or removing its system administrator role, preserving original profile, permissions, and sessions on failure; the UI disables the corresponding actions.
 
-- 修复资产管理信息收集向 FOFA 默认请求不支持的 `province` 返回字段导致查询失败的问题，统一使用 `region`；兼容旧表单/API 字段别名，保留导入资产的省份，并修正情报字段预设为 `asn/org`。
+- Fixed asset management information gathering failing queries because it requested the unsupported `province` return field from FOFA by default; standardized on `region`, kept compatibility with legacy form/API field aliases, preserved province for imported assets, and corrected the intelligence field preset to `asn/org`.
 
-- 修复单代理、多代理、角色工作流和批量任务将下层调用超时误判为整任务超时的问题：仅任务上下文自身期限到期才标记任务超时，下层失败保留原始诊断；总时限与现有重试策略保持不变。
+- Fixed single-agent, multi-agent, role workflow, and batch tasks misclassifying downstream call timeouts as whole-task timeouts: only expiration of the task context's own deadline marks the task as timed out, and downstream failures retain their original diagnostics; overall time limits and existing retry policies remain unchanged.
 
-- C2 Profile 和 WebShell 删除不存在对象统一返回 404，删除数据库故障返回通用 500 文案，不再暴露 SQL 错误；漏洞和批量任务列表无匹配记录时统一返回 `[]`，补充 HTTP 合同回归验证。
+- Deleting nonexistent C2 Profile and WebShell objects now uniformly returns 404, and database failures during deletion return a generic 500 message instead of exposing SQL errors; vulnerability and batch task lists without matching records uniformly return `[]`; added HTTP contract regression verification.
 
-- 修复多人编辑调用拦截规则时旧草稿覆盖他人修改的问题：同一版本仅一次保存成功，冲突保留草稿并提示刷新；API 保存必须携带读取时的 ETag/If-Match。
+- Fixed stale drafts overwriting others' changes when multiple users edit tool call guard rules: only one save succeeds per version, and conflicts preserve the draft and prompt to refresh; API saves must include the ETag/If-Match from the read.
 
-- 修复平台角色更新/删除使全体用户掉线的问题：仅撤销受影响角色成员的会话；名称、描述及等价权限集合更新保持会话有效。
+- Fixed platform role updates/deletes logging out all users: only sessions of affected role members are revoked; updates to name, description, or an equivalent permission set keep sessions valid.
 
-- 修复俄语等长文案导致的仪表盘状态卡片、风险徽标与队列标签溢出；侧栏及风险名称完整换行，布局随卡片可用宽度适配。
+- Fixed overflow in dashboard status cards, risk badges, and queue labels caused by long copy such as Russian; sidebar and risk names wrap fully, and layout adapts to the card's available width.
 
-- 自更新恢复在改写文件前严格验证恢复记录、State、提交和二进制配对；拒绝缺失、重复或矛盾证据，保留可恢复现场。
-- 编辑已停止的外部 MCP 不再意外启动连接；启动/停止、配置编辑和应用重启保持一致的启停状态。
+- Self-update restore now strictly validates recovery records, State, commits, and binary pairing before rewriting files; rejects missing, duplicate, or contradictory evidence and preserves the recoverable state.
+- Editing a stopped external MCP no longer accidentally starts the connection; start/stop, configuration edits, and application restarts preserve consistent enabled/disabled state.
 
-- 登录密码显隐按钮改为输入框内的眼睛图标，统一输入框宽高，支持键盘焦点、44px 触控区域、中英俄文无障碍标签及浅色/深色主题。
+- Changed the login password visibility toggle to an eye icon inside the input, unified input width/height, and added keyboard focus support, a 44px touch target, Chinese/English/Russian accessibility labels, and light/dark theme support.

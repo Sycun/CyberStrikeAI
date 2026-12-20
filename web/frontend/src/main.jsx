@@ -32,7 +32,7 @@ function Shell() {
     // Semi wraps its children in a div only in RTL. Match that shape in LTR
     // so changing direction preserves the router, form drafts and filters.
     return (
-        <ConfigProvider locale={SEMI_LOCALES[lang] || zhCN} direction={rtl ? 'rtl' : 'ltr'}>
+        <ConfigProvider locale={SEMI_LOCALES[lang] || enUS} direction={rtl ? 'rtl' : 'ltr'}>
             {rtl ? content : <div>{content}</div>}
         </ConfigProvider>
     );

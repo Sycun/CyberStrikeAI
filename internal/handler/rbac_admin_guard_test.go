@@ -30,6 +30,10 @@ func TestBuiltinAdminProtectionPreservesAuthentication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	originalAdmin, err := db.GetRBACUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
 	h := NewRBACHandler(db, zap.NewNop())
 	h.SetAuthManager(auth)
 	router := gin.New()
@@ -73,7 +77,7 @@ func TestBuiltinAdminProtectionPreservesAuthentication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if user.DisplayName != "管理员" || !user.Enabled {
+	if user.DisplayName != originalAdmin.DisplayName || !user.Enabled {
 		t.Fatalf("rejected update mutated admin: %#v", user)
 	}
 	newToken, _, err := auth.Authenticate("admin", password)

@@ -27,7 +27,10 @@ type Embedder struct {
 	mu             sync.Mutex
 }
 
-// NewEmbedder 基于 native OpenAI-compatible Embedding HTTP；openAIConfig 用于在知识库未单独配置 key 时回退 API Key。
+// NewEmbedder uses native OpenAI-compatible Embedding HTTP. openAIConfig is
+// the base AI channel resolved by the caller; explicit embedding base_url /
+// api_key / provider values override it, while empty values inherit the
+// channel connection (including custom request headers).
 func NewEmbedder(ctx context.Context, cfg *config.KnowledgeConfig, openAIConfig *config.OpenAIConfig, logger *zap.Logger) (*Embedder, error) {
 	if cfg == nil {
 		return nil, fmt.Errorf("knowledge config is nil")
@@ -39,12 +42,12 @@ func NewEmbedder(ctx context.Context, cfg *config.KnowledgeConfig, openAIConfig 
 		rpm := cfg.Indexing.MaxRPM
 		rateLimiter = rate.NewLimiter(rate.Every(time.Minute/time.Duration(rpm)), rpm)
 		if logger != nil {
-			logger.Info("知识库索引速率限制已启用", zap.Int("maxRPM", rpm))
+			logger.Info("Knowledge indexing rate limit enabled", zap.Int("maxRPM", rpm))
 		}
 	} else if cfg.Indexing.RateLimitDelayMs > 0 {
 		rateLimitDelay = time.Duration(cfg.Indexing.RateLimitDelayMs) * time.Millisecond
 		if logger != nil {
-			logger.Info("知识库索引固定延迟已启用", zap.Duration("delay", rateLimitDelay))
+			logger.Info("Knowledge indexing fixed delay enabled", zap.Duration("delay", rateLimitDelay))
 		}
 	}
 
@@ -57,39 +60,53 @@ func NewEmbedder(ctx context.Context, cfg *config.KnowledgeConfig, openAIConfig 
 		retryDelay = time.Duration(cfg.Indexing.RetryDelayMs) * time.Millisecond
 	}
 
-	model := strings.TrimSpace(cfg.Embedding.Model)
+	base := config.OpenAIConfig{}
+	if openAIConfig != nil {
+		base = *openAIConfig
+	}
+	endpoint := cfg.Embedding.OpenAICfgEffective(base)
+
+	model := strings.TrimSpace(endpoint.Model)
 	if model == "" {
 		model = "text-embedding-3-small"
-	}
-
-	endpoint := config.OpenAIConfig{Provider: cfg.Embedding.Provider, BaseURL: strings.TrimSpace(cfg.Embedding.BaseURL)}
-	if endpoint.BaseURL == "" && openAIConfig != nil {
-		provider := strings.ToLower(strings.TrimSpace(openAIConfig.Provider))
-		if provider != "claude" && provider != "anthropic" {
-			endpoint.Provider = openAIConfig.Provider
-			endpoint.BaseURL = strings.TrimSpace(openAIConfig.BaseURL)
-		}
 	}
 	baseURL := strings.TrimRight(endpoint.OpenAIBaseURL(), "/")
 	if baseURL == "" {
 		baseURL = "https://api.openai.com/v1"
 	}
 
-	apiKey := strings.TrimSpace(cfg.Embedding.APIKey)
-	if apiKey == "" && openAIConfig != nil {
-		apiKey = strings.TrimSpace(openAIConfig.APIKey)
-	}
+	apiKey := strings.TrimSpace(endpoint.APIKey)
 	if apiKey == "" {
-		return nil, fmt.Errorf("embedding API key 未配置")
+		return nil, fmt.Errorf("embedding API key is not configured")
 	}
+	endpoint.APIKey = apiKey
+	endpoint.Model = model
 
 	timeout := 120 * time.Second
 	if cfg.Indexing.RequestTimeoutSeconds > 0 {
 		timeout = time.Duration(cfg.Indexing.RequestTimeoutSeconds) * time.Second
 	}
 	httpClient := &http.Client{Timeout: timeout}
+	if len(endpoint.Headers) > 0 {
+		httpClient.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return fmt.Errorf("too many redirects for embedding endpoint")
+			}
+			first := via[0].URL
+			if req.URL.Scheme != first.Scheme || !strings.EqualFold(req.URL.Host, first.Host) {
+				return fmt.Errorf("cross-origin redirect blocked for embedding endpoint with custom headers")
+			}
+			return nil
+		}
+	}
 
-	inner := &httpTextEmbedder{client: httpClient, endpoint: baseURL + "/embeddings", key: apiKey, model: model}
+	inner := &httpTextEmbedder{
+		client:   httpClient,
+		endpoint: baseURL + "/embeddings",
+		key:      apiKey,
+		model:    model,
+		channel:  &endpoint,
+	}
 
 	return &Embedder{
 		provider:       inner,
@@ -102,7 +119,7 @@ func NewEmbedder(ctx context.Context, cfg *config.KnowledgeConfig, openAIConfig 
 	}, nil
 }
 
-// ProbeEmbedding 发送一条最小文本向量化请求以验证 Embedding 接口连通性与返回维度。
+// ProbeEmbedding sends a minimal text embedding request to verify Embedding API connectivity and returned dimensions.
 func ProbeEmbedding(ctx context.Context, cfg *config.KnowledgeConfig, openAIConfig *config.OpenAIConfig, logger *zap.Logger) (string, int, error) {
 	probeCfg := config.KnowledgeConfig{}
 	if cfg != nil {
@@ -123,12 +140,12 @@ func ProbeEmbedding(ctx context.Context, cfg *config.KnowledgeConfig, openAIConf
 		return embedder.EmbeddingModelName(), 0, err
 	}
 	if len(vecs) == 0 || len(vecs[0]) == 0 {
-		return embedder.EmbeddingModelName(), 0, fmt.Errorf("API 返回了空向量")
+		return embedder.EmbeddingModelName(), 0, fmt.Errorf("API returned an empty vector")
 	}
 	return embedder.EmbeddingModelName(), len(vecs[0]), nil
 }
 
-// EmbeddingModelName 返回配置的嵌入模型名（用于 tiktoken 分块与向量行元数据）。
+// EmbeddingModelName returns the configured embedding model name (used for tiktoken chunking and vector row metadata).
 func (e *Embedder) EmbeddingModelName() string {
 	if e == nil || e.config == nil {
 		return ""
@@ -159,7 +176,7 @@ func (e *Embedder) waitRateLimiter(ctx context.Context) error {
 	return ctx.Err()
 }
 
-// EmbedText 单条嵌入（float32，与历史存储格式一致）。
+// EmbedText embeds a single text (float32, matching the historical storage format).
 func (e *Embedder) EmbedText(ctx context.Context, text string) ([]float32, error) {
 	vecs, err := e.EmbedStrings(ctx, []string{text})
 	if err != nil {
@@ -171,7 +188,7 @@ func (e *Embedder) EmbedText(ctx context.Context, text string) ([]float32, error
 	return vecs[0], nil
 }
 
-// EmbedStrings 批量嵌入，带重试；实现 [TextEmbedder]，可供 Agent Indexer 使用。
+// EmbedStrings embeds texts in batches with retries; implements [TextEmbedder] for use by the Agent Indexer.
 func (e *Embedder) EmbedStrings(ctx context.Context, texts []string, opts ...EmbeddingOption) ([][]float32, error) {
 	if e == nil || e.provider == nil {
 		return nil, fmt.Errorf("embedder not initialized")
@@ -185,7 +202,7 @@ func (e *Embedder) EmbedStrings(ctx context.Context, texts []string, opts ...Emb
 		if attempt > 0 {
 			wait := e.retryDelay * time.Duration(attempt)
 			if e.logger != nil {
-				e.logger.Debug("嵌入重试前等待", zap.Int("attempt", attempt+1), zap.Duration("wait", wait))
+				e.logger.Debug("Waiting before embedding retry", zap.Int("attempt", attempt+1), zap.Duration("wait", wait))
 			}
 			select {
 			case <-ctx.Done():
@@ -214,13 +231,13 @@ func (e *Embedder) EmbedStrings(ctx context.Context, texts []string, opts ...Emb
 			return nil, err
 		}
 		if e.logger != nil {
-			e.logger.Debug("嵌入失败，将重试", zap.Int("attempt", attempt+1), zap.Error(err))
+			e.logger.Debug("Embedding failed; will retry", zap.Int("attempt", attempt+1), zap.Error(err))
 		}
 	}
-	return nil, fmt.Errorf("达到最大重试次数 (%d): %v", e.maxRetries, lastErr)
+	return nil, fmt.Errorf("maximum retries reached (%d): %v", e.maxRetries, lastErr)
 }
 
-// EmbedTexts 批量 float32 嵌入（兼容旧调用；单次请求批量以减小延迟）。
+// EmbedTexts performs batch float32 embeddings (legacy-compatible; batches in one request to reduce latency).
 func (e *Embedder) EmbedTexts(ctx context.Context, texts []string) ([][]float32, error) {
 	return e.EmbedStrings(ctx, texts)
 }

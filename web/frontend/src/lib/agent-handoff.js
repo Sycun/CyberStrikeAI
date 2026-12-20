@@ -1,6 +1,7 @@
 /**
- * 跨页面将任务一键交接给 CSAI 自身 Agent（对话工作台）。
- * 使用 sessionStorage 暂存待执行提示词，跳转至 /chat 新会话后自动触发或回填。
+ * One-click handoff of a task across pages to CSAI's own Agent (the chat workbench).
+ * Stores the pending prompt in sessionStorage; navigating to a new /chat session
+ * then triggers it automatically or pre-fills the input.
  */
 export const AGENT_HANDOFF_KEY = 'csai-agent-handoff';
 const HANDOFF_TTL_MS = 5 * 60 * 1000;

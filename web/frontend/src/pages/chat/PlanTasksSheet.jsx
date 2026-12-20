@@ -25,20 +25,20 @@ function PlanTasksPanel({ plan, loading, onRefresh }) {
         <div className="chat-plan">
             <div className="chat-plan-toolbar">
                 <Text type="tertiary" size="small">
-                    {plan?.running ? t('chat.planRunning', null, '任务执行中') : t('chat.planIdle', null, '当前没有运行中的任务')}
+                    {plan?.running ? t('chat.planRunning', null, "Task in progress") : t('chat.planIdle', null, "No active tasks")}
                 </Text>
                 <Button size="small" icon={<IconRefresh />} onClick={onRefresh} loading={loading}>
-                    {t('common.refresh', null, '刷新')}
+                    {t('common.refresh', null, "Refresh")}
                 </Button>
             </div>
             <Progress percent={percent} showInfo />
             <Text type="tertiary" size="small">
-                {t('chat.planSummary', { total, done: completed }, `共 ${total} 项，已完成 ${completed} 项`)}
+                {t('chat.planSummary', { total, done: completed }, "Completed: {{done}} of {{total}}")}
             </Text>
             {!tasks.length && (
                 <Empty
-                    title={t('chat.planEmpty', null, '暂无执行计划')}
-                    description={t('chat.planEmptyHint', null, '代理调用任务工具后，这里会显示任务看板。')}
+                    title={t('chat.planEmpty', null, "No execution plan")}
+                    description={t('chat.planEmptyHint', null, "Tasks appear here when the agent creates a plan.")}
                     style={{ padding: 24 }}
                 />
             )}
@@ -64,7 +64,7 @@ function PlanTasksPanel({ plan, loading, onRefresh }) {
 
 export default function PlanTasksSheet({ visible, onClose, plan, loading, onRefresh }) {
     const t = useT();
-    const title = t('chat.planTasks', null, '执行计划');
+    const title = t('chat.planTasks', null, "Execution plan");
     return (
         <SideSheet
             title={title}

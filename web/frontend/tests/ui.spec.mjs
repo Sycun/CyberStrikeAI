@@ -1531,7 +1531,7 @@ test('deep assessment: new-draft drawer retries options, validates and saves wit
     await expect(drawer).toContainText('示例选项加载失败');
     mockApi.respond('GET', '/api/deep-assessments/options', { json: { models: [], roles: [
         { name: '示例角色', icon: '🎯' },
-        { name: '默认', icon: '🔵' }
+        { name: 'Default', icon: '🔵' }
     ], projects: [PROJECT] } });
     await button(drawer, '重试').click();
     await expect(drawer.locator('.cs-error-banner')).toHaveCount(0);

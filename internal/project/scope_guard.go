@@ -37,9 +37,9 @@ func (v *ScopeViolation) Error() string {
 		return ""
 	}
 	if v.Kind == "outside_allowlist" {
-		return fmt.Sprintf("目标范围硬门禁拦截：%q 不在项目允许测试白名单（targets）内", v.Matched)
+		return fmt.Sprintf("target scope hard gate blocked: %q is not in the project allowed testing targets allowlist", v.Matched)
 	}
-	return fmt.Sprintf("目标范围硬门禁拦截：%q 命中排除范围 (%s)", v.Matched, v.Rule)
+	return fmt.Sprintf("target scope hard gate blocked: %q matches excluded scope (%s)", v.Matched, v.Rule)
 }
 
 type hostRuleSet struct {

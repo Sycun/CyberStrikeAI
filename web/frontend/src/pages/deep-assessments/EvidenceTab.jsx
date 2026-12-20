@@ -1,4 +1,4 @@
-/** 证据：原始回执、证据路径、历次测评对照与端点证据。 */
+/** Evidence: raw receipts, evidence path, assessment history comparison, and endpoint evidence. */
 import { useEffect, useMemo, useState } from 'react';
 import {
     Button, Input, InputNumber, Select, Space, Tag, Typography
@@ -18,11 +18,11 @@ import { kindText, parseMaybeJson, stateText, statusText } from './labels';
 const { Text, Paragraph } = Typography;
 
 const ALL_MODES = [
-    { value: 'receipts', i18n: 'deepAssessments.evidenceReceiptsMode', fallback: '执行回执' },
-    { value: 'http', i18n: 'evidence.httpMode', fallback: 'HTTP 原始证据', permission: 'monitor:read' },
-    { value: 'path', i18n: 'deepAssessments.evidencePathMode', fallback: '证据路径' },
-    { value: 'history', i18n: 'deepAssessments.evidenceHistoryMode', fallback: '历次测评', permission: 'asset:read' },
-    { value: 'endpoints', i18n: 'deepAssessments.evidenceEndpointsMode', fallback: '端点证据', permission: 'asset:read' }
+    { value: 'receipts', i18n: 'deepAssessments.evidenceReceiptsMode', fallback: "Execution receipts" },
+    { value: 'http', i18n: 'evidence.httpMode', fallback: "Raw HTTP Evidence", permission: 'monitor:read' },
+    { value: 'path', i18n: 'deepAssessments.evidencePathMode', fallback: "Evidence path" },
+    { value: 'history', i18n: 'deepAssessments.evidenceHistoryMode', fallback: "Assessment history", permission: 'asset:read' },
+    { value: 'endpoints', i18n: 'deepAssessments.evidenceEndpointsMode', fallback: "Endpoint evidence", permission: 'asset:read' }
 ];
 
 const MAX_RECEIPT_CHARS = 200000;
@@ -30,16 +30,16 @@ const MAX_RECEIPT_CHARS = 200000;
 const receiptValue = value => {
     if (typeof value === 'string' && value.length > MAX_RECEIPT_CHARS) {
         const hidden = value.length - MAX_RECEIPT_CHARS;
-        const note = translate('deepAssessments.evidenceTab.truncated', { count: hidden }, `…（已截断 ${hidden} 字符，完整内容请下载原始回执）`);
+        const note = translate('deepAssessments.evidenceTab.truncated', { count: hidden }, "… ({{count}} characters truncated; download the raw receipt for the full content)");
         return `${value.slice(0, MAX_RECEIPT_CHARS)}\n${note}`;
     }
     return parseMaybeJson(value);
 };
 
 const PATH_TYPES = [
-    { value: 'criterion', i18n: 'deepAssessments.evidenceTab.pathCriterion', fallback: '验收项序号' },
-    { value: 'asset', i18n: 'deepAssessments.evidenceTab.assetId', fallback: '资产 ID' },
-    { value: 'fact', i18n: 'deepAssessments.evidenceTab.factId', fallback: '事实 ID' }
+    { value: 'criterion', i18n: 'deepAssessments.evidenceTab.pathCriterion', fallback: "Acceptance item number" },
+    { value: 'asset', i18n: 'deepAssessments.evidenceTab.assetId', fallback: "Asset ID" },
+    { value: 'fact', i18n: 'deepAssessments.evidenceTab.factId', fallback: "Fact ID" }
 ];
 
 export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '', reloadToken }) {
@@ -83,15 +83,15 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
         if (pathType === 'criterion') {
             const number = Number(value);
             if (!Number.isFinite(number) || number < 1) {
-                toastWarning(t('deepAssessments.evidenceTab.invalidCriterion', null, '请填写有效的验收项序号'));
+                toastWarning(t('deepAssessments.evidenceTab.invalidCriterion', null, "Enter a valid acceptance item number"));
                 return;
             }
             query = { criterion: Math.floor(number) };
         } else if (pathType === 'asset') {
-            if (!value) { toastWarning(t('deepAssessments.evidenceTab.assetIdRequired', null, '请填写资产 ID')); return; }
+            if (!value) { toastWarning(t('deepAssessments.evidenceTab.assetIdRequired', null, "Enter an asset ID")); return; }
             query = { asset_id: value };
         } else {
-            if (!value) { toastWarning(t('deepAssessments.evidenceTab.factIdRequired', null, '请填写事实 ID')); return; }
+            if (!value) { toastWarning(t('deepAssessments.evidenceTab.factIdRequired', null, "Enter a fact ID")); return; }
             query = { fact_id: value };
         }
         setPathState({ loading: true, error: null });
@@ -113,7 +113,7 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
 
     const loadHistory = async () => {
         const value = assetId.trim();
-        if (!value) { toastWarning(t('deepAssessments.evidenceTab.assetIdRequired', null, '请填写资产 ID')); return; }
+        if (!value) { toastWarning(t('deepAssessments.evidenceTab.assetIdRequired', null, "Enter an asset ID")); return; }
         setHistoryState({ loading: true, error: null });
         setHistoryQuery(value);
         try {
@@ -128,7 +128,7 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
 
     const loadEndpoints = async () => {
         const value = assetId.trim();
-        if (!value) { toastWarning(t('deepAssessments.evidenceTab.assetIdRequired', null, '请填写资产 ID')); return; }
+        if (!value) { toastWarning(t('deepAssessments.evidenceTab.assetIdRequired', null, "Enter an asset ID")); return; }
         setEndpointState({ loading: true, error: null });
         try {
             const data = await api.get(`/deep-assessments/${id}/endpoint-evidence`, { asset_id: value });
@@ -144,13 +144,13 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
 
     const receiptColumns = [
         {
-            title: t('deepAssessments.status', null, '状态'),
+            title: t('deepAssessments.status', null, "Status"),
             dataIndex: 'status',
             width: 110,
             render: value => <StatusTag status={value} label={statusText(t, value)} />
         },
         {
-            title: t('deepAssessments.evidenceTab.tool', null, '工具'),
+            title: t('deepAssessments.evidenceTab.tool', null, "Tool"),
             dataIndex: 'tool',
             width: 200,
             ellipsis: true,
@@ -162,23 +162,23 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
             )
         },
         {
-            title: t('deepAssessments.acceptanceTab.sourceStep', null, '来源意图'),
+            title: t('deepAssessments.acceptanceTab.sourceStep', null, "Source intent"),
             dataIndex: 'step_id',
             width: 160,
             ellipsis: true,
             render: value => value || '—'
         },
         {
-            title: t('deepAssessments.evidenceTab.executionId', null, '执行 ID'),
+            title: t('deepAssessments.evidenceTab.executionId', null, "Execution ID"),
             dataIndex: 'execution_id',
             ellipsis: true,
             render: value => value ? <Text type="tertiary" ellipsis={{ showTooltip: true }}>{value}</Text> : '—'
         },
         {
-            title: t('common.actions', null, '操作'),
+            title: t('common.actions', null, "Actions"),
             width: 90,
             render: (_, record) => (
-                <Button size="small" theme="borderless" onClick={() => setReceipt(record)}>{t('deepAssessments.evidenceTab.view', null, '查看')}</Button>
+                <Button size="small" theme="borderless" onClick={() => setReceipt(record)}>{t('deepAssessments.evidenceTab.view', null, "View")}</Button>
             )
         }
     ];
@@ -186,8 +186,8 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
     return (
         <div className="assessment-tab">
             <SectionCard
-                title={t('deepAssessments.evidence', null, '证据回执')}
-                description={t('deepAssessments.evidenceTab.description', null, '回执是执行原始记录；路径与对照只读展示已保存的关联，不改变测评状态。')}
+                title={t('deepAssessments.evidence', null, "Execution receipts")}
+                description={t('deepAssessments.evidenceTab.description', null, "Receipts are the raw execution records; paths and comparisons only display saved links in read-only mode and do not change the assessment status.")}
                 extra={(
                     <Space>
                         <Select
@@ -204,7 +204,7 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                             onClick={() => (activeMode === 'receipts' ? receipts.reload() : undefined)}
                             disabled={activeMode !== 'receipts'}
                         >
-                            {t('deepAssessments.refresh', null, '刷新')}
+                            {t('deepAssessments.refresh', null, "Refresh")}
                         </Button>
                     </Space>
                 )}
@@ -220,16 +220,16 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                             pagination={false}
                             scroll={{ x: 860 }}
                             onRow={record => ({ onClick: () => setReceipt(record), style: { cursor: 'pointer' } })}
-                            emptyText={t('deepAssessments.noRecords', null, '暂无记录')}
+                            emptyText={t('deepAssessments.noRecords', null, "No records yet")}
                         />
                         <div className="assessment-pager">
                             <Space>
                                 <Button size="small" disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - 50))}>
-                                    {t('deepAssessments.previous', null, '上一页')}
+                                    {t('deepAssessments.previous', null, "Previous")}
                                 </Button>
-                                <Text type="tertiary">{t('deepAssessments.evidenceTab.totalRows', { count: receiptRows.length }, `共 ${receiptRows.length} 条`)}</Text>
+                                <Text type="tertiary">{t('deepAssessments.evidenceTab.totalRows', { count: receiptRows.length }, "{{count}} rows in total")}</Text>
                                 <Button size="small" disabled={!receipts.data?.has_more} onClick={() => setOffset(value => value + 50)}>
-                                    {t('deepAssessments.next', null, '下一页')}
+                                    {t('deepAssessments.next', null, "Next")}
                                 </Button>
                             </Space>
                         </div>
@@ -241,7 +241,7 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                         {httpExecutionFilter ? (
                             <Space style={{ marginBottom: 12 }}>
                                 <Tag color="blue" closable onClose={() => setHttpExecutionFilter('')}>
-                                    {t('evidence.filteredByExecution', null, '按执行 ID 过滤')}：{httpExecutionFilter}
+                                    {t('evidence.filteredByExecution', null, "Filtered by execution ID")}: {httpExecutionFilter}
                                 </Tag>
                             </Space>
                         ) : null}
@@ -263,7 +263,7 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                                     value={pathValue === '' ? undefined : Number(pathValue)}
                                     onChange={value => setPathValue(value == null ? '' : String(value))}
                                     min={1}
-                                    placeholder={t('deepAssessments.evidenceTab.pathCriterion', null, '验收项序号')}
+                                    placeholder={t('deepAssessments.evidenceTab.pathCriterion', null, "Acceptance item number")}
                                     style={{ width: 160 }}
                                 />
                             ) : (
@@ -271,14 +271,14 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                                     value={pathValue}
                                     onChange={setPathValue}
                                     placeholder={pathType === 'asset'
-                                        ? t('deepAssessments.evidenceTab.assetId', null, '资产 ID')
-                                        : t('deepAssessments.evidenceTab.factId', null, '事实 ID')}
+                                        ? t('deepAssessments.evidenceTab.assetId', null, "Asset ID")
+                                        : t('deepAssessments.evidenceTab.factId', null, "Fact ID")}
                                     style={{ width: 320 }}
                                     showClear
                                 />
                             )}
                             <Button size="small" theme="solid" type="primary" onClick={loadPath} loading={pathState.loading}>
-                                {t('deepAssessments.evidenceTab.loadPath', null, '读取证据路径')}
+                                {t('deepAssessments.evidenceTab.loadPath', null, "Load evidence path")}
                             </Button>
                         </div>
                         <ErrorBanner error={pathState.error} onRetry={loadPath} />
@@ -287,29 +287,29 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                                 <KeyValueList
                                     columns={3}
                                     items={[
-                                        { label: t('deepAssessments.evidenceTab.rootNode', null, '根节点'), value: pathView.title || pathView.root },
-                                        { label: t('deepAssessments.evidenceTab.nodeCount', null, '节点数'), value: pathView.total ?? (pathView.nodes || []).length },
-                                        { label: t('deepAssessments.graphStates.folded', null, '已折叠'), value: pathView.folded ?? 0 },
-                                        { label: t('deepAssessments.evidenceTab.unattributedReceipts', null, '未归属回执'), value: pathView.unattributed_receipts ?? 0 },
-                                        { label: t('deepAssessments.evidenceTab.relatedIntents', null, '相关意图'), value: pathView.related_intent_count ?? 0 },
-                                        { label: t('deepAssessments.evidenceTab.hasMore', null, '还有更多'), value: pathView.has_more ? t('common.yes', null, '是') : t('common.no', null, '否') }
+                                        { label: t('deepAssessments.evidenceTab.rootNode', null, "Root node"), value: pathView.title || pathView.root },
+                                        { label: t('deepAssessments.evidenceTab.nodeCount', null, "Node count"), value: pathView.total ?? (pathView.nodes || []).length },
+                                        { label: t('deepAssessments.graphStates.folded', null, "Folded"), value: pathView.folded ?? 0 },
+                                        { label: t('deepAssessments.evidenceTab.unattributedReceipts', null, "Unattributed receipts"), value: pathView.unattributed_receipts ?? 0 },
+                                        { label: t('deepAssessments.evidenceTab.relatedIntents', null, "Related intents"), value: pathView.related_intent_count ?? 0 },
+                                        { label: t('deepAssessments.evidenceTab.hasMore', null, "More available"), value: pathView.has_more ? t('common.yes', null, "Yes") : t('common.no', null, "No") }
                                     ]}
                                 />
                                 <DataTable
                                     columns={[
-                                        { title: t('deepAssessments.evidenceTab.type', null, '类型'), dataIndex: 'kind', width: 120, render: (value, record) => kindText(t, value) || record.kind },
-                                        { title: t('deepAssessments.evidenceTab.title', null, '标题'), dataIndex: 'title', ellipsis: true, render: (value, record) => <Text ellipsis={{ showTooltip: true }}>{value || record.id}</Text> },
-                                        { title: t('common.status', null, '状态'), dataIndex: 'state', width: 120, render: value => stateText(t, value) },
-                                        { title: t('deepAssessments.acceptanceTab.sourceStep', null, '来源意图'), dataIndex: 'step_id', width: 150, render: value => value || '—' }
+                                        { title: t('deepAssessments.evidenceTab.type', null, "Type"), dataIndex: 'kind', width: 120, render: (value, record) => kindText(t, value) || record.kind },
+                                        { title: t('deepAssessments.evidenceTab.title', null, "Title"), dataIndex: 'title', ellipsis: true, render: (value, record) => <Text ellipsis={{ showTooltip: true }}>{value || record.id}</Text> },
+                                        { title: t('common.status', null, "Status"), dataIndex: 'state', width: 120, render: value => stateText(t, value) },
+                                        { title: t('deepAssessments.acceptanceTab.sourceStep', null, "Source intent"), dataIndex: 'step_id', width: 150, render: value => value || '—' }
                                     ]}
                                     dataSource={pathView.nodes || []}
                                     rowKey="id"
                                     pagination={false}
                                     size="small"
-                                    emptyText={t('deepAssessments.evidenceTab.pathEmpty', null, '证据路径为空。')}
+                                    emptyText={t('deepAssessments.evidenceTab.pathEmpty', null, "The evidence path is empty.")}
                                 />
-                                <Text type="tertiary" size="small">{t('deepAssessments.evidenceTab.edgeCount', { count: Array.isArray(pathView.edges) ? pathView.edges.length : 0 }, `关联边 ${Array.isArray(pathView.edges) ? pathView.edges.length : 0} 条`)}</Text>
-                                <JsonViewer title={t('deepAssessments.graphPanel.evidencePathRaw', null, '证据路径原始数据')} value={pathView} collapsed />
+                                <Text type="tertiary" size="small">{t('deepAssessments.evidenceTab.edgeCount', { count: Array.isArray(pathView.edges) ? pathView.edges.length : 0 }, "{{count}} linked edges")}</Text>
+                                <JsonViewer title={t('deepAssessments.graphPanel.evidencePathRaw', null, "Raw evidence path")} value={pathView} collapsed />
                             </>
                         ) : null}
                     </>
@@ -321,51 +321,51 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                             <Input
                                 value={assetId}
                                 onChange={setAssetId}
-                                placeholder={t('deepAssessments.evidenceTab.assetId', null, '资产 ID')}
+                                placeholder={t('deepAssessments.evidenceTab.assetId', null, "Asset ID")}
                                 style={{ width: 340 }}
                                 showClear
                             />
                             <Button size="small" theme="solid" type="primary" onClick={loadHistory} loading={historyState.loading}>
-                                {t('deepAssessments.evidenceTab.loadHistory', null, '读取历次测评')}
+                                {t('deepAssessments.evidenceTab.loadHistory', null, "Load assessment history")}
                             </Button>
                         </div>
                         <ErrorBanner error={historyState.error} onRetry={loadHistory} />
                         {history ? (
                             <>
-                                <Text strong>{t('deepAssessments.evidenceTab.currentTitle', { name: history.title || history.asset_id }, `${history.title || history.asset_id} · 本次测评`)}</Text>
+                                <Text strong>{t('deepAssessments.evidenceTab.currentTitle', { name: history.title || history.asset_id }, "{{name}} · This assessment")}</Text>
                                 <KeyValueList
                                     columns={3}
                                     items={[
-                                        { label: t('deepAssessments.evidenceTab.assessment', null, '测评'), value: history.current?.name || '—' },
-                                        { label: t('common.status', null, '状态'), value: statusText(t, history.current?.state) },
-                                        { label: t('deepAssessments.evidenceTab.validObservations', null, '有效观察'), value: history.current?.observed_facts ?? 0 },
-                                        { label: t('deepAssessments.evidenceTab.evidenceEndpoints', null, '证据端点'), value: history.current?.observed_endpoints ?? 0 },
-                                        { label: t('deepAssessments.evidenceTab.pendingCriteria', null, '待复核验收项'), value: (history.current?.pending_criteria || []).join(', ') || '—' },
-                                        { label: t('deepAssessments.evidenceTab.lastObservation', null, '最近观察'), value: formatDateTime(history.current?.last_observation) }
+                                        { label: t('deepAssessments.evidenceTab.assessment', null, "Assessment"), value: history.current?.name || '—' },
+                                        { label: t('common.status', null, "Status"), value: statusText(t, history.current?.state) },
+                                        { label: t('deepAssessments.evidenceTab.validObservations', null, "Valid observations"), value: history.current?.observed_facts ?? 0 },
+                                        { label: t('deepAssessments.evidenceTab.evidenceEndpoints', null, "Evidence endpoints"), value: history.current?.observed_endpoints ?? 0 },
+                                        { label: t('deepAssessments.evidenceTab.pendingCriteria', null, "Acceptance items pending review"), value: (history.current?.pending_criteria || []).join(', ') || '—' },
+                                        { label: t('deepAssessments.evidenceTab.lastObservation', null, "Last observation"), value: formatDateTime(history.current?.last_observation) }
                                     ]}
                                 />
                                 <DataTable
                                     columns={[
-                                        { title: t('deepAssessments.evidenceTab.priorAssessment', null, '较早测评'), dataIndex: 'name', ellipsis: true, render: (value, record) => <Text ellipsis={{ showTooltip: true }}>{value || record.task_id}</Text> },
-                                        { title: t('common.status', null, '状态'), dataIndex: 'state', width: 110, render: value => statusText(t, value) },
-                                        { title: t('deepAssessments.evidenceTab.validObservations', null, '有效观察'), dataIndex: 'observed_facts', width: 100 },
-                                        { title: t('deepAssessments.evidenceTab.evidenceEndpoints', null, '证据端点'), dataIndex: 'observed_endpoints', width: 100 },
-                                        { title: t('deepAssessments.evidenceTab.newObservations', null, '新增观察'), dataIndex: 'new_observations', width: 100 },
-                                        { title: t('deepAssessments.evidenceTab.newEndpoints', null, '新增端点'), dataIndex: 'new_endpoints', width: 100 },
-                                        { title: t('deepAssessments.evidenceTab.unseenNow', null, '前次有本次无'), dataIndex: 'unseen_now', width: 120 },
-                                        { title: t('deepAssessments.evidenceTab.comparable', null, '可比较'), dataIndex: 'comparable', width: 90, render: value => (value ? t('common.yes', null, '是') : t('common.no', null, '否')) },
-                                        { title: t('deepAssessments.evidenceTab.createdAt', null, '创建时间'), dataIndex: 'created_at', width: 170, render: value => formatDateTime(value) }
+                                        { title: t('deepAssessments.evidenceTab.priorAssessment', null, "Earlier assessments"), dataIndex: 'name', ellipsis: true, render: (value, record) => <Text ellipsis={{ showTooltip: true }}>{value || record.task_id}</Text> },
+                                        { title: t('common.status', null, "Status"), dataIndex: 'state', width: 110, render: value => statusText(t, value) },
+                                        { title: t('deepAssessments.evidenceTab.validObservations', null, "Valid observations"), dataIndex: 'observed_facts', width: 100 },
+                                        { title: t('deepAssessments.evidenceTab.evidenceEndpoints', null, "Evidence endpoints"), dataIndex: 'observed_endpoints', width: 100 },
+                                        { title: t('deepAssessments.evidenceTab.newObservations', null, "New observations"), dataIndex: 'new_observations', width: 100 },
+                                        { title: t('deepAssessments.evidenceTab.newEndpoints', null, "New endpoints"), dataIndex: 'new_endpoints', width: 100 },
+                                        { title: t('deepAssessments.evidenceTab.unseenNow', null, "In previous but not current"), dataIndex: 'unseen_now', width: 120 },
+                                        { title: t('deepAssessments.evidenceTab.comparable', null, "Comparable"), dataIndex: 'comparable', width: 90, render: value => (value ? t('common.yes', null, "Yes") : t('common.no', null, "No")) },
+                                        { title: t('deepAssessments.evidenceTab.createdAt', null, "Created at"), dataIndex: 'created_at', width: 170, render: value => formatDateTime(value) }
                                     ]}
                                     dataSource={history.prior || []}
                                     rowKey="task_id"
                                     pagination={false}
                                     size="small"
-                                    emptyText={historyQuery ? t('deepAssessments.evidenceTab.noPrior', null, '暂无可读的较早测评记录。') : '—'}
+                                    emptyText={historyQuery ? t('deepAssessments.evidenceTab.noPrior', null, "No readable earlier assessment records.") : '—'}
                                 />
                                 <Paragraph type="tertiary" className="assessment-hint">
-                                    {t('deepAssessments.evidenceTab.historyHint', null, '差异基于两次已保存的证据记录；范围或项目口径不同时保留记录供人工对照。')}
+                                    {t('deepAssessments.evidenceTab.historyHint', null, "Differences are based on two saved evidence records; when scope or project definitions differ, the records are kept for manual comparison.")}
                                 </Paragraph>
-                                <JsonViewer title={t('deepAssessments.evidenceTab.historyRaw', null, '历次测评原始数据')} value={history} collapsed />
+                                <JsonViewer title={t('deepAssessments.evidenceTab.historyRaw', null, "Raw assessment history data")} value={history} collapsed />
                             </>
                         ) : null}
                     </>
@@ -377,12 +377,12 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                             <Input
                                 value={assetId}
                                 onChange={setAssetId}
-                                placeholder={t('deepAssessments.evidenceTab.assetId', null, '资产 ID')}
+                                placeholder={t('deepAssessments.evidenceTab.assetId', null, "Asset ID")}
                                 style={{ width: 340 }}
                                 showClear
                             />
                             <Button size="small" theme="solid" type="primary" onClick={loadEndpoints} loading={endpointState.loading}>
-                                {t('deepAssessments.evidenceTab.loadEndpoints', null, '读取端点证据')}
+                                {t('deepAssessments.evidenceTab.loadEndpoints', null, "Load endpoint evidence")}
                             </Button>
                         </div>
                         <ErrorBanner error={endpointState.error} onRetry={loadEndpoints} />
@@ -391,29 +391,29 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                                 <KeyValueList
                                     columns={4}
                                     items={[
-                                        { label: t('deepAssessments.assetsTab.asset', null, '资产'), value: endpoints.title || '—' },
-                                        { label: t('deepAssessments.evidenceTab.observedCount', null, '已有观察'), value: endpoints.counts?.observed ?? 0 },
-                                        { label: t('deepAssessments.graphStates.needs_review', null, '待复核'), value: endpoints.counts?.needs_review ?? 0 },
-                                        { label: t('deepAssessments.acceptanceStatus.missing', null, '缺证据'), value: endpoints.counts?.missing ?? 0 }
+                                        { label: t('deepAssessments.assetsTab.asset', null, "Asset"), value: endpoints.title || '—' },
+                                        { label: t('deepAssessments.evidenceTab.observedCount', null, "Observed"), value: endpoints.counts?.observed ?? 0 },
+                                        { label: t('deepAssessments.graphStates.needs_review', null, "Needs review"), value: endpoints.counts?.needs_review ?? 0 },
+                                        { label: t('deepAssessments.acceptanceStatus.missing', null, "Missing evidence"), value: endpoints.counts?.missing ?? 0 }
                                     ]}
                                 />
                                 <DataTable
                                     columns={[
-                                        { title: t('deepAssessments.exploration.method', null, '方法'), dataIndex: 'method', width: 90 },
-                                        { title: t('deepAssessments.exploration.path', null, '路径'), dataIndex: 'path', ellipsis: true, render: (value, record) => <Text ellipsis={{ showTooltip: true }}>{value || record.id}</Text> },
-                                        { title: t('deepAssessments.exploration.title', null, '名称'), dataIndex: 'title', width: 220, ellipsis: true, render: value => value || '—' },
-                                        { title: t('deepAssessments.evidenceTab.evidenceState', null, '证据状态'), dataIndex: 'status', width: 120, render: value => <Tag size="small">{stateText(t, value)}</Tag> }
+                                        { title: t('deepAssessments.exploration.method', null, "Method"), dataIndex: 'method', width: 90 },
+                                        { title: t('deepAssessments.exploration.path', null, "Path"), dataIndex: 'path', ellipsis: true, render: (value, record) => <Text ellipsis={{ showTooltip: true }}>{value || record.id}</Text> },
+                                        { title: t('deepAssessments.exploration.title', null, "Name"), dataIndex: 'title', width: 220, ellipsis: true, render: value => value || '—' },
+                                        { title: t('deepAssessments.evidenceTab.evidenceState', null, "Evidence status"), dataIndex: 'status', width: 120, render: value => <Tag size="small">{stateText(t, value)}</Tag> }
                                     ]}
                                     dataSource={endpoints.endpoints || []}
                                     rowKey="id"
                                     pagination={false}
                                     size="small"
-                                    emptyText={t('deepAssessments.evidenceTab.endpointsEmpty', null, '该资产暂无登记端点。')}
+                                    emptyText={t('deepAssessments.evidenceTab.endpointsEmpty', null, "This asset has no registered endpoints.")}
                                 />
                                 <Paragraph type="tertiary" className="assessment-hint">
-                                    {t('deepAssessments.evidenceTab.endpointsHint', null, '端点状态来自明确关联的事实；服务级观察不会计入端点。端点关联的写入在攻击面图与漏洞复核流程中完成。')}
+                                    {t('deepAssessments.evidenceTab.endpointsHint', null, "Endpoint status comes from explicitly linked facts; service-level observations are not counted toward endpoints. Endpoint links are written in the attack surface graph and vulnerability review flows.")}
                                 </Paragraph>
-                                <JsonViewer title={t('deepAssessments.evidenceTab.endpointsRaw', null, '端点证据原始数据')} value={endpoints} collapsed />
+                                <JsonViewer title={t('deepAssessments.evidenceTab.endpointsRaw', null, "Raw endpoint evidence data")} value={endpoints} collapsed />
                             </>
                         ) : null}
                     </>
@@ -424,8 +424,8 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                 visible={Boolean(receipt)}
                 onCancel={() => setReceipt(null)}
                 title={receipt
-                    ? `${receipt.tool || t('deepAssessments.acceptanceTab.receipt', null, '回执')} · ${receipt.step_id || ''}`
-                    : t('deepAssessments.evidenceTab.receiptDetail', null, '回执详情')}
+                    ? `${receipt.tool || t('deepAssessments.acceptanceTab.receipt', null, "Receipt")} · ${receipt.step_id || ''}`
+                    : t('deepAssessments.evidenceTab.receiptDetail', null, "Receipt details")}
                 width={720}
                 footer={null}
             >
@@ -434,10 +434,10 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                         <KeyValueList
                             columns={2}
                             items={[
-                                { label: t('deepAssessments.status', null, '状态'), value: <StatusTag status={receipt.status} label={statusText(t, receipt.status)} /> },
-                                { label: t('deepAssessments.evidenceTab.receiptId', null, '回执 ID'), value: receipt.id },
-                                { label: t('deepAssessments.acceptanceTab.sourceStep', null, '来源意图'), value: receipt.step_id || '—' },
-                                { label: t('deepAssessments.evidenceTab.executionId', null, '执行 ID'), value: receipt.execution_id || '—' }
+                                { label: t('deepAssessments.status', null, "Status"), value: <StatusTag status={receipt.status} label={statusText(t, receipt.status)} /> },
+                                { label: t('deepAssessments.evidenceTab.receiptId', null, "Receipt ID"), value: receipt.id },
+                                { label: t('deepAssessments.acceptanceTab.sourceStep', null, "Source intent"), value: receipt.step_id || '—' },
+                                { label: t('deepAssessments.evidenceTab.executionId', null, "Execution ID"), value: receipt.execution_id || '—' }
                             ]}
                         />
                         {receipt.execution_id && hasPermission('monitor:read') ? (
@@ -452,12 +452,12 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                                         setMode('http');
                                     }}
                                 >
-                                    {t('evidence.openLinkedHttp', null, '查看关联 HTTP 证据与重发器')}
+                                    {t('evidence.openLinkedHttp', null, "View linked HTTP evidence & repeater")}
                                 </Button>
                             </Space>
                         ) : null}
                         <section className="assessment-section">
-                            <Text strong>{t('deepAssessments.evidenceTab.arguments', null, '调用参数')}</Text>
+                            <Text strong>{t('deepAssessments.evidenceTab.arguments', null, "Call arguments")}</Text>
                             <JsonViewer title="arguments" value={receiptValue(receipt.arguments)} collapsed={false} />
                         </section>
                         {receipt.execution_id && hasPermission('monitor:read') ? (
@@ -472,12 +472,12 @@ export default function EvidenceTab({ id, criterion = 0, factId = '', stepId = '
                                         setMode('http');
                                     }}
                                 >
-                                    {t('evidence.openLinkedHttp', null, '查看关联 HTTP 证据与重发器')}
+                                    {t('evidence.openLinkedHttp', null, "View linked HTTP evidence & repeater")}
                                 </Button>
                             </Space>
                         ) : null}
                         <section className="assessment-section">
-                            <Text strong>{t('deepAssessments.evidenceTab.result', null, '调用结果')}</Text>
+                            <Text strong>{t('deepAssessments.evidenceTab.result', null, "Call result")}</Text>
                             <JsonViewer title="result" value={receiptValue(receipt.result)} collapsed />
                         </section>
                     </div>

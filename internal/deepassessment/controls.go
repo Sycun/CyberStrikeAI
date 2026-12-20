@@ -69,7 +69,7 @@ func (e *Engine) ControlStepAs(task, step, action, message string, priority int,
 		}
 		automatic := Active(t.Status) || t.Status == "recovering" || t.Status == "waiting_retry" || t.Status == "waiting_progress"
 		if actor != "" && (action == "resume" || action == "guidance" || action == "unblock" || action == "retire") && automatic && t.ExecutorID != actor {
-			return fmt.Errorf("请先暂停测评，再以当前账号继续后操作意图")
+			return fmt.Errorf("pause the assessment before continuing with the current account to control intents")
 		}
 		if revision > t.Revision || (action != "pause" && action != "guidance" && revision != t.Revision) {
 			return ErrConflict
@@ -84,10 +84,10 @@ func (e *Engine) ControlStepAs(task, step, action, message string, priority int,
 		switch action {
 		case "pause":
 			if st.Status == "uncertain" || st.Status == "cleanup_unconfirmed" {
-				return fmt.Errorf("请先核对原执行结果")
+				return fmt.Errorf("reconcile the original execution result first")
 			}
 			if st.Status == "running" && cancel == nil {
-				return fmt.Errorf("执行会话状态已变化，请刷新后重试")
+				return fmt.Errorf("the execution session state changed; refresh and retry")
 			}
 			st.UserPaused = true
 			if st.Status == "running" || st.Status == "pausing" {
@@ -97,7 +97,7 @@ func (e *Engine) ControlStepAs(task, step, action, message string, priority int,
 			}
 		case "resume":
 			if st.Status != "paused" || cancel != nil {
-				return fmt.Errorf("请等待此意图暂停完成后再继续")
+				return fmt.Errorf("wait for this intent to finish pausing before resuming")
 			}
 			st.UserPaused = false
 			st.Status = "pending"
@@ -109,12 +109,12 @@ func (e *Engine) ControlStepAs(task, step, action, message string, priority int,
 		case "guidance":
 			note := strings.TrimSpace(message)
 			if note == "" || utf8.RuneCountInString(note) > 8000 {
-				return fmt.Errorf("意图补充内容为空或过长")
+				return fmt.Errorf("intent guidance is empty or too long")
 			}
 			st.Guidance = append(st.Guidance, note)
 		case "unblock":
 			if st.Status != "pending" || st.UserPaused {
-				return fmt.Errorf("仅未暂停的待执行意图可解除受阻前置")
+				return fmt.Errorf("only unpaused pending intents can clear blocked prerequisites")
 			}
 			kept := make([]string, 0, len(st.DependsOn))
 			var removed []string
@@ -128,17 +128,17 @@ func (e *Engine) ControlStepAs(task, step, action, message string, priority int,
 			}
 			if len(removed) == 0 {
 				if _, dead := t.UnmetDependencies(*st); dead {
-					return fmt.Errorf("此意图受上游待执行意图连带阻塞，请先解除上游意图的前置阻塞或使用「一键解除阻塞」")
+					return fmt.Errorf("this intent is indirectly blocked by an upstream pending intent; clear the upstream intent's blocked prerequisites first or use \"Resolve blocks\"")
 				}
-				return fmt.Errorf("此意图没有受阻、失败或已撤下的直接前置依赖")
+				return fmt.Errorf("this intent has no directly blocked, failed, or retired prerequisite dependencies")
 			}
 			st.DependsOn = kept
 			if strings.TrimSpace(message) == "" {
-				t.Summary = fmt.Sprintf("已解除意图 %s 的受阻前置依赖（%s）。", st.ID, strings.Join(removed, ", "))
+				t.Summary = fmt.Sprintf("Cleared blocked prerequisite dependencies for intent %s (%s).", st.ID, strings.Join(removed, ", "))
 			}
 		case "retire":
 			if st.UserPaused || cancel != nil || (st.Status != "blocked" && st.Status != "failed" && st.Status != "interrupted" && st.Status != "pending") {
-				return fmt.Errorf("当前意图状态不支持直接撤下")
+				return fmt.Errorf("the current intent status does not support retiring it directly")
 			}
 			st.Status = "retired"
 			var detachedFrom []string
@@ -162,9 +162,9 @@ func (e *Engine) ControlStepAs(task, step, action, message string, priority int,
 				}
 			}
 			if len(detachedFrom) > 0 {
-				t.Summary = fmt.Sprintf("已撤下意图 %s，并从下游待执行意图（%s）的前置依赖中移除。", st.ID, strings.Join(detachedFrom, ", "))
+				t.Summary = fmt.Sprintf("Retired intent %s and removed it from the prerequisites of downstream pending intents (%s).", st.ID, strings.Join(detachedFrom, ", "))
 			} else {
-				t.Summary = fmt.Sprintf("已撤下意图 %s。", st.ID)
+				t.Summary = fmt.Sprintf("Retired intent %s.", st.ID)
 			}
 		default:
 			return fmt.Errorf("unknown intent action")
@@ -194,7 +194,7 @@ func (e *Engine) ResolveDeadlock(id, actor string, revision int64, autoStart boo
 	var rebound, retired []string
 	var targetRev int64
 	var canResume bool
-	err := e.Store.Change(id, "", "intent_unblocked", "解除前置依赖死锁并清理受阻分支。", func(t *Task) error {
+	err := e.Store.Change(id, "", "intent_unblocked", "Resolve prerequisite deadlock and clear blocked branches.", func(t *Task) error {
 		if t.Archived || Active(t.Status) || t.Status == "completed" || t.Status == "cancelled" {
 			return ErrConflict
 		}
@@ -231,16 +231,16 @@ func (e *Engine) ResolveDeadlock(id, actor string, revision int64, autoStart boo
 			}
 		}
 		if len(rebound) == 0 && len(retired) == 0 {
-			return fmt.Errorf("当前没有可自动解除的前置死锁或受阻意图")
+			return fmt.Errorf("no prerequisite deadlock or blocked intents can be resolved automatically")
 		}
 		var parts []string
 		if len(rebound) > 0 {
-			parts = append(parts, fmt.Sprintf("已解除待执行意图 %s 的受阻前置", formatIDPreview(rebound, 4)))
+			parts = append(parts, fmt.Sprintf("Cleared blocked prerequisites for pending intent %s", formatIDPreview(rebound, 4)))
 		}
 		if len(retired) > 0 {
-			parts = append(parts, fmt.Sprintf("已撤下 %d 条受阻/失败意图（%s，既有证据与回执保留）", len(retired), formatIDPreview(retired, 4)))
+			parts = append(parts, fmt.Sprintf("Retired %d blocked/failed intents (%s; existing evidence and receipts preserved)", len(retired), formatIDPreview(retired, 4)))
 		}
-		t.Summary = strings.Join(parts, "；") + "。"
+		t.Summary = strings.Join(parts, "; ") + "."
 		if actor != "" {
 			t.ExecutorID = actor
 		}

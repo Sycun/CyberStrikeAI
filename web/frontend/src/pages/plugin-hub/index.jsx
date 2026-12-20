@@ -104,12 +104,12 @@ export default function PluginHubPage() {
             if (latest.status !== 'queued' && latest.status !== 'running') {
                 await installsRes.reload({ silent: true });
                 if (latest.status === 'succeeded') {
-                    toastSuccess(t('pluginHub.opSucceeded', { kind: latest.kind }, `操作 ${latest.kind} 已完成`));
+                    toastSuccess(t('pluginHub.opSucceeded', { kind: latest.kind }, "Operation {{kind}} completed"));
                 } else if (latest.status === 'failed') {
                     if (autoOpenTarget?.installId === latest.install_id) {
                         setAutoOpenTarget(null);
                     }
-                    toastError(t('pluginHub.opFailed', { kind: latest.kind }, `操作 ${latest.kind} 失败，请查看插件日志`));
+                    toastError(t('pluginHub.opFailed', { kind: latest.kind }, "Operation {{kind}} failed; check plugin logs"));
                 }
             }
         } catch {
@@ -157,7 +157,7 @@ export default function PluginHubPage() {
             setPlanDialog(current => current === pending ? { response } : current);
         } catch (err) {
             if (pending.controller.signal.aborted) return;
-            const error = pluginErrorText(t, err, t('pluginHub.createPlanFailed', null, '生成安装计划失败'));
+            const error = pluginErrorText(t, err, t('pluginHub.createPlanFailed', null, "Failed to generate locked install plan"));
             setPlanDialog(current => current === pending ? { entry, error } : current);
         }
     };
@@ -194,11 +194,11 @@ export default function PluginHubPage() {
             toastSuccess(t(
                 'pluginHub.autoInstallAndEnterQueued',
                 { name: entry.title || entry.id },
-                `正在自动安装「${entry.title || entry.id}」并复用 CSAI 模型设置，就绪后将自动进入页面…`
+                "Installing \"{{name}}\" with CSAI model settings; opening workspace when ready…"
             ));
             installsRes.reload({ silent: true });
         } catch (err) {
-            toastError(pluginErrorText(t, err, t('pluginHub.createPlanFailed', null, '生成安装计划失败')));
+            toastError(pluginErrorText(t, err, t('pluginHub.createPlanFailed', null, "Failed to generate locked install plan")));
         } finally {
             setPendingInstalls(current => {
                 const next = new Set(current);
@@ -210,22 +210,22 @@ export default function PluginHubPage() {
 
     const confirmDeleteCatalog = entry => {
         confirmAction({
-            title: t('pluginHub.confirmDeleteCatalogTitle', { name: entry.title || entry.id }, `从能力市场移除「${entry.title || entry.id}」？`),
+            title: t('pluginHub.confirmDeleteCatalogTitle', { name: entry.title || entry.id }, "Remove \"{name}\" from Capability Market?"),
             content: (
                 <Text type="tertiary">
                     {entry.builtin
-                        ? t('pluginHub.confirmHideBuiltinDesc', null, '该条目为内置精选目录项，移除后将在市场中隐藏，可随时通过「恢复默认精选」找回；不会影响已安装的实例。')
-                        : t('pluginHub.confirmDeleteCustomDesc', null, '将从能力市场永久删除该自定义条目，不会影响已安装的插件实例。')}
+                        ? t('pluginHub.confirmHideBuiltinDesc', null, "This is a built-in curated entry. Removing it hides it from the market and you can restore it anytime via Restore Defaults; installed instances are unaffected.")
+                        : t('pluginHub.confirmDeleteCustomDesc', null, "This will permanently remove the custom entry from the market without affecting installed plugin instances.")}
                 </Text>
             ),
-            okText: t('common.delete', null, '删除'),
+            okText: t('common.delete', null, "Delete"),
             onOk: async () => {
                 try {
                     await pluginApi.deleteCatalog(entry.id);
-                    toastSuccess(t('pluginHub.catalogDeleted', null, '已从能力市场移除'));
+                    toastSuccess(t('pluginHub.catalogDeleted', null, "Removed from Capability Market"));
                     catalogRes.reload({ silent: true });
                 } catch (err) {
-                    toastError(pluginErrorText(t, err, t('pluginHub.catalogDeleteFailed', null, '删除市场条目失败')));
+                    toastError(pluginErrorText(t, err, t('pluginHub.catalogDeleteFailed', null, "Failed to remove market entry")));
                 }
             }
         });
@@ -235,10 +235,10 @@ export default function PluginHubPage() {
         setRestoringCatalog(true);
         try {
             await pluginApi.restoreCatalog();
-            toastSuccess(t('pluginHub.catalogRestored', null, '已恢复全部默认精选目录'));
+            toastSuccess(t('pluginHub.catalogRestored', null, "Restored all default curated entries"));
             catalogRes.reload({ silent: true });
         } catch (err) {
-            toastError(pluginErrorText(t, err, t('pluginHub.catalogRestoreFailed', null, '恢复默认精选失败')));
+            toastError(pluginErrorText(t, err, t('pluginHub.catalogRestoreFailed', null, "Failed to restore default entries")));
         } finally {
             setRestoringCatalog(false);
         }
@@ -255,7 +255,7 @@ export default function PluginHubPage() {
         queueAgentHandoff({ prompt, autoSend: true });
         setProbesOpen(false);
         setPlanDialog(null);
-        toastSuccess(t('pluginHub.handoffToAgent', null, '已将安装任务交给 CSAI Agent，正在跳转对话工作台…'));
+        toastSuccess(t('pluginHub.handoffToAgent', null, "Handed off setup task to CSAI Agent — opening Chat workspace…"));
         navigate('/chat');
     }, [navigate, probesRes.data?.arch, probesRes.data?.os, t]);
 
@@ -275,7 +275,7 @@ export default function PluginHubPage() {
         });
         queueAgentHandoff({ prompt, autoSend: true });
         setDetailTarget(null);
-        toastSuccess(t('pluginHub.handoffTroubleshoot', null, '已将排错与修复任务交给 CSAI Agent，正在跳转对话工作台…'));
+        toastSuccess(t('pluginHub.handoffTroubleshoot', null, "Handed off troubleshooting task to CSAI Agent — opening Chat workspace…"));
         navigate('/chat');
     }, [navigate, probesRes.data?.arch, probesRes.data?.os, t]);
 
@@ -293,10 +293,10 @@ export default function PluginHubPage() {
                 toastSuccess(t(
                     'pluginHub.startingAndEntering',
                     { name: install.title || install.plugin_id },
-                    `正在启动「${install.title || install.plugin_id}」，就绪后将自动进入页面…`
+                    "Starting \"{{name}}\"; opening workspace when ready…"
                 ));
             } else {
-                toastSuccess(t('pluginHub.opQueued', { kind }, `已提交 ${kind} 任务`));
+                toastSuccess(t('pluginHub.opQueued', { kind }, "Operation {{kind}} queued"));
             }
             installsRes.reload({ silent: true });
         } catch (err) {
@@ -309,18 +309,18 @@ export default function PluginHubPage() {
     const confirmUninstall = install => {
         let purgeData = false;
         confirmAction({
-            title: t('pluginHub.confirmUninstallTitle', { name: install.title || install.plugin_id }, `卸载插件「${install.title || install.plugin_id}」？`),
+            title: t('pluginHub.confirmUninstallTitle', { name: install.title || install.plugin_id }, "Uninstall plugin \"{{name}}\"?"),
             content: (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <Text type="tertiary">
-                        {t('pluginHub.confirmUninstallDesc', null, '将停止插件进程/容器、撤销代理会话与模型网关 Token，并退役隔离端口。')}
+                        {t('pluginHub.confirmUninstallDesc', null, "Stops processes/containers, revokes proxy sessions & LLM gateway tokens, and retires the isolated origin.")}
                     </Text>
                     <Checkbox onChange={e => { purgeData = Boolean(e.target.checked); }}>
-                        {t('pluginHub.purgeDataOption', null, '同时删除持久化运行数据与卷（默认保留数据）')}
+                        {t('pluginHub.purgeDataOption', null, "Also delete persistent data volumes (preserved by default)")}
                     </Checkbox>
                 </div>
             ),
-            okText: t('pluginHub.uninstall', null, '卸载'),
+            okText: t('pluginHub.uninstall', null, "Uninstall"),
             onOk: () => runOperation(install, 'uninstall', { purge_data: purgeData })
         });
     };
@@ -381,7 +381,7 @@ export default function PluginHubPage() {
 
     const installColumns = [
         {
-            title: t('pluginHub.pluginTitle', null, '插件应用'),
+            title: t('pluginHub.pluginTitle', null, "Plugin App"),
             dataIndex: 'title',
             render: (value, record) => (
                 <Space vertical spacing={2} align="start">
@@ -398,25 +398,25 @@ export default function PluginHubPage() {
             )
         },
         {
-            title: t('pluginHub.observedState', null, '运行状态'),
+            title: t('pluginHub.observedState', null, "State"),
             dataIndex: 'observed_state',
             width: 130,
             render: value => <Tag color={stateColor(value)} shape="square">{stateLabel(t, value)}</Tag>
         },
         {
-            title: t('pluginHub.driver', null, '驱动'),
+            title: t('pluginHub.driver', null, "Driver"),
             dataIndex: 'driver',
             width: 160,
             render: value => driverLabel(t, value)
         },
         {
-            title: t('pluginHub.updatedAt', null, '更新时间'),
+            title: t('pluginHub.updatedAt', null, "Updated"),
             dataIndex: 'updated_at',
             width: 170,
             render: value => formatDateTime(value)
         },
         {
-            title: t('common.actions', null, '操作'),
+            title: t('common.actions', null, "Actions"),
             width: 320,
             render: (_, record) => {
                 const isRunning = record.observed_state === 'healthy';
@@ -431,7 +431,7 @@ export default function PluginHubPage() {
                                 icon={<IconExternalOpen />}
                                 onClick={() => openApp(record)}
                             >
-                                {t('pluginHub.openWorkspace', null, '打开应用')}
+                                {t('pluginHub.openWorkspace', null, "Open App")}
                             </Button>
                         )}
                         {canManage && !isRunning && (
@@ -444,8 +444,8 @@ export default function PluginHubPage() {
                                 onClick={() => runOperation(record, 'start', {}, { autoOpen: canUse })}
                             >
                                 {record.observed_state === 'failed'
-                                    ? t('pluginHub.retryInstallOrStart', null, '重试并进入')
-                                    : t('pluginHub.startAndOpen', null, '启动并进入')}
+                                    ? t('pluginHub.retryInstallOrStart', null, "Retry Install / Start")
+                                    : t('pluginHub.startAndOpen', null, "Start & Enter")}
                             </Button>
                         )}
                         {canUseAgent && (record.observed_state === 'failed' || record.observed_state === 'degraded') && (
@@ -456,29 +456,29 @@ export default function PluginHubPage() {
                                 icon={<IconBolt />}
                                 onClick={() => askAgentTroubleshootPlugin(record)}
                             >
-                                {t('pluginHub.agentFixBtn', null, 'Agent 排错')}
+                                {t('pluginHub.agentFixBtn', null, "Agent Fix")}
                             </Button>
                         )}
                         {canManage && isRunning && (
                             <>
-                                <Tooltip content={t('pluginHub.restart', null, '重启')}>
+                                <Tooltip content={t('pluginHub.restart', null, "Restart")}>
                                     <Button size="small" icon={<IconSync />} loading={isBusy} onClick={() => runOperation(record, 'restart')} />
                                 </Tooltip>
-                                <Tooltip content={t('pluginHub.stop', null, '停止')}>
+                                <Tooltip content={t('pluginHub.stop', null, "Stop")}>
                                     <Button size="small" icon={<IconStop />} loading={isBusy} onClick={() => runOperation(record, 'stop')} />
                                 </Tooltip>
                             </>
                         )}
                         {canManage && (
-                            <Tooltip content={t('pluginHub.logs', null, '实时日志')}>
+                            <Tooltip content={t('pluginHub.logs', null, "Logs")}>
                                 <Button size="small" theme="borderless" icon={<IconTerminal />} onClick={() => setDetailTarget({ id: record.id, tab: 'logs' })} />
                             </Tooltip>
                         )}
-                        <Tooltip content={t('pluginHub.settingsAndDetail', null, '详情与模型绑定')}>
+                        <Tooltip content={t('pluginHub.settingsAndDetail', null, "Details & LLM")}>
                             <Button size="small" theme="borderless" icon={<IconSetting />} onClick={() => setDetailTarget({ id: record.id, tab: 'llm' })} />
                         </Tooltip>
                         {canManage && (
-                            <Tooltip content={t('pluginHub.uninstall', null, '卸载')}>
+                            <Tooltip content={t('pluginHub.uninstall', null, "Uninstall")}>
                                 <Button size="small" theme="borderless" type="danger" icon={<IconDelete />} onClick={() => confirmUninstall(record)} />
                             </Tooltip>
                         )}
@@ -491,22 +491,22 @@ export default function PluginHubPage() {
     return (
         <div className="cs-ph-root">
             <PageHeader
-                title={t('pluginHub.title', null, '插件化能力平台')}
-                description={t('pluginHub.subtitle', null, '按需拉取独立红队与安全开源项目，保留原作者仓库隔离，支持一键安装自动进入页面并统一复用 CSAI 模型设置。')}
+                title={t('pluginHub.title', null, "Plugin Capability Platform")}
+                description={t('pluginHub.subtitle', null, "Install standalone security & red-team WebUI projects on demand while keeping upstream repos isolated, embedded inside CSAI with unified LLM gateway reuse.")}
                 extra={
                     <Space wrap>
                         {canManage && (
                             <Button icon={<IconWrench />} onClick={() => setProbesOpen(true)}>
-                                {t('pluginHub.runtimeProbes', null, '运行环境预检')}
+                                {t('pluginHub.runtimeProbes', null, "Runtime Probes")}
                             </Button>
                         )}
                         {canManage && (
                             <Button theme="solid" type="primary" icon={<IconPlus />} onClick={() => setImportOpen(true)}>
-                                {t('pluginHub.importGit', null, '手工导入 Git 仓库')}
+                                {t('pluginHub.importGit', null, "Import Git Repo")}
                             </Button>
                         )}
                         <Button icon={<IconRefresh />} onClick={reloadAll} loading={installsRes.loading || catalogRes.loading}>
-                            {t('common.refresh', null, '刷新')}
+                            {t('common.refresh', null, "Refresh")}
                         </Button>
                     </Space>
                 }
@@ -517,14 +517,14 @@ export default function PluginHubPage() {
                 metrics={[
                     {
                         id: 'installed',
-                        label: t('pluginHub.statInstalled', null, '已安装插件'),
+                        label: t('pluginHub.statInstalled', null, "Installed Plugins"),
                         value: installs.length,
                         icon: <IconApps />,
                         onClick: () => setTab('installed')
                     },
                     {
                         id: 'healthy',
-                        label: t('pluginHub.statRunning', null, '运行中应用'),
+                        label: t('pluginHub.statRunning', null, "Running Apps"),
                         value: healthyCount,
                         tone: healthyCount > 0 ? 'success' : undefined,
                         icon: <IconPlay />,
@@ -532,14 +532,14 @@ export default function PluginHubPage() {
                     },
                     {
                         id: 'catalog',
-                        label: t('pluginHub.statCatalog', null, '官方精选目录'),
+                        label: t('pluginHub.statCatalog', null, "Market Catalog"),
                         value: catalogItems.length,
                         icon: <IconDownload />,
                         onClick: () => setTab('market')
                     },
                     {
                         id: 'drivers',
-                        label: t('pluginHub.statDrivers', null, '宿主可用驱动'),
+                        label: t('pluginHub.statDrivers', null, "Available Drivers"),
                         value: canManage ? (readyDrivers.length ? readyDrivers.join(' / ') : '—') : '—',
                         detail: probesRes.data ? `${probesRes.data.os}/${probesRes.data.arch}` : undefined,
                         icon: <IconBolt />,
@@ -560,16 +560,16 @@ export default function PluginHubPage() {
                                 {t(
                                     'pluginHub.autoOpeningBanner',
                                     { name: autoOpenTarget.title },
-                                    `正在准备「${autoOpenTarget.title}」（自动注入 CSAI 模型网关设置），健康就绪后将自动进入应用页面…`
+                                    "Preparing \"{{name}}\" with CSAI model gateway settings; workspace will open automatically once healthy…"
                                 )}
                             </Text>
                             {canManage && autoOpenTarget.installId && (
                                 <Button size="small" theme="light" icon={<IconTerminal />} onClick={() => setDetailTarget({ id: autoOpenTarget.installId, tab: 'logs' })}>
-                                    {t('pluginHub.viewLogs', null, '查看实时日志')}
+                                    {t('pluginHub.viewLogs', null, "View Logs")}
                                 </Button>
                             )}
                             <Button size="small" theme="borderless" onClick={() => setAutoOpenTarget(null)}>
-                                {t('pluginHub.cancelAutoEnter', null, '留在当前页')}
+                                {t('pluginHub.cancelAutoEnter', null, "Stay Here")}
                             </Button>
                         </Space>
                     }
@@ -581,13 +581,13 @@ export default function PluginHubPage() {
                     onClose={() => setActiveOp(null)}
                     description={
                         <Space wrap>
-                            <Text strong>{t('pluginHub.latestOperation', null, '最近任务')}: {activeOp.kind}</Text>
+                            <Text strong>{t('pluginHub.latestOperation', null, "Latest Operation")}: {activeOp.kind}</Text>
                             <Tag size="small" color={activeOp.status === 'succeeded' ? 'green' : activeOp.status === 'failed' ? 'red' : 'blue'}>
                                 {activeOp.status}
                             </Tag>
                             {canManage && activeOp.install_id && (
                                 <Button size="small" theme="borderless" onClick={() => setDetailTarget({ id: activeOp.install_id, tab: 'logs' })}>
-                                    {t('pluginHub.viewLogs', null, '查看日志')}
+                                    {t('pluginHub.viewLogs', null, "View Logs")}
                                 </Button>
                             )}
                         </Space>
@@ -605,37 +605,37 @@ export default function PluginHubPage() {
                             prefix={<IconSearch />}
                             value={search}
                             onChange={setSearch}
-                            placeholder={t('pluginHub.searchPlaceholder', null, '搜索插件名称或描述')}
+                            placeholder={t('pluginHub.searchPlaceholder', null, "Search plugin name or summary")}
                             style={{ width: 260 }}
                             showClear
                         />
                     }
                 >
-                    <TabPane tab={`${t('pluginHub.tabInstalled', null, '已安装应用')} (${installs.length})`} itemKey="installed">
+                    <TabPane tab={`${t('pluginHub.tabInstalled', null, "Installed Apps")} (${installs.length})`} itemKey="installed">
                         <div style={{ marginTop: 12 }}>
                             <DataTable
                                 columns={installColumns}
                                 dataSource={filteredInstalls}
                                 loading={installsRes.loading}
-                                emptyText={t('pluginHub.emptyInstalled', null, '暂未安装插件，可切换到「能力市场」点击即可自动安装并进入')}
+                                emptyText={t('pluginHub.emptyInstalled', null, "No plugins installed yet. Switch to Capability Market to install one or import a Git repository.")}
                             />
                         </div>
                     </TabPane>
 
-                    <TabPane tab={`${t('pluginHub.marketTitle', null, '能力市场')} (${catalogItems.length})`} itemKey="market">
+                    <TabPane tab={`${t('pluginHub.marketTitle', null, "Capability Market")} (${catalogItems.length})`} itemKey="market">
                         {canManage && (
                             <Space style={{ justifyContent: 'space-between', width: '100%', marginTop: 12 }} wrap>
                                 <Text type="tertiary" size="small">
-                                    {t('pluginHub.marketManageHint', null, '点击「一键安装并进入」即可自动完成下载、启动、复用 CSAI 模型并打开应用页面；随时可一键返回 CSAI。')}
+                                    {t('pluginHub.marketManageHint', null, "Add custom open-source repositories or delete/hide market entries freely; installed plugins are not affected.")}
                                 </Text>
                                 <Space wrap>
                                     {hiddenBuiltins > 0 && (
                                         <Button size="small" icon={<IconRefresh />} loading={restoringCatalog} onClick={handleRestoreBuiltins}>
-                                            {t('pluginHub.restoreBuiltins', { count: hiddenBuiltins }, `恢复默认精选 (${hiddenBuiltins})`)}
+                                            {t('pluginHub.restoreBuiltins', { count: hiddenBuiltins }, "Restore Defaults ({count})")}
                                         </Button>
                                     )}
                                     <Button size="small" theme="solid" type="primary" icon={<IconPlus />} onClick={() => setAddCatalogOpen(true)}>
-                                        {t('pluginHub.addCatalogBtn', null, '新增市场插件')}
+                                        {t('pluginHub.addCatalogBtn', null, "Add Market Plugin")}
                                     </Button>
                                 </Space>
                             </Space>
@@ -643,15 +643,15 @@ export default function PluginHubPage() {
                         <div className="cs-ph-catalog-grid" style={{ marginTop: 14 }}>
                             {filteredCatalog.length === 0 ? (
                                 <Text type="tertiary" style={{ padding: '16px 0' }}>
-                                    {t('pluginHub.emptyMarket', null, '当前能力市场暂无匹配条目，可点击「新增市场插件」添加。')}
+                                    {t('pluginHub.emptyMarket', null, "No matching plugins in the market. Click Add Market Plugin to register one.")}
                                 </Text>
                             ) : filteredCatalog.map(entry => {
                                 const existing = installs.find(i => i.plugin_id === entry.id);
                                 const oneClick = entry.availability === 'plan_available';
                                 const isReviewing = Boolean(reviewController && planDialog.entry.id === entry.id);
                                 const reviewLabel = isReviewing
-                                    ? t('pluginHub.preparingReview', null, '正在生成安装计划…')
-                                    : t('pluginHub.reviewPlanTooltip', null, '审阅安装计划与制品 SHA-256');
+                                    ? t('pluginHub.preparingReview', null, "Preparing install plan…")
+                                    : t('pluginHub.reviewPlanTooltip', null, "Review install plan & SHA-256 digest");
                                 const isAutoInstalling = pendingInstalls.has(entry.id) ||
                                     autoOpenTarget?.pluginId === entry.id ||
                                     Boolean(existing && (busyInstallId === existing.id || ['installing', 'starting'].includes(existing.observed_state)));
@@ -663,7 +663,7 @@ export default function PluginHubPage() {
                                                     <Space spacing={6}>
                                                         <Text strong size="normal">{entry.title}</Text>
                                                         {!entry.builtin && (
-                                                            <Tag size="small" color="violet">{t('pluginHub.catalogCustomBadge', null, '自定义')}</Tag>
+                                                            <Tag size="small" color="violet">{t('pluginHub.catalogCustomBadge', null, "Custom")}</Tag>
                                                         )}
                                                     </Space>
                                                     <div>
@@ -672,12 +672,12 @@ export default function PluginHubPage() {
                                                 </div>
                                                 <Tag size="small" color={oneClick ? 'green' : 'blue'}>
                                                     {oneClick
-                                                        ? t('pluginHub.catalogOneClick', null, '支持一键安装')
-                                                        : t('pluginHub.catalogInspectOnly', null, '支持探测导入')}
+                                                        ? t('pluginHub.catalogOneClick', null, "One-click Install")
+                                                        : t('pluginHub.catalogInspectOnly', null, "Inspect & Import")}
                                                 </Tag>
                                             </div>
                                             <Paragraph type="tertiary" size="small" style={{ margin: 0 }}>
-                                                {entry.summary || t('pluginHub.noSummary', null, '暂无简介')}
+                                                {entry.summary || t('pluginHub.noSummary', null, "No summary")}
                                             </Paragraph>
                                             <div className="cs-ph-card-meta">
                                                 <a href={entry.repository} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>
@@ -688,14 +688,14 @@ export default function PluginHubPage() {
                                         <div className="cs-ph-card-footer">
                                             {existing ? (
                                                 <Tag color={stateColor(existing.observed_state)}>
-                                                    {t('pluginHub.installedBadge', null, '已安装')} · {stateLabel(t, existing.observed_state)}
+                                                    {t('pluginHub.installedBadge', null, "Installed")} · {stateLabel(t, existing.observed_state)}
                                                 </Tag>
                                             ) : (
-                                                <Text type="tertiary" size="small">{t('pluginHub.externalRepoHint', null, '代码保留在原作者仓库 · 自动复用模型')}</Text>
+                                                <Text type="tertiary" size="small">{t('pluginHub.externalRepoHint', null, "Source stays in upstream repo")}</Text>
                                             )}
                                             <Space spacing={6}>
                                                 {canManage && (
-                                                    <Tooltip content={entry.builtin ? t('pluginHub.hideBuiltinTooltip', null, '从市场隐藏') : t('common.delete', null, '删除')}>
+                                                    <Tooltip content={entry.builtin ? t('pluginHub.hideBuiltinTooltip', null, "Hide from market") : t('common.delete', null, "Delete")}>
                                                         <Button
                                                             size="small"
                                                             theme="borderless"
@@ -721,7 +721,7 @@ export default function PluginHubPage() {
                                                 )}
                                                 {existing && canUse && existing.observed_state === 'healthy' && (
                                                     <Button size="small" theme="solid" type="primary" icon={<IconExternalOpen />} onClick={() => openApp(existing)}>
-                                                        {t('pluginHub.openWorkspace', null, '打开应用')}
+                                                        {t('pluginHub.openWorkspace', null, "Open App")}
                                                     </Button>
                                                 )}
                                                 {existing && canManage && existing.observed_state !== 'healthy' && (
@@ -734,8 +734,8 @@ export default function PluginHubPage() {
                                                         onClick={() => runOperation(existing, 'start', {}, { autoOpen: canUse })}
                                                     >
                                                         {isAutoInstalling
-                                                            ? t('pluginHub.installingAndEnteringBtn', null, '准备中…')
-                                                            : t('pluginHub.startAndOpen', null, '启动并进入')}
+                                                            ? t('pluginHub.installingAndEnteringBtn', null, "Installing…")
+                                                            : t('pluginHub.startAndOpen', null, "Start & Enter")}
                                                     </Button>
                                                 )}
                                                 {!existing && canManage && (
@@ -749,10 +749,10 @@ export default function PluginHubPage() {
                                                         onClick={() => handleCatalogInstall(entry)}
                                                     >
                                                         {isAutoInstalling
-                                                            ? t('pluginHub.installingAndEnteringBtn', null, '正在安装并进入…')
+                                                            ? t('pluginHub.installingAndEnteringBtn', null, "Installing…")
                                                             : oneClick
-                                                                ? t('pluginHub.oneClickInstallAndOpen', null, '一键安装并进入')
-                                                                : t('pluginHub.inspectAndImport', null, '探测并导入')}
+                                                                ? t('pluginHub.oneClickInstallAndOpen', null, "Install & Enter")
+                                                                : t('pluginHub.inspectAndImport', null, "Inspect & Import")}
                                                     </Button>
                                                 )}
                                             </Space>

@@ -15,7 +15,7 @@ export default function LineageReader({graph, secondaryKind, secondaryLabel, kin
     const root = useRef(null);
     const lastLocate = useRef(null);
     const all = useMemo(() => {
-        const order = node => node.group === '已确认' ? 0 : node.group === '待确认' ? 1 : 2;
+        const order = node => node.group === 'confirmed' ? 0 : node.group === 'pending' ? 1 : 2;
         return [...graph.byId.values()].sort((a,b) => order(a)-order(b) || a.title.localeCompare(b.title,'zh') || a.id.localeCompare(b.id));
     }, [graph]);
     const results = all.filter(n => n.result);
@@ -61,44 +61,44 @@ export default function LineageReader({graph, secondaryKind, secondaryLabel, kin
     };
     const selected = graph.byId.get(selectedId);
     const viewKey = JSON.stringify([active,anchor || '',Boolean(focusId),expanded]);
-    const findingLabel = t('graph.filterFinding', null, '漏洞');
+    const findingLabel = t('graph.filterFinding', null, "Findings");
     const filters = [
-        ['all', t('graph.filterAll', null, '全图'), all.length],
+        ['all', t('graph.filterAll', null, "All"), all.length],
         ['result', findingLabel, results.length],
         [secondaryKind, secondaryLabel, secondary.length]
     ];
     const headingText = focusId
-        ? t('graph.nodeFocus', { title: graph.byId.get(focusId)?.title || focusId }, '节点聚焦 · ' + (graph.byId.get(focusId)?.title || focusId))
+        ? t('graph.nodeFocus', { title: graph.byId.get(focusId)?.title || focusId }, 'Node focus · ' + (graph.byId.get(focusId)?.title || focusId))
         : active === 'all'
-            ? t('graph.allRelations', null, '全部关联')
+            ? t('graph.allRelations', null, "All relationships")
             : active === 'result'
-                ? t('graph.findingSources', null, '漏洞来源')
-                : t('graph.secondarySources', { label: secondaryLabel }, secondaryLabel + '来源');
+                ? t('graph.findingSources', null, "Finding lineage")
+                : t('graph.secondarySources', { label: secondaryLabel }, secondaryLabel + ' lineage');
     const footSummary = view ? (
         (focusId
             ? t('graph.focusStats', {
                 sources: view.sourceCount,
                 confirmed: view.outcomes.confirmed,
                 pending: view.outcomes.pending
-            }, `上游来源 ${view.sourceCount} 项 · 下游已确认 ${view.outcomes.confirmed} 项 · 待确认 ${view.outcomes.pending} 项`)
+            }, "Upstream {{sources}} · Confirmed downstream {{confirmed}} · Pending {{pending}}")
             : t('graph.overviewStats', {
                 nodes: view.nodes.length,
                 links: view.links.length
-            }, `${view.nodes.length} 个节点 · ${view.links.length} 条关系`))
-        + (view.links.some(e => e.indirect) ? t('graph.indirectSuffix', null, '（含间接关联）') : '')
+            }, "{{nodes}} nodes · {{links}} relationships"))
+        + (view.links.some(e => e.indirect) ? t('graph.indirectSuffix', null, " (includes indirect links)") : '')
     ) : '';
     const emptyText = active === 'result'
-        ? t('graph.emptyFinding', null, '暂无可见漏洞记录')
-        : t('graph.emptySecondary', { label: secondaryLabel }, `暂无${secondaryLabel}记录`);
+        ? t('graph.emptyFinding', null, "No visible findings yet")
+        : t('graph.emptySecondary', { label: secondaryLabel }, "No {{label}} records yet");
 
-    return <section className="lineage-reader" ref={root} aria-label={t('graph.relationshipDiagram', null, '关系图')}>
+    return <section className="lineage-reader" ref={root} aria-label={t('graph.relationshipDiagram', null, "Relationship diagram")}>
         <div className="lineage-toolbar">
-            <div role="group" aria-label={t('graph.nodeTypes', null, '节点类型')} className="lineage-filters">
+            <div role="group" aria-label={t('graph.nodeTypes', null, "Node types")} className="lineage-filters">
                 {filters.map(([key,labelText,n]) => <Button key={key} size="small" aria-pressed={active === key}
                     theme={active === key ? 'solid' : 'light'} onClick={() => {setKind(key); reset();}}>{`${labelText} · ${n}`}</Button>)}
             </div>
             {active !== 'all' && choices.length > 0 && <select
-                aria-label={t('graph.selectTarget', { target: active === 'result' ? findingLabel : secondaryLabel }, '选择' + (active === 'result' ? '漏洞' : secondaryLabel))}
+                aria-label={t('graph.selectTarget', { target: active === 'result' ? findingLabel : secondaryLabel }, 'Select ' + (active === 'result' ? 'finding' : secondaryLabel))}
                 className="lineage-picker lineage-select" value={chosen.id} onChange={e => {
                     const id = e.target.value; setTargets(prev => ({...prev,[active]:id})); reset();
                 }}>
@@ -107,17 +107,17 @@ export default function LineageReader({graph, secondaryKind, secondaryLabel, kin
         </div>
         {view ? <>
             <div className="lineage-heading"><strong tabIndex={-1}>{headingText}</strong>
-                {focusId && <Button size="small" onClick={back}>{t('graph.backPrevious', null, '返回上一视图')}</Button>}
-                {view.moreSources && <Button size="small" onClick={() => setExpanded(v => !v)}>{expanded ? t('graph.directUpstreamOnly', null, '只看直接上游') : t('graph.expandAllUpstream', null, '展开全部上游')}</Button>}
+                {focusId && <Button size="small" onClick={back}>{t('graph.backPrevious', null, "Back to previous view")}</Button>}
+                {view.moreSources && <Button size="small" onClick={() => setExpanded(v => !v)}>{expanded ? t('graph.directUpstreamOnly', null, "Direct upstream only") : t('graph.expandAllUpstream', null, "Expand all upstream")}</Button>}
             </div>
             <DagCanvas key={viewKey} viewKey={viewKey} memory={memory} nodes={view.nodes} links={view.links} anchor={anchor} groupDetails={active === 'all' && !focusId}
-                selectedId={selectedId} onSelect={onSelect} onFocus={focus} kindLabel={kindLabel} label={t('graph.canvasLabel', null, '关系路径画布')}
+                selectedId={selectedId} onSelect={onSelect} onFocus={focus} kindLabel={kindLabel} label={t('graph.canvasLabel', null, "Relationship path canvas")}
                 exportFilename={exportFilename} />
             <div className="lineage-foot"><span aria-live="polite">{footSummary}</span>
                 {selected ? <div className="lineage-filters">
-                    {selected.result && (focusId || anchor !== selected.id) && <Button size="small" onClick={showResult}>{t('graph.viewFindingSources', null, '查看漏洞来源')}</Button>}
-                    {selected.id !== focusId && <Button size="small" onClick={() => focus(selected.id)}>{t('graph.focusThisNode', null, '聚焦此节点')}</Button>}
-                </div> : <span>{t('graph.dragHint', null, '拖动画布或节点 · 单击查看详情 · 双击聚焦')}</span>}</div>
+                    {selected.result && (focusId || anchor !== selected.id) && <Button size="small" onClick={showResult}>{t('graph.viewFindingSources', null, "View finding lineage")}</Button>}
+                    {selected.id !== focusId && <Button size="small" onClick={() => focus(selected.id)}>{t('graph.focusThisNode', null, "Focus this node")}</Button>}
+                </div> : <span>{t('graph.dragHint', null, "Drag canvas or nodes · Click for details · Double-click to focus")}</span>}</div>
         </> : <p>{emptyText}</p>}
     </section>;
 }

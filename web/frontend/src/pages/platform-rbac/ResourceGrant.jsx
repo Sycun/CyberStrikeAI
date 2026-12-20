@@ -6,8 +6,8 @@ import { useDebounced, useResource } from '../../components/hooks';
 import { Drawer, ErrorBanner, toastSuccess } from '../../components/ui';
 
 const types = [
-    ['project', '项目'], ['conversation', '会话'], ['asset', '资产'],
-    ['vulnerability', '漏洞'], ['deep_assessment', '深度测评'], ['batch_task', '批量任务'],
+    ['project', 'Project'], ['conversation', 'Conversation'], ['asset', 'Asset'],
+    ['vulnerability', 'Vulnerability'], ['deep_assessment', 'Deep assessments'], ['batch_task', 'Batch Task'],
 ];
 
 export default function ResourceGrant({ users, onCancel, onSaved }) {

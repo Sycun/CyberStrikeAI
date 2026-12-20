@@ -1,11 +1,11 @@
-/** 只把能逐字还原的 RE2 识别为简易规则。其他表达式不做推断或改写。 */
+/** Only recognize RE2 patterns that can be reconstructed verbatim as simple rules. Other expressions are not inferred or rewritten. */
 const boundary = String.raw`[^\p{L}\p{M}\p{N}_.-]`;
 const label = String.raw`[\p{L}\p{M}\p{N}_*-]+`;
 const domainStart = `(?i)(?:^|${boundary})(?P<match>`;
 const domainEnd = `\\.?)(?:$|${boundary})`;
 const domainPrefix = `${domainStart}(?:${label}\\.)*`;
 
-// 与 internal/toolguard.DefaultConfig 对照。不能仅按 id 判断，用户可能已改过模式。
+// Compare with internal/toolguard.DefaultConfig. Do not rely on id alone, since users may have changed the pattern.
 function domainLabelPattern(part) {
     const rest = `(?:\\.${label})`;
     return `${domainStart}(?:(?:${label}\\.)+${part}${rest}*|${part}${rest}+|\\.${part}${rest}*)${domainEnd}`;

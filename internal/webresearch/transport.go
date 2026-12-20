@@ -43,7 +43,7 @@ func transportFor(u *url.URL, addresses []string, proxyURL string, insecure bool
 				}
 			}
 			if lastErr == nil {
-				lastErr = errors.New("无可用目标地址")
+				lastErr = errors.New("no available target address")
 			}
 			return nil, lastErr
 		}
@@ -51,7 +51,7 @@ func transportFor(u *url.URL, addresses []string, proxyURL string, insecure bool
 	}
 	p, e := url.Parse(proxyURL)
 	if e != nil || p.Hostname() == "" {
-		return nil, errors.New("出口代理无效")
+		return nil, errors.New("invalid outbound proxy")
 	}
 	targetPort := u.Port()
 	if targetPort == "" {
@@ -69,11 +69,11 @@ func transportFor(u *url.URL, addresses []string, proxyURL string, insecure bool
 		pCopy.Scheme = "socks5"
 		d, e := proxy.FromURL(&pCopy, dialer)
 		if e != nil {
-			return nil, errors.New("SOCKS5 代理无效")
+			return nil, errors.New("invalid SOCKS5 proxy")
 		}
 		cd, ok := d.(proxy.ContextDialer)
 		if !ok {
-			return nil, errors.New("SOCKS5 代理不支持取消")
+			return nil, errors.New("SOCKS5 proxy does not support cancellation")
 		}
 		tr.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
 			var lastErr error
@@ -92,7 +92,7 @@ func transportFor(u *url.URL, addresses []string, proxyURL string, insecure bool
 		return tr, nil
 	}
 	if p.Scheme != "http" && p.Scheme != "https" {
-		return nil, errors.New("出口代理协议无效")
+		return nil, errors.New("invalid outbound proxy scheme")
 	}
 	// If local DNS could not resolve an authorized private target behind an HTTP proxy,
 	// let Go's standard proxy transport forward the hostname directly to the proxy.
@@ -145,7 +145,7 @@ func transportFor(u *url.URL, addresses []string, proxyURL string, insecure bool
 			return nil, 0, e
 		}
 		if resp.StatusCode != 200 {
-			return nil, resp.StatusCode, errors.New("代理拒绝 CONNECT 请求")
+			return nil, resp.StatusCode, errors.New("proxy rejected CONNECT request")
 		}
 		_ = conn.SetDeadline(time.Time{})
 		success = true

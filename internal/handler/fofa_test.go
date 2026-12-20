@@ -164,7 +164,7 @@ func TestQuakeSearchHandlesStringErrorCode(t *testing.T) {
 			t.Fatalf("Quake token = %q, want test-quake-key", got)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"code":"q5000","message":"查询语法错误","data":{}}`))
+		_, _ = w.Write([]byte(`{"code":"q5000","message":"query syntax error","data":{}}`))
 	}))
 	defer quakeServer.Close()
 
@@ -187,7 +187,7 @@ func TestQuakeSearchHandlesStringErrorCode(t *testing.T) {
 		t.Fatalf("Search() status = %d, want %d, body = %s", recorder.Code, http.StatusBadGateway, recorder.Body.String())
 	}
 	bodyText := recorder.Body.String()
-	if !strings.Contains(bodyText, "查询语法错误") {
+	if !strings.Contains(bodyText, "query syntax error") {
 		t.Fatalf("response should include Quake error message, got %s", bodyText)
 	}
 	if strings.Contains(bodyText, "cannot unmarshal") {
@@ -305,7 +305,7 @@ func TestShodanSearchSurfacesJSONErrorOnUnauthorized(t *testing.T) {
 	if !strings.Contains(bodyText, "Invalid API key") {
 		t.Fatalf("response should include Shodan error message, got %s", bodyText)
 	}
-	if strings.Contains(bodyText, "非 2xx") {
+	if strings.Contains(bodyText, "non-2xx") {
 		t.Fatalf("response should not hide Shodan error behind generic status, got %s", bodyText)
 	}
 }
@@ -352,12 +352,12 @@ func TestExtractInfoCollectJSONObject(t *testing.T) {
 		},
 		{
 			name: "prefixed explanation",
-			in:   "解析结果如下：\n{\"query\":\"ssl.cert.subject.cn:example.com\",\"explanation\":\"ok\"}\n请确认。",
+			in:   "Parse result:\n{\"query\":\"ssl.cert.subject.cn:example.com\",\"explanation\":\"ok\"}\nPlease confirm.",
 			want: `{"query":"ssl.cert.subject.cn:example.com","explanation":"ok"}`,
 		},
 		{
 			name: "braces inside string",
-			in:   "结果：{\"query\":\"title:\\\"{admin}\\\"\",\"warnings\":[\"check\"]}",
+			in:   "Result: {\"query\":\"title:\\\"{admin}\\\"\",\"warnings\":[\"check\"]}",
 			want: `{"query":"title:\"{admin}\"","warnings":["check"]}`,
 		},
 	}
@@ -412,7 +412,7 @@ func TestFofaParseNaturalLanguageRunsThroughPi(t *testing.T) {
 	h := NewFofaHandler(&config.Config{OpenAI: config.OpenAIConfig{BaseURL: model.URL + "/v1", APIKey: "fixture", Model: "fixture-model"}}, zap.NewNop())
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
-	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/fofa/parse", strings.NewReader(`{"provider":"fofa","text":"中国的 Apache 站点"}`))
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/fofa/parse", strings.NewReader(`{"provider":"fofa","text":"Apache sites in China"}`))
 	ctx.Request.Header.Set("Content-Type", "application/json")
 	h.ParseNaturalLanguage(ctx)
 
@@ -426,7 +426,7 @@ func TestFofaParseNaturalLanguageRunsThroughPi(t *testing.T) {
 	if parsed.Query != `app="Apache" && country="CN"` {
 		t.Fatalf("query = %q", parsed.Query)
 	}
-	if !strings.Contains(systemPrompt, "FOFA 官方查询语法参考") {
+	if !strings.Contains(systemPrompt, "FOFA official query syntax reference") {
 		t.Fatalf("engine syntax notes missing from system prompt: %q", systemPrompt)
 	}
 }

@@ -1,4 +1,4 @@
-/** 队列详情抽屉：进度、子任务表格、启动/暂停/重跑、单条执行与结果查看。 */
+/** Queue detail drawer: progress, subtask table, start/pause/rerun, single-task execution, and result viewing. */
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../lib/auth';
 import { useNavigate } from 'react-router-dom';
@@ -22,10 +22,10 @@ const { Text } = Typography;
 
 const CRON_PATTERN = /^(\S+\s+\S+\s+\S+\s+\S+\s+\S+|@\w+)$/;
 const CRON_PRESETS = [
-    { key: 'tasks.cronPresetHourly', fallback: '每小时', expr: '0 * * * *' },
-    { key: 'tasks.cronPresetEvery2Hours', fallback: '每 2 小时', expr: '0 */2 * * *' },
-    { key: 'tasks.cronPresetDaily2', fallback: '每天 02:00', expr: '0 2 * * *' },
-    { key: 'tasks.cronPresetWeeklyMonday2', fallback: '每周一 02:00', expr: '0 2 * * 1' }
+    { key: 'tasks.cronPresetHourly', fallback: "Hourly", expr: '0 * * * *' },
+    { key: 'tasks.cronPresetEvery2Hours', fallback: "Every 2 hours", expr: '0 */2 * * *' },
+    { key: 'tasks.cronPresetDaily2', fallback: "Daily at 02:00", expr: '0 2 * * *' },
+    { key: 'tasks.cronPresetWeeklyMonday2', fallback: "Mondays at 02:00", expr: '0 2 * * 1' }
 ];
 
 function TaskStatusTag({ status }) {
@@ -83,7 +83,7 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
             await api.put('/batch-tasks/' + encodeURIComponent(queueId) + '/schedule-enabled', { scheduleEnabled: Boolean(enabled) });
             refresh();
         } catch (error) {
-            toastError(errText(error, t('batchQueueDetailModal.scheduleToggleFailed', null, '更新调度开关失败')));
+            toastError(errText(error, t('batchQueueDetailModal.scheduleToggleFailed', null, "Failed to update schedule toggle")));
         }
     };
 
@@ -104,11 +104,11 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
         const cronExpr = scheduleModal.cronExpr.trim();
         if (mode === 'cron') {
             if (!cronExpr) {
-                toastError(t('batchImportModal.cronExprRequired', null, '请选择 Cron 调度后填写 Cron 表达式'));
+                toastError(t('batchImportModal.cronExprRequired', null, "Please fill in a Cron expression when Cron schedule is selected"));
                 return;
             }
             if (!CRON_PATTERN.test(cronExpr)) {
-                toastError(t('batchImportModal.cronExprInvalid', null, 'Cron 表达式格式错误，需要 5 段（分 时 日 月 周）'));
+                toastError(t('batchImportModal.cronExprInvalid', null, "Invalid Cron expression format. Must have 5 fields (minute hour day month weekday), e.g.: 0 */2 * * *"));
                 return;
             }
         }
@@ -119,12 +119,12 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
                 cronExpr: mode === 'cron' ? cronExpr : '',
                 ...(mode === 'cron' ? { scheduleEnabled: Boolean(scheduleModal.scheduleEnabled) } : {})
             });
-            toastSuccess(t('batchQueueDetailModal.editScheduleSuccess', null, '调度配置已更新'));
+            toastSuccess(t('batchQueueDetailModal.editScheduleSuccess', null, "Schedule updated"));
             setScheduleModal(prev => ({ ...prev, visible: false, saving: false }));
             refresh();
         } catch (error) {
             setScheduleModal(prev => ({ ...prev, saving: false }));
-            toastError(errText(error, t('batchQueueDetailModal.editScheduleError', null, '更新调度配置失败')));
+            toastError(errText(error, t('batchQueueDetailModal.editScheduleError', null, "Failed to update schedule")));
         }
     };
 
@@ -149,7 +149,7 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
     const saveMeta = async () => {
         const concurrency = Number(metaModal.concurrency);
         if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8) {
-            toastError(t('batchQueueDetailModal.concurrencyInvalid', null, '并发数必须为 1–8'));
+            toastError(t('batchQueueDetailModal.concurrencyInvalid', null, "Concurrency must be an integer from 1 to 8"));
             return;
         }
         setMetaModal(prev => ({ ...prev, saving: true }));
@@ -161,64 +161,64 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
                 hitlPolicy: metaModal.hitlPolicy || '',
                 concurrency
             });
-            toastSuccess(t('common.save', null, '保存'));
+            toastSuccess(t('common.save', null, "Save"));
             setMetaModal(prev => ({ ...prev, visible: false, saving: false }));
             refresh();
         } catch (error) {
             setMetaModal(prev => ({ ...prev, saving: false }));
-            toastError(errText(error, t('tasks.updateTaskFailed', null, '更新队列信息失败')));
+            toastError(errText(error, t('tasks.updateTaskFailed', null, "Failed to update task")));
         }
     };
 
     const start = async () => {
         try {
             await api.post(`/batch-tasks/${queueId}/start`);
-            toastSuccess(t('tasks.startExecuteSuccess', null, '已开始执行'));
+            toastSuccess(t('tasks.startExecuteSuccess', null, "Started"));
             refresh();
         } catch (error) {
-            toastError(errText(error, t('tasks.startExecuteFailed', null, '已开始执行失败')));
+            toastError(errText(error, t('tasks.startExecuteFailed', null, "Could not start execution")));
         }
     };
     const pause = () => confirmAction({
-        title: t('tasks.statusPaused', null, '已暂停'),
-        content: t('tasks.pauseQueueConfirm', null, '确定要暂停这个批量任务队列吗？当前正在执行的任务将被停止，后续任务将保留待执行状态。'),
-        okText: t('common.confirm', null, '确认'),
+        title: t('tasks.statusPaused', null, "Paused"),
+        content: t('tasks.pauseQueueConfirm', null, "Pause this batch queue? The current task will be stopped; remaining tasks will stay pending."),
+        okText: t('common.confirm', null, "Confirm"),
         onOk: async () => {
             try {
                 await api.post(`/batch-tasks/${queueId}/pause`);
-                toastSuccess(t('tasks.statusPaused', null, '已暂停'));
+                toastSuccess(t('tasks.statusPaused', null, "Paused"));
                 refresh();
             } catch (error) {
-                toastError(errText(error, t('tasks.pauseQueueFailed', null, '暂停批量任务失败')));
+                toastError(errText(error, t('tasks.pauseQueueFailed', null, "Failed to pause queue")));
             }
         }
     });
     const rerun = () => confirmAction({
-        title: t('tasks.retry', null, '重试'),
-        content: t('tasks.rerunQueueConfirm', null, '确定要重跑一轮吗？所有子任务将被重置为待执行状态并重新开始执行。'),
-        okText: t('common.confirm', null, '确认'),
+        title: t('tasks.retry', null, "Retry"),
+        content: t('tasks.rerunQueueConfirm', null, "Rerun this batch queue? All tasks will be reset to pending and re-executed."),
+        okText: t('common.confirm', null, "Confirm"),
         onOk: async () => {
             try {
                 await api.post(`/batch-tasks/${queueId}/rerun`);
-                toastSuccess(t('tasks.statusRunning', null, '执行中'));
+                toastSuccess(t('tasks.statusRunning', null, "Running"));
                 refresh();
             } catch (error) {
-                toastError(errText(error, t('tasks.rerunQueueFailed', null, '重跑批量任务失败')));
+                toastError(errText(error, t('tasks.rerunQueueFailed', null, "Failed to rerun batch queue")));
             }
         }
     });
     const removeQueue = () => confirmAction({
-        title: t('tasks.deleteQueue', null, '删除队列'),
-        content: t('tasks.deleteQueueConfirm', null, '确定要删除这个批量任务队列吗？此操作不可恢复。'),
-        okText: t('common.delete', null, '删除'),
+        title: t('tasks.deleteQueue', null, "Delete queue"),
+        content: t('tasks.deleteQueueConfirm', null, "Delete this batch queue? This cannot be undone."),
+        okText: t('common.delete', null, "Delete"),
         onOk: async () => {
             try {
                 await api.del(`/batch-tasks/${queueId}`);
-                toastSuccess(t('tasks.deleteQueue', null, '删除队列'));
+                toastSuccess(t('tasks.deleteQueue', null, "Delete queue"));
                 onChanged?.();
                 onClose?.();
             } catch (error) {
-                toastError(errText(error, t('tasks.deleteQueueFailed', null, '删除批量任务队列失败')));
+                toastError(errText(error, t('tasks.deleteQueueFailed', null, "Failed to delete batch queue")));
             }
         }
     });
@@ -232,7 +232,7 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
     const saveTask = async () => {
         const message = taskModal.message.trim();
         if (!message) {
-            toastError(t('tasks.taskMessageRequired', null, '任务消息不能为空'));
+            toastError(t('tasks.taskMessageRequired', null, "Task message is required"));
             return;
         }
         try {
@@ -241,43 +241,43 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
             } else {
                 await api.post(`/batch-tasks/${queueId}/tasks`, { message });
             }
-            toastSuccess(t('common.save', null, '保存'));
+            toastSuccess(t('common.save', null, "Save"));
             setTaskModal({ visible: false, taskId: '', message: '' });
             refresh();
         } catch (error) {
             toastError(errText(error, taskModal.taskId
-                ? t('tasks.saveTaskFailed', null, '保存任务失败')
-                : t('tasks.addTaskFailed', null, '添加任务失败')));
+                ? t('tasks.saveTaskFailed', null, "Failed to save task")
+                : t('tasks.addTaskFailed', null, "Failed to add task")));
         }
     };
 
     const runSingle = (record) => confirmAction({
-        title: t('tasks.runSingleTask', null, '单条执行'),
-        content: t('tasks.confirmRunSingleTask', null, '确定执行该任务？仅运行这一条，完成后队列会自动暂停，不会继续执行其他待执行项。'),
-        okText: t('common.confirm', null, '确认'),
+        title: t('tasks.runSingleTask', null, "Run task"),
+        content: t('tasks.confirmRunSingleTask', null, "Run this task only? The queue will pause when it finishes and will not continue other pending items."),
+        okText: t('common.confirm', null, "Confirm"),
         danger: false,
         onOk: async () => {
             try {
                 await api.post(`/batch-tasks/${queueId}/tasks/${record.id}/run`);
-                toastSuccess(t('tasks.runSingleTask', null, '单条执行'));
+                toastSuccess(t('tasks.runSingleTask', null, "Run task"));
                 refresh();
             } catch (error) {
-                toastError(errText(error, t('tasks.runSingleTaskFailed', null, '单条执行失败')));
+                toastError(errText(error, t('tasks.runSingleTaskFailed', null, "Failed to run task")));
             }
         }
     });
 
     const removeTask = (record) => confirmAction({
-        title: t('common.delete', null, '删除'),
-        content: t('tasks.confirmDeleteTask', null, '确定要删除这个任务吗？'),
-        okText: t('common.delete', null, '删除'),
+        title: t('common.delete', null, "Delete"),
+        content: t('tasks.confirmDeleteTask', null, "Delete this task?\n\nTask: {{message}}\n\nThis cannot be undone."),
+        okText: t('common.delete', null, "Delete"),
         onOk: async () => {
             try {
                 await api.del(`/batch-tasks/${queueId}/tasks/${record.id}`);
-                toastSuccess(t('common.delete', null, '删除'));
+                toastSuccess(t('common.delete', null, "Delete"));
                 refresh();
             } catch (error) {
-                toastError(errText(error, t('tasks.deleteTaskFailed', null, '删除任务失败')));
+                toastError(errText(error, t('tasks.deleteTaskFailed', null, "Failed to delete task")));
             }
         }
     });
@@ -301,20 +301,20 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
             }
         },
         {
-            title: t('tasks.title', null, '任务'),
+            title: t('tasks.title', null, "Task Management"),
             dataIndex: 'message',
             render: (value, record) => (
-                <span className="task-cell-message" title={value}>{value || t('tasks.taskIncomplete', null, '任务信息不完整')}</span>
+                <span className="task-cell-message" title={value}>{value || t('tasks.taskIncomplete', null, "Task information incomplete")}</span>
             )
         },
         {
-            title: t('projects.status', null, '状态'),
+            title: t('projects.status', null, "Status"),
             dataIndex: 'status',
             width: 96,
             render: value => <TaskStatusTag status={value} />
         },
         {
-            title: t('tasks.duration', null, '执行时长'),
+            title: t('tasks.duration', null, "Duration"),
             dataIndex: 'startedAt',
             width: 110,
             render: (value, record) => (
@@ -322,7 +322,7 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
             )
         },
         {
-            title: t('common.actions', null, '操作'),
+            title: t('common.actions', null, "Actions"),
             dataIndex: 'id',
             width: 210,
             render: (value, record) => (
@@ -332,24 +332,24 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
                         theme="borderless"
                         onClick={() => setResultModal({ visible: true, task: record })}
                     >
-                        {t('batchQueueDetailModal.resultLabel', null, '结果')}
+                        {t('batchQueueDetailModal.resultLabel', null, "Result")}
                     </Button>
                     {hasPermission('vulnerability:read') && <Button size="small" theme="borderless"
                         onClick={() => navigate('/vulnerabilities?task_id=' + encodeURIComponent(record.id))}>{t('tasks.viewVulnerabilities')}</Button>}
                     <Button size="small" theme="borderless" disabled={!canWrite} onClick={() => openTaskModal(record)}>
-                        {t('common.edit', null, '编辑')}
+                        {t('common.edit', null, "Edit")}
                     </Button>
                     <Button
                         size="small"
                         theme="borderless"
                         disabled={!canRunSingle(record)}
-                        title={t('tasks.runSingleTaskUnavailable', null, '队列或任务执行中，暂无法单条执行')}
+                        title={t('tasks.runSingleTaskUnavailable', null, "Unavailable while the queue or a task is running")}
                         onClick={() => runSingle(record)}
                     >
-                        {t('tasks.runSingleTask', null, '单条执行')}
+                        {t('tasks.runSingleTask', null, "Run task")}
                     </Button>
                     <Button size="small" theme="borderless" type="danger" disabled={!canDelete} onClick={() => removeTask(record)}>
-                        {t('common.delete', null, '删除')}
+                        {t('common.delete', null, "Delete")}
                     </Button>
                 </Space>
             )
@@ -363,7 +363,7 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
         <SideSheet
             visible={visible}
             width={900}
-            title={queue ? (queue.title || queue.id) : t('tasks.batchQueueTitle', null, '批量任务队列')}
+            title={queue ? (queue.title || queue.id) : t('tasks.batchQueueTitle', null, "Batch task queue")}
             onCancel={onClose}
         >
             <ErrorBanner error={errorProp(detail.error)} onRetry={() => detail.reload()} />
@@ -376,46 +376,46 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
                                 disabled={!canWrite || queue.status === 'running'}
                                 onClick={start}
                             >
-                                {t('batchQueueDetailModal.startExecute', null, '开始执行')}
+                                {t('batchQueueDetailModal.startExecute', null, "Start")}
                             </Button>
                             <Button disabled={!canWrite || queue.status !== 'running'} onClick={pause}>
-                                {t('tasks.pauseLabel', null, '暂停')}
+                                {t('tasks.pauseLabel', null, "Pause")}
                             </Button>
                             <Button
                                 disabled={!canWrite || !['completed', 'cancelled'].includes(queue.status)}
                                 onClick={rerun}
                             >
-                                {t('tasks.retry', null, '重试')}
+                                {t('tasks.retry', null, "Retry")}
                             </Button>
                             {queue.scheduleMode === 'cron' && canWrite && (
                                 cronOn ? (
                                     <Button onClick={() => setScheduleEnabled(false)}>
-                                        {t('tasks.disableSchedule', null, '关闭定时调度')}
+                                        {t('tasks.disableSchedule', null, "Disable schedule")}
                                     </Button>
                                 ) : (
                                     <Button onClick={() => setScheduleEnabled(true)}>
-                                        {t('tasks.enableSchedule', null, '开启定时调度')}
+                                        {t('tasks.enableSchedule', null, "Enable scheduling")}
                                     </Button>
                                 )
                             )}
                             {canWrite && (
                                 <Button disabled={queue.status === 'running'} onClick={openScheduleModal}>
-                                    {t('batchQueueDetailModal.editSchedule', null, '修改调度')}
+                                    {t('batchQueueDetailModal.editSchedule', null, "Edit Schedule")}
                                 </Button>
                             )}
                             {canWrite && (
                                 <Button disabled={queue.status === 'running'} onClick={openMetaModal}>
-                                    {t('batchQueueDetailModal.editMetadata', null, '编辑信息')}
+                                    {t('batchQueueDetailModal.editMetadata', null, "Edit Info")}
                                 </Button>
                             )}
                             <Button icon={<IconRefresh />} theme="borderless" onClick={() => detail.reload()} />
                         </Space>
                         <Space>
                             <Button icon={<IconPlus />} disabled={!canWrite} onClick={() => openTaskModal(null)}>
-                                {t('batchQueueDetailModal.addTask', null, '添加任务')}
+                                {t('batchQueueDetailModal.addTask', null, "Add task")}
                             </Button>
                             <Button type="danger" disabled={!canDelete} onClick={removeQueue}>
-                                {t('tasks.deleteQueue', null, '删除队列')}
+                                {t('tasks.deleteQueue', null, "Delete queue")}
                             </Button>
                         </Space>
                     </div>
@@ -427,48 +427,48 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
                         </div>
                         <Progress percent={stats.percent} showInfo stroke="var(--semi-color-primary)" />
                         <div className="task-progress-legend">
-                            <span>{t('tasks.totalLabel', null, '总计')} {stats.total}</span>
-                            <span>{t('tasks.pendingLabel', null, '待执行')} {stats.pending}</span>
-                            <span>{t('tasks.runningLabel', null, '执行中')} {stats.running}</span>
-                            <span>{t('tasks.completedLabel', null, '已完成')} {stats.completed}</span>
-                            <span>{t('tasks.failedLabel', null, '失败')} {stats.failed}</span>
-                            <span>{t('tasks.cancelledLabel', null, '已取消')} {stats.cancelled}</span>
-                            <span>{t('deepAssessments.states.blocked', null, '受阻')} {stats.blocked}</span>
+                            <span>{t('tasks.totalLabel', null, "Total")} {stats.total}</span>
+                            <span>{t('tasks.pendingLabel', null, "Pending")} {stats.pending}</span>
+                            <span>{t('tasks.runningLabel', null, "Running")} {stats.running}</span>
+                            <span>{t('tasks.completedLabel', null, "Completed")} {stats.completed}</span>
+                            <span>{t('tasks.failedLabel', null, "Failed")} {stats.failed}</span>
+                            <span>{t('tasks.cancelledLabel', null, "Cancelled")} {stats.cancelled}</span>
+                            <span>{t('deepAssessments.states.blocked', null, "Blocked")} {stats.blocked}</span>
                         </div>
                         <Text type="tertiary" size="small">
                             {cronOn
-                                ? t('tasks.cronRunningProgressHint', null, '本轮执行中；下一整轮仍按 Cron 与「下次执行时间」排程')
-                                : t('tasks.finishedProgressHint', null, '进度表示已结束的任务比例，包含失败和取消，不表示成功率。')}
+                                ? t('tasks.cronRunningProgressHint', null, "This round is running; the next full cycle follows Cron / next run time")
+                                : t('tasks.finishedProgressHint', null, "Progress counts finished tasks, including failures and cancellations; it is not the success rate.")}
                         </Text>
                     </div>
 
                     <KeyValueList
                         columns={3}
                         items={[
-                            { label: t('tasks.queueIdLabel', null, '队列ID'), value: <code>{queue.id}</code> },
-                            { label: t('tasks.createdTimeLabel', null, '创建时间'), value: formatDateTime(queue.createdAt) },
-                            { label: t('batchImportModal.agentMode', null, '代理模式'), value: agentModeLabel(queue.agentMode, t) },
-                            { label: t('batchQueueDetailModal.role', null, '角色'), value: queue.role || t('batchImportModal.defaultRole', null, '默认') },
-                            { label: t('tasks.projectLabel', null, '项目'), value: queue.projectId || '—' },
+                            { label: t('tasks.queueIdLabel', null, "Queue ID"), value: <code>{queue.id}</code> },
+                            { label: t('tasks.createdTimeLabel', null, "Created at"), value: formatDateTime(queue.createdAt) },
+                            { label: t('batchImportModal.agentMode', null, "Agent mode"), value: agentModeLabel(queue.agentMode, t) },
+                            { label: t('batchQueueDetailModal.role', null, "Role"), value: queue.role || t('batchImportModal.defaultRole', null, "Default") },
+                            { label: t('tasks.projectLabel', null, "Project"), value: queue.projectId || '—' },
                             {
-                                label: t('batchImportModal.hitlPolicy', null, '工具审批'),
+                                label: t('batchImportModal.hitlPolicy', null, "Tool approval"),
                                 value: hitlPolicyLabel(queue.hitlPolicy || '', t)
                             },
-                            { label: t('batchImportModal.concurrency', null, '并发数'), value: queue.concurrency || 1 },
+                            { label: t('batchImportModal.concurrency', null, "Concurrency"), value: queue.concurrency || 1 },
                             {
-                                label: t('batchImportModal.scheduleMode', null, '调度方式'),
+                                label: t('batchImportModal.scheduleMode', null, "Schedule mode"),
                                 value: queue.scheduleMode === 'cron'
-                                    ? `Cron ${queue.cronExpr || ''}${cronOn ? '' : t('tasks.cronDisabledSuffix', null, '（已关闭）')}`
-                                    : t('batchImportModal.scheduleModeManual', null, '手工执行')
+                                    ? `Cron ${queue.cronExpr || ''}${cronOn ? '' : t('tasks.cronDisabledSuffix', null, " (off)")}`
+                                    : t('batchImportModal.scheduleModeManual', null, "Manual")
                             },
-                            { label: t('tasks.nextRunLabel', null, '下一次执行'), value: queue.nextRunAt ? formatDateTime(queue.nextRunAt) : '—' },
+                            { label: t('tasks.nextRunLabel', null, "Next run"), value: queue.nextRunAt ? formatDateTime(queue.nextRunAt) : '—' },
                             queue.lastScheduleTriggerAt
-                                ? { label: t('batchQueueDetailModal.lastScheduleTriggerAt', null, '最近调度触发时间'), value: formatDateTime(queue.lastScheduleTriggerAt) }
+                                ? { label: t('batchQueueDetailModal.lastScheduleTriggerAt', null, "Last scheduled trigger"), value: formatDateTime(queue.lastScheduleTriggerAt) }
                                 : null,
                             queue.lastScheduleError
-                                ? { label: t('batchQueueDetailModal.lastScheduleError', null, '最近调度失败原因'), value: <Text type="danger" size="small">{queue.lastScheduleError}</Text> }
+                                ? { label: t('batchQueueDetailModal.lastScheduleError', null, "Last schedule error"), value: <Text type="danger" size="small">{queue.lastScheduleError}</Text> }
                                 : null,
-                            queue.lastRunError ? { label: t('tasks.lastErrorLabel', null, '最近错误'), value: <Text type="danger" size="small">{queue.lastRunError}</Text> } : null
+                            queue.lastRunError ? { label: t('tasks.lastErrorLabel', null, "Last error"), value: <Text type="danger" size="small">{queue.lastRunError}</Text> } : null
                         ]}
                     />
 
@@ -478,42 +478,42 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
                         rowKey="id"
                         size="small"
                         pagination={{ pageSize: 10 }}
-                        emptyText={t('tasks.noValidTask', null, '没有有效的任务')}
+                        emptyText={t('tasks.noValidTask', null, "No valid tasks")}
                     />
                 </div>
             ) : null}
 
             <Drawer
                 visible={taskModal.visible}
-                title={taskModal.taskId ? t('common.edit', null, '编辑') : t('batchQueueDetailModal.addTask', null, '添加任务')}
+                title={taskModal.taskId ? t('common.edit', null, "Edit") : t('batchQueueDetailModal.addTask', null, "Add task")}
                 onCancel={() => setTaskModal({ visible: false, taskId: '', message: '' })}
                 onOk={saveTask}
-                okText={t('common.save', null, '保存')}
-                cancelText={t('common.cancel', null, '取消')}
+                okText={t('common.save', null, "Save")}
+                cancelText={t('common.cancel', null, "Cancel")}
                 width={620}
             >
                 <TextArea
                     value={taskModal.message}
                     rows={5}
-                    placeholder={t('batchImportModal.tasksListPlaceholder', null, '请输入任务列表，每行一个任务')}
+                    placeholder={t('batchImportModal.tasksListPlaceholder', null, "Enter task list, one per line")}
                     onChange={value => setTaskModal(prev => ({ ...prev, message: value }))}
                 />
             </Drawer>
 
             <Drawer
                 visible={scheduleModal.visible}
-                title={t('batchQueueDetailModal.editScheduleTitle', null, '修改调度配置')}
+                title={t('batchQueueDetailModal.editScheduleTitle', null, "Edit Schedule Configuration")}
                 onCancel={() => !scheduleModal.saving && setScheduleModal(prev => ({ ...prev, visible: false }))}
                 onOk={saveSchedule}
                 confirmLoading={scheduleModal.saving}
-                okText={t('common.save', null, '保存')}
-                cancelText={t('common.cancel', null, '取消')}
+                okText={t('common.save', null, "Save")}
+                cancelText={t('common.cancel', null, "Cancel")}
                 width={560}
             >
                 <div className="task-form-field">
-                    <Text strong size="small">{t('batchImportModal.scheduleMode', null, '调度方式')}</Text>
+                    <Text strong size="small">{t('batchImportModal.scheduleMode', null, "Schedule mode")}</Text>
                     <Select
-                        aria-label={t('batchImportModal.scheduleMode', null, '调度方式')}
+                        aria-label={t('batchImportModal.scheduleMode', null, "Schedule mode")}
                         value={scheduleModal.scheduleMode}
                         style={{ width: '100%' }}
                         optionList={scheduleModeOptions(t)}
@@ -527,14 +527,14 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
                 {scheduleModal.scheduleMode === 'cron' ? (
                     <>
                         <div className="task-form-field">
-                            <Text strong size="small">{t('batchImportModal.cronExpr', null, 'Cron 表达式')}</Text>
+                            <Text strong size="small">{t('batchImportModal.cronExpr', null, "Cron expression")}</Text>
                             <Input
-                                aria-label={t('batchImportModal.cronExpr', null, 'Cron 表达式')}
+                                aria-label={t('batchImportModal.cronExpr', null, "Cron expression")}
                                 value={scheduleModal.cronExpr}
-                                placeholder={t('batchImportModal.cronExprPlaceholder', null, '例如：0 */2 * * *（每2小时执行一次）')}
+                                placeholder={t('batchImportModal.cronExprPlaceholder', null, "e.g. 0 */2 * * * (run every 2 hours)")}
                                 onChange={value => setScheduleModal(prev => ({ ...prev, cronExpr: value }))}
                             />
-                            <Text type="tertiary" size="small">{t('batchImportModal.cronExprHint', null, '采用标准 5 段 Cron：分 时 日 月 周。')}</Text>
+                            <Text type="tertiary" size="small">{t('batchImportModal.cronExprHint', null, "Use standard 5-field Cron: minute hour day month weekday. Example: `0 2 * * *` runs at 02:00 daily.")}</Text>
                             <Space wrap>
                                 {CRON_PRESETS.map(preset => (
                                     <Button
@@ -542,7 +542,7 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
                                         size="small"
                                         onClick={() => setScheduleModal(prev => ({ ...prev, cronExpr: preset.expr }))}
                                     >
-                                        {t(preset.key, null, preset.fallback)}（{preset.expr}）
+                                        {t(preset.key, null, preset.fallback)} ({preset.expr})
                                     </Button>
                                 ))}
                             </Space>
@@ -552,10 +552,10 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
                                 checked={scheduleModal.scheduleEnabled}
                                 onChange={e => setScheduleModal(prev => ({ ...prev, scheduleEnabled: e.target.checked }))}
                             >
-                                {t('batchQueueDetailModal.scheduleCronAuto', null, '允许 Cron 自动调度')}
+                                {t('batchQueueDetailModal.scheduleCronAuto', null, "Allow Cron auto-run")}
                             </Checkbox>
                             <Text type="tertiary" size="small">
-                                {t('batchQueueDetailModal.scheduleCronAutoHint', null, '关闭后仅保留表达式配置，不会按时间自动跑；可随时手工点「开始执行」。')}
+                                {t('batchQueueDetailModal.scheduleCronAutoHint', null, "When off, the cron expression is kept but the queue will not run on schedule; use Start to run manually.")}
                             </Text>
                         </div>
                     </>
@@ -564,32 +564,32 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
 
             <Drawer
                 visible={metaModal.visible}
-                title={t('batchQueueDetailModal.editMetadata', null, '编辑信息')}
+                title={t('batchQueueDetailModal.editMetadata', null, "Edit Info")}
                 onCancel={() => !metaModal.saving && setMetaModal(prev => ({ ...prev, visible: false }))}
                 onOk={saveMeta}
                 confirmLoading={metaModal.saving}
-                okText={t('common.save', null, '保存')}
-                cancelText={t('common.cancel', null, '取消')}
+                okText={t('common.save', null, "Save")}
+                cancelText={t('common.cancel', null, "Cancel")}
                 width={620}
             >
                 <div className="task-form-grid">
                     <div className="task-form-field">
-                        <Text strong size="small">{t('batchImportModal.queueTitle', null, '任务标题')}</Text>
+                        <Text strong size="small">{t('batchImportModal.queueTitle', null, "Queue title")}</Text>
                         <Input
-                            aria-label={t('batchImportModal.queueTitle', null, '任务标题')}
+                            aria-label={t('batchImportModal.queueTitle', null, "Queue title")}
                             value={metaModal.title}
                             maxLength={200}
                             onChange={value => setMetaModal(prev => ({ ...prev, title: value }))}
                         />
                     </div>
                     <div className="task-form-field">
-                        <Text strong size="small">{t('batchImportModal.role', null, '角色')}</Text>
+                        <Text strong size="small">{t('batchImportModal.role', null, "Role")}</Text>
                         <Select
-                            aria-label={t('batchImportModal.role', null, '角色')}
+                            aria-label={t('batchImportModal.role', null, "Role")}
                             value={metaModal.role}
                             style={{ width: '100%' }}
                             optionList={[
-                                { value: '', label: t('batchImportModal.defaultRole', null, '默认') },
+                                { value: '', label: t('batchImportModal.defaultRole', null, "Default") },
                                 ...Array.from(new Set([...roles.map(r => r.name), metaModal.role].filter(Boolean)))
                                     .map(name => ({ value: name, label: name }))
                             ]}
@@ -599,9 +599,9 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
                 </div>
                 <div className="task-form-grid">
                     <div className="task-form-field">
-                        <Text strong size="small">{t('batchImportModal.agentMode', null, '代理模式')}</Text>
+                        <Text strong size="small">{t('batchImportModal.agentMode', null, "Agent mode")}</Text>
                         <Select
-                            aria-label={t('batchImportModal.agentMode', null, '代理模式')}
+                            aria-label={t('batchImportModal.agentMode', null, "Agent mode")}
                             value={metaModal.agentMode}
                             style={{ width: '100%' }}
                             optionList={agentModeOptions(t)}
@@ -609,9 +609,9 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
                         />
                     </div>
                     <div className="task-form-field">
-                        <Text strong size="small">{t('batchImportModal.hitlPolicy', null, '工具审批')}</Text>
+                        <Text strong size="small">{t('batchImportModal.hitlPolicy', null, "Tool approval")}</Text>
                         <Select
-                            aria-label={t('batchImportModal.hitlPolicy', null, '工具审批')}
+                            aria-label={t('batchImportModal.hitlPolicy', null, "Tool approval")}
                             value={metaModal.hitlPolicy}
                             style={{ width: '100%' }}
                             optionList={hitlPolicyOptions(t)}
@@ -620,9 +620,9 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
                     </div>
                 </div>
                 <div className="task-form-field">
-                    <Text strong size="small">{t('batchImportModal.concurrency', null, '并发数')}</Text>
+                    <Text strong size="small">{t('batchImportModal.concurrency', null, "Concurrency")}</Text>
                     <Input
-                        aria-label={t('batchImportModal.concurrency', null, '并发数')}
+                        aria-label={t('batchImportModal.concurrency', null, "Concurrency")}
                         type="number"
                         min={1}
                         max={8}
@@ -634,7 +634,7 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
 
             <Drawer
                 visible={resultModal.visible}
-                title={resultModal.task ? resultModal.task.message : t('batchQueueDetailModal.resultLabel', null, '结果')}
+                title={resultModal.task ? resultModal.task.message : t('batchQueueDetailModal.resultLabel', null, "Result")}
                 onCancel={() => setResultModal({ visible: false, task: null })}
                 footer={(
                     <Space>
@@ -647,11 +647,11 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
                                     navigate(`/chat?conversation=${encodeURIComponent(id)}`);
                                 }}
                             >
-                                {t('tasks.viewConversation', null, '查看对话')}
+                                {t('tasks.viewConversation', null, "View conversation")}
                             </Button>
                         ) : null}
                         <Button onClick={() => setResultModal({ visible: false, task: null })}>
-                            {t('common.close', null, '关闭')}
+                            {t('common.close', null, "Close")}
                         </Button>
                     </Space>
                 )}
@@ -661,26 +661,26 @@ export default function QueueDetailDrawer({ queueId, visible, canWrite, canDelet
                     <KeyValueList
                         columns={2}
                         items={[
-                            { label: t('projects.status', null, '状态'), value: <TaskStatusTag status={resultModal.task?.status} /> },
-                            { label: t('tasks.startedAt', null, '开始时间'), value: formatDateTime(resultModal.task?.startedAt) },
-                            { label: t('tasks.completedAt', null, '完成时间'), value: formatDateTime(resultModal.task?.completedAt) },
-                            { label: t('tasks.duration', null, '执行时长'), value: durationText(resultModal.task?.startedAt, resultModal.task?.completedAt, t) },
+                            { label: t('projects.status', null, "Status"), value: <TaskStatusTag status={resultModal.task?.status} /> },
+                            { label: t('tasks.startedAt', null, "Started at"), value: formatDateTime(resultModal.task?.startedAt) },
+                            { label: t('tasks.completedAt', null, "Completed at"), value: formatDateTime(resultModal.task?.completedAt) },
+                            { label: t('tasks.duration', null, "Duration"), value: durationText(resultModal.task?.startedAt, resultModal.task?.completedAt, t) },
                             resultModal.task?.conversationId
-                                ? { label: t('tasks.conversationIdLabel', null, '对话ID'), value: <code>{resultModal.task.conversationId}</code> }
+                                ? { label: t('tasks.conversationIdLabel', null, "Conversation ID"), value: <code>{resultModal.task.conversationId}</code> }
                                 : null
                         ]}
                     />
                     {resultModal.task?.error ? (
                         <div>
                             <Text strong type="danger">
-                                {resultModal.task.status === 'blocked' ? t('tasks.blockedReason', null, '受阻原因') : t('tasks.statusFailed', null, '执行失败')}
+                                {resultModal.task.status === 'blocked' ? t('tasks.blockedReason', null, "Blocked reason") : t('tasks.statusFailed', null, "Failed")}
                             </Text>
                             <pre className="task-result-pre">{resultModal.task.error}</pre>
                         </div>
                     ) : null}
                     {resultModal.task?.result
                         ? <MarkdownView content={resultModal.task.result} />
-                        : <Text type="tertiary">{t('infoCollect.noResults', null, '暂无结果')}</Text>}
+                        : <Text type="tertiary">{t('infoCollect.noResults', null, "No results")}</Text>}
                 </div>
             </Drawer>
         </SideSheet>

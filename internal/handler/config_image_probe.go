@@ -60,7 +60,7 @@ func (h *ConfigHandler) testChannelImage(c *gin.Context, req TestOpenAIRequest, 
 
 	pngBytes, code, err := generateProbeImagePNG()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "生成测试图片失败"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate test image"})
 		return
 	}
 
@@ -71,9 +71,9 @@ func (h *ConfigHandler) testChannelImage(c *gin.Context, req TestOpenAIRequest, 
 	response := gin.H{"success": false, "model": model.Model, "latency_ms": time.Since(started).Milliseconds()}
 	switch {
 	case err != nil || result == nil || result.Status != "completed":
-		response["error"] = "图片请求失败，请确认当前通道的模型和 API 协议支持图片输入"
+		response["error"] = "Image request failed; verify that the current channel's model and API protocol support image input"
 	case !matchesImageProbeCode(result.Response, code):
-		response["error"] = "模型未正确读取测试图片中的字符"
+		response["error"] = "The model did not correctly read the characters in the test image"
 	default:
 		response["success"] = true
 	}
@@ -83,7 +83,7 @@ func (h *ConfigHandler) testChannelImage(c *gin.Context, req TestOpenAIRequest, 
 func (h *ConfigHandler) runVisionImageProbe(c *gin.Context, runtime config.AgentRuntimeConfig, model config.OpenAIConfig, detail string) {
 	pngBytes, code, err := generateProbeImagePNG()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "生成测试图片失败"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate test image"})
 		return
 	}
 
@@ -96,15 +96,15 @@ func (h *ConfigHandler) runVisionImageProbe(c *gin.Context, runtime config.Agent
 		response := gin.H{"success": false, "model": model.Model, "latency_ms": time.Since(started).Milliseconds()}
 		switch {
 		case probeErr != nil || result == nil || result.Status != "completed":
-			msg := "图片请求失败，请确认所选模型和 API 协议支持图片输入"
+			msg := "Image request failed; verify that the selected model and API protocol support image input"
 			if result != nil && strings.TrimSpace(result.Error) != "" {
-				msg = fmt.Sprintf("%s（%s）", msg, strings.TrimSpace(result.Error))
+				msg = fmt.Sprintf("%s (%s)", msg, strings.TrimSpace(result.Error))
 			} else if probeErr != nil {
-				msg = fmt.Sprintf("%s（%s）", msg, probeErr.Error())
+				msg = fmt.Sprintf("%s (%s)", msg, probeErr.Error())
 			}
 			response["error"] = msg
 		case !matchesImageProbeCode(result.Response, code):
-			response["error"] = "模型未正确读取测试图片中的字符，请确认所选模型支持图片识别（而非纯文本模型）"
+			response["error"] = "The model did not correctly read the characters in the test image; verify that the selected model supports image recognition (rather than being text-only)"
 		default:
 			response["success"] = true
 		}
@@ -153,7 +153,7 @@ func (h *ConfigHandler) runVisionImageProbe(c *gin.Context, runtime config.Agent
 				"success":     false,
 				"model":       model.Model,
 				"latency_ms":  latency,
-				"error":       fmt.Sprintf("API 返回错误 (HTTP %d): %s", apiErr.StatusCode, apiErr.Body),
+				"error":       fmt.Sprintf("API returned error (HTTP %d): %s", apiErr.StatusCode, apiErr.Body),
 				"status_code": apiErr.StatusCode,
 			})
 			return
@@ -162,7 +162,7 @@ func (h *ConfigHandler) runVisionImageProbe(c *gin.Context, runtime config.Agent
 			"success":    false,
 			"model":      model.Model,
 			"latency_ms": latency,
-			"error":      "图片请求失败: " + callErr.Error(),
+			"error":      "Image request failed: " + callErr.Error(),
 		})
 		return
 	}
@@ -171,7 +171,7 @@ func (h *ConfigHandler) runVisionImageProbe(c *gin.Context, runtime config.Agent
 			"success":    false,
 			"model":      model.Model,
 			"latency_ms": latency,
-			"error":      "API 响应缺少 choices 字段，请检查 Base URL 与视觉模型名称",
+			"error":      "API response is missing the choices field; check the Base URL and vision model name",
 		})
 		return
 	}
@@ -184,7 +184,7 @@ func (h *ConfigHandler) runVisionImageProbe(c *gin.Context, runtime config.Agent
 			"success":    false,
 			"model":      replyModel,
 			"latency_ms": latency,
-			"error":      "模型未正确读取测试图片中的字符，请确认所选模型支持图片识别（而非纯文本模型）",
+			"error":      "The model did not correctly read the characters in the test image; verify that the selected model supports image recognition (rather than being text-only)",
 		})
 		return
 	}

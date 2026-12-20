@@ -24,7 +24,8 @@ const (
 // FormatEmbeddingInput matches the historical indexing format so existing embeddings
 // stay comparable if users skip reindex; new indexes use the same string shape.
 func FormatEmbeddingInput(category, title, chunkText string) string {
-	return fmt.Sprintf("[风险类型：%s] [标题：%s]\n%s", category, title, chunkText)
+	// Keep the historical Chinese prefix so existing embeddings stay comparable.
+	return fmt.Sprintf("[\u98ce\u9669\u7c7b\u578b\uff1a%s] [\u6807\u9898\uff1a%s]\n%s", category, title, chunkText)
 }
 
 // FormatQueryEmbeddingText builds the string embedded at query time so it matches

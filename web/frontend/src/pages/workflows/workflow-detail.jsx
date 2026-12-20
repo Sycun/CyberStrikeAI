@@ -1,4 +1,4 @@
-/** 工作流详情：元数据、图结构摘要、graph JSON 原文与导出/删除入口。 */
+/** Workflow detail: metadata, graph structure summary, raw graph JSON, and export/delete entry points. */
 import { useEffect, useMemo, useState } from 'react';
 import { Button, SideSheet, Space, Table, Tag, Typography } from '@douyinfe/semi-ui';
 import { api, downloadFile } from '../../lib/http';
@@ -90,25 +90,25 @@ export default function WorkflowDetailDrawer({ workflowId, visible, canWrite, ca
             await downloadFile(`/workflows/${encodeURIComponent(workflow.id)}/package`, {
                 filename: `${workflow.id}.csapkg.zip`
             });
-            toastSuccess(t('workflows.package.export', null, '导出'));
+            toastSuccess(t('workflows.package.export', null, "Export"));
         } catch (error) {
-            toastError(errText(error, t('workflows.package.errors.exportFailed', null, '导出失败，请稍后重试。')));
+            toastError(errText(error, t('workflows.package.errors.exportFailed', null, "Export failed. Try again later.")));
         } finally {
             setExporting(false);
         }
     };
 
     const remove = () => confirmAction({
-        title: t('workflows.deleteWorkflow', null, '删除工作流'),
-        content: t('workflows.confirmDelete', { id: workflow?.id }, `确定删除工作流 ${workflow?.id}？`),
-        okText: t('common.delete', null, '删除'),
+        title: t('workflows.deleteWorkflow', null, "Delete workflow"),
+        content: t('workflows.confirmDelete', { id: workflow?.id }, "Delete workflow {{id}}?"),
+        okText: t('common.delete', null, "Delete"),
         onOk: async () => {
             try {
                 await api.del(`/workflows/${encodeURIComponent(workflow.id)}`);
-                toastSuccess(t('workflows.deleted', null, '工作流已删除'));
+                toastSuccess(t('workflows.deleted', null, "Workflow deleted"));
                 onDeleted?.(workflow.id);
             } catch (error) {
-                toastError(errText(error, t('workflows.deleteFailed', null, '删除工作流失败')));
+                toastError(errText(error, t('workflows.deleteFailed', null, "Failed to delete workflow")));
             }
         }
     });
@@ -117,20 +117,20 @@ export default function WorkflowDetailDrawer({ workflowId, visible, canWrite, ca
         <SideSheet
             visible={visible}
             width={760}
-            title={workflow ? workflow.name || workflow.id : t('workflows.metaModalTitle', null, '工作流信息')}
+            title={workflow ? workflow.name || workflow.id : t('workflows.metaModalTitle', null, "Workflow details")}
             onCancel={onClose}
             footer={(
                 <Space>
                     <Button disabled={!canWrite || !workflow} onClick={() => onEdit?.(workflow)}>
-                        {t('common.edit', null, '编辑')}
+                        {t('common.edit', null, "Edit")}
                     </Button>
                     <Button loading={exporting} disabled={!workflow} onClick={exportPackage}>
-                        {t('workflows.package.export', null, '导出')}
+                        {t('workflows.package.export', null, "Export")}
                     </Button>
                     <Button type="danger" disabled={!canDelete || !workflow} onClick={remove}>
-                        {t('workflows.deleteWorkflow', null, '删除工作流')}
+                        {t('workflows.deleteWorkflow', null, "Delete workflow")}
                     </Button>
-                    <Button onClick={onClose}>{t('common.close', null, '关闭')}</Button>
+                    <Button onClick={onClose}>{t('common.close', null, "Close")}</Button>
                 </Space>
             )}
         >
@@ -139,10 +139,10 @@ export default function WorkflowDetailDrawer({ workflowId, visible, canWrite, ca
                 <div className="workflow-detail-stack">
                     <div className="workflow-detail-tags">
                         <Tag size="small" color={workflow.enabled ? 'green' : 'grey'}>
-                            {workflow.enabled ? t('workflows.statusEnabled', null, '启用') : t('workflows.statusDisabled', null, '禁用')}
+                            {workflow.enabled ? t('workflows.statusEnabled', null, "Enabled") : t('workflows.statusDisabled', null, "Disabled")}
                         </Tag>
                         {workflow.validation_error
-                            ? <Tag size="small" color="red">{t('workflows.statusInvalid', null, '校验未通过')}</Tag>
+                            ? <Tag size="small" color="red">{t('workflows.statusInvalid', null, "Invalid workflow")}</Tag>
                             : <Tag size="small" color="green" type="light">{t('workflows.structureValid')}</Tag>}
                         <Text type="tertiary" size="small">{t('common.tableVersion')} {workflow.version || 0}</Text>
                     </div>
@@ -155,15 +155,15 @@ export default function WorkflowDetailDrawer({ workflowId, visible, canWrite, ca
                         columns={2}
                         items={[
                             { label: t('workflows.metaId', null, 'ID'), value: <code>{workflow.id}</code> },
-                            { label: t('workflows.metaName', null, '名称'), value: workflow.name || '—' },
-                            { label: t('workflows.updated', null, '更新'), value: formatDateTime(workflow.updated_at) },
+                            { label: t('workflows.metaName', null, "Name"), value: workflow.name || '—' },
+                            { label: t('workflows.updated', null, "Updated"), value: formatDateTime(workflow.updated_at) },
                             { label: t('common.createdAt'), value: formatDateTime(workflow.created_at) },
-                            { label: t('workflows.metaDescription', null, '描述'), value: workflow.description || '—' }
+                            { label: t('workflows.metaDescription', null, "Description"), value: workflow.description || '—' }
                         ]}
                     />
 
                     <div>
-                        <Text strong>{t('workflows.nodeProperties', null, '节点属性')}</Text>
+                        <Text strong>{t('workflows.nodeProperties', null, "Node properties")}</Text>
                         <GraphPreview raw={workflow.graph_json} />
                     </div>
 

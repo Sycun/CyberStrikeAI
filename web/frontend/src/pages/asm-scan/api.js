@@ -8,8 +8,8 @@ export const PROVIDER_META = {
         logo: '/static/images/asm/arl.png',
         supportsPresets: true,
         defaultAuthType: 'password',
-        get label() { return translate('asmScan.providers.arlLabel', null, 'ARL / 灯塔'); },
-        get summary() { return translate('asmScan.providers.arlSummary', null, '资产灯塔系统，支持子域爆破、端口/服务指纹、站点识别、文件泄露、Nuclei 与弱口令策略。'); }
+        get label() { return translate('asmScan.providers.arlLabel', null, "ARL / Lighthouse"); },
+        get summary() { return translate('asmScan.providers.arlSummary', null, "Asset lighthouse system supporting subdomain brute force, port/service fingerprinting, site identification, file leak detection, Nuclei and weak password policies."); }
     },
     xingrin: {
         id: 'xingrin',
@@ -17,8 +17,8 @@ export const PROVIDER_META = {
         logo: '/static/images/asm/xingrin.png',
         supportsPresets: false,
         defaultAuthType: 'password',
-        get label() { return translate('asmScan.providers.xingrinLabel', null, 'XingRin / 星环'); },
-        get summary() { return translate('asmScan.providers.xingrinSummary', null, '星环流水线扫描平台，支持 Subfinder/Naabu/HTTPX/Katana/FFUF/Playwright/Nuclei。'); }
+        get label() { return translate('asmScan.providers.xingrinLabel', null, "XingRin"); },
+        get summary() { return translate('asmScan.providers.xingrinSummary', null, "XingRin pipeline scanning platform supporting Subfinder/Naabu/HTTPX/Katana/FFUF/Playwright/Nuclei."); }
     },
     scopesentry: {
         id: 'scopesentry',
@@ -27,7 +27,7 @@ export const PROVIDER_META = {
         logo: '/static/images/asm/scopesentry.png',
         supportsPresets: true,
         defaultAuthType: 'password',
-        get summary() { return translate('asmScan.providers.scopesentrySummary', null, '分布式攻击面管理平台，支持多节点模板扫描、子域接管、爬虫、敏感信息与 POC 扫描。'); }
+        get summary() { return translate('asmScan.providers.scopesentrySummary', null, "Distributed attack surface management platform supporting multi-node template scanning, subdomain takeover, crawling, sensitive information and POC scanning."); }
     }
 };
 
@@ -35,7 +35,7 @@ export function providerMeta(provider) {
     const key = String(provider || '').toLowerCase();
     return PROVIDER_META[key] || {
         id: key || 'unknown',
-        label: provider || translate('asmScan.providers.unknown', null, '未知平台'),
+        label: provider || translate('asmScan.providers.unknown', null, "Unknown platform"),
         version: '',
         logo: '',
         supportsPresets: false,
@@ -45,88 +45,79 @@ export function providerMeta(provider) {
 }
 
 export const TASK_STATUS_META = {
-    submitted: { color: 'blue', get label() { return translate('asmScan.status.submitted', null, '已提交'); } },
-    running: { color: 'blue', get label() { return translate('asmScan.status.running', null, '扫描中'); } },
-    waiting: { color: 'cyan', get label() { return translate('asmScan.status.waiting', null, '排队等待'); } },
-    scheduled: { color: 'purple', get label() { return translate('asmScan.status.scheduled', null, '定时定义'); } },
-    completed: { color: 'green', get label() { return translate('asmScan.status.completed', null, '已完成'); } },
-    stopped: { color: 'amber', get label() { return translate('asmScan.status.stopped', null, '已停止'); } },
-    failed: { color: 'red', get label() { return translate('asmScan.status.failed', null, '失败'); } }
+    submitted: { color: 'blue', get label() { return translate('asmScan.status.submitted', null, "Submitted"); } },
+    running: { color: 'blue', get label() { return translate('asmScan.status.running', null, "Scanning"); } },
+    waiting: { color: 'cyan', get label() { return translate('asmScan.status.waiting', null, "Queued"); } },
+    scheduled: { color: 'purple', get label() { return translate('asmScan.status.scheduled', null, "Scheduled"); } },
+    completed: { color: 'green', get label() { return translate('asmScan.status.completed', null, "Completed"); } },
+    stopped: { color: 'amber', get label() { return translate('asmScan.status.stopped', null, "Stopped"); } },
+    failed: { color: 'red', get label() { return translate('asmScan.status.failed', null, "Failed"); } }
 };
 
 export function taskStatusMeta(status) {
     const key = String(status || '').toLowerCase();
-    return TASK_STATUS_META[key] || { color: 'grey', label: status || translate('tasks.unknown', null, '未知') };
+    return TASK_STATUS_META[key] || { color: 'grey', label: status || translate('tasks.unknown', null, "Unknown") };
 }
 
 export const SYNC_STATUS_META = {
-    waiting: { color: 'grey', get label() { return translate('asmScan.status.syncWaiting', null, '等待完成'); } },
-    pending: { color: 'cyan', get label() { return translate('asmScan.status.syncPending', null, '待本地化'); } },
-    syncing: { color: 'blue', get label() { return translate('asmScan.status.syncing', null, '本地化中'); } },
-    completed: { color: 'green', get label() { return translate('asmScan.status.syncCompleted', null, '已本地化'); } },
-    partial: { color: 'amber', get label() { return translate('asmScan.status.syncPartial', null, '部分完成'); } },
-    failed: { color: 'red', get label() { return translate('asmScan.status.syncFailed', null, '同步失败'); } }
+    waiting: { color: 'grey', get label() { return translate('asmScan.status.syncWaiting', null, "Waiting for completion"); } },
+    pending: { color: 'cyan', get label() { return translate('asmScan.status.syncPending', null, "Pending localization"); } },
+    syncing: { color: 'blue', get label() { return translate('asmScan.status.syncing', null, "Localizing"); } },
+    completed: { color: 'green', get label() { return translate('asmScan.status.syncCompleted', null, "Localized"); } },
+    partial: { color: 'amber', get label() { return translate('asmScan.status.syncPartial', null, "Partially completed"); } },
+    failed: { color: 'red', get label() { return translate('asmScan.status.syncFailed', null, "Sync failed"); } }
 };
 
 export function syncStatusMeta(status) {
     const key = String(status || '').toLowerCase();
-    return SYNC_STATUS_META[key] || { color: 'grey', label: status || translate('tasks.unknown', null, '未知') };
+    return SYNC_STATUS_META[key] || { color: 'grey', label: status || translate('tasks.unknown', null, "Unknown") };
 }
 
 export const CONTINUATION_STATUS_META = {
-    waiting: { color: 'cyan', get label() { return translate('asmScan.status.contWaiting', null, '等待扫描与本地化'); } },
-    ready: { color: 'blue', get label() { return translate('asmScan.status.contReady', null, '就绪待投递'); } },
-    queued: { color: 'blue', get label() { return translate('asmScan.status.contQueued', null, '等待当前回合空闲'); } },
-    running: { color: 'indigo', get label() { return translate('asmScan.status.contRunning', null, '正在续跑 Agent'); } },
-    retry: { color: 'amber', get label() { return translate('asmScan.status.contRetry', null, '等待重试'); } },
-    completed: { color: 'green', get label() { return translate('asmScan.status.contCompleted', null, '已唤醒完成'); } },
-    agent_consumed: { color: 'teal', get label() { return translate('asmScan.status.contAgentConsumed', null, 'Agent 已主动读取'); } },
-    user_stopped: { color: 'amber', get label() { return translate('asmScan.status.contUserStopped', null, '用户停止对话已取消'); } },
-    cancelled: { color: 'grey', get label() { return translate('asmScan.status.contCancelled', null, '扫描终止已取消'); } },
-    failed: { color: 'red', get label() { return translate('asmScan.status.contFailed', null, '唤醒失败'); } }
+    waiting: { color: 'cyan', get label() { return translate('asmScan.status.contWaiting', null, "Waiting for scan and localization"); } },
+    ready: { color: 'blue', get label() { return translate('asmScan.status.contReady', null, "Ready for delivery"); } },
+    queued: { color: 'blue', get label() { return translate('asmScan.status.contQueued', null, "Awaiting current turn to become idle"); } },
+    running: { color: 'indigo', get label() { return translate('asmScan.status.contRunning', null, "Resuming Agent"); } },
+    retry: { color: 'amber', get label() { return translate('asmScan.status.contRetry', null, "Awaiting retry"); } },
+    completed: { color: 'green', get label() { return translate('asmScan.status.contCompleted', null, "Wake-up completed"); } },
+    agent_consumed: { color: 'teal', get label() { return translate('asmScan.status.contAgentConsumed', null, "Agent has already read it"); } },
+    user_stopped: { color: 'amber', get label() { return translate('asmScan.status.contUserStopped', null, "Cancelled by user stopping the conversation"); } },
+    cancelled: { color: 'grey', get label() { return translate('asmScan.status.contCancelled', null, "Cancelled because scan terminated"); } },
+    failed: { color: 'red', get label() { return translate('asmScan.status.contFailed', null, "Wake-up failed"); } }
 };
 
 export function continuationStatusMeta(status) {
     const key = String(status || '').toLowerCase();
-    return CONTINUATION_STATUS_META[key] || { color: 'grey', label: status || translate('tasks.unknown', null, '未知') };
+    return CONTINUATION_STATUS_META[key] || { color: 'grey', label: status || translate('tasks.unknown', null, "Unknown") };
 }
 
 export const RESOURCE_STATUS_META = {
-    connected: { color: 'green', get label() { return translate('asmScan.status.resConnected', null, '连接正常'); } },
-    ok: { color: 'green', get label() { return translate('asmScan.status.resConnected', null, '连接正常'); } },
-    error: { color: 'red', get label() { return translate('asmScan.status.resError', null, '连接异常'); } },
-    failed: { color: 'red', get label() { return translate('asmScan.status.resError', null, '连接异常'); } },
-    unknown: { color: 'grey', get label() { return translate('asmScan.status.resUnknown', null, '未测试'); } }
+    connected: { color: 'green', get label() { return translate('asmScan.status.resConnected', null, "Connected"); } },
+    ok: { color: 'green', get label() { return translate('asmScan.status.resConnected', null, "Connected"); } },
+    error: { color: 'red', get label() { return translate('asmScan.status.resError', null, "Connection error"); } },
+    failed: { color: 'red', get label() { return translate('asmScan.status.resError', null, "Connection error"); } },
+    unknown: { color: 'grey', get label() { return translate('asmScan.status.resUnknown', null, "Not tested"); } }
 };
 
 export function resourceStatusMeta(status, enabled = true) {
-    if (!enabled) return { color: 'grey', label: translate('asmScan.status.resDisabled', null, '已停用') };
+    if (!enabled) return { color: 'grey', label: translate('asmScan.status.resDisabled', null, "Disabled") };
     const key = String(status || '').toLowerCase();
-    return RESOURCE_STATUS_META[key] || { color: 'grey', label: status || translate('asmScan.status.resUnknown', null, '未测试') };
+    return RESOURCE_STATUS_META[key] || { color: 'grey', label: status || translate('asmScan.status.resUnknown', null, "Not tested") };
 }
 
 export const PRESET_META = {
-    quick_discovery: { color: 'cyan', get badge() { return translate('asmScan.preset.quickDiscovery', null, '低负载'); } },
-    information_collection: { color: 'blue', get badge() { return translate('asmScan.preset.informationCollection', null, '信息收集'); } },
-    vulnerability_assessment: { color: 'orange', get badge() { return translate('asmScan.preset.vulnerabilityAssessment', null, '漏洞巡检'); } },
-    full_scan: { color: 'red', get badge() { return translate('asmScan.preset.fullScan', null, '全量扫描'); } }
+    quick_discovery: { color: 'cyan', get badge() { return translate('asmScan.preset.quickDiscovery', null, "Low load"); } },
+    information_collection: { color: 'blue', get badge() { return translate('asmScan.preset.informationCollection', null, "Information collection"); } },
+    vulnerability_assessment: { color: 'orange', get badge() { return translate('asmScan.preset.vulnerabilityAssessment', null, "Vulnerability check"); } },
+    full_scan: { color: 'red', get badge() { return translate('asmScan.preset.fullScan', null, "Full scan"); } }
 };
 
 export function presetMeta(presetId, level) {
-    return PRESET_META[presetId] || { color: 'blue', badge: level || translate('asmScan.preset.fallback', null, '预设') };
+    return PRESET_META[presetId] || { color: 'blue', badge: level || translate('asmScan.preset.fallback', null, "Preset") };
 }
 
 export function defaultTaskCenterPrompt() {
-    return translate('asmScan.prompt.taskCenter', null, `ASM 扫描结果已完成并已本地化。
-平台：{{provider}}
-资源 ID：{{resource_id}}
-类型：{{task_type}}
-任务 ID：{{task_id}}
-任务名称：{{task_name}}
-目标：{{targets}}
-结果同步状态：{{sync_status}}
-
-这是由 ASM 任务中心在扫描结果与截图全部本地化后启动的自动分析任务。请使用上述资源 ID 和任务 ID，通过 ASM MCP 读取本地化的资产、漏洞与截图结果，必要时调用 asm_import_assets / asm_import_vulnerabilities 沉淀到项目资产库和漏洞管理，并给出安全结论。`);
+    return translate('asmScan.prompt.taskCenter', null, "ASM scan results are complete and localized.\nPlatform: {{provider}}\nResource ID: {{resource_id}}\nType: {{task_type}}\nTask ID: {{task_id}}\nTask name: {{task_name}}\nTargets: {{targets}}\nResult sync status: {{sync_status}}\n\nThis auto-analysis task was started by the ASM task center after the scan results and screenshots were fully localized. Use the resource ID and task ID above to read localized assets, vulnerabilities and screenshots via ASM MCP; when necessary, call asm_import_assets / asm_import_vulnerabilities to persist them into the project asset library and vulnerability management, and provide a security conclusion.");
 }
 
 export const asmApi = {

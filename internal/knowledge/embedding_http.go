@@ -7,11 +7,15 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+
+	"cyberstrike-ai/internal/config"
+	"cyberstrike-ai/internal/openai"
 )
 
 type httpTextEmbedder struct {
 	client               *http.Client
 	endpoint, key, model string
+	channel              *config.OpenAIConfig
 }
 
 func (e *httpTextEmbedder) EmbedStrings(ctx context.Context, texts []string, _ ...EmbeddingOption) ([][]float64, error) {
@@ -25,6 +29,13 @@ func (e *httpTextEmbedder) EmbedStrings(ctx context.Context, texts []string, _ .
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+e.key)
+	if e.channel != nil {
+		if headers := openai.ResolveModelHeaders(e.channel, openai.SessionIDFromContext(ctx)); len(headers) > 0 {
+			for name, value := range headers {
+				req.Header.Set(name, value)
+			}
+		}
+	}
 	res, err := e.client.Do(req)
 	if err != nil {
 		return nil, err

@@ -4,13 +4,19 @@ import "testing"
 
 func TestIsEmptyResponseResult(t *testing.T) {
 	empty := &RunResult{
-		Response: "(Pi single-agent session completed but no assistant text was captured. Check process details or logs.) " +
-			"（Pi 单代理会话已完成，但未捕获到助手文本输出。请查看过程详情或日志。）",
+		Response: "(Pi single-agent session completed but no assistant text was captured. Check process details or logs.)",
 	}
 	if !IsEmptyResponseResult(empty) {
 		t.Fatal("expected empty placeholder response")
 	}
-	ok := &RunResult{Response: "扫描完成，发现 2 个开放端口。"}
+	// Preserve the legacy Chinese placeholder fixture to keep historical-record detection covered.
+	legacy := &RunResult{
+		Response: "（Pi 单代理会话已完成，但未捕获到助手文本输出。请查看过程详情或日志。）",
+	}
+	if !IsEmptyResponseResult(legacy) {
+		t.Fatal("expected legacy empty placeholder response")
+	}
+	ok := &RunResult{Response: "Scan completed; found 2 open ports."}
 	if IsEmptyResponseResult(ok) {
 		t.Fatalf("expected real response, got placeholder match")
 	}

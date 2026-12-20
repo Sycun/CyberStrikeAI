@@ -1,6 +1,8 @@
 /**
- * 防御浏览器内置网页翻译（Chrome/Edge <font> 包裹、Firefox 文本节点合并）或扩展改写 DOM 后，
- * React 协调阶段调用 removeChild / insertBefore 抛出 NotFoundError 导致整棵应用卸载为空白页。
+ * Guard against browser built-in page translation (Chrome/Edge <font> wrapping,
+ * Firefox text node merging) or extensions rewriting the DOM, which can make
+ * React's reconciliation call removeChild / insertBefore and throw NotFoundError,
+ * unmounting the entire app into a blank page.
  */
 export function installDomMutationSafety() {
     if (typeof Node === 'undefined' || Node.prototype.__csaiDomSafe) return;

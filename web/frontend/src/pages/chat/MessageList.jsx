@@ -1,4 +1,4 @@
-/** 消息区：运行中跟随输出，结束后定位到最终总结的开头。 */
+/** Message area: follow output while running, and jump to the start of the final summary when finished. */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, Button, Empty, Spin, Tag, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { IconArrowDown, IconComment, IconDelete, IconRefresh, IconUser } from '@douyinfe/semi-icons';
@@ -25,10 +25,10 @@ function ChatWelcome() {
         <div className="chat-welcome">
             <Empty
                 image={<span className="chat-welcome-mark" aria-hidden="true"><IconComment size="extra-large" /></span>}
-                title={t('chat.welcomeHeading', null, '让安全探索，从对话开始')}
+                title={t('chat.welcomeHeading', null, "Start a conversation")}
                 description={(
                     <Paragraph type="tertiary" className="chat-welcome-description">
-                        {t('chat.welcomeScopeDescription', null, '描述测试目标与授权范围，或上传相关材料，即可开始对话。')}
+                        {t('chat.welcomeScopeDescription', null, "Describe your objective and authorized scope or upload relevant material.")}
                     </Paragraph>
                 )}
             />
@@ -74,18 +74,18 @@ const MessageRow = memo(function MessageRow({ message, canDelete, onDeleteTurn }
             </Avatar>
             <div className="chat-bubble">
                 <div className="chat-bubble-head">
-                    <span className="chat-bubble-role">{isUser ? t('chat.you', null, '我') : t('chat.assistant', null, '助手')}</span>
+                    <span className="chat-bubble-role">{isUser ? t('chat.you', null, "You") : t('chat.assistant', null, "Assistant")}</span>
                     {time && <span className="chat-bubble-time">{time}</span>}
                     <span className="chat-bubble-actions">
                         {!isUser && content && <CopyButton text={content} size="small" />}
                         {canDelete && isUser && message.id && (
-                            <Tooltip content={t('chat.deleteTurnTitle', null, '删除本轮')}>
+                            <Tooltip content={t('chat.deleteTurnTitle', null, "Delete this turn")}>
                                 <Button
                                     size="small"
                                     theme="borderless"
                                     type="danger"
                                     icon={<IconDelete />}
-                                    aria-label={t('chat.deleteTurnTitle', null, '删除本轮')}
+                                    aria-label={t('chat.deleteTurnTitle', null, "Delete this turn")}
                                     onClick={() => onDeleteTurn(message)}
                                 />
                             </Tooltip>
@@ -109,7 +109,7 @@ function LiveRow({ live }) {
             <Avatar size="small" color="blue" className="chat-avatar">AI</Avatar>
             <div className="chat-bubble">
                 <div className="chat-bubble-head">
-                    <span className="chat-bubble-role">{t('chat.assistant', null, '助手')}</span>
+                    <span className="chat-bubble-role">{t('chat.assistant', null, "Assistant")}</span>
                     <Tag size="small" color={meta.color} shape="circle">{meta.label}</Tag>
                     {elapsed && <span className="chat-bubble-time">{elapsed}</span>}
                     {live.statusText && <span className="chat-live-status">{live.statusText}</span>}
@@ -246,14 +246,14 @@ export default function MessageList({
                             theme="light"
                             onClick={() => setVisibleCount(count => count + LOAD_MORE_STEP)}
                         >
-                            {t('chat.loadEarlierMessages', { count: Math.min(LOAD_MORE_STEP, hiddenCount) }, `显示更早的 ${Math.min(LOAD_MORE_STEP, hiddenCount)} 条消息`)}
+                            {t('chat.loadEarlierMessages', { count: Math.min(LOAD_MORE_STEP, hiddenCount) }, "Show earlier messages ({{count}})")}
                         </Button>
                         <Button
                             size="small"
                             theme="borderless"
                             onClick={() => setVisibleCount(list.length)}
                         >
-                            {t('chat.showAllMessages', { total: list.length }, `显示全部（共 ${list.length} 条）`)}
+                            {t('chat.showAllMessages', { total: list.length }, "Show all ({{total}})")}
                         </Button>
                     </div>
                 )}
@@ -268,7 +268,7 @@ export default function MessageList({
                 {live && <LiveRow live={live} />}
                 {error && !loading && (
                     <Button icon={<IconRefresh />} theme="borderless" onClick={onRetry} className="chat-retry-inline">
-                        {t('common.refresh', null, '刷新')}
+                        {t('common.refresh', null, "Refresh")}
                     </Button>
                 )}
             </div>
@@ -284,7 +284,7 @@ export default function MessageList({
                         scrollToBottom(true);
                     }}
                 >
-                    {t('chat.returnToLatest', null, '回到底部')}
+                    {t('chat.returnToLatest', null, "Jump to latest message")}
                 </Button>
             )}
         </div>

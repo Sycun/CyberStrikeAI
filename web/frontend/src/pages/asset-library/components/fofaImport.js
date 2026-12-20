@@ -1,4 +1,4 @@
-/** FOFA/ZoomEye/Quake/Shodan 结果行 → 资产结构，并批量入库。 */
+/** FOFA/ZoomEye/Quake/Shodan result rows → asset objects, with bulk import into the asset library. */
 import { api } from '../../../lib/http';
 import { translate } from '../../../lib/messages.js';
 import { isIPv4, isIPv6, normalizeDomain } from './assetTarget';
@@ -23,7 +23,7 @@ function firstValue(row, fields, names) {
     return '';
 }
 
-/** 把一条检索结果转换成 /assets/import 可接受的资产对象。 */
+/** Convert a search result into an asset object accepted by /assets/import. */
 export function fofaRowToAsset(row, fields, provider = 'fofa') {
     const port = Number.parseInt(cellValue(row, fields, 'port'), 10);
     const rawIP = firstValue(row, fields, ['ip', 'ip_str']);
@@ -54,8 +54,8 @@ export function fofaRowToAsset(row, fields, provider = 'fofa') {
 }
 
 /**
- * 将选中的结果行入库。
- * 返回 { assets, invalidCount, created, updated, skipped }。
+ * Import the selected result rows into the asset library.
+ * Returns { assets, invalidCount, created, updated, skipped }.
  */
 export async function importFofaRows(rows, { fields, provider, query, projectId, collectionName }) {
     const converted = (rows || []).map(row => fofaRowToAsset(row, fields, provider));
@@ -75,7 +75,7 @@ export async function importFofaRows(rows, { fields, provider, query, projectId,
     if (projectId) {
         body.collection = {
             project_id: projectId,
-            name: String(collectionName || query || translate('assets.importAssetsName', null, '导入资产')).trim()
+            name: String(collectionName || query || translate('assets.importAssetsName', null, "Imported assets")).trim()
         };
     }
     const result = await api.post('/assets/import', body);

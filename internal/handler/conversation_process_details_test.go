@@ -286,7 +286,7 @@ func TestGetConversationSummaryDefersLargePayloadsAndSkipsProgress(t *testing.T)
 
 	largeArgs := strings.Repeat("A", 4096)
 	largeOutput := strings.Repeat("open 80/tcp http\n", 1024)
-	largeThought := strings.Repeat("深入分析目标指纹与端口开放情况。", 120)
+	largeThought := strings.Repeat("In-depth analysis of target fingerprints and open ports.", 120)
 
 	if err := db.AddProcessDetail(msg.ID, conv.ID, "progress", "heartbeat noise", nil); err != nil {
 		t.Fatalf("AddProcessDetail(progress): %v", err)
@@ -363,7 +363,7 @@ func TestGetConversationSummaryDefersLargePayloadsAndSkipsProgress(t *testing.T)
 		id      string
 		wantSub string
 	}{
-		{thoughtID, "深入分析目标指纹与端口开放情况。"},
+		{thoughtID, "In-depth analysis of target fingerprints and open ports."},
 		{callID, largeArgs[:64]},
 		{resultID, "open 80/tcp http"},
 	} {

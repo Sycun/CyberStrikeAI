@@ -1,5 +1,5 @@
 /**
- * C2 页面共享常量、时间快捷筛选与展示小工具。
+ * Shared constants, time-range presets, and display helpers for C2 pages.
  */
 import { Button, Space, Typography } from '@douyinfe/semi-ui';
 import { useT } from '../../../lib/i18n';
@@ -20,7 +20,7 @@ export function listenerTypeLabel(t, value) {
     switch (value) {
         case 'http_beacon': return t('c2.listeners.typeLabels.http_beacon', null, 'HTTP Beacon');
         case 'https_beacon': return t('c2.listeners.typeLabels.https_beacon', null, 'HTTPS Beacon');
-        case 'tcp_reverse': return t('c2.listeners.typeLabels.tcp_reverse', null, 'TCP 反向');
+        case 'tcp_reverse': return t('c2.listeners.typeLabels.tcp_reverse', null, "TCP Reverse");
         case 'websocket': return t('c2.listeners.typeLabels.websocket', null, 'WebSocket');
         default: return value || '—';
     }
@@ -32,9 +32,9 @@ export function listenerTypeOptions(t) {
 
 export function listenerStatusLabel(t, status) {
     switch (status) {
-        case 'running': return t('c2.listeners.running', null, '运行中');
-        case 'stopped': return t('c2.listeners.stopped', null, '已停止');
-        case 'error': return t('c2.listeners.statusError', null, '异常');
+        case 'running': return t('c2.listeners.running', null, "Running");
+        case 'stopped': return t('c2.listeners.stopped', null, "Stopped");
+        case 'error': return t('c2.listeners.statusError', null, "Error");
         default: return status || '—';
     }
 }
@@ -78,28 +78,28 @@ export const TASK_TYPES = [
 
 export function taskStatusOptions(t) {
     return [
-        { value: 'queued', label: t('c2.tasks.queued', null, '队列中') },
-        { value: 'sent', label: t('c2.tasks.sent', null, '已发送') },
-        { value: 'running', label: t('c2.tasks.running', null, '执行中') },
-        { value: 'success', label: t('c2.tasks.success', null, '成功') },
-        { value: 'failed', label: t('c2.tasks.failed', null, '失败') },
-        { value: 'cancelled', label: t('c2.tasks.cancelled', null, '已取消') }
+        { value: 'queued', label: t('c2.tasks.queued', null, "Queued") },
+        { value: 'sent', label: t('c2.tasks.sent', null, "Sent") },
+        { value: 'running', label: t('c2.tasks.running', null, "Running") },
+        { value: 'success', label: t('c2.tasks.success', null, "Success") },
+        { value: 'failed', label: t('c2.tasks.failed', null, "Failed") },
+        { value: 'cancelled', label: t('c2.tasks.cancelled', null, "Cancelled") }
     ];
 }
 
 export function eventLevelOptions(t) {
     return [
-        { value: 'info', label: t('c2.events.info', null, '信息') },
-        { value: 'warn', label: t('c2.events.warn', null, '警告') },
-        { value: 'critical', label: t('c2.events.critical', null, '严重') }
+        { value: 'info', label: t('c2.events.info', null, "Info") },
+        { value: 'warn', label: t('c2.events.warn', null, "Warning") },
+        { value: 'critical', label: t('c2.events.critical', null, "Critical") }
     ];
 }
 
 export function eventCategoryOptions(t) {
     return [
-        { value: 'listener', label: t('c2.events.listener', null, '监听器') },
-        { value: 'session', label: t('c2.events.session', null, '会话') },
-        { value: 'task', label: t('c2.events.task', null, '任务') },
+        { value: 'listener', label: t('c2.events.listener', null, "Listener") },
+        { value: 'session', label: t('c2.events.session', null, "Session") },
+        { value: 'task', label: t('c2.events.task', null, "Task") },
         { value: 'payload', label: t('c2.events.payload', null, 'Payload') },
         { value: 'opsec', label: t('c2.events.opsec', null, 'OPSEC') }
     ];
@@ -107,14 +107,14 @@ export function eventCategoryOptions(t) {
 
 export function sessionStatusOptions(t) {
     return [
-        { value: 'active', label: t('c2.sessions.active', null, '活跃') },
-        { value: 'sleeping', label: t('c2.sessions.sleeping', null, '休眠') },
-        { value: 'dead', label: t('c2.sessions.dead', null, '离线') },
-        { value: 'killed', label: t('c2.sessions.killed', null, '已终止') }
+        { value: 'active', label: t('c2.sessions.active', null, "Active") },
+        { value: 'sleeping', label: t('c2.sessions.sleeping', null, "Sleeping") },
+        { value: 'dead', label: t('c2.sessions.dead', null, "Dead") },
+        { value: 'killed', label: t('c2.sessions.killed', null, "Terminated") }
     ];
 }
 
-/** 任务/事件轮询间隔：需求要求 5 秒轮询。 */
+/** Task/event polling interval: the requirements specify 5-second polling. */
 export const POLL_INTERVAL = 5000;
 
 export const TIME_PRESETS = [
@@ -127,16 +127,16 @@ export const TIME_PRESETS = [
 
 function presetLabel(t, ns, value) {
     switch (value) {
-        case '15m': return t(`c2.${ns}.preset15m`, null, '最近15分钟');
-        case '1h': return t(`c2.${ns}.preset1h`, null, '最近1小时');
-        case '24h': return t(`c2.${ns}.preset24h`, null, '最近24小时');
-        case '7d': return t(`c2.${ns}.preset7d`, null, '最近7天');
-        case 'all': return t(`c2.${ns}.presetAll`, null, '全部');
+        case '15m': return t(`c2.${ns}.preset15m`, null, 'Last 15 min');
+        case '1h': return t(`c2.${ns}.preset1h`, null, 'Last 1 hour');
+        case '24h': return t(`c2.${ns}.preset24h`, null, 'Last 24 hours');
+        case '7d': return t(`c2.${ns}.preset7d`, null, 'Last 7 days');
+        case 'all': return t(`c2.${ns}.presetAll`, null, 'All');
         default: return value;
     }
 }
 
-/** 快捷时间窗 → since（RFC3339）；all 返回空串。 */
+/** Quick time range → since (RFC3339); all returns an empty string. */
 export function presetToSince(preset) {
     const item = TIME_PRESETS.find(entry => entry.value === preset);
     if (!item || !item.ms) return '';
@@ -147,7 +147,7 @@ export function TimePresetBar({ value, onChange, ns = 'tasks' }) {
     const t = useT();
     return (
         <Space spacing={6} wrap className="c2-time-presets">
-            <Text type="tertiary" size="small">{t('c2.tasks.timePresets', null, '快捷')}</Text>
+            <Text type="tertiary" size="small">{t('c2.tasks.timePresets', null, "Quick")}</Text>
             {TIME_PRESETS.map(preset => (
                 <Button
                     key={preset.value}
@@ -167,8 +167,8 @@ export function formatDurationMs(ms) {
     const value = Number(ms);
     if (!Number.isFinite(value) || value <= 0) return '—';
     if (value < 1000) return translate('c2.fmt.durationMs', { n: Math.round(value) }, '{{n}}ms');
-    if (value < 60_000) return translate('c2.fmt.durationSec', { n: (value / 1000).toFixed(1) }, '{{n}}秒');
-    return translate('c2.fmt.durationMin', { n: Math.round(value / 60_000) }, '{{n}}分钟');
+    if (value < 60_000) return translate('c2.fmt.durationSec', { n: (value / 1000).toFixed(1) }, "{{n}}s");
+    return translate('c2.fmt.durationMin', { n: Math.round(value / 60_000) }, "{{n}}m");
 }
 
 export function TimeText({ value }) {

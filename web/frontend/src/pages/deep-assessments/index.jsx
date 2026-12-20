@@ -1,4 +1,4 @@
-/** 深度测评路由入口：列表 / 详情深链接（?id= 与 ?tab=）。 */
+/** Deep assessment route entry: list / detail deep links (?id= and ?tab=). */
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Empty } from '@douyinfe/semi-ui';
@@ -39,8 +39,8 @@ export default function DeepAssessmentsPage() {
         return (
             <div className="assessment-page">
                 <Empty
-                    title={t('common.forbidden', null, '当前账号没有访问该页面的权限')}
-                    description={t('deepAssessments.forbiddenHint', null, '深度测评需要 assessments:read 权限，请联系管理员分配。')}
+                    title={t('common.forbidden', null, "You do not have access to this page.")}
+                    description={t('deepAssessments.forbiddenHint', null, "Deep assessment requires the assessments:read permission. Contact an administrator to assign it.")}
                     style={{ padding: 64 }}
                 />
             </div>

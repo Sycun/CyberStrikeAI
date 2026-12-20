@@ -1,4 +1,4 @@
-/** 深度测评运行期热调优抽屉与终态原地重开（Reopen / Retarget）抽屉。 */
+/** Deep assessment runtime tuning drawer and terminal-state in-place reopen (Reopen / Retarget) drawer. */
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { Button, Form, Spin, Typography } from '@douyinfe/semi-ui';
 import { api } from '../../lib/http';
@@ -16,10 +16,10 @@ export function OutputLanguageField({ formApi }) {
     return (
         <Form.Select
             field="language"
-            label={t('deepAssessments.outputLanguage', null, '输出语言')}
+            label={t('deepAssessments.outputLanguage', null, "Output language")}
             optionList={LANGUAGE_OPTIONS}
             onSelect={value => formApi.current?.setValue('language', value)}
-            placeholder={t('deepAssessments.runtime.languageUnset', null, '未指定（沿用原有行为）')}
+            placeholder={t('deepAssessments.runtime.languageUnset', null, "Unspecified (keep existing behavior)")}
             style={{ width: '100%' }}
         />
     );
@@ -71,7 +71,7 @@ function runtimeFormValues(task) {
 
 export function RuntimeConfigDrawer({ visible, task, onCancel, onSaved }) {
     const t = useT();
-    const title = t('deepAssessments.runtime.title', null, '运行配置热调优');
+    const title = t('deepAssessments.runtime.title', null, "Runtime settings");
     const taskId = task?.id;
     const [initValues, setInitValues] = useState(null);
     const formId = useId();
@@ -110,7 +110,7 @@ export function RuntimeConfigDrawer({ visible, task, onCancel, onSaved }) {
         if (!task || !initValues || saving) return;
         // Progress updates may advance the revision. Do not overwrite a concurrent edit.
         if (JSON.stringify(runtimeFormValues(task)) !== JSON.stringify(initValues)) {
-            setError(new Error(t('deepAssessments.runtime.changed', null, '运行配置已更改，请重新打开后再编辑。')));
+            setError(new Error(t('deepAssessments.runtime.changed', null, "Runtime settings have changed. Reopen the panel to edit the latest settings.")));
             return;
         }
         setSaving(true);
@@ -139,10 +139,10 @@ export function RuntimeConfigDrawer({ visible, task, onCancel, onSaved }) {
                 proxy_mode: pMode,
                 proxy_policy: proxyPolicy
             });
-            toastSuccess(t('deepAssessments.runtime.saved', null, '运行配置已热更新'));
+            toastSuccess(t('deepAssessments.runtime.saved', null, "Runtime settings updated"));
             onSaved?.(data?.task);
         } catch (err) {
-            toastError(err, t('deepAssessments.runtime.failed', null, '更新运行配置失败'));
+            toastError(err, t('deepAssessments.runtime.failed', null, "Could not update runtime settings"));
         } finally {
             setSaving(false);
         }
@@ -160,9 +160,9 @@ export function RuntimeConfigDrawer({ visible, task, onCancel, onSaved }) {
             maskClosable={!saving}
             footer={(
                 <div className="assessment-form-actions">
-                    <Button onClick={onCancel} disabled={saving}>{t('common.cancel', null, '取消')}</Button>
+                    <Button onClick={onCancel} disabled={saving}>{t('common.cancel', null, "Cancel")}</Button>
                     <Button htmlType="submit" form={formId} theme="solid" type="primary" loading={saving} disabled={saving || loading}>
-                        {t('deepAssessments.runtime.save', null, '保存并立即生效')}
+                        {t('deepAssessments.runtime.save', null, "Save and apply")}
                     </Button>
                 </div>
             )}
@@ -276,7 +276,7 @@ export function ReopenAssessmentDrawer({ visible, task, onCancel, onSaved }) {
         const stepTitle = String(values.step_title || '').trim();
         const stepInst = String(values.step_instruction || '').trim();
         if (task.status === 'completed' && !appendObj && !appendCrit && !guidance && (!stepTitle || !stepInst)) {
-            toastError(new Error(t('deepAssessments.reopen.needInput', null, '重开已完成测评请至少填写一项补充目标、验收条件、方向说明或新探索意图')));
+            toastError(new Error(t('deepAssessments.reopen.needInput', null, "To reopen a completed assessment, fill in at least one of: additional objective, acceptance criteria, guidance, or a new exploration intent")));
             return;
         }
         let newStep = undefined;
@@ -299,10 +299,10 @@ export function ReopenAssessmentDrawer({ visible, task, onCancel, onSaved }) {
                 new_step: newStep,
                 auto_start: values.auto_start !== false
             });
-            toastSuccess(t('deepAssessments.reopen.success', null, '已原地重开测评，保留原有图谱与证据'));
+            toastSuccess(t('deepAssessments.reopen.success', null, "Assessment reopened in place; existing graph and evidence are retained"));
             onSaved?.(data?.task);
         } catch (err) {
-            toastError(err, t('deepAssessments.reopen.failed', null, '重开测评失败'));
+            toastError(err, t('deepAssessments.reopen.failed', null, "Failed to reopen assessment"));
         } finally {
             setSaving(false);
         }
@@ -311,8 +311,8 @@ export function ReopenAssessmentDrawer({ visible, task, onCancel, onSaved }) {
     return (
         <Drawer
             visible={visible}
-            title={t('deepAssessments.reopen.title', null, '原地重开并追加探索目标')}
-            aria-label={t('deepAssessments.reopen.title', null, '原地重开并追加探索目标')}
+            title={t('deepAssessments.reopen.title', null, "Reopen in place and append exploration objectives")}
+            aria-label={t('deepAssessments.reopen.title', null, "Reopen in place and append exploration objectives")}
             onCancel={onCancel}
             width={600}
             closable={!saving}
@@ -320,15 +320,15 @@ export function ReopenAssessmentDrawer({ visible, task, onCancel, onSaved }) {
             maskClosable={!saving}
             footer={(
                 <div className="assessment-form-actions">
-                    <Button onClick={onCancel} disabled={saving}>{t('common.cancel', null, '取消')}</Button>
+                    <Button onClick={onCancel} disabled={saving}>{t('common.cancel', null, "Cancel")}</Button>
                     <Button htmlType="submit" form={formId} theme="solid" type="primary" loading={saving}>
-                        {t('deepAssessments.reopen.submit', null, '重开测评')}
+                        {t('deepAssessments.reopen.submit', null, "Reopen assessment")}
                     </Button>
                 </div>
             )}
         >
             <Text type="tertiary">
-                {t('deepAssessments.reopen.description', null, '在完整保留已有探索图谱、冷归档、事实、覆盖账本与 Pi 会话记忆的前提下，追加新验收目标或直接注入新意图继续深挖。')}
+                {t('deepAssessments.reopen.description', null, "While fully preserving the existing exploration graph, cold archives, facts, coverage ledger, and Pi session memory, append new acceptance objectives or inject new intents directly to keep digging.")}
             </Text>
             <Form
                 id={formId}
@@ -338,34 +338,34 @@ export function ReopenAssessmentDrawer({ visible, task, onCancel, onSaved }) {
             >
                 <Form.TextArea
                     field="append_objective"
-                    label={t('deepAssessments.reopen.appendObjective', null, '追加目标范围（选填）')}
+                    label={t('deepAssessments.reopen.appendObjective', null, "Additional objective scope (optional)")}
                     rows={2}
-                    placeholder={t('deepAssessments.reopen.appendObjectivePlaceholder', null, '例如：补充测试新上线的 /api/v2 结算模块与后台多角色越权。')}
+                    placeholder={t('deepAssessments.reopen.appendObjectivePlaceholder', null, "Example: also test the newly launched /api/v2 settlement module and multi-role authorization in the admin backend.")}
                 />
                 <Form.TextArea
                     field="append_criteria"
-                    label={t('deepAssessments.reopen.appendCriteria', null, '追加逐行验收条件（选填）')}
+                    label={t('deepAssessments.reopen.appendCriteria', null, "Additional acceptance criteria, one per line (optional)")}
                     rows={2}
-                    placeholder={t('deepAssessments.reopen.appendCriteriaPlaceholder', null, '每行一条新增验收要求，将自动加入验收证据矩阵。')}
+                    placeholder={t('deepAssessments.reopen.appendCriteriaPlaceholder', null, "One new acceptance requirement per line; they are added to the acceptance evidence matrix automatically.")}
                 />
                 <Form.TextArea
                     field="guidance"
-                    label={t('deepAssessments.reopen.guidance', null, '给规划器的补充线索（选填）')}
+                    label={t('deepAssessments.reopen.guidance', null, "Additional guidance for the planner (optional)")}
                     rows={2}
-                    placeholder={t('deepAssessments.reopen.guidancePlaceholder', null, '例如：结合测试凭据库中的 user_a 与 user_b 重点做水平越权对照。')}
+                    placeholder={t('deepAssessments.reopen.guidancePlaceholder', null, "Example: use user_a and user_b from the test credential vault to focus on horizontal privilege comparison.")}
                 />
                 <Form.Input
                     field="step_title"
-                    label={t('deepAssessments.reopen.stepTitle', null, '直接注入优先意图标题（选填）')}
-                    placeholder={t('deepAssessments.reopen.stepTitlePlaceholder', null, '若填写标题与指令，将直接插入高优待办队列')}
+                    label={t('deepAssessments.reopen.stepTitle', null, "Priority intent title to inject directly (optional)")}
+                    placeholder={t('deepAssessments.reopen.stepTitlePlaceholder', null, "If both title and instruction are filled, it is inserted directly into the high-priority queue")}
                 />
                 <Form.TextArea
                     field="step_instruction"
-                    label={t('deepAssessments.reopen.stepInstruction', null, '直接注入优先意图具体指令（选填）')}
+                    label={t('deepAssessments.reopen.stepInstruction', null, "Detailed instruction for the injected priority intent (optional)")}
                     rows={2}
-                    placeholder={t('deepAssessments.reopen.stepInstructionPlaceholder', null, '明确要验证的入口、输入、预期结果与回执要求')}
+                    placeholder={t('deepAssessments.reopen.stepInstructionPlaceholder', null, "Specify the entry point, inputs, expected results, and receipt requirements to verify")}
                 />
-                <Form.Switch field="auto_start" label={t('deepAssessments.reopen.autoStart', null, '保存后立即启动执行')} />
+                <Form.Switch field="auto_start" label={t('deepAssessments.reopen.autoStart', null, "Start executing immediately after saving")} />
             </Form>
         </Drawer>
     );

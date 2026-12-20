@@ -57,7 +57,7 @@ func (r webSearchRequest) merge(old config.WebSearchConfig) (config.WebSearchCon
 		case "keenable":
 			c.KeenableAPIKey = ""
 		default:
-			return c, fmt.Errorf("未知的密钥来源")
+			return c, fmt.Errorf("unknown secret source")
 		}
 	}
 	c = websearch.Normalize(c)
@@ -78,7 +78,7 @@ func (h *ConfigHandler) GetWebSearch(c *gin.Context) {
 func (h *ConfigHandler) UpdateWebSearch(c *gin.Context) {
 	var req webSearchRequest
 	if c.ShouldBindJSON(&req) != nil {
-		c.JSON(400, gin.H{"error": "无效的搜索配置"})
+		c.JSON(400, gin.H{"error": "invalid search configuration"})
 		return
 	}
 	h.mu.Lock()
@@ -89,21 +89,21 @@ func (h *ConfigHandler) UpdateWebSearch(c *gin.Context) {
 		return
 	}
 	if err = h.saveWebSearch(next); err != nil {
-		c.JSON(500, gin.H{"error": "保存搜索配置失败"})
+		c.JSON(500, gin.H{"error": "failed to save search configuration"})
 		return
 	}
 	h.config.WebSearch = next
 	h.webSearch.Configure(next)
 	h.webSearch.Register(h.mcpServer)
 	if h.audit != nil {
-		h.audit.Record(c, audit.Entry{Category: "config", Action: "web_search", Result: "success", Message: "联网搜索配置已保存", Detail: map[string]interface{}{"enabled": next.Enabled, "provider": next.Provider}})
+		h.audit.Record(c, audit.Entry{Category: "config", Action: "web_search", Result: "success", Message: "web search configuration saved", Detail: map[string]interface{}{"enabled": next.Enabled, "provider": next.Provider}})
 	}
 	c.JSON(200, webSearchView(next))
 }
 func (h *ConfigHandler) TestWebSearch(c *gin.Context) {
 	var req webSearchRequest
 	if c.ShouldBindJSON(&req) != nil {
-		c.JSON(400, gin.H{"error": "无效的搜索配置"})
+		c.JSON(400, gin.H{"error": "invalid search configuration"})
 		return
 	}
 	// Probe the form without persisting it, even while the global switch is off.

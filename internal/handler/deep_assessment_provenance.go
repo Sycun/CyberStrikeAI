@@ -24,7 +24,7 @@ func assessmentEvidenceAssetAccess(c *gin.Context) database.RBACListAccess {
 func (h *AgentHandler) evidenceAsset(c *gin.Context, task *deepassessment.Task, id string) (string, bool) {
 	access := assessmentEvidenceAssetAccess(c)
 	if access.UserID == "" {
-		c.JSON(403, gin.H{"error": "缺少资产读取权限"})
+		c.JSON(403, gin.H{"error": "Missing asset read permission"})
 		return "", false
 	}
 	assets, err := h.db.AssessmentEvidenceAssets(task.ID, task.ProjectID, []string{id}, access)
@@ -63,12 +63,12 @@ func (h *AgentHandler) DeepAssessmentEvidencePath(c *gin.Context) {
 		}
 	}
 	if err != nil || selectors != 1 || criterion < 0 || (focus.EndpointID != "" && focus.AssetID == "") {
-		c.JSON(400, gin.H{"error": "请选择一个资产、事实或验收项"})
+		c.JSON(400, gin.H{"error": "Select one asset, fact, or acceptance criterion"})
 		return
 	}
 	access := assessmentEvidenceAssetAccess(c)
 	if focus.AssetID != "" && access.UserID == "" {
-		c.JSON(403, gin.H{"error": "缺少资产读取权限"})
+		c.JSON(403, gin.H{"error": "Missing asset read permission"})
 		return
 	}
 	view, err := store.EvidencePath(task, access, focus)
@@ -97,7 +97,7 @@ func (h *AgentHandler) DeepAssessmentEndpointEvidence(c *gin.Context) {
 			return
 		}
 		if input.AssetID == "" || input.EndpointID == "" || input.FactID == "" || input.Linked == nil {
-			c.JSON(400, gin.H{"error": "缺少资产、端点、事实或关联状态"})
+			c.JSON(400, gin.H{"error": "Missing asset, endpoint, fact, or link state"})
 			return
 		}
 		if _, ok := h.evidenceAsset(c, task, input.AssetID); !ok {
@@ -108,7 +108,7 @@ func (h *AgentHandler) DeepAssessmentEndpointEvidence(c *gin.Context) {
 			return
 		}
 		if h.audit != nil {
-			h.audit.RecordOK(c, "task", "deep_assessment_endpoint_evidence", "更新端点证据", "deep_assessment", task.ID,
+			h.audit.RecordOK(c, "task", "deep_assessment_endpoint_evidence", "Update endpoint evidence", "deep_assessment", task.ID,
 				gin.H{"asset_id": input.AssetID, "endpoint_id": input.EndpointID, "fact_id": input.FactID, "linked": *input.Linked})
 		}
 		c.JSON(200, gin.H{"saved": true})

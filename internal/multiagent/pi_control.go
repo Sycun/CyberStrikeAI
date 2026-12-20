@@ -249,7 +249,7 @@ func RunNativeControl(ctx context.Context, cfg *config.Config, storageKey, instr
 	limits := resolveControlLimits(ctx)
 	if native.CompletionTool != "" {
 		if native.WrapupPrompt == "" {
-			native.WrapupPrompt = "本轮控制会话即将到达回合或时间上限，禁止继续调用查询工具；请立即基于已掌握的上下文调用 " + native.CompletionTool + " 提交结构化结果（禁止返回纯文本 JSON）。"
+			native.WrapupPrompt = "This control session is about to reach its turn or time limit; do not call any more query tools. Immediately call " + native.CompletionTool + " with a structured result based on the context you already have (do not return plain-text JSON)."
 		}
 		if native.WrapupTurns <= 0 {
 			native.WrapupTurns = limits.WrapupTurns
@@ -295,7 +295,7 @@ func RunNativeControl(ctx context.Context, cfg *config.Config, storageKey, instr
 			actCtx.Touch()
 			defer actCtx.Touch()
 			if wrappingUp.Load() && native.CompletionTool != "" && readOnlyTools[call.Name] {
-				return agentruntime.ToolResult{}, fmt.Errorf("本轮控制会话已进入收尾窗口，禁止继续调用只读查询工具 %s；请立即基于已有信息调用 %s 提交结构化结果", call.Name, native.CompletionTool)
+				return agentruntime.ToolResult{}, fmt.Errorf("this control session has entered its wrap-up window; calling read-only query tool %s is not allowed. Immediately call %s with a structured result based on the information you already have", call.Name, native.CompletionTool)
 			}
 			return execute(callCtx, call)
 		}

@@ -1,4 +1,4 @@
-/* WebShell 页面：左侧连接列表 + 右侧工作区（终端/文件/历史/AI/备忘录）。 */
+/* WebShell page: connection list on the left + workspace on the right (terminal/files/history/AI/memo). */
 
 .webshell-page {
     display: flex;
@@ -127,7 +127,7 @@
     min-width: 0;
 }
 
-/* 终端 */
+/* Terminal */
 
 .webshell-terminal {
     display: flex;
@@ -181,7 +181,7 @@
     gap: 8px;
 }
 
-/* 文件 */
+/* Files */
 
 .webshell-files {
     display: flex;
@@ -253,7 +253,7 @@
     font-size: 12px;
 }
 
-/* 历史 */
+/* History */
 
 .webshell-history {
     display: flex;
@@ -369,7 +369,7 @@
     margin-bottom: 6px;
 }
 
-/* 表单 */
+/* Form */
 
 .webshell-form-row {
     display: grid;

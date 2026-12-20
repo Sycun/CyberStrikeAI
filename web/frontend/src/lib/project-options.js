@@ -5,12 +5,13 @@ export function isArchivedProject(project) {
 export function formatProjectOptionLabel(project, t, fallbackLabel = '') {
     const base = project?.name || project?.id || fallbackLabel;
     if (!isArchivedProject(project)) return base;
-    return `${base}（${t('projects.statusArchived', null, '已归档')}）`;
+    return `${base}（${t('projects.statusArchived', null, "Archived")}）`;
 }
 
 /**
- * 新建/绑定表单的项目下拉项：仅列出进行中的项目；
- * 若当前记录已绑定到某个已归档项目（currentId），保留该项并标注“已归档”。
+ * Project dropdown options for create/bind forms: only active projects are listed;
+ * if the current record is already bound to an archived project (currentId), keep
+ * that option and mark it "Archived".
  */
 export function activeProjectOptions(projects, t, { currentId = '', disableCurrentArchived = false, fallbackLabel = '' } = {}) {
     const seen = new Set();

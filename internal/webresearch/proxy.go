@@ -71,11 +71,11 @@ func (r *proxyRouter) selectRoute(ctx context.Context, policy config.ProxyConfig
 		}
 	}
 	if len(nodes) == 0 || len(nodes) > 256 {
-		return "", nil, errors.New("代理池为空或超过 256 个节点")
+		return "", nil, errors.New("proxy pool is empty or has more than 256 nodes")
 	}
 	for _, node := range nodes {
 		if e := (config.ProxyConfig{Mode: "fixed", URL: node}).Validate(); e != nil {
-			return "", nil, errors.New("代理池包含无效节点")
+			return "", nil, errors.New("proxy pool contains an invalid node")
 		}
 	}
 	raw, _ := json.Marshal(policy)
@@ -96,7 +96,7 @@ func (r *proxyRouter) selectRoute(ctx context.Context, policy config.ProxyConfig
 	}
 	if state.active != "" && state.failed[state.active].After(now) && now.Sub(state.switched) < time.Duration(policy.MinSwitchInterval)*time.Second {
 		r.mu.Unlock()
-		return "", nil, errors.New("代理冷却且尚未达到最小切换间隔，请求未发送")
+		return "", nil, errors.New("proxy is cooling down and the minimum switch interval has not elapsed; request not sent")
 	}
 	start := -1
 	for index, node := range nodes {
@@ -125,7 +125,7 @@ func (r *proxyRouter) selectRoute(ctx context.Context, policy config.ProxyConfig
 	}
 	if selected < 0 {
 		r.mu.Unlock()
-		return "", nil, errors.New("代理池节点均在冷却中，请求未发送")
+		return "", nil, errors.New("all proxy pool nodes are cooling down; request not sent")
 	}
 	if state.active != nodes[selected] {
 		state.switched = now
@@ -152,19 +152,19 @@ func proxySource(ctx context.Context, source string) ([]string, error) {
 	client := &http.Client{Transport: tr, Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	req, e := http.NewRequestWithContext(ctx, "GET", source, nil)
 	if e != nil {
-		return nil, errors.New("代理来源地址无效")
+		return nil, errors.New("invalid proxy source URL")
 	}
 	resp, e := client.Do(req)
 	if e != nil {
-		return nil, errors.New("代理来源连接失败")
+		return nil, errors.New("failed to connect to proxy source")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, errors.New("代理来源返回非成功状态")
+		return nil, errors.New("proxy source returned a non-success status")
 	}
 	raw, e := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
 	if e != nil || len(raw) > 1<<20 {
-		return nil, errors.New("代理来源响应无效或过大")
+		return nil, errors.New("proxy source response is invalid or too large")
 	}
 	var data any
 	if json.Unmarshal(raw, &data) != nil {
@@ -179,7 +179,7 @@ func proxySource(ctx context.Context, source string) ([]string, error) {
 	}
 	list, ok := data.([]any)
 	if !ok {
-		return nil, errors.New("代理来源没有节点列表")
+		return nil, errors.New("proxy source has no node list")
 	}
 	out := []string{}
 	for _, entry := range list {
@@ -206,7 +206,7 @@ func proxySource(ctx context.Context, source string) ([]string, error) {
 			}
 			out = append(out, u.String())
 		default:
-			return nil, errors.New("代理来源节点格式无效")
+			return nil, errors.New("invalid proxy source node format")
 		}
 	}
 	return out, nil

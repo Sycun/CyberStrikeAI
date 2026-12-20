@@ -73,7 +73,7 @@ export default function RobotAlerts() {
         </Space>)}
         <Space wrap>
             <Button disabled={busy} onClick={() => issueCode(true)}>
-                {t('vulnerabilityPage.alertBindAction', null, '绑定接收账号')}
+                {t('vulnerabilityPage.alertBindAction', null, "Bind recipient account")}
             </Button>
             <Button type="primary" disabled={busy} onClick={() => issueCode(false)}>
                 {t('robotAlerts.bind')}

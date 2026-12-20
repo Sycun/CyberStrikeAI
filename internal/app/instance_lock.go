@@ -18,16 +18,16 @@ func lockDatabaseInstance(dbPath string) (func(), error) {
 		return nil, err
 	}
 	if err := os.MkdirAll(filepath.Dir(absPath), 0755); err != nil {
-		return nil, fmt.Errorf("创建数据库目录失败: %w", err)
+		return nil, fmt.Errorf("failed to create database directory: %w", err)
 	}
 	lockPath := absPath + ".instance.lock"
 	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
-		return nil, fmt.Errorf("打开实例锁文件失败 (%s): %w", lockPath, err)
+		return nil, fmt.Errorf("failed to open instance lock file (%s): %w", lockPath, err)
 	}
 	if err := tryLockInstanceFile(f); err != nil {
 		_ = f.Close()
-		return nil, fmt.Errorf("另一个 CyberStrikeAI 服务实例正在运行并占用数据库 %s（请先停止旧进程，或在系统设置中使用一键更新）", dbPath)
+		return nil, fmt.Errorf("another CyberStrikeAI server instance is already running and using database %s (stop the old process first, or use one-click update in system settings)", dbPath)
 	}
 	var once sync.Once
 	return func() {

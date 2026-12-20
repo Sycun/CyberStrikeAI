@@ -14,11 +14,11 @@ const (
 	outputTruncationContinueAttemptCap         = 5
 	truncationOverlapMinRunes                  = 3
 	truncationOverlapMaxRunes                  = 480
-	outputTruncationContinueMarker             = "【系统自动续写 / Auto continue】"
+	outputTruncationContinueMarker             = "[Auto continue]"
 )
 
-// OutputTruncationContinueMaxAttemptsFromConfig 是长度截断后的自动续写上限。
-// 0 使用默认 2 次；小于 0 关闭；大于 5 按 5，避免无限续写。
+// OutputTruncationContinueMaxAttemptsFromConfig is the automatic continuation cap after output is truncated by length.
+// 0 uses the default of 2; less than 0 disables continuation; greater than 5 is capped at 5 to avoid infinite continuation.
 func OutputTruncationContinueMaxAttemptsFromConfig(mw *config.AgentTuningConfig) int {
 	if mw == nil || mw.OutputTruncationContinueMaxAttempts == 0 {
 		return defaultOutputTruncationContinueMaxAttempts
@@ -33,15 +33,15 @@ func OutputTruncationContinueMaxAttemptsFromConfig(mw *config.AgentTuningConfig)
 }
 
 func outputTruncationContinueInstruction() string {
-	return outputTruncationContinueMarker + "\n上一段助手输出因达到长度上限在中途截断。请从中断处紧接续写，不要重复已写出的正文，不要重新开题，也不要总结前文。若内容已经完整，直接结束。"
+	return outputTruncationContinueMarker + "\nThe previous assistant output was cut off mid-way because it reached the length limit. Continue directly from the interruption point; do not repeat text already written, do not restart the topic, and do not summarize earlier content. If the content is already complete, stop now."
 }
 
 func isOutputContinuationPrompt(content string) bool {
 	return strings.Contains(content, outputTruncationContinueMarker)
 }
 
-// shouldContinueTruncatedOutput 只对仍可恢复的长度截断续写。
-// unfinished_plan、awaiting_hitl、cancelled、failed 都不走这条路径。
+// shouldContinueTruncatedOutput only continues output truncated by length when recovery is still possible.
+// unfinished_plan, awaiting_hitl, cancelled, and failed do not use this path.
 func shouldContinueTruncatedOutput(result *RunResult, attempt, max int) bool {
 	if result == nil || max <= 0 || attempt >= max {
 		return false
@@ -64,8 +64,8 @@ func hasUsableTruncationTrace(historyJSON string) bool {
 	return ok && len(msgs) > 0
 }
 
-// continueAfterOutputTruncation 在首次截断之后续写，并把各段正文、执行 ID 和轨迹合成一个结果。
-// next 收到的 history 已补上被截断的助手正文；instruction 只进入下一次模型请求，不写入消息表。
+// continueAfterOutputTruncation continues after the first truncation and merges each segment's text, execution IDs, and trace into one result.
+// The history passed to next already includes the truncated assistant text; instruction only enters the next model request and is not written to the messages table.
 func continueAfterOutputTruncation(
 	ctx context.Context,
 	maxAttempts int,

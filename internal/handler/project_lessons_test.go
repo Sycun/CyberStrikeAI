@@ -36,7 +36,7 @@ func TestProjectLessonRoutesAndShadowPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := db.CreateVulnerability(&database.Vulnerability{
-		ConversationID: conv.ID, Title: "Private record", Status: "fixed", Severity: "low", Type: "访问控制",
+		ConversationID: conv.ID, Title: "Private record", Status: "fixed", Severity: "low", Type: "Access control",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -71,9 +71,13 @@ func TestProjectLessonRoutesAndShadowPrompt(t *testing.T) {
 	request(http.MethodPost, p.ID, "/extract", http.StatusNoContent)
 	request(http.MethodPost, other.ID, "/extract", http.StatusForbidden)
 
+	var shadowAction string
+	if err := db.QueryRow(`SELECT action FROM project_lessons WHERE project_id=? LIMIT 1`, p.ID).Scan(&shadowAction); err != nil {
+		t.Fatal(err)
+	}
 	agent := &AgentHandler{db: db, config: &config.Config{Project: config.ProjectConfig{Enabled: true}}, logger: zap.NewNop()}
 	block := agent.projectBlackboardBlock(conv.ID)
-	if block == "" || strings.Contains(block, "归档修复结论") || strings.Contains(block, "field=project_lessons") {
+	if block == "" || strings.Contains(block, shadowAction) || strings.Contains(block, "field=project_lessons") {
 		t.Fatalf("shadow wrote to the prompt: %s", block)
 	}
 	var count int

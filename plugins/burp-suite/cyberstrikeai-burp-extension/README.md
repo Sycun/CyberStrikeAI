@@ -1,6 +1,6 @@
 ## CyberStrikeAI Burp Suite Extension
 
-中文说明见：`README.zh-CN.md`
+See `README.zh-CN.md` for Chinese documentation.
 
 ### What it does
 

@@ -1,4 +1,4 @@
-/** 验收证据：覆盖度、证据关联与来源检索。 */
+/** Acceptance evidence: coverage, evidence links, and source search. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Checkbox, Input, Progress, Select, Space, Tag, TextArea, Typography } from '@douyinfe/semi-ui';
 import { IconSearch } from '@douyinfe/semi-icons';
@@ -18,7 +18,7 @@ const STATUS_FILTERS = ['', 'has_evidence', 'missing', 'needs_review'];
 
 function SourceBrowser({ visible, id, onCancel, edit, onEdit, onSave, saving, saveError }) {
     const t = useT();
-    const title = edit ? t('deepAssessments.acceptanceTab.editTitle', null, '编辑验收证据关联') : t('deepAssessments.acceptanceTab.sourceTitle', null, '证据来源');
+    const title = edit ? t('deepAssessments.acceptanceTab.editTitle', null, "Edit acceptance evidence links") : t('deepAssessments.acceptanceTab.sourceTitle', null, "Evidence sources");
     const [kind, setKind] = useState('fact');
     const [query, setQuery] = useState('');
     const [offset, setOffset] = useState(0);
@@ -40,13 +40,13 @@ function SourceBrowser({ visible, id, onCancel, edit, onEdit, onSave, saving, sa
 
     const columns = [
         ...(edit ? [{
-            key: 'selected', title: t('deepAssessments.acceptanceTab.colLinked', null, '关联'), width: 80, render: (_, item) =>
+            key: 'selected', title: t('deepAssessments.acceptanceTab.colLinked', null, "Link"), width: 80, render: (_, item) =>
                 <Checkbox checked={edit[field].includes(item.id)} disabled={saving}
-                    aria-label={t('deepAssessments.acceptanceTab.ariaLink', { name: item.title || item.id }, `关联 ${item.title || item.id}`)}
+                    aria-label={t('deepAssessments.acceptanceTab.ariaLink', { name: item.title || item.id }, "Link {{name}}")}
                     onChange={event => toggle(item.id, event.target.checked)} />
         }] : []),
         {
-            title: t('deepAssessments.surface.evidence', null, '证据'),
+            title: t('deepAssessments.surface.evidence', null, "Evidence"),
             dataIndex: 'title',
             ellipsis: true,
             render: (value, record) => (
@@ -57,25 +57,25 @@ function SourceBrowser({ visible, id, onCancel, edit, onEdit, onSave, saving, sa
             )
         },
         {
-            title: t('deepAssessments.status', null, '状态'),
+            title: t('deepAssessments.status', null, "Status"),
             dataIndex: 'state',
             width: 120,
             render: value => <Tag size="small">{stateText(t, value)}</Tag>
         },
         {
-            title: t('deepAssessments.acceptanceTab.sourceStep', null, '来源意图'),
+            title: t('deepAssessments.acceptanceTab.sourceStep', null, "Source intent"),
             dataIndex: 'step_id',
             width: 140,
             render: value => value || '—'
         },
         {
-            title: t('deepAssessments.acceptanceTab.receiptRefs', null, '回执引用'),
+            title: t('deepAssessments.acceptanceTab.receiptRefs', null, "Receipt references"),
             dataIndex: 'receipt_ids',
             width: 100,
             render: value => (value || []).length || '—'
         },
         {
-            title: t('common.time', null, '时间'),
+            title: t('common.time', null, "Time"),
             dataIndex: 'created_at',
             width: 170,
             render: value => formatDateTime(value)
@@ -94,8 +94,8 @@ function SourceBrowser({ visible, id, onCancel, edit, onEdit, onSave, saving, sa
             maskClosable={!saving}
             footer={edit && (
                 <div className="assessment-form-actions">
-                    <Button onClick={onCancel} disabled={saving}>{t('common.cancel', null, '取消')}</Button>
-                    <Button theme="solid" onClick={onSave} loading={saving} disabled={saving}>{t('deepAssessments.acceptanceTab.saveMapping', null, '保存证据关联')}</Button>
+                    <Button onClick={onCancel} disabled={saving}>{t('common.cancel', null, "Cancel")}</Button>
+                    <Button theme="solid" onClick={onSave} loading={saving} disabled={saving}>{t('deepAssessments.acceptanceTab.saveMapping', null, "Save evidence links")}</Button>
                 </div>
             )}
         >
@@ -104,8 +104,8 @@ function SourceBrowser({ visible, id, onCancel, edit, onEdit, onSave, saving, sa
                     value={kind}
                     onChange={value => setKind(value || 'fact')}
                     optionList={[
-                        { value: 'fact', label: t('deepAssessments.facts', null, '事实') },
-                        { value: 'receipt', label: t('deepAssessments.acceptanceTab.rawReceipt', null, '原始回执') }
+                        { value: 'fact', label: t('deepAssessments.facts', null, "Facts") },
+                        { value: 'receipt', label: t('deepAssessments.acceptanceTab.rawReceipt', null, "Raw receipt") }
                     ]}
                     style={{ width: 140 }}
                 />
@@ -113,11 +113,11 @@ function SourceBrowser({ visible, id, onCancel, edit, onEdit, onSave, saving, sa
                     prefix={<IconSearch />}
                     value={query}
                     onChange={setQuery}
-                    placeholder={t('deepAssessments.acceptanceTab.searchPlaceholder', null, '按名称、来源意图或 ID 搜索')}
+                    placeholder={t('deepAssessments.acceptanceTab.searchPlaceholder', null, "Search by name, source intent, or ID")}
                     style={{ width: 280 }}
                     showClear
                 />
-                <Text type="tertiary">{t('deepAssessments.acceptanceTab.sourceHint', null, '只有原始回执与 observed 事实可作为验收依据。')}</Text>
+                <Text type="tertiary">{t('deepAssessments.acceptanceTab.sourceHint', null, "Only raw receipts and observed facts can be used as acceptance evidence.")}</Text>
             </div>
             <ErrorBanner error={resource.error} onRetry={() => resource.reload()} />
             <DataTable
@@ -127,16 +127,16 @@ function SourceBrowser({ visible, id, onCancel, edit, onEdit, onSave, saving, sa
                 loading={resource.loading}
                 pagination={false}
                 scroll={{ x: 780 }}
-                emptyText={t('deepAssessments.acceptanceTab.sourceEmpty', null, '没有匹配的证据记录。')}
+                emptyText={t('deepAssessments.acceptanceTab.sourceEmpty', null, "No matching evidence records.")}
             />
             <div className="assessment-pager">
                 <Space>
                     <Button size="small" disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - 20))}>
-                        {t('deepAssessments.previous', null, '上一页')}
+                        {t('deepAssessments.previous', null, "Previous")}
                     </Button>
                     <Text type="tertiary">{sources.length ? `${offset + 1} - ${offset + sources.length}` : '0'}</Text>
                     <Button size="small" disabled={!data?.has_more} onClick={() => setOffset(value => value + 20)}>
-                        {t('deepAssessments.next', null, '下一页')}
+                        {t('deepAssessments.next', null, "Next")}
                     </Button>
                 </Space>
             </div>
@@ -144,13 +144,13 @@ function SourceBrowser({ visible, id, onCancel, edit, onEdit, onSave, saving, sa
                 <Space wrap>
                     {['fact_ids', 'receipt_ids'].flatMap(key => edit[key].map(id => (
                         <Tag key={key + id} closable={!saving} onClose={() => onEdit(key, edit[key].filter(value => value !== id))}>
-                            {(key === 'fact_ids' ? t('deepAssessments.facts', null, '事实') : t('deepAssessments.acceptanceTab.receipt', null, '回执')) + ' · ' + (edit.titles[id] || id)}
+                            {(key === 'fact_ids' ? t('deepAssessments.facts', null, "Facts") : t('deepAssessments.acceptanceTab.receipt', null, "Receipt")) + ' · ' + (edit.titles[id] || id)}
                         </Tag>
                     )))}
                 </Space>
                 <Checkbox checked={edit.needs_review} disabled={saving}
-                    onChange={event => onEdit('needs_review', event.target.checked)}>{t('deepAssessments.acceptanceTab.markReview', null, '标记待人工复核')}</Checkbox>
-                <TextArea aria-label={t('deepAssessments.acceptanceTab.reviewNote', null, '复核说明')} placeholder={t('deepAssessments.acceptanceTab.reviewNote', null, '复核说明')} value={edit.review_note} disabled={saving}
+                    onChange={event => onEdit('needs_review', event.target.checked)}>{t('deepAssessments.acceptanceTab.markReview', null, "Mark for manual review")}</Checkbox>
+                <TextArea aria-label={t('deepAssessments.acceptanceTab.reviewNote', null, "Review note")} placeholder={t('deepAssessments.acceptanceTab.reviewNote', null, "Review note")} value={edit.review_note} disabled={saving}
                     onChange={value => onEdit('review_note', value)} />
                 <ErrorBanner error={saveError} />
             </div>}
@@ -197,7 +197,7 @@ export default function AcceptanceTab({ id, criterion, canWrite, reloadToken }) 
     const visibleRows = filter ? rows.filter(item => item.status === filter) : rows;
 
     const metrics = [
-        { id: 'total', label: t('deepAssessments.acceptanceTab.criterion', null, '验收项'), value: rows.length },
+        { id: 'total', label: t('deepAssessments.acceptanceTab.criterion', null, "Acceptance item"), value: rows.length },
         { id: 'has_evidence', label: acceptanceText(t, 'has_evidence'), value: counts.has_evidence || 0 },
         { id: 'missing', label: acceptanceText(t, 'missing'), value: counts.missing || 0 },
         { id: 'needs_review', label: acceptanceText(t, 'needs_review'), value: counts.needs_review || 0 }
@@ -236,11 +236,11 @@ export default function AcceptanceTab({ id, criterion, canWrite, reloadToken }) 
             await api.put(`/deep-assessments/${encodeURIComponent(id)}/acceptance/${number}`, {
                 revision, fact_ids, receipt_ids, needs_review, review_note
             });
-            toastSuccess(t('deepAssessments.acceptanceTab.saved', null, '验收证据关联已保存'));
+            toastSuccess(t('deepAssessments.acceptanceTab.saved', null, "Acceptance evidence links saved"));
             closeSources();
             await resource.reload();
         } catch (error) {
-            setSaveError(error.status === 409 ? new Error(t('deepAssessments.acceptanceTab.conflict', null, '验收项已有修改。请取消编辑，重新打开后再保存。')) : error);
+            setSaveError(error.status === 409 ? new Error(t('deepAssessments.acceptanceTab.conflict', null, "This acceptance item was modified. Cancel editing, reopen it, and save again.")) : error);
             if (error.status === 409) resource.reload();
         } finally {
             setSaving(false);
@@ -258,14 +258,14 @@ export default function AcceptanceTab({ id, criterion, canWrite, reloadToken }) 
             toastSuccess(res?.linked > 0
                 ? (suggested > 0
                     ? (direct > 0
-                        ? t('deepAssessments.acceptanceTab.autoLinkedMixed', { direct, suggested }, `已关联 ${direct} 项证据，${suggested} 项建议待人工复核`)
-                        : t('deepAssessments.acceptanceTab.autoSuggested', { count: suggested }, `已生成 ${suggested} 项验收证据建议，待人工复核`))
-                    : t('deepAssessments.acceptanceTab.autoLinked', { count: res.linked }, `已自动关联 ${res.linked} 项验收证据`))
-                : t('deepAssessments.acceptanceTab.autoNone', null, '当前暂无可新增自动关联的证据'));
-            if (res?.skipped > 0) toastWarning(t('deepAssessments.acceptanceTab.autoSkipped', { count: res.skipped }, `${res.skipped} 项验收证据未能自动关联，请手动核对`));
+                        ? t('deepAssessments.acceptanceTab.autoLinkedMixed', { direct, suggested }, "Linked {{direct}} evidence items; {{suggested}} suggestions await manual review")
+                        : t('deepAssessments.acceptanceTab.autoSuggested', { count: suggested }, "Generated {{count}} acceptance evidence suggestions awaiting manual review"))
+                    : t('deepAssessments.acceptanceTab.autoLinked', { count: res.linked }, "Automatically linked {{count}} acceptance evidence items"))
+                : t('deepAssessments.acceptanceTab.autoNone', null, "No new evidence to auto-link right now"));
+            if (res?.skipped > 0) toastWarning(t('deepAssessments.acceptanceTab.autoSkipped', { count: res.skipped }, "{{count}} acceptance evidence items could not be auto-linked; please check manually"));
             await resource.reload();
         } catch (error) {
-            toastError(error, t('deepAssessments.acceptanceTab.autoFailed', null, '自动关联验收证据失败'));
+            toastError(error, t('deepAssessments.acceptanceTab.autoFailed', null, "Failed to auto-link acceptance evidence"));
         } finally {
             setAutoLinking(false);
         }
@@ -279,7 +279,7 @@ export default function AcceptanceTab({ id, criterion, canWrite, reloadToken }) 
             const data = await api.get(`/deep-assessments/${id}/evidence-path`, { criterion: row.number });
             if (seq === pathSeq.current) setPathView(data);
         } catch (error) {
-            if (seq === pathSeq.current) toastError(error, t('deepAssessments.acceptanceTab.pathFailed', null, '读取证据路径失败'));
+            if (seq === pathSeq.current) toastError(error, t('deepAssessments.acceptanceTab.pathFailed', null, "Failed to load evidence path"));
         } finally {
             if (seq === pathSeq.current) setPathLoading(false);
         }
@@ -287,50 +287,50 @@ export default function AcceptanceTab({ id, criterion, canWrite, reloadToken }) 
 
     const columns = [
         {
-            title: t('deepAssessments.acceptanceTab.colIndex', null, '序号'),
+            title: t('deepAssessments.acceptanceTab.colIndex', null, "No."),
             dataIndex: 'number',
             width: 70
         },
         {
-            title: t('deepAssessments.acceptanceTab.criterion', null, '验收项'),
+            title: t('deepAssessments.acceptanceTab.criterion', null, "Acceptance item"),
             dataIndex: 'text',
             ellipsis: true,
             render: (value, record) => (
                 <div className="assessment-list-name">
                     <Text ellipsis={{ showTooltip: true }}>{value || '—'}</Text>
-                    {record.review_note ? <Text type="tertiary" size="small" className="assessment-ellipsis">{t('deepAssessments.acceptanceTab.reviewNoteInline', { note: truncateText(record.review_note, 80) }, `复核说明：${truncateText(record.review_note, 80)}`)}</Text> : null}
+                    {record.review_note ? <Text type="tertiary" size="small" className="assessment-ellipsis">{t('deepAssessments.acceptanceTab.reviewNoteInline', { note: truncateText(record.review_note, 80) }, "Review note: {{note}}")}</Text> : null}
                 </div>
             )
         },
         {
-            title: t('deepAssessments.status', null, '状态'),
+            title: t('deepAssessments.status', null, "Status"),
             dataIndex: 'status',
             width: 165,
             render: (value, record) => (
                 <Space spacing={4}>
                     <Tag color={ACCEPTANCE_COLOR[value] || 'grey'} shape="circle">{acceptanceText(t, value)}</Tag>
-                    {record.source === 'agent' ? <Tag size="small" color="cyan">{t('deepAssessments.acceptanceTab.sourceAuto', null, '自动')}</Tag> : null}
-                    {record.source === 'manual' ? <Tag size="small" color="blue">{t('deepAssessments.acceptanceTab.sourceManual', null, '人工')}</Tag> : null}
+                    {record.source === 'agent' ? <Tag size="small" color="cyan">{t('deepAssessments.acceptanceTab.sourceAuto', null, "Auto")}</Tag> : null}
+                    {record.source === 'manual' ? <Tag size="small" color="blue">{t('deepAssessments.acceptanceTab.sourceManual', null, "Manual")}</Tag> : null}
                 </Space>
             )
         },
         {
-            title: t('deepAssessments.facts', null, '事实'),
+            title: t('deepAssessments.facts', null, "Facts"),
             dataIndex: 'facts',
             width: 80,
             render: value => (value || []).length
         },
         {
-            title: t('deepAssessments.acceptanceTab.receipt', null, '回执'),
+            title: t('deepAssessments.acceptanceTab.receipt', null, "Receipt"),
             dataIndex: 'receipts',
             width: 80,
             render: value => (value || []).length
         },
         {
-            title: t('common.actions', null, '操作'),
+            title: t('common.actions', null, "Actions"),
             width: 110,
             render: (_, record) => (
-                <Button size="small" theme="borderless" onClick={() => openRow(record)}>{t('deepAssessments.acceptanceTab.viewEvidence', null, '查看证据')}</Button>
+                <Button size="small" theme="borderless" onClick={() => openRow(record)}>{t('deepAssessments.acceptanceTab.viewEvidence', null, "View evidence")}</Button>
             )
         }
     ];
@@ -339,31 +339,31 @@ export default function AcceptanceTab({ id, criterion, canWrite, reloadToken }) 
         <div className="assessment-tab">
             <StatGrid metrics={metrics} columns={4} />
             <SectionCard
-                title={t('deepAssessments.acceptance.title', null, '验收证据')}
-                description={t('deepAssessments.acceptanceTab.description', null, 'Agent 执行与验收阶段会自动关联观察事实与原始成功回执；审阅人也可随时核对或调整（人工保存后不再被自动覆盖）。未配置可用模型时退回关键词建议，建议项需人工复核。')}
+                title={t('deepAssessments.acceptance.title', null, "Acceptance evidence")}
+                description={t('deepAssessments.acceptanceTab.description', null, "During the Agent execution and acceptance stages, observed facts and raw successful receipts are linked automatically; reviewers can check or adjust them at any time (manual saves are no longer overwritten automatically). When no model is available, it falls back to keyword suggestions, which require manual review.")}
                 extra={(
                     <Space>
                         {canWrite ? (
                             <Button size="small" theme="light" onClick={autoLink} loading={autoLinking} disabled={autoLinking || resource.loading}>
-                                {t('deepAssessments.acceptanceTab.autoLink', null, '自动关联证据')}
+                                {t('deepAssessments.acceptanceTab.autoLink', null, "Auto-link evidence")}
                             </Button>
                         ) : null}
-                        <Button size="small" onClick={() => resource.reload()} loading={resource.loading}>{t('deepAssessments.refresh', null, '刷新')}</Button>
-                        <Button size="small" onClick={() => setSourcesOpen(true)}>{t('deepAssessments.acceptanceTab.browseSources', null, '浏览证据来源')}</Button>
+                        <Button size="small" onClick={() => resource.reload()} loading={resource.loading}>{t('deepAssessments.refresh', null, "Refresh")}</Button>
+                        <Button size="small" onClick={() => setSourcesOpen(true)}>{t('deepAssessments.acceptanceTab.browseSources', null, "Browse evidence sources")}</Button>
                     </Space>
                 )}
             >
                 <div className="assessment-toolbar">
                     <Space>
                         <Progress percent={percent} showInfo size="small" strokeWidth={8} style={{ width: 220 }} />
-                        <Text type="tertiary">{t('deepAssessments.acceptanceTab.coverage', { percent }, `已有证据覆盖 ${percent}%`)}</Text>
+                        <Text type="tertiary">{t('deepAssessments.acceptanceTab.coverage', { percent }, "Evidence coverage {{percent}}%")}</Text>
                     </Space>
                     <Select
                         value={filter}
                         onChange={value => setFilter(value || '')}
                         optionList={STATUS_FILTERS.map(value => ({
                             value,
-                            label: value ? `${acceptanceText(t, value)} · ${counts[value] || 0}` : `${t('deepAssessments.all', null, '全部')} · ${rows.length}`
+                            label: value ? `${acceptanceText(t, value)} · ${counts[value] || 0}` : `${t('deepAssessments.all', null, "All statuses")} · ${rows.length}`
                         }))}
                         style={{ width: 190 }}
                     />
@@ -377,7 +377,7 @@ export default function AcceptanceTab({ id, criterion, canWrite, reloadToken }) 
                     pagination={false}
                     scroll={{ x: 820 }}
                     onRow={record => ({ onClick: () => openRow(record), style: { cursor: 'pointer' } })}
-                    emptyText={t('deepAssessments.acceptanceTab.empty', null, '没有符合筛选条件的验收项。')}
+                    emptyText={t('deepAssessments.acceptanceTab.empty', null, "No acceptance items match the filter.")}
                 />
             </SectionCard>
 
@@ -390,7 +390,7 @@ export default function AcceptanceTab({ id, criterion, canWrite, reloadToken }) 
             <Drawer
                 visible={Boolean(row)}
                 onCancel={() => openRow(null)}
-                title={row ? t('deepAssessments.acceptanceTab.criterionNamed', { number: row.number }, `验收项 ${row.number}`) : t('deepAssessments.acceptanceTab.criterion', null, '验收项')}
+                title={row ? t('deepAssessments.acceptanceTab.criterionNamed', { number: row.number }, "Acceptance item {{number}}") : t('deepAssessments.acceptanceTab.criterion', null, "Acceptance item")}
                 width={720}
                 closeOnEsc={!sourcesOpen}
                 footer={null}
@@ -400,55 +400,55 @@ export default function AcceptanceTab({ id, criterion, canWrite, reloadToken }) 
                         <KeyValueList
                             columns={1}
                             items={[
-                                { label: t('deepAssessments.criteria', null, '验收条件'), value: <Paragraph className="assessment-pre">{row.text || '—'}</Paragraph> },
-                                { label: t('deepAssessments.status', null, '状态'), value: <Tag color={ACCEPTANCE_COLOR[row.status] || 'grey'}>{acceptanceText(t, row.status)}</Tag> },
-                                { label: t('deepAssessments.acceptanceTab.linkedSource', null, '关联来源'), value: row.source === 'agent'
-                                    ? t('deepAssessments.acceptanceTab.sourceAgent', null, 'Agent 自动关联')
+                                { label: t('deepAssessments.criteria', null, "Acceptance criteria"), value: <Paragraph className="assessment-pre">{row.text || '—'}</Paragraph> },
+                                { label: t('deepAssessments.status', null, "Status"), value: <Tag color={ACCEPTANCE_COLOR[row.status] || 'grey'}>{acceptanceText(t, row.status)}</Tag> },
+                                { label: t('deepAssessments.acceptanceTab.linkedSource', null, "Linked source"), value: row.source === 'agent'
+                                    ? t('deepAssessments.acceptanceTab.sourceAgent', null, "Auto-linked by Agent")
                                     : row.source === 'manual'
-                                        ? t('deepAssessments.acceptanceTab.sourceManualLock', null, '人工审阅锁定')
-                                        : t('deepAssessments.acceptanceTab.sourceNone', null, '未关联') },
-                                { label: t('deepAssessments.acceptanceTab.reviewNote', null, '复核说明'), value: row.review_note || '—' },
-                                { label: t('deepAssessments.acceptanceTab.manualReview', null, '人工标记待复核'), value: row.needs_review ? t('common.yes', null, '是') : t('common.no', null, '否') }
+                                        ? t('deepAssessments.acceptanceTab.sourceManualLock', null, "Locked by manual review")
+                                        : t('deepAssessments.acceptanceTab.sourceNone', null, "Not linked") },
+                                { label: t('deepAssessments.acceptanceTab.reviewNote', null, "Review note"), value: row.review_note || '—' },
+                                { label: t('deepAssessments.acceptanceTab.manualReview', null, "Manually flagged for review"), value: row.needs_review ? t('common.yes', null, "Yes") : t('common.no', null, "No") }
                             ]}
                         />
                         <section className="assessment-section">
-                            <Text strong>{t('deepAssessments.acceptanceTab.linkedFacts', null, '关联事实')}</Text>
+                            <Text strong>{t('deepAssessments.acceptanceTab.linkedFacts', null, "Linked facts")}</Text>
                             <DataTable
                                 columns={[
-                                    { title: t('deepAssessments.facts', null, '事实'), dataIndex: 'title', render: (value, record) => <Text ellipsis={{ showTooltip: true }}>{value || record.id}</Text> },
-                                    { title: t('deepAssessments.status', null, '状态'), dataIndex: 'state', width: 120, render: value => stateText(t, value) },
-                                    { title: t('deepAssessments.acceptanceTab.receiptRefs', null, '回执引用'), dataIndex: 'receipt_ids', width: 100, render: value => (value || []).length }
+                                    { title: t('deepAssessments.facts', null, "Facts"), dataIndex: 'title', render: (value, record) => <Text ellipsis={{ showTooltip: true }}>{value || record.id}</Text> },
+                                    { title: t('deepAssessments.status', null, "Status"), dataIndex: 'state', width: 120, render: value => stateText(t, value) },
+                                    { title: t('deepAssessments.acceptanceTab.receiptRefs', null, "Receipt references"), dataIndex: 'receipt_ids', width: 100, render: value => (value || []).length }
                                 ]}
                                 dataSource={row.facts || []}
                                 rowKey="id"
                                 pagination={false}
                                 size="small"
-                                emptyText={t('deepAssessments.acceptanceTab.noLinkedFacts', null, '暂无关联事实。')}
+                                emptyText={t('deepAssessments.acceptanceTab.noLinkedFacts', null, "No linked facts.")}
                             />
                         </section>
                         <section className="assessment-section">
-                            <Text strong>{t('deepAssessments.acceptanceTab.linkedReceipts', null, '关联回执')}</Text>
+                            <Text strong>{t('deepAssessments.acceptanceTab.linkedReceipts', null, "Linked receipts")}</Text>
                             <DataTable
                                 columns={[
-                                    { title: t('deepAssessments.acceptanceTab.receipt', null, '回执'), dataIndex: 'title', render: (value, record) => <Text ellipsis={{ showTooltip: true }}>{value || record.id}</Text> },
-                                    { title: t('deepAssessments.status', null, '状态'), dataIndex: 'state', width: 120, render: value => stateText(t, value) },
-                                    { title: t('deepAssessments.acceptanceTab.sourceStep', null, '来源意图'), dataIndex: 'step_id', width: 140 }
+                                    { title: t('deepAssessments.acceptanceTab.receipt', null, "Receipt"), dataIndex: 'title', render: (value, record) => <Text ellipsis={{ showTooltip: true }}>{value || record.id}</Text> },
+                                    { title: t('deepAssessments.status', null, "Status"), dataIndex: 'state', width: 120, render: value => stateText(t, value) },
+                                    { title: t('deepAssessments.acceptanceTab.sourceStep', null, "Source intent"), dataIndex: 'step_id', width: 140 }
                                 ]}
                                 dataSource={row.receipts || []}
                                 rowKey="id"
                                 pagination={false}
                                 size="small"
-                                emptyText={t('deepAssessments.acceptanceTab.noLinkedReceipts', null, '暂无关联回执。')}
+                                emptyText={t('deepAssessments.acceptanceTab.noLinkedReceipts', null, "No linked receipts.")}
                             />
                         </section>
                         <Space>
-                            {canWrite && <Button size="small" theme="solid" onClick={startEdit}>{t('deepAssessments.acceptanceTab.editMapping', null, '编辑证据关联')}</Button>}
-                            <Button size="small" onClick={loadPath} loading={pathLoading}>{t('deepAssessments.acceptanceTab.loadPath', null, '读取局部证据图')}</Button>
-                            <Button size="small" theme="borderless" onClick={() => setSourcesOpen(true)}>{t('deepAssessments.acceptanceTab.browseSources', null, '浏览证据来源')}</Button>
+                            {canWrite && <Button size="small" theme="solid" onClick={startEdit}>{t('deepAssessments.acceptanceTab.editMapping', null, "Edit evidence links")}</Button>}
+                            <Button size="small" onClick={loadPath} loading={pathLoading}>{t('deepAssessments.acceptanceTab.loadPath', null, "Load local evidence graph")}</Button>
+                            <Button size="small" theme="borderless" onClick={() => setSourcesOpen(true)}>{t('deepAssessments.acceptanceTab.browseSources', null, "Browse evidence sources")}</Button>
                         </Space>
                         {pathView ? (
                             <section className="assessment-section">
-                                <Text strong>{t('deepAssessments.acceptanceTab.pathTitle', { title: pathView.title || pathView.root }, `证据路径 · ${pathView.title || pathView.root}`)}</Text>
+                                <Text strong>{t('deepAssessments.acceptanceTab.pathTitle', { title: pathView.title || pathView.root }, "Evidence path · {{title}}")}</Text>
                                 <div className="assessment-path-list">
                                     {(pathView.nodes || []).map(item => (
                                         <div key={item.id} className="assessment-path-node">
@@ -457,7 +457,7 @@ export default function AcceptanceTab({ id, criterion, canWrite, reloadToken }) 
                                         </div>
                                     ))}
                                 </div>
-                                <JsonViewer title={t('deepAssessments.graphPanel.evidencePathRaw', null, '证据路径原始数据')} value={pathView} collapsed />
+                                <JsonViewer title={t('deepAssessments.graphPanel.evidencePathRaw', null, "Raw evidence path")} value={pathView} collapsed />
                             </section>
                         ) : null}
                     </div>

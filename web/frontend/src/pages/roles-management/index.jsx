@@ -17,7 +17,7 @@ function sortRoles(list) {
     return [...list].sort((a, b) => {
         if (a?.name === DEFAULT_ROLE_NAME && b?.name !== DEFAULT_ROLE_NAME) return -1;
         if (b?.name === DEFAULT_ROLE_NAME && a?.name !== DEFAULT_ROLE_NAME) return 1;
-        return String(a?.name || '').localeCompare(String(b?.name || ''), 'zh-CN');
+        return String(a?.name || '').localeCompare(String(b?.name || ''), 'en-US');
     });
 }
 
@@ -135,7 +135,7 @@ export default function RolesManagementPage() {
     return (
         <div>
             <PageHeader
-                title={t('roles.title', null, '角色管理')}
+                title={t('roles.title', null, "Role Management")}
                 description={t('roles.catalog.description')}
                 extra={(
                     <Space>

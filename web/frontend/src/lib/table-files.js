@@ -12,7 +12,7 @@ export async function writeWorkbook(filename, sheets) {
 export async function readAssetSheet(file, maxRows) {
     const { read, utils } = await import('xlsx');
     const book = read(await file.arrayBuffer(), { type: 'array', sheetRows: maxRows + 2 });
-    const name = book.SheetNames.find(key => /^(assets?|资产)$/i.test(key.trim())) || book.SheetNames[0];
+    const name = book.SheetNames.find(key => /^(assets?|\u8d44\u4ea7)$/i.test(key.trim())) || book.SheetNames[0];
     if (!name) throw new Error(translate('common.noSheet'));
     const sheet = book.Sheets[name];
     const range = utils.decode_range(sheet['!fullref'] || sheet['!ref'] || 'A1');
@@ -28,7 +28,7 @@ export function matrixToCsv(matrix) {
     }).join(',')).join('\r\n');
 }
 
-/** 触发浏览器下载（仅创建临时 a 元素，不查询 DOM）。 */
+/** Trigger a browser download (creates only a temporary <a> element, without querying the DOM). */
 export function downloadTextFile(filename, content, mime = 'text/csv;charset=utf-8') {
     const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);

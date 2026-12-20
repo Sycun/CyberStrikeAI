@@ -1,6 +1,7 @@
 /**
- * HTTP 访问层：统一注入会话令牌、解析错误、处理 401 失效。
- * 所有页面只通过这里访问 /api，不直接调用 fetch。
+ * HTTP access layer: injects the session token, parses errors, and handles
+ * 401 expiry uniformly. All pages access /api only through this module and
+ * never call fetch directly.
  */
 import { translate } from './messages.js';
 
@@ -23,7 +24,7 @@ export function readStoredAuth() {
             scope: stored.scope || ''
         };
     } catch (error) {
-        console.warn(translate('common.readSessionFailed', null, '读取会话失败:'), error);
+        console.warn(translate('common.readSessionFailed', null, "Failed to read session:"), error);
         return null;
     }
 }
@@ -48,8 +49,10 @@ export function getAuthToken() {
 }
 
 /**
- * 在同步启动一组只读请求期间绑定默认 AbortSignal（由 useResource 调用），
- * 使全站各页面未显式透传 signal 的 api.get / Promise.all 请求在切页卸载时也能自动中止底层 fetch。
+ * Binds a default AbortSignal while a group of read-only requests is started
+ * synchronously (called by useResource), so api.get / Promise.all requests
+ * that do not pass an explicit signal are still aborted along with the
+ * underlying fetch when a page unmounts during navigation.
  */
 export function runWithAbortSignal(signal, fn) {
     const previous = activeGetSignal;
@@ -92,12 +95,12 @@ async function readError(response) {
     try {
         if (contentType.includes('application/json')) {
             const payload = await response.json();
-            return { message: payload.error || payload.message || translate('common.httpFailure', { status: response.status }, '请求失败（HTTP {{status}}）'), payload };
+            return { message: payload.error || payload.message || translate('common.httpFailure', { status: response.status }, "Request failed (HTTP {{status}})"), payload };
         }
         const text = await response.text();
-        return { message: text?.slice(0, 300) || translate('common.httpFailure', { status: response.status }, '请求失败（HTTP {{status}}）'), payload: text };
+        return { message: text?.slice(0, 300) || translate('common.httpFailure', { status: response.status }, "Request failed (HTTP {{status}})"), payload: text };
     } catch (error) {
-        return { message: translate('common.httpFailure', { status: response.status }, '请求失败（HTTP {{status}}）'), payload: null };
+        return { message: translate('common.httpFailure', { status: response.status }, "Request failed (HTTP {{status}})"), payload: null };
     }
 }
 
@@ -126,8 +129,8 @@ export async function request(path, options = {}) {
     try {
         response = await fetch(buildUrl(path, query), { method, headers: finalHeaders, body: payload, signal: controller.signal });
     } catch (error) {
-        if (error.name === 'AbortError') throw new ApiError(translate('common.cancelledRequest', null, '请求已取消'), { path });
-        throw new ApiError(translate('common.networkFailure', null, '网络连接失败，请检查服务状态'), { path });
+        if (error.name === 'AbortError') throw new ApiError(translate('common.cancelledRequest', null, "Request cancelled"), { path });
+        throw new ApiError(translate('common.networkFailure', null, "Cannot connect. Check the service status."), { path });
     } finally {
         if (timer) clearTimeout(timer);
         if (signal) signal.removeEventListener('abort', abort);
@@ -155,7 +158,7 @@ export const api = {
     raw: (path, options = {}) => request(path, { ...options, raw: true })
 };
 
-/** 下载二进制响应并触发浏览器保存。 */
+/** Download a binary response and trigger a browser download. */
 export async function downloadFile(path, { query, filename, method = 'GET', body } = {}) {
     const response = await request(path, { method, body, query, raw: true, timeout: 120000 });
     const blob = await response.blob();
@@ -175,8 +178,9 @@ export async function downloadFile(path, { query, filename, method = 'GET', body
 }
 
 /**
- * 消费服务端 SSE 流。服务端每行以 `data: ` 前缀发送 JSON 对象。
- * onEvent(payload) 逐条回调，返回 abort 函数。
+ * Consume a server SSE stream. Each line from the server sends a JSON object
+ * prefixed with `data: `. onEvent(payload) is called for each event; returns
+ * an abort function.
  */
 export function postStream(path, body, { onEvent, onError, onClose, signal } = {}) {
     const controller = new AbortController();
@@ -236,7 +240,7 @@ export function postStream(path, body, { onEvent, onError, onClose, signal } = {
     return () => controller.abort();
 }
 
-export function errorMessage(error, fallback = translate('common.failed', null, '操作失败')) {
+export function errorMessage(error, fallback = translate('common.failed', null, "Operation failed")) {
     if (!error) return fallback;
     if (typeof error === 'string') return error;
     return error.message || fallback;

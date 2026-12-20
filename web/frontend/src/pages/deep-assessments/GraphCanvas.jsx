@@ -233,11 +233,11 @@ export default function GraphCanvas({ model, graphKey, selectedId, showAll, loca
                         edges: exportEdges,
                         filename,
                         format,
-                        label: t('deepAssessments.graph', null, '探索图'),
-                        errorMessage: t('graph.exportFailed', null, 'PNG 导出失败')
+                        label: t('deepAssessments.graph', null, "Exploration graph"),
+                        errorMessage: t('graph.exportFailed', null, "Failed to export PNG")
                     });
                 } catch (error) {
-                    toastError(error, t('graph.exportFailed', null, 'PNG 导出失败'));
+                    toastError(error, t('graph.exportFailed', null, "Failed to export PNG"));
                 }
             };
             chartRef.current = {
@@ -279,7 +279,7 @@ export default function GraphCanvas({ model, graphKey, selectedId, showAll, loca
         }).catch(error => {
             if (!disposed) {
                 const t = controlsRef.current.t;
-                toastError(error, t('deepAssessments.graphPanel.renderFailed', null, '图谱渲染失败'));
+                toastError(error, t('deepAssessments.graphPanel.renderFailed', null, "Failed to render graph"));
             }
         });
 
@@ -294,7 +294,7 @@ export default function GraphCanvas({ model, graphKey, selectedId, showAll, loca
     }, [graphKey, chartRef]);
 
     return (
-        <div className="assessment-graph-viewport" role="group" aria-label={t('deepAssessments.graph', null, '探索图')}>
+        <div className="assessment-graph-viewport" role="group" aria-label={t('deepAssessments.graph', null, "Exploration graph")}>
             <div ref={containerRef} className="assessment-graph-canvas" />
             <div ref={layerRef} className="graph-node-layer">
                 {cards.map(card => {

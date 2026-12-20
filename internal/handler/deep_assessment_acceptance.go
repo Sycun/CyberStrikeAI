@@ -36,11 +36,11 @@ func (h *AgentHandler) AutoLinkDeepAssessmentAcceptance(c *gin.Context) {
 		return
 	}
 	if task.Archived {
-		c.JSON(409, gin.H{"error": "请先恢复归档，再自动关联验收证据"})
+		c.JSON(409, gin.H{"error": "Restore the archived assessment before auto-linking acceptance evidence"})
 		return
 	}
 	if !h.allowAcceptanceAutoLink(task.ID) {
-		c.JSON(429, gin.H{"error": "自动关联过于频繁，请稍后再试"})
+		c.JSON(429, gin.H{"error": "Auto-linking was triggered too recently; try again later"})
 		return
 	}
 	var linked, skipped int
@@ -59,7 +59,7 @@ func (h *AgentHandler) AutoLinkDeepAssessmentAcceptance(c *gin.Context) {
 		return
 	}
 	if h.audit != nil {
-		h.audit.RecordOK(c, "task", "deep_assessment_acceptance_auto", "自动关联验收证据", "deep_assessment", task.ID, gin.H{"linked": linked, "skipped": skipped})
+		h.audit.RecordOK(c, "task", "deep_assessment_acceptance_auto", "Auto-link acceptance evidence", "deep_assessment", task.ID, gin.H{"linked": linked, "skipped": skipped})
 	}
 	c.JSON(200, gin.H{"rows": matrix, "linked": linked, "skipped": skipped})
 }
@@ -120,7 +120,7 @@ func (h *AgentHandler) SaveDeepAssessmentAcceptance(c *gin.Context) {
 		return
 	}
 	if h.audit != nil {
-		h.audit.RecordOK(c, "task", "deep_assessment_acceptance", "更新验收证据关联", "deep_assessment", task.ID, gin.H{"criterion": number, "needs_review": mapping.NeedsReview})
+		h.audit.RecordOK(c, "task", "deep_assessment_acceptance", "Update acceptance evidence links", "deep_assessment", task.ID, gin.H{"criterion": number, "needs_review": mapping.NeedsReview})
 	}
 	c.JSON(200, gin.H{"saved": true})
 }

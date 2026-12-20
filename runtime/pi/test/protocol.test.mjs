@@ -25,7 +25,7 @@ test("send waits for the write callback even below the stream high water mark", 
     const pending = [];
     process.stdout.write = (line, callback) => { pending.push({line, callback}); return true; };
     let settled = false;
-    const first = send({type:'event',text:'中文'.repeat(10000)}).then(() => { settled = true; });
+    const first = send({type:'event',text:'payload'.repeat(10000)}).then(() => { settled = true; });
     const second = send({type:'result',text:'last'});
     await new Promise(resolve => setImmediate(resolve));
     if (settled || pending.length !== 1 || typeof pending[0].callback !== 'function') process.exit(2);

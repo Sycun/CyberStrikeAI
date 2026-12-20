@@ -41,7 +41,7 @@ const (
 // ValidatePassphrase enforces a minimum passphrase length for encrypted backups.
 func ValidatePassphrase(passphrase string) error {
 	if len(strings.TrimSpace(passphrase)) < MinPassphraseLength {
-		return fmt.Errorf("备份加密口令至少需要 %d 个非空字符", MinPassphraseLength)
+		return fmt.Errorf("backup encryption passphrase must contain at least %d non-whitespace characters", MinPassphraseLength)
 	}
 	return nil
 }
@@ -75,7 +75,7 @@ func (h encryptedHeader) marshal() []byte {
 func parseEncryptedHeader(buf []byte) (encryptedHeader, error) {
 	var h encryptedHeader
 	if len(buf) != encryptedHeaderBytes || !IsEncryptedArchive(buf) {
-		return h, errors.New("不是有效的加密备份归档")
+		return h, errors.New("not a valid encrypted backup archive")
 	}
 	copy(h.salt[:], buf[8:24])
 	h.argonTime = binary.BigEndian.Uint32(buf[24:28])
@@ -87,7 +87,7 @@ func parseEncryptedHeader(buf []byte) (encryptedHeader, error) {
 		h.argonMemKiB < minArgon2MemKiB || h.argonMemKiB > maxArgon2MemKiB ||
 		h.argonThread < minArgon2Threads || h.argonThread > maxArgon2Threads ||
 		h.chunkSize < minChunkSize || h.chunkSize > maxChunkSize {
-		return h, errors.New("加密备份头参数无效")
+		return h, errors.New("invalid encrypted backup header parameters")
 	}
 	return h, nil
 }
@@ -233,11 +233,11 @@ type decryptingReader struct {
 // NewDecryptingReader opens a streaming AES-256-GCM backup archive with the supplied passphrase.
 func NewDecryptingReader(src io.Reader, passphrase string) (io.Reader, error) {
 	if strings.TrimSpace(passphrase) == "" {
-		return nil, errors.New("请提供备份解密口令")
+		return nil, errors.New("a backup decryption passphrase is required")
 	}
 	headerBytes := make([]byte, encryptedHeaderBytes)
 	if _, err := io.ReadFull(src, headerBytes); err != nil {
-		return nil, errors.New("无法读取加密备份头（归档为空或已损坏）")
+		return nil, errors.New("failed to read encrypted backup header (archive is empty or corrupted)")
 	}
 	hdr, err := parseEncryptedHeader(headerBytes)
 	if err != nil {
@@ -269,42 +269,42 @@ func (r *decryptingReader) Read(p []byte) (int, error) {
 		var frame [5]byte
 		if _, err := io.ReadFull(r.src, frame[:]); err != nil {
 			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-				return 0, errors.New("加密备份不完整或已被截断")
+				return 0, errors.New("encrypted backup is incomplete or truncated")
 			}
 			return 0, err
 		}
 		ctLen := int(binary.BigEndian.Uint32(frame[0:4]))
 		finalFlag := frame[4]
 		if finalFlag != 0 && finalFlag != 1 {
-			return 0, errors.New("加密备份块标记无效")
+			return 0, errors.New("invalid encrypted backup chunk flag")
 		}
 		maxCT := r.chunkSize + r.gcm.Overhead()
 		if ctLen < r.gcm.Overhead() || ctLen > maxCT {
-			return 0, errors.New("加密备份块长度无效")
+			return 0, errors.New("invalid encrypted backup chunk length")
 		}
 		ct := make([]byte, ctLen)
 		if _, err := io.ReadFull(r.src, ct); err != nil {
-			return 0, errors.New("加密备份不完整或已被截断")
+			return 0, errors.New("encrypted backup is incomplete or truncated")
 		}
 		nonce := buildChunkNonce(r.noncePrefix, r.seq)
 		aad := buildChunkAAD(r.headerBytes, r.seq, finalFlag)
 		plain, err := r.gcm.Open(nil, nonce, ct, aad)
 		if err != nil {
 			if r.seq == 0 {
-				return 0, errors.New("备份口令错误或归档已损坏")
+				return 0, errors.New("incorrect backup passphrase or corrupted archive")
 			}
-			return 0, errors.New("加密备份校验失败（内容可能已被篡改）")
+			return 0, errors.New("encrypted backup verification failed (contents may have been tampered with)")
 		}
 		if finalFlag == 1 {
 			var extra [1]byte
 			n, err := r.src.Read(extra[:])
 			if n > 0 || (err != nil && !errors.Is(err, io.EOF)) {
-				return 0, errors.New("加密备份末尾包含多余数据")
+				return 0, errors.New("encrypted backup has trailing data after the end")
 			}
 			r.done = true
 		} else {
 			if r.seq == math.MaxUint32 {
-				return 0, errors.New("加密备份块序号溢出")
+				return 0, errors.New("encrypted backup chunk sequence overflow")
 			}
 			r.seq++
 		}

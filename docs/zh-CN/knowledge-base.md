@@ -9,15 +9,15 @@ knowledge:
   enabled: true
   base_path: knowledge_base
   embedding:
-    provider: openai
-    model: text-embedding-v4
-    base_url: ""
-    api_key: ""
+    model: <embedding-model> # 从所选 AI 通道的模型目录中选择，或填写自定义端点模型
+    # channel_id: "" # 可选：复用指定 ai.channels 通道；留空跟随默认 AI 通道
+    # base_url: "" # 可选：自定义 OpenAI 兼容端点 Base URL
+    # api_key: "" # 可选：自定义端点密钥，留空复用所选通道密钥
 database:
   knowledge_db_path: data/knowledge.db
 ```
 
-`embedding.base_url/api_key` 留空时会复用 `openai` 配置。建议知识库数据库独立保存，便于迁移和复用。
+`embedding.channel_id` 留空时复用默认 AI 通道，填写后复用对应 `ai.channels` 通道的连接信息；需要独立向量服务时再填写 `base_url`/`api_key`。建议知识库数据库独立保存，便于迁移和复用。
 
 ## 内容目录
 

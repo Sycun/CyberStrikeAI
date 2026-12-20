@@ -197,14 +197,14 @@ func (s *Service) markResultSync(taskID, assetType, status string, count int, st
 		TaskID: taskID, AssetType: assetType, Status: status, ItemCount: count,
 		LastError: message, StartedAt: startedAt, SyncedAt: syncedAt,
 	}); err != nil {
-		s.logger.Warn("保存 ASM 结果同步状态失败", zap.String("task_id", taskID), zap.String("asset_type", assetType), zap.Error(err))
+		s.logger.Warn("failed to save ASM result sync state", zap.String("task_id", taskID), zap.String("asset_type", assetType), zap.Error(err))
 	}
 }
 
 func (s *Service) syncTaskResultType(ctx context.Context, item *database.ASMTask, assetType string) (int, error) {
 	assetType = normalizeAssetType(assetType)
 	if !providerSupportsResultType(item.Provider, assetType) {
-		return 0, fmt.Errorf("%s 不支持结果类型: %s", providerDisplayName(item.Provider), assetType)
+		return 0, fmt.Errorf("%s does not support result type: %s", providerDisplayName(item.Provider), assetType)
 	}
 	started := time.Now().UTC()
 	s.markResultSync(item.ID, assetType, "syncing", 0, &started, nil, nil)
@@ -313,7 +313,7 @@ func (s *Service) syncTaskResults(ctx context.Context, id string, onlyIncomplete
 		s.autoIngestLocalizedTaskToEcosystem(ctx, item)
 	}
 	if len(errors) > 0 {
-		return view, fmt.Errorf("ASM 结果同步部分失败: %s", strings.Join(errors, "; "))
+		return view, fmt.Errorf("ASM result sync partially failed: %s", strings.Join(errors, "; "))
 	}
 	return view, nil
 }
@@ -348,7 +348,7 @@ func (s *Service) enqueueTaskResultSync(id string) {
 func (s *Service) markTaskResultsPending(item *database.ASMTask) {
 	existing, err := s.db.ListASMResultSyncStates(item.ID)
 	if err != nil {
-		s.logger.Warn("标记 ASM 结果同步排队状态失败", zap.String("task_id", item.ID), zap.Error(err))
+		s.logger.Warn("failed to mark ASM result sync as queued", zap.String("task_id", item.ID), zap.Error(err))
 		return
 	}
 	byType := make(map[string]database.ASMResultSyncState, len(existing))
@@ -362,7 +362,7 @@ func (s *Service) markTaskResultsPending(item *database.ASMTask) {
 		state.Status = "pending"
 		state.LastError = ""
 		if err := s.db.UpsertASMResultSyncState(state); err != nil {
-			s.logger.Warn("标记 ASM 结果同步排队状态失败", zap.String("task_id", item.ID), zap.String("asset_type", resultType.ID), zap.Error(err))
+			s.logger.Warn("failed to mark ASM result sync as queued", zap.String("task_id", item.ID), zap.String("asset_type", resultType.ID), zap.Error(err))
 		}
 	}
 }
@@ -385,7 +385,7 @@ func (s *Service) queueTaskResultSync(id string, markPending bool) {
 		ctx, cancel := context.WithTimeout(s.workerCtx, 30*time.Minute)
 		defer cancel()
 		if _, err := s.syncTaskResultsWithSlot(ctx, id, !markPending); err != nil {
-			s.logger.Warn("自动同步 ASM 任务结果失败", zap.String("task_id", id), zap.Error(err))
+			s.logger.Warn("failed to automatically sync ASM task results", zap.String("task_id", id), zap.Error(err))
 		}
 	}()
 }
@@ -424,7 +424,7 @@ func (s *Service) reconcileTaskResults(ctx context.Context) {
 				return
 			}
 			if _, err := s.SyncTaskHistory(ctx, item.ID); err != nil {
-				s.logger.Debug("同步 ASM 任务进度失败", zap.String("task_id", item.ID), zap.Error(err))
+				s.logger.Debug("failed to sync ASM task progress", zap.String("task_id", item.ID), zap.Error(err))
 			}
 		}
 	}

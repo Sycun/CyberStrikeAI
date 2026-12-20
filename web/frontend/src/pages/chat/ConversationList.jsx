@@ -1,4 +1,4 @@
-/** 左侧会话列表：搜索、项目过滤、分页与会话操作。 */
+/** Left conversation list: search, project filtering, pagination, and conversation actions. */
 import { useEffect, useId, useMemo, useState } from 'react';
 import {
     Button, Checkbox, Dropdown, Empty, Input, List, Pagination, Popconfirm, Select, Skeleton, Tooltip, Typography
@@ -16,7 +16,7 @@ import { FINAL_TASK_STATUSES } from './ActiveTasksBar';
 
 const { Text } = Typography;
 
-// 已读基线：按浏览器本地保存每条会话最后打开的时间戳
+// Read baseline: stores the last-opened timestamp for each conversation in browser local storage
 const SEEN_KEY = 'csai-chat-seen';
 const SEEN_AT_KEY = 'csai-chat-seen-at';
 
@@ -24,7 +24,7 @@ function readSeen() {
     try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '{}') || {}; } catch (error) { return {}; }
 }
 function writeSeen(map) {
-    try { localStorage.setItem(SEEN_KEY, JSON.stringify(map)); } catch (error) { /* 忽略配额异常 */ }
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(map)); } catch (error) { /* Ignore quota errors */ }
 }
 function readSeenAt() {
     try { return localStorage.getItem(SEEN_AT_KEY) || ''; } catch (error) { return ''; }
@@ -52,8 +52,8 @@ function ConversationRow({
     const { t, lang } = useI18n();
     const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
     const [downloading, setDownloading] = useState(false);
-    const title = String(item.title || t('chat.untitled', null, '未命名对话'));
-    const downloadLabel = t('contextMenu.downloadMarkdown', null, '下载 Markdown');
+    const title = String(item.title || t('chat.untitled', null, "Untitled conversation"));
+    const downloadLabel = t('contextMenu.downloadMarkdown', null, "Download Markdown");
 
     async function download(includeToolDetails) {
         setDownloadMenuOpen(false);
@@ -61,7 +61,7 @@ function ConversationRow({
         try {
             await downloadConversationMarkdown(item.id, includeToolDetails, lang);
         } catch (error) {
-            toastError(error, t('chat.downloadConversationFailed', null, '下载对话失败'));
+            toastError(error, t('chat.downloadConversationFailed', null, "Failed to download conversation"));
         } finally {
             setDownloading(false);
         }
@@ -72,7 +72,7 @@ function ConversationRow({
             {batchMode && (
                 <Checkbox
                     className="chat-conv-check"
-                    aria-label={`${t('chat.selectConversation', null, '选择对话')}：${title}`}
+                    aria-label={`${t('chat.selectConversation', null, "Select conversation")}：${title}`}
                     checked={selected}
                     onChange={event => onToggleSelect(item.id, event.target.checked)}
                 />
@@ -81,7 +81,7 @@ function ConversationRow({
                 <div className="chat-conv-edit">
                     <Input
                         size="small"
-                        aria-label={t('chat.renameConversationTitle', null, '重命名')}
+                        aria-label={t('chat.renameConversationTitle', null, "Rename conversation")}
                         value={editingTitle}
                         autoFocus
                         onChange={onEditingTitle}
@@ -91,8 +91,8 @@ function ConversationRow({
                         }}
                     />
                     <div className="chat-conv-edit-actions">
-                        <Button size="small" theme="solid" onClick={onCommitEdit}>{t('common.save', null, '保存')}</Button>
-                        <Button size="small" theme="borderless" onClick={onCancelEdit}>{t('common.cancel', null, '取消')}</Button>
+                        <Button size="small" theme="solid" onClick={onCommitEdit}>{t('common.save', null, "Save")}</Button>
+                        <Button size="small" theme="borderless" onClick={onCancelEdit}>{t('common.cancel', null, "Cancel")}</Button>
                     </div>
                 </div>
             ) : (
@@ -115,13 +115,13 @@ function ConversationRow({
                             {(running || unread) && (
                                 <span className="chat-conv-badges" aria-hidden="true">
                                     {running && (
-                                        <span className="chat-conv-badge chat-conv-badge--running" title={t('chat.runningBadge', null, '正在运行')}>
-                                            {t('chat.runningShort', null, '运行中')}
+                                        <span className="chat-conv-badge chat-conv-badge--running" title={t('chat.runningBadge', null, "Running")}>
+                                            {t('chat.runningShort', null, "Running")}
                                         </span>
                                     )}
                                     {unread && !running && (
-                                        <span className="chat-conv-badge chat-conv-badge--unread" title={t('chat.unreadBadge', null, '有未读更新')}>
-                                            {t('chat.unreadShort', null, '未读')}
+                                        <span className="chat-conv-badge chat-conv-badge--unread" title={t('chat.unreadBadge', null, "Unread updates")}>
+                                            {t('chat.unreadShort', null, "Unread")}
                                         </span>
                                     )}
                                 </span>
@@ -144,25 +144,25 @@ function ConversationRow({
                                         setGraphOpen(true);
                                     } }] : []),
                                     { node: 'title', name: downloadLabel },
-                                    { node: 'item', name: t('contextMenu.downloadMarkdownSummary', null, '简版'), onClick: () => download(false) },
-                                    { node: 'item', name: t('contextMenu.downloadMarkdownFull', null, '完整版'), onClick: () => download(true) }
+                                    { node: 'item', name: t('contextMenu.downloadMarkdownSummary', null, "Summary"), onClick: () => download(false) },
+                                    { node: 'item', name: t('contextMenu.downloadMarkdownFull', null, "Full"), onClick: () => download(true) }
                                 ]}
                             >
                                 <Button size="small" theme="borderless" aria-label={downloadLabel} title={downloadLabel}
                                     icon={<IconDownload />} loading={downloading} />
                             </Dropdown>
                             {canWrite && (
-                                <Tooltip content={t('chat.renameConversationTitle', null, '重命名')}>
-                                    <Button size="small" theme="borderless" aria-label={t('chat.renameConversationTitle', null, '重命名')} icon={<IconEdit />} onClick={() => onStartEdit(item)} />
+                                <Tooltip content={t('chat.renameConversationTitle', null, "Rename conversation")}>
+                                    <Button size="small" theme="borderless" aria-label={t('chat.renameConversationTitle', null, "Rename conversation")} icon={<IconEdit />} onClick={() => onStartEdit(item)} />
                                 </Tooltip>
                             )}
                             {canWrite && (
-                                <Tooltip content={item.pinned ? t('chat.unpin', null, '取消置顶') : t('chat.pin', null, '置顶')}>
+                                <Tooltip content={item.pinned ? t('chat.unpin', null, "Unpin") : t('chat.pin', null, "Pin")}>
                                     <Button
                                         size="small"
                                         theme="borderless"
                                         icon={<IconStar />}
-                                        aria-label={item.pinned ? t('chat.unpin', null, '取消置顶') : t('chat.pin', null, '置顶')}
+                                        aria-label={item.pinned ? t('chat.unpin', null, "Unpin") : t('chat.pin', null, "Pin")}
                                         type={item.pinned ? 'warning' : 'tertiary'}
                                         onClick={() => onPin(item)}
                                     />
@@ -170,10 +170,10 @@ function ConversationRow({
                             )}
                             {canDelete && (
                                 <Popconfirm
-                                    title={t('chat.deleteConversationConfirm', null, '确认删除该对话？删除后不可恢复。')}
+                                    title={t('chat.deleteConversationConfirm', null, "Delete this conversation? Chat messages cannot be recovered, but recorded vulnerabilities will remain in the vulnerability library.")}
                                     onConfirm={() => onDelete(item)}
                                 >
-                                    <Button size="small" theme="borderless" type="danger" aria-label={t('chat.deleteConversationTitle', null, '删除对话')} icon={<IconDelete />} />
+                                    <Button size="small" theme="borderless" type="danger" aria-label={t('chat.deleteConversationTitle', null, "Delete conversation")} icon={<IconDelete />} />
                                 </Popconfirm>
                             )}
                         </div>
@@ -216,12 +216,12 @@ export default function ConversationList({
         return set;
     }, [activeTasks]);
 
-    // 首次使用打基线，避免历史会话全标未读
+    // Seed the baseline on first use so history conversations are not all marked unread
     useEffect(() => {
         if (!list.length) return;
         if (readSeenAt()) return;
         const now = new Date().toISOString();
-        try { localStorage.setItem(SEEN_AT_KEY, now); } catch (error) { /* 忽略 */ }
+        try { localStorage.setItem(SEEN_AT_KEY, now); } catch (error) { /* Ignore */ }
         setSeenAt(now);
         const seed = {};
         list.forEach(item => {
@@ -231,7 +231,7 @@ export default function ConversationList({
         setSeen(seed);
     }, [list]);
 
-    // 打开某个会话即标记为已读
+    // Opening a conversation marks it as read
     useEffect(() => {
         if (!selectedId) return;
         const current = list.find(item => item.id === selectedId) || knownConversations?.get?.(selectedId);
@@ -263,7 +263,7 @@ export default function ConversationList({
         } else {
             list.forEach(item => visitEntry(item?.id, item));
         }
-        // 运行中的后台会话若尚未出现在当前分页，仍归入已知项目或默认组提示
+        // Background conversations that are running but not yet on the current page still count toward known projects or the default group hint
         runningSet.forEach(id => {
             if (knownConversations?.has?.(id)) return;
             const entry = stats.get('__none__') || { running: 0, unread: 0 };
@@ -280,7 +280,7 @@ export default function ConversationList({
     }, [page, projectId, search, expandedGroup]);
 
     const projectOptions = useMemo(() => ([
-        { value: '', label: t('chat.filterAllProjects', null, '全部项目') },
+        { value: '', label: t('chat.filterAllProjects', null, "All projects") },
         ...(Array.isArray(projects) ? projects : []).map(project => ({
             value: project.id,
             label: formatProjectOptionLabel(project, t)
@@ -309,7 +309,7 @@ export default function ConversationList({
             {loading && !list.length && <Skeleton placeholder={<Skeleton.Paragraph rows={6} />} loading />}
             {!loading && !error && !list.length && (
                 <Empty
-                    title={t('chat.noHistoryConversations', null, '暂无历史对话')}
+                    title={t('chat.noHistoryConversations', null, "No conversation history yet")}
                     description={null}
                     className="chat-sidebar-empty"
                 />
@@ -347,32 +347,32 @@ export default function ConversationList({
     return (
         <div className="chat-sidebar-inner">
             <div className="chat-sidebar-head">
-                <Text strong className="chat-sidebar-title">{t('chat.conversations', null, '会话')}</Text>
+                <Text strong className="chat-sidebar-title">{t('chat.conversations', null, "Conversations")}</Text>
                 <Button icon={<IconPlus />} theme="borderless" className="chat-new-chat" onClick={onCreate} disabled={!canWrite}>
-                    {t('chat.newChat', null, '新建对话')}
+                    {t('chat.newChat', null, "New chat")}
                 </Button>
             </div>
             <div className="chat-sidebar-filters">
                 <Input
                     prefix={<IconSearch />}
-                    aria-label={t('chat.searchHistory', null, '搜索历史对话')}
-                    placeholder={t('chat.searchHistory', null, '搜索历史对话')}
+                    aria-label={t('chat.searchHistory', null, "Search history...")}
+                    placeholder={t('chat.searchHistory', null, "Search history...")}
                     value={search}
                     onChange={onSearch}
                     showClear
                 />
-                <span id={filterProjectLabelId} hidden>{t('chat.filterByProject', null, '按项目过滤')}</span>
+                <span id={filterProjectLabelId} hidden>{t('chat.filterByProject', null, "Filter by project")}</span>
                 <Select
                     value={projectId}
                     optionList={projectOptions}
                     onChange={onProjectChange}
                     className="chat-sidebar-project"
                     aria-labelledby={filterProjectLabelId}
-                    placeholder={t('chat.filterByProject', null, '按项目过滤')}
+                    placeholder={t('chat.filterByProject', null, "Filter by project")}
                 />
             </div>
             <div className="chat-sidebar-tools">
-                <Text type="tertiary" size="small">{t('chat.recentConversations', null, '最近对话')} · {groups.reduce((total, group) => total + group.total, 0)}</Text>
+                <Text type="tertiary" size="small">{t('chat.recentConversations', null, "Recent conversations")} · {groups.reduce((total, group) => total + group.total, 0)}</Text>
                 <div className="chat-sidebar-tools-actions">
                     {canDelete && list.length > 0 && (
                         <Button
@@ -383,14 +383,14 @@ export default function ConversationList({
                                 setSelectedIds([]);
                             }}
                         >
-                            {batchMode ? t('common.cancel', null, '取消') : t('chat.batchManage', null, '批量管理')}
+                            {batchMode ? t('common.cancel', null, "Cancel") : t('chat.batchManage', null, "Batch manage")}
                         </Button>
                     )}
                     <Button
                         size="small"
                         theme="borderless"
-                        aria-label={t('chat.refreshConversationList', null, '刷新会话列表')}
-                        title={t('chat.refreshConversationList', null, '刷新会话列表')}
+                        aria-label={t('chat.refreshConversationList', null, "Refresh conversation list")}
+                        title={t('chat.refreshConversationList', null, "Refresh conversation list")}
                         icon={<IconRefresh />}
                         onClick={onRetry}
                     />
@@ -405,9 +405,9 @@ export default function ConversationList({
                         disabled={loading || !list.length}
                         onChange={event => setSelectedIds(event.target.checked ? list.map(item => item.id) : [])}
                     >
-                        {t('chat.selectPage', null, '全选本页')}
+                        {t('chat.selectPage', null, "Select all on this page")}
                     </Checkbox>
-                    <Text size="small">{t('chat.selectedCount', null, '已选')} {selectedIds.length}</Text>
+                    <Text size="small">{t('chat.selectedCount', null, "Selected")} {selectedIds.length}</Text>
                     <Button
                         size="small"
                         type="danger"
@@ -418,14 +418,14 @@ export default function ConversationList({
                             setBatchMode(false);
                         }}
                     >
-                        {t('chat.batchDelete', null, '批量删除')}
+                        {t('chat.batchDelete', null, "Delete selected")}
                     </Button>
                 </div>
             )}
             <div className="chat-conv-list">
                 <ErrorBanner error={error} onRetry={onRetry} />
                 {!groups.length && !loading && !error && (
-                    <Empty title={t('chat.noHistoryConversations', null, '暂无历史对话')} description={null} className="chat-sidebar-empty" />
+                    <Empty title={t('chat.noHistoryConversations', null, "No conversation history yet")} description={null} className="chat-sidebar-empty" />
                 )}
                 {groups.map(group => {
                     const expanded = group.id === expandedGroup;
@@ -447,8 +447,8 @@ export default function ConversationList({
                                     if (!stat || (!stat.running && !stat.unread)) return null;
                                     const unreadOnly = Math.max(0, stat.unread - stat.running);
                                     const summary = [
-                                        stat.running > 0 ? `${t('chat.runningShort', null, '运行中')} ${stat.running}` : '',
-                                        unreadOnly > 0 ? `${t('chat.unreadShort', null, '未读')} ${unreadOnly}` : ''
+                                        stat.running > 0 ? `${t('chat.runningShort', null, "Running")} ${stat.running}` : '',
+                                        unreadOnly > 0 ? `${t('chat.unreadShort', null, "Unread")} ${unreadOnly}` : ''
                                     ].filter(Boolean).join(' · ');
                                     return (
                                         <span className="chat-conv-badges chat-conv-badges--group" aria-hidden="true" title={summary}>

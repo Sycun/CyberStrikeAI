@@ -31,10 +31,10 @@ class PageErrorBoundary extends Component {
             const { t } = this.props;
             return (
                 <div className="cs-page-loading" style={{ flexDirection: 'column', gap: 12 }}>
-                    <Text strong>{t('common.renderFailed', null, '页面渲染出现异常')}</Text>
+                    <Text strong>{t('common.renderFailed', null, "This page could not be displayed")}</Text>
                     <Text type="tertiary">{String(this.state.error?.message || '')}</Text>
                     <Button theme="solid" type="primary" onClick={() => this.setState({ error: null })}>
-                        {t('common.retry', null, '重新加载视图')}
+                        {t('common.retry', null, "Retry")}
                     </Button>
                 </div>
             );
@@ -79,13 +79,13 @@ function PageHost() {
     }, [page, hasPermission, hasAnyPermission]);
 
     if (!page) {
-        return <StatusPage code="404" title={t('common.pageNotFound', null, '页面不存在')} />;
+        return <StatusPage code="404" title={t('common.pageNotFound', null, "Page not found")} />;
     }
     if (!Component) {
-        return <StatusPage code="404" title={t(page.i18n, null, page.fallback)} description={t('common.pagePending', null, '页面尚未注册')} />;
+        return <StatusPage code="404" title={t(page.i18n, null, page.fallback)} description={t('common.pagePending', null, "This page is not available yet")} />;
     }
     if (!allowed) {
-        return <StatusPage code="403" title={t('common.forbidden', null, '当前账号没有访问该页面的权限')} />;
+        return <StatusPage code="403" title={t('common.forbidden', null, "You do not have access to this page.")} />;
     }
     return (
         <PageErrorBoundary resetKey={`${location.pathname}${location.search}`} t={t}>

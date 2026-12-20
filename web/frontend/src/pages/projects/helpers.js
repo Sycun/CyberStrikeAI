@@ -1,6 +1,6 @@
 /**
- * 项目页私有工具：分类/置信度字典、错误文本归一化、图谱配色。
- * 仅本项目目录内使用，不进入公共模块。
+ * Project page-scoped helpers: category/confidence dictionaries, error text normalization, and graph colors.
+ * Used only within this project directory; not promoted to shared modules.
  */
 import { translate } from '../../lib/messages.js';
 
@@ -35,17 +35,17 @@ export const CONFIDENCE_META = {
 export function categoryLabel(t, value) {
     const id = String(value || '').toLowerCase();
     switch (id) {
-        case 'target': return t('projects.graphNodeTypes.target', null, '目标');
-        case 'auth': return t('projects.graphNodeTypes.auth', null, '认证');
-        case 'infra': return t('projects.graphNodeTypes.infra', null, '基础设施');
-        case 'business': return t('projects.graphNodeTypes.business', null, '业务');
-        case 'finding': return t('projects.graphNodeTypes.finding', null, '发现');
-        case 'chain': return t('projects.graphNodeTypes.chain', null, '攻击链');
-        case 'exploit': return t('projects.graphNodeTypes.exploit', null, '利用');
+        case 'target': return t('projects.graphNodeTypes.target', null, "Target");
+        case 'auth': return t('projects.graphNodeTypes.auth', null, "Authentication");
+        case 'infra': return t('projects.graphNodeTypes.infra', null, "Infrastructure");
+        case 'business': return t('projects.graphNodeTypes.business', null, "Business");
+        case 'finding': return t('projects.graphNodeTypes.finding', null, "Finding");
+        case 'chain': return t('projects.graphNodeTypes.chain', null, "Attack chain");
+        case 'exploit': return t('projects.graphNodeTypes.exploit', null, "Exploit");
         case 'poc': return 'POC';
-        case 'note': return t('projects.graphNodeTypes.note', null, '备注');
-        case 'vuln': return t('projects.graphNodeTypes.vulnerability', null, '漏洞');
-        case 'missing': return t('projects.graphNodeTypes.missing', null, '缺失');
+        case 'note': return t('projects.graphNodeTypes.note', null, "Note");
+        case 'vuln': return t('projects.graphNodeTypes.vulnerability', null, "Vulnerability");
+        case 'missing': return t('projects.graphNodeTypes.missing', null, "Missing");
         default: return value || '—';
     }
 }
@@ -62,9 +62,9 @@ export function categoryOptionsFor(t, options = FACT_CATEGORIES) {
 export function confidenceLabel(t, value) {
     const id = String(value || '').toLowerCase();
     switch (id) {
-        case 'confirmed': return t('projects.graphConfidence.confirmed', null, '已确认');
-        case 'tentative': return t('projects.graphConfidence.tentative', null, '待确认');
-        case 'deprecated': return t('projects.graphConfidence.deprecated', null, '已废弃');
+        case 'confirmed': return t('projects.graphConfidence.confirmed', null, "Confirmed");
+        case 'tentative': return t('projects.graphConfidence.tentative', null, "Tentative");
+        case 'deprecated': return t('projects.graphConfidence.deprecated', null, "Deprecated");
         default: return value || '—';
     }
 }
@@ -75,12 +75,12 @@ export function confidenceOptionsFor(t) {
 
 export function projectStatusOptions(t) {
     return [
-        { value: 'active', label: t('projects.statusActive', null, '进行中') },
-        { value: 'archived', label: t('projects.statusArchived', null, '已归档') }
+        { value: 'active', label: t('projects.statusActive', null, "Active") },
+        { value: 'archived', label: t('projects.statusArchived', null, "Archived") }
     ];
 }
 
-/** 图谱节点配色：与后端 GraphNodeType 对齐。 */
+/** Graph node colors, aligned with the backend GraphNodeType. */
 export const NODE_COLORS = {
     target: '#2563eb',
     auth: '#0891b2',
@@ -96,17 +96,17 @@ export const NODE_COLORS = {
 
 export function nodeTypeLabel(t, type) {
     switch (type) {
-        case 'target': return t('projects.graphNodeTypes.target', null, '目标');
-        case 'auth': return t('projects.graphNodeTypes.auth', null, '认证');
-        case 'infra': return t('projects.graphNodeTypes.infra', null, '基础设施');
-        case 'business': return t('projects.graphNodeTypes.business', null, '业务');
-        case 'finding': return t('projects.graphNodeTypes.finding', null, '发现');
-        case 'chain': return t('projects.graphNodeTypes.chain', null, '攻击链');
-        case 'exploit': return t('projects.graphNodeTypes.exploit', null, '利用');
-        case 'poc': return t('projects.graphNodeTypes.poc', null, '验证');
-        case 'vulnerability': return t('projects.graphNodeTypes.vulnerability', null, '漏洞');
-        case 'note': return t('projects.graphNodeTypes.note', null, '备注');
-        case 'missing': return t('projects.graphNodeTypes.missing', null, '缺失');
+        case 'target': return t('projects.graphNodeTypes.target', null, "Target");
+        case 'auth': return t('projects.graphNodeTypes.auth', null, "Authentication");
+        case 'infra': return t('projects.graphNodeTypes.infra', null, "Infrastructure");
+        case 'business': return t('projects.graphNodeTypes.business', null, "Business");
+        case 'finding': return t('projects.graphNodeTypes.finding', null, "Finding");
+        case 'chain': return t('projects.graphNodeTypes.chain', null, "Attack chain");
+        case 'exploit': return t('projects.graphNodeTypes.exploit', null, "Exploit");
+        case 'poc': return t('projects.graphNodeTypes.poc', null, "Validation");
+        case 'vulnerability': return t('projects.graphNodeTypes.vulnerability', null, "Vulnerability");
+        case 'note': return t('projects.graphNodeTypes.note', null, "Note");
+        case 'missing': return t('projects.graphNodeTypes.missing', null, "Missing");
         default: return type || '';
     }
 }
@@ -114,10 +114,10 @@ export function nodeTypeLabel(t, type) {
 export const EDGE_TYPE_HINTS = ['discovered_on', 'depends_on', 'leads_to', 'enables', 'exploits'];
 
 /**
- * ApiError 的 message 可能是对象（工作流包等接口返回 {error:{code,message}}）。
- * 统一压成可展示字符串，避免把对象塞进 Banner/Toast。
+ * ApiError.message may be an object (workflow package endpoints return {error:{code,message}}, etc.).
+ * Flatten it into a displayable string so objects are never passed to Banner/Toast.
  */
-export function errText(error, fallback = translate('projects.operationFailed', null, '操作失败')) {
+export function errText(error, fallback = translate('projects.operationFailed', null, "Operation failed")) {
     if (!error) return fallback;
     if (typeof error === 'string') return error;
     const payload = error.payload;
@@ -127,7 +127,7 @@ export function errText(error, fallback = translate('projects.operationFailed', 
         if (body && typeof body === 'object') {
             const message = typeof body.message === 'string' ? body.message : '';
             const code = typeof body.code === 'string' ? body.code : '';
-            if (message) return code ? translate('projects.errorWithCode', { message, code }, '{{message}}（{{code}}）') : message;
+            if (message) return code ? translate('projects.errorWithCode', { message, code }, '{{message}} ({{code}})') : message;
         }
         if (typeof payload.message === 'string' && payload.message) return payload.message;
     }
@@ -135,8 +135,8 @@ export function errText(error, fallback = translate('projects.operationFailed', 
     return fallback;
 }
 
-/** ErrorBanner 只接受带 message 的错误对象。 */
-export function errorProp(error, fallback = translate('common.loadFailed', null, '加载失败')) {
+/** ErrorBanner only accepts error objects with a message. */
+export function errorProp(error, fallback = translate('common.loadFailed', null, "Load failed")) {
     if (!error) return null;
     return { message: errText(error, fallback) };
 }
@@ -149,7 +149,7 @@ export function isDeprecated(record) {
     return String(record?.confidence || '').toLowerCase() === 'deprecated';
 }
 
-/** 关系边（入边）文本框：每行 `type: source_fact_key`。 */
+/** Incoming edge text field: one `type: source_fact_key` per line. */
 export function formatIncomingLinks(links) {
     if (!Array.isArray(links) || !links.length) return '';
     return links

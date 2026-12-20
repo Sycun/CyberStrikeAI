@@ -1,4 +1,4 @@
-/** MCP 工具配置：内置/外部工具清单、启用状态与保存（PUT /config + POST /config/apply）。 */
+/** MCP tool configuration: built-in/external tool inventory, enabled state, and save (PUT /config + POST /config/apply). */
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Checkbox, Input, Select, Space, Switch, Tag, Typography } from '@douyinfe/semi-ui';
 import { IconRefresh, IconSearch } from '@douyinfe/semi-icons';
@@ -88,11 +88,11 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
             });
             await api.put('/config', { tools: payload });
             await api.post('/config/apply', {});
-            toastSuccess(t('mcp.toolsConfigSaved', null, '工具配置已成功保存'));
+            toastSuccess(t('mcp.toolsConfigSaved', null, "Tool configuration saved!"));
             setDrafts({});
             list.reload({ silent: true });
         } catch (error) {
-            toastError(error, t('mcp.saveToolsConfigFailed', null, '保存工具配置失败'));
+            toastError(error, t('mcp.saveToolsConfigFailed', null, "Failed to save tool config"));
         } finally {
             setSaving(false);
         }
@@ -100,7 +100,7 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
 
     const columns = [
         {
-            title: t('mcpMonitor.columnTool', null, '工具'),
+            title: t('mcpMonitor.columnTool', null, "Tool"),
             dataIndex: 'name',
             render: value => <span className="mcp-management-mono mcp-management-tool-name">{value}</span>
         },
@@ -113,7 +113,7 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
             )
         },
         {
-            title: t('mcp.filterEnabled', null, '已启用'),
+            title: t('mcp.filterEnabled', null, "Enabled"),
             dataIndex: 'enabled',
             width: 110,
             render: (value, record) => (
@@ -126,11 +126,11 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
             )
         },
         {
-            title: t('mcp.description', null, '描述'),
+            title: t('mcp.description', null, "Description"),
             dataIndex: 'description',
             render: value => (
                 <Text type="tertiary" ellipsis={{ showTooltip: true }} style={{ maxWidth: 560 }}>
-                    {value || t('mcp.noDescription', null, '暂无描述')}
+                    {value || t('mcp.noDescription', null, "No description")}
                 </Text>
             )
         }
@@ -148,15 +148,15 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
     };
 
     const filterOptions = [
-        { value: 'all', label: t('mcp.filterAll', null, '全部') },
-        { value: 'on', label: t('mcp.filterEnabled', null, '已启用') },
-        { value: 'off', label: t('mcp.filterDisabled', null, '已停用') }
+        { value: 'all', label: t('mcp.filterAll', null, "All") },
+        { value: 'on', label: t('mcp.filterEnabled', null, "Enabled") },
+        { value: 'off', label: t('mcp.filterDisabled', null, "Disabled") }
     ];
 
     return (
         <SectionCard
-            title={t('mcp.toolConfig', null, 'MCP 工具配置')}
-            description={`${t('mcp.currentPageEnabled', null, '当前页已启用')} ${(deferredTools || []).filter(item => displayEnabled(item)).length} / ${deferredTools.length} · ${t('mcp.totalEnabled', null, '已启用工具总数')} ${list.data?.total_enabled ?? '—'}`}
+            title={t('mcp.toolConfig', null, "MCP tool config")}
+            description={`${t('mcp.currentPageEnabled', null, "Enabled on current page")} ${(deferredTools || []).filter(item => displayEnabled(item)).length} / ${deferredTools.length} · ${t('mcp.totalEnabled', null, "Total enabled")} ${list.data?.total_enabled ?? '—'}`}
             extra={(
                 <Space spacing={8}>
                     {dirtyKeys.length > 0 && (
@@ -168,7 +168,7 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
                         </Button>
                     )}
                     <Button size="small" icon={<IconRefresh />} theme="borderless" onClick={() => list.reload()} loading={list.loading}>
-                        {t('common.refresh', null, '刷新')}
+                        {t('common.refresh', null, "Refresh")}
                     </Button>
                     <Button
                         size="small"
@@ -177,7 +177,7 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
                         loading={saving}
                         onClick={save}
                     >
-                        {t('mcp.saveToolConfig', null, '保存工具配置')}
+                        {t('mcp.saveToolConfig', null, "Save tool config")}
                     </Button>
                 </Space>
             )}
@@ -190,7 +190,7 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
                 loading={list.loading}
                 pagination={pagination}
                 size="small"
-                emptyText={t('mcp.noTools', null, '暂无工具')}
+                emptyText={t('mcp.noTools', null, "No tools")}
                 toolbar={(
                     <Space spacing={8} wrap>
                         <Input
@@ -198,7 +198,7 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
                             showClear
                             style={{ width: 240 }}
                             value={searchInput}
-                            placeholder={t('mcp.toolSearchPlaceholder', null, '搜索工具…')}
+                            placeholder={t('mcp.toolSearchPlaceholder', null, "Enter tool name...")}
                             onChange={value => { setSearchInput(value); setPage(1); }}
                         />
                         <Select
@@ -214,10 +214,10 @@ export default function ToolsPanel({ canWrite, refreshKey = 0 }) {
                             {t('mcp.includeExternal')}
                         </Checkbox>
                         <Button size="small" theme="borderless" disabled={!canWrite} onClick={() => setAllOnPage(true)}>
-                            {t('mcp.selectAll', null, '全选')}
+                            {t('mcp.selectAll', null, "Select all")}
                         </Button>
                         <Button size="small" theme="borderless" disabled={!canWrite} onClick={() => setAllOnPage(false)}>
-                            {t('mcp.deselectAll', null, '全不选')}
+                            {t('mcp.deselectAll', null, "Deselect all")}
                         </Button>
                     </Space>
                 )}

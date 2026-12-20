@@ -63,12 +63,12 @@ func TestLegacyToolGuardBlockMigrationIsStrictAndIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now()
-	refusal := "工具调用已被安全规则拦截：识别到 example.gov，禁止操作。\n规则: 政府网站保护 (government-domains)\n匹配内容: \"example.gov\""
+	refusal := "\u5de5\u5177\u8c03\u7528\u5df2\u88ab\u5b89\u5168\u89c4\u5219\u62e6\u622a\uff1a\u8bc6\u522b\u5230 example.gov\uff0c\u7981\u6b62\u64cd\u4f5c\u3002\n\u89c4\u5219: \u653f\u5e9c\u7f51\u7ad9\u4fdd\u62a4 (government-domains)\n\u5339\u914d\u5185\u5bb9: \"example.gov\""
 	for i, reason := range []string{
 		refusal,
 		"upstream returned: " + refusal,
-		"工具调用已被安全规则拦截：regular error without the envelope",
-		"工具调用已被安全规则拦截：malformed match\n规则: Rule (id)\n匹配内容: unquoted",
+		"\u5de5\u5177\u8c03\u7528\u5df2\u88ab\u5b89\u5168\u89c4\u5219\u62e6\u622a\uff1aregular error without the envelope",
+		"\u5de5\u5177\u8c03\u7528\u5df2\u88ab\u5b89\u5168\u89c4\u5219\u62e6\u622a\uff1amalformed match\n\u89c4\u5219: Rule (id)\n\u5339\u914d\u5185\u5bb9: unquoted",
 	} {
 		if err := db.SaveToolExecution(&mcp.ToolExecution{ID: fmt.Sprint(i), ToolName: "test", Status: "failed", Error: reason, StartTime: now, EndTime: &now}); err != nil {
 			t.Fatal(err)
@@ -110,7 +110,7 @@ func TestToolResultStatusFromPayloadDistinguishesBlocked(t *testing.T) {
 	}{
 		{map[string]interface{}{"blocked": true, "success": false, "isError": true}, "blocked"},
 		{map[string]interface{}{"status": "blocked", "success": false}, "blocked"},
-		{map[string]interface{}{"success": false, "isError": true, "result": "工具调用已被安全规则拦截"}, "failed"},
+		{map[string]interface{}{"success": false, "isError": true, "result": "\u5de5\u5177\u8c03\u7528\u5df2\u88ab\u5b89\u5168\u89c4\u5219\u62e6\u622a"}, "failed"},
 		{map[string]interface{}{"success": true}, "completed"},
 	} {
 		if got := toolResultStatusFromPayload(tc.payload, "tool_result"); got != tc.want {

@@ -16,15 +16,15 @@ export default function BackupSection() {
         setError(null);
         if (action === 'export') {
             if (exportPass.trim().length < 8) {
-                setError(new Error(t('backup.passphraseShort', null, '备份加密口令至少需要 8 个非空字符。')));
+                setError(new Error(t('backup.passphraseShort', null, "Use at least 8 non-blank characters for the backup passphrase.")));
                 return;
             }
             if (exportPass !== exportConfirm) {
-                setError(new Error(t('backup.passphraseMismatch', null, '两次输入的备份加密口令不一致。')));
+                setError(new Error(t('backup.passphraseMismatch', null, "Backup passphrases do not match.")));
                 return;
             }
         } else if (!inspectPass.trim()) {
-            setError(new Error(t('backup.inspectPassRequired', null, '请输入备份解密口令。')));
+            setError(new Error(t('backup.inspectPassRequired', null, "Enter the backup passphrase.")));
             return;
         }
         setBusy(action);
@@ -44,13 +44,13 @@ export default function BackupSection() {
     };
     return (
         <SectionCard
-            title={t('backup.title', null, '备份与迁移')}
-            description={t('backup.desc', null, '导出经口令加密（AES-256-GCM + Argon2id）的实例快照，涵盖数据库、Pi 会话、配置、项目工作区、知识库、角色与技能。SQLite 使用一致性快照，且绝不打包明文 data/secret.key。')}
+            title={t('backup.title', null, "Backup & Migration")}
+            description={t('backup.desc', null, "Back up SQLite snapshots, Pi sessions, config, secrets metadata, workspaces, knowledge bases, roles, and skills.")}
         >
             <Banner
                 type="warning"
                 closeIcon={null}
-                description={t('backup.warning', null, '导出前请暂停全部任务并关闭定时执行。备份包强制使用独立口令加密且不包含 data/secret.key；请将备份口令与主密钥（data/secret.key 或 CSAI_SECRET_KEY）分开妥善保管。当前页面只验证备份，不覆盖运行中的数据。')}
+                description={t('backup.warning', null, "Backups include sensitive operational data. Pause running tasks and cron schedules before exporting. Restore runs offline while CSAI is stopped; this page validates archives without overwriting live data.")}
             />
             <div style={{ marginTop: 20, maxWidth: 420 }}>
                 <Space vertical align="start" style={{ width: '100%' }}>
@@ -59,24 +59,24 @@ export default function BackupSection() {
                         value={exportPass}
                         disabled={!canWrite || !!busy}
                         onChange={setExportPass}
-                        placeholder={t('backup.exportPassPlaceholder', null, '输入备份加密口令（至少 8 位）')}
+                        placeholder={t('backup.exportPassPlaceholder', null, "Backup passphrase (at least 8 characters)")}
                     />
                     <Input
                         mode="password"
                         value={exportConfirm}
                         disabled={!canWrite || !!busy}
                         onChange={setExportConfirm}
-                        placeholder={t('backup.exportConfirmPlaceholder', null, '再次确认备份加密口令')}
+                        placeholder={t('backup.exportConfirmPlaceholder', null, "Confirm the backup passphrase")}
                     />
                     <Button theme="solid" disabled={!canWrite || !!busy} loading={busy === 'export'} onClick={() => run('export')}>
-                        {t('backup.exportBtn', null, '下载加密实例备份')}
+                        {t('backup.exportBtn', null, "Download instance backup")}
                     </Button>
                 </Space>
             </div>
-            <Typography.Title heading={5} style={{ marginTop: 24 }}>{t('backup.inspectHeading', null, '验证待恢复备份')}</Typography.Title>
+            <Typography.Title heading={5} style={{ marginTop: 24 }}>{t('backup.inspectHeading', null, "Validate backup archive")}</Typography.Title>
             <Space vertical align="start" style={{ width: '100%', maxWidth: 420 }}>
                 <input
-                    aria-label={t('backup.chooseFile', null, '选择备份文件')}
+                    aria-label={t('backup.chooseFile', null, "Select backup archive")}
                     type="file"
                     accept=".csai-backup,.enc,.gz,.tgz"
                     disabled={!canWrite || !!busy}
@@ -87,24 +87,24 @@ export default function BackupSection() {
                     value={inspectPass}
                     disabled={!canWrite || !!busy}
                     onChange={setInspectPass}
-                    placeholder={t('backup.inspectPassPlaceholder', null, '输入该备份的解密口令')}
+                    placeholder={t('backup.inspectPassPlaceholder', null, "Enter the decryption passphrase")}
                 />
                 <Button disabled={!file || !canWrite || !!busy} loading={busy === 'inspect'} onClick={() => run('inspect')}>
-                    {t('backup.inspectBtn', null, '上传并校验加密备份')}
+                    {t('backup.inspectBtn', null, "Upload & validate backup")}
                 </Button>
             </Space>
             <ErrorBanner error={error} />
             {result && (
                 <div style={{ marginTop: 16 }}>
                     <Typography.Text strong>
-                        {t('backup.inspectPassed', { count: result.manifest?.entries?.length || 0 }, `校验通过：${result.manifest?.entries?.length || 0} 个文件`)}
+                        {t('backup.inspectPassed', { count: result.manifest?.entries?.length || 0 }, "Validation passed: {{count}} files")}
                     </Typography.Text>
                     <Typography.Paragraph>{result.instructions}</Typography.Paragraph>
                     {(result.manifest?.external_secret_key || result.manifest?.secret_key_excluded) && (
                         <Banner
                             type="warning"
                             closeIcon={null}
-                            description={t('backup.externalKeyWarning', null, '此备份不含明文主密钥；恢复前请确保原 data/secret.key 已放回目标 data 目录，或通过环境变量 CSAI_SECRET_KEY 提供原密钥。')}
+                            description={t('backup.externalKeyWarning', null, "This backup uses an external CSAI_SECRET_KEY; supply the original key when restoring.")}
                         />
                     )}
                 </div>

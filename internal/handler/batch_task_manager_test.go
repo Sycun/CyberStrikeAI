@@ -72,11 +72,11 @@ func TestBatchQueueExecutionShouldStop(t *testing.T) {
 func TestBatchSubTaskConversationMetaKeepsQueueRole(t *testing.T) {
 	t.Parallel()
 
-	meta := batchSubTaskConversationMeta(nil, &BatchTaskQueue{Role: " 渗透测试 "})
+	meta := batchSubTaskConversationMeta(nil, &BatchTaskQueue{Role: " Penetration Testing "})
 	if meta.Source != "batch_task" {
 		t.Fatalf("expected batch_task source, got %q", meta.Source)
 	}
-	if meta.RoleName != "渗透测试" {
+	if meta.RoleName != "Penetration Testing" {
 		t.Fatalf("expected queue role to be stored on child conversation, got %q", meta.RoleName)
 	}
 }
@@ -132,11 +132,11 @@ func TestBlockedTasksEnterQueueSummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.batchTaskManager.UpdateQueueStatus(all.ID, BatchQueueStatusRunning)
-	h.batchTaskManager.UpdateTaskStatus(all.ID, all.Tasks[0].ID, BatchTaskStatusBlocked, "", "资产集合无法确认")
-	h.batchTaskManager.UpdateTaskStatus(all.ID, all.Tasks[1].ID, BatchTaskStatusBlocked, "", "资产集合无法确认")
+	h.batchTaskManager.UpdateTaskStatus(all.ID, all.Tasks[0].ID, BatchTaskStatusBlocked, "", "asset collection could not be confirmed")
+	h.batchTaskManager.UpdateTaskStatus(all.ID, all.Tasks[1].ID, BatchTaskStatusBlocked, "", "asset collection could not be confirmed")
 	h.tryFinalizeBatchQueue(all.ID)
 	got, ok := h.batchTaskManager.GetBatchQueue(all.ID)
-	if !ok || got.LastRunError == "" || !strings.Contains(got.LastRunError, "受阻 2 项") || !strings.Contains(got.LastRunError, "资产集合无法确认") {
+	if !ok || got.LastRunError == "" || !strings.Contains(got.LastRunError, "2 item(s) blocked") || !strings.Contains(got.LastRunError, "asset collection could not be confirmed") {
 		t.Fatalf("all blocked finished without a reason: ok=%v err=%q", ok, got.LastRunError)
 	}
 
@@ -146,10 +146,10 @@ func TestBlockedTasksEnterQueueSummary(t *testing.T) {
 	}
 	h.batchTaskManager.UpdateQueueStatus(mixed.ID, BatchQueueStatusRunning)
 	h.batchTaskManager.UpdateTaskStatus(mixed.ID, mixed.Tasks[0].ID, BatchTaskStatusCompleted, "ok", "")
-	h.batchTaskManager.UpdateTaskStatus(mixed.ID, mixed.Tasks[1].ID, BatchTaskStatusBlocked, "", "成员当前不可见")
+	h.batchTaskManager.UpdateTaskStatus(mixed.ID, mixed.Tasks[1].ID, BatchTaskStatusBlocked, "", "member is currently not visible")
 	h.tryFinalizeBatchQueue(mixed.ID)
 	got, ok = h.batchTaskManager.GetBatchQueue(mixed.ID)
-	if !ok || got.Status != BatchQueueStatusCompleted || !strings.Contains(got.LastRunError, "受阻 1 项") || !strings.Contains(got.LastRunError, "成员当前不可见") {
+	if !ok || got.Status != BatchQueueStatusCompleted || !strings.Contains(got.LastRunError, "1 item(s) blocked") || !strings.Contains(got.LastRunError, "member is currently not visible") {
 		t.Fatalf("mixed result: ok=%v status=%s err=%q", ok, got.Status, got.LastRunError)
 	}
 }

@@ -204,10 +204,10 @@ knowledge:
   enabled: false
   base_path: knowledge_base
   embedding:
-    provider: openai
-    model: text-embedding-v4
-    base_url: ""
-    api_key: ""
+    model: <embedding-model> # 从所选 AI 通道的模型目录选择，或填写自定义端点模型
+    # channel_id: "" # 可选：复用指定 ai.channels 通道；留空跟随默认 AI 通道
+    # base_url: "" # 可选：自定义 OpenAI 兼容端点 Base URL
+    # api_key: "" # 可选：自定义端点密钥，留空复用所选通道密钥
   retrieval:
     top_k: 5
     similarity_threshold: 0.4
@@ -328,7 +328,7 @@ project:
 
 - `vision.api_key/base_url/provider` 留空时复用 `openai`。
 - `hitl.audit_model` 在 `audit_backend=openai` 时留空复用默认 AI 通道；typesafe 后端不继承主模型密钥。
-- `knowledge.embedding.base_url/api_key` 留空时复用主模型或 embedding 默认配置。
+- `knowledge.embedding` 默认复用所选 `ai.channels` 通道（`channel_id` 留空时跟随默认 AI 通道）；显式填写 `base_url`/`api_key` 时使用自定义 OpenAI 兼容端点。
 - `knowledge.retrieval.rerank.base_url/api_key` 留空时复用 embedding/openai。
 - `database.knowledge_db_path` 留空时可以复用主会话数据库，但独立文件更利于备份。
 

@@ -12,20 +12,35 @@ import (
 
 func TestParseLinksFromBodyDependsOn(t *testing.T) {
 	t.Parallel()
-	body := "## 关联\n- 依赖事实: target/api\n- 相关 fact_key: auth/session"
-	links := ParseLinksFromBody(body)
-	if len(links) != 2 {
-		t.Fatalf("want 2 links, got %d", len(links))
+	// English headings are the default; legacy Chinese headings are still accepted.
+	for _, body := range []string{
+		"## Related\n- Depends on: target/api\n- Related fact_key: auth/session",
+		"## \u5173\u8054\n- \u4f9d\u8d56\u4e8b\u5b9e: target/api\n- \u76f8\u5173 fact_key: auth/session",
+	} {
+		links := ParseLinksFromBody(body)
+		if len(links) != 2 {
+			t.Fatalf("want 2 links for %q, got %d", body, len(links))
+		}
 	}
 }
 
 func TestSyncBodyLinksSection(t *testing.T) {
 	t.Parallel()
-	body := "## 结论\nx\n\n## 关联\n- 依赖事实: old/key"
+	body := "## Conclusion\nx\n\n## Related\n- Depends on: old/key"
 	edges := []*database.ProjectFactEdge{{EdgeType: "discovered_on", SourceFactKey: "target/a"}}
 	out := SyncBodyLinksSection(body, edges)
 	if !strings.Contains(out, "discovered_on: target/a") {
 		t.Fatalf("missing synced edge: %q", out)
+	}
+	if !strings.Contains(out, "## Related") || strings.Contains(out, "## \u5173\u8054") {
+		t.Fatalf("expected English Related section: %q", out)
+	}
+
+	// A legacy Chinese Related section is still recognized and upgraded in place.
+	legacy := "## \u7ed3\u8bba\nx\n\n## \u5173\u8054\n- \u4f9d\u8d56\u4e8b\u5b9e: old/key"
+	legacyOut := SyncBodyLinksSection(legacy, edges)
+	if !strings.Contains(legacyOut, "discovered_on: target/a") || strings.Contains(legacyOut, "old/key") {
+		t.Fatalf("missing synced edge in legacy body: %q", legacyOut)
 	}
 }
 

@@ -1,4 +1,4 @@
-/** 模型与工具：通道配置、模型连接探测、独立视觉分析模型和工具开关。 */
+/** Models and tools: channel configuration, model connection probing, standalone vision analysis model, and tool toggles. */
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../../../lib/http';
@@ -21,7 +21,7 @@ export default function ModelsSection() {
     const config = useResource(loader, [canRead], { skip: !canRead });
 
     if (!canRead) {
-        return <PermissionBanner permission="config:read" label={t('settings.nav.models', null, '读取模型与工具配置')} />;
+        return <PermissionBanner permission="config:read" label={t('settings.nav.models', null, "Models and tools")} />;
     }
 
     return (

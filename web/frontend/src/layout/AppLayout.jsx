@@ -57,9 +57,9 @@ function ThemeMenu({ position = 'bottomRight' }) {
     const { preference, setPreference } = useTheme();
     const t = useT();
     const options = [
-        { key: 'system', label: t('theme.system', null, '跟随系统') },
-        { key: 'light', label: t('theme.light', null, '浅色') },
-        { key: 'dark', label: t('theme.dark', null, '暗色') }
+        { key: 'system', label: t('theme.system', null, "System") },
+        { key: 'light', label: t('theme.light', null, "Light") },
+        { key: 'dark', label: t('theme.dark', null, "Dark") }
     ];
     const current = options.find(option => option.key === preference) || options[0];
     return (
@@ -122,7 +122,7 @@ function NotificationsBell({ navigate, position = 'bottomRight' }) {
             setItems(list);
             setPending(summary?.unreadCount ?? list.filter(item => !item.read).length);
         } catch (error) {
-            /* 通知属于辅助信息，失败不打扰 */
+            /* Notifications are auxiliary information; ignore failures silently */
         } finally {
             if (loadAbortRef.current === controller) {
                 loadAbortRef.current = null;
@@ -167,11 +167,11 @@ function NotificationsBell({ navigate, position = 'bottomRight' }) {
     const content = (
         <div className="cs-notification-panel">
             <div className="cs-notification-head">
-                <Text strong>{t('notifications.title', null, '通知')}</Text>
-                <Button size="small" theme="borderless" onClick={markSeen} loading={marking}>{t('notifications.markAllRead', null, '全部标记已读')}</Button>
+                <Text strong>{t('notifications.title', null, "Notifications")}</Text>
+                <Button size="small" theme="borderless" onClick={markSeen} loading={marking}>{t('notifications.markAllRead', null, "Mark all read")}</Button>
             </div>
             <div className="cs-notification-list">
-                {items.length === 0 && <Text type="tertiary">{t('notifications.empty', null, '暂无新通知')}</Text>}
+                {items.length === 0 && <Text type="tertiary">{t('notifications.empty', null, "No new events")}</Text>}
                 {items.map(item => (
                     <button type="button" key={item.id || `${item.type}-${item.ts}`} className="cs-notification-item" onClick={() => openItem(item)}>
                         <span className={`cs-notification-dot level-${item.level || 'p2'}`} />
@@ -191,7 +191,7 @@ function NotificationsBell({ navigate, position = 'bottomRight' }) {
     return (
         <Popover content={content} trigger="click" position={position} visible={visible} onVisibleChange={setVisible}>
             <Badge count={pending || null} overflowCount={99} type="danger">
-                <Button theme="borderless" type="tertiary" icon={<IconBell />} aria-label={t('notifications.title', null, '通知')} />
+                <Button theme="borderless" type="tertiary" icon={<IconBell />} aria-label={t('notifications.title', null, "Notifications")} />
             </Badge>
         </Popover>
     );
@@ -210,11 +210,11 @@ function UserMenu({ navigate, position = 'bottomRight' }) {
         setSaving(true);
         try {
             await api.post('/auth/change-password', { oldPassword: values.oldPassword, newPassword: values.newPassword });
-            toastSuccess(t('auth.passwordChanged', null, '密码已更新'));
+            toastSuccess(t('auth.passwordChanged', null, "Password updated"));
             setPasswordOpen(false);
             formApi?.reset();
         } catch (error) {
-            toastError(error, t('auth.changeFailed', null, '修改密码失败'));
+            toastError(error, t('auth.changeFailed', null, "Could not change password"));
         } finally {
             setSaving(false);
         }
@@ -229,7 +229,7 @@ function UserMenu({ navigate, position = 'bottomRight' }) {
                         { node: 'title', name: user?.display_name || user?.username || 'admin' },
                         {
                             node: 'item',
-                            name: t('auth.changePassword', null, '修改密码'),
+                            name: t('auth.changePassword', null, "Change password"),
                             icon: <IconKey />,
                             onClick: () => setPasswordOpen(true)
                         },
@@ -240,19 +240,19 @@ function UserMenu({ navigate, position = 'bottomRight' }) {
                         },
                         {
                             node: 'item',
-                            name: t('auth.refreshSession', null, '刷新会话权限'),
-                            onClick: () => refresh().then(() => toastSuccess(t('auth.sessionRefreshed', null, '会话已刷新'))).catch(error => toastError(error))
+                            name: t('auth.refreshSession', null, "Refresh permissions"),
+                            onClick: () => refresh().then(() => toastSuccess(t('auth.sessionRefreshed', null, "Session refreshed"))).catch(error => toastError(error))
                         },
                         { node: 'divider' },
                         {
                             node: 'item',
-                            name: t('auth.logout', null, '退出登录'),
+                            name: t('auth.logout', null, "Sign out"),
                             icon: <IconExit />,
                             onClick: async () => { await logout(); navigate('/dashboard'); }
                         }
                 ]}
             >
-                <Button theme="borderless" type="tertiary" className="cs-user-trigger" aria-label={t('auth.userMenu', null, '用户菜单')}>
+                <Button theme="borderless" type="tertiary" className="cs-user-trigger" aria-label={t('auth.userMenu', null, "User menu")}>
                     <Avatar size="extra-small" color="blue">{(user?.display_name || user?.username || 'A').slice(0, 1).toUpperCase()}</Avatar>
                     <span className="cs-user-name">{user?.display_name || user?.username || 'admin'}</span>
                 </Button>
@@ -261,20 +261,20 @@ function UserMenu({ navigate, position = 'bottomRight' }) {
                 {alertsOpen && <RobotAlerts />}
             </SideSheet>
             <Drawer
-                title={t('auth.changePassword', null, '修改密码')}
+                title={t('auth.changePassword', null, "Change password")}
                 visible={passwordOpen}
                 onCancel={() => setPasswordOpen(false)}
                 formId={passwordFormId}
-                okText={t('common.save', null, '保存')}
+                okText={t('common.save', null, "Save")}
                 confirmLoading={saving}
                 width={420}
             >
                 <Form id={passwordFormId} onSubmit={submitPassword} getFormApi={setFormApi}>
-                    <Form.Input field="oldPassword" label={t('auth.currentPassword', null, '当前密码')} type="password" rules={[{ required: true, message: t('auth.required', null, '必填') }]} />
-                    <Form.Input field="newPassword" label={t('auth.newPassword', null, '新密码')} type="password" rules={[{ required: true, min: 8, message: t('auth.passwordMin', null, '至少 8 位') }]} />
-                    <Form.Input field="confirmPassword" label={t('auth.confirmPassword', null, '确认新密码')} type="password" rules={[
-                        { required: true, message: t('auth.required', null, '必填') },
-                        { validator: (rule, value) => value === formApi?.getValue('newPassword'), message: t('auth.passwordMismatch', null, '两次输入不一致') }
+                    <Form.Input field="oldPassword" label={t('auth.currentPassword', null, "Current password")} type="password" rules={[{ required: true, message: t('auth.required', null, "Required") }]} />
+                    <Form.Input field="newPassword" label={t('auth.newPassword', null, "New password")} type="password" rules={[{ required: true, min: 8, message: t('auth.passwordMin', null, "At least 8 characters") }]} />
+                    <Form.Input field="confirmPassword" label={t('auth.confirmPassword', null, "Confirm new password")} type="password" rules={[
+                        { required: true, message: t('auth.required', null, "Required") },
+                        { validator: (rule, value) => value === formApi?.getValue('newPassword'), message: t('auth.passwordMismatch', null, "Passwords do not match") }
                     ]} />
                 </Form>
             </Drawer>
@@ -332,7 +332,7 @@ export default function AppLayout() {
                     <span className="cs-brand-copy">
                         <span className="cs-brand-name">CyberStrike<span>AI</span></span>
                         {version && <span id={versionId} className="cs-brand-version" dir="ltr"
-                            title={`${t('header.version', null, '当前版本')} ${version}`}>{version}</span>}
+                            title={`${t('header.version', null, "Current version")} ${version}`}>{version}</span>}
                     </span>
                 )}
             </Button>
@@ -377,8 +377,8 @@ export default function AppLayout() {
                                 theme="borderless"
                                 type="tertiary"
                                 className="cs-nav-compact-account"
-                                aria-label={t('auth.userMenu', null, '用户菜单')}
-                                title={t('auth.userMenu', null, '用户菜单')}
+                                aria-label={t('auth.userMenu', null, "User menu")}
+                                title={t('auth.userMenu', null, "User menu")}
                             >
                                 <Avatar size="extra-small" color="blue">
                                     {(session?.user?.display_name || session?.user?.username || 'A').slice(0, 1).toUpperCase()}
@@ -398,8 +398,8 @@ export default function AppLayout() {
                         theme="borderless"
                         type="tertiary"
                         icon={compact ? <IconChevronRight /> : <IconChevronLeft />}
-                        aria-label={t(compact ? 'nav.expand' : 'nav.collapse', null, compact ? '展开菜单' : '收起菜单')}
-                        title={t(compact ? 'nav.expand' : 'nav.collapse', null, compact ? '展开菜单' : '收起菜单')}
+                        aria-label={t(compact ? 'nav.expand' : 'nav.collapse', null, compact ? 'Expand menu' : 'Collapse menu')}
+                        title={t(compact ? 'nav.expand' : 'nav.collapse', null, compact ? 'Expand menu' : 'Collapse menu')}
                         onClick={toggleCollapsed}
                     />
                 </div>
@@ -420,7 +420,7 @@ export default function AppLayout() {
                     onCancel={() => setDrawerOpen(false)}
                     placement="left"
                     width={264}
-                    title={t('nav.navigation', null, '导航')}
+                    title={t('nav.navigation', null, "Navigation")}
                     bodyStyle={{ padding: 0 }}
                     className="cs-mobile-nav"
                 >
@@ -431,9 +431,9 @@ export default function AppLayout() {
                 {mobile && (
                     <header className="cs-header">
                         <div className="cs-header-left">
-                            <Button theme="borderless" icon={<IconMenu />} onClick={() => setDrawerOpen(true)} aria-label={t('common.expandPanel', null, '展开面板')} />
+                            <Button theme="borderless" icon={<IconMenu />} onClick={() => setDrawerOpen(true)} aria-label={t('common.expandPanel', null, "Expand panel")} />
                             <Breadcrumb className="cs-header-crumb" compact={false}>
-                                <Breadcrumb.Item onClick={() => navigate('/dashboard')}>{t('navGroups.workbench', null, '工作台')}</Breadcrumb.Item>
+                                <Breadcrumb.Item onClick={() => navigate('/dashboard')}>{t('navGroups.workbench', null, "Workspace")}</Breadcrumb.Item>
                                 {parentTitle && <Breadcrumb.Item>{parentTitle}</Breadcrumb.Item>}
                                 <Breadcrumb.Item>{title}</Breadcrumb.Item>
                             </Breadcrumb>

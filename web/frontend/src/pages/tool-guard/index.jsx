@@ -1,4 +1,4 @@
-/** 规则先在本页暂存，保存时使用 If-Match 防止覆盖其他人的修改。 */
+/** Rules are staged locally on this page; saving uses If-Match to avoid overwriting others' changes. */
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Space, Switch, Tag, Typography } from '@douyinfe/semi-ui';
 import { IconPlayCircle, IconPlus, IconRefresh, IconShieldStroked, IconTick } from '@douyinfe/semi-icons';
@@ -50,7 +50,7 @@ export default function ToolGuardPage() {
         setLoading(true);
         setLoadError(null);
         try {
-            // 只读账号无需额外请求。范围查询失败时仍可查看和验证规则。
+            // Read-only accounts need no extra request. If the scope query fails, rules can still be viewed and validated.
             const [response, scope] = await Promise.all([
                 api.raw('/tool-guard'),
                 hasWrite ? api.get(accessPath).then(configWriteScope).catch(() => null) : 'none'
@@ -128,7 +128,7 @@ export default function ToolGuardPage() {
             }));
             toastSuccess(t('toolGuard.saveSuccess'));
         } catch (error) {
-            // 编辑期间权限发生变化时保留未保存的草稿，并停止继续写入。
+            // If permissions change during editing, keep the unsaved draft and stop further writes.
             if (error.status === 403) setWriteScope('none');
             setActionError(error);
             toastError(error, t('toolGuard.saveFailed'));

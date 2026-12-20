@@ -10,14 +10,14 @@ import (
 	"cyberstrike-ai/internal/config"
 )
 
-// sessionHeaderPlaceholder 是自定义请求头值里代表「当前对话 ID」的占位符。
-// 写入方式（配置文件或设置页）示例：
+// sessionHeaderPlaceholder is the placeholder in custom request header values that represents the "current conversation ID".
+// Example configuration (config file or settings page):
 //
 //	headers:
 //	  x-opencode-session: %session_id%
 //
-// 实际下发时会替换为当前对话的 conversation id。
-// 注意：不要使用 {{...}} 语法，index.html 是 Go 模板，会被当作模板函数解析。
+// It is replaced with the current conversation's conversation id when sent.
+// Note: do not use {{...}} syntax; index.html is a Go template and it will be parsed as a template function.
 const sessionHeaderPlaceholder = "%session_id%"
 
 const (
@@ -27,8 +27,8 @@ const (
 
 type sessionIDContextKey struct{}
 
-// WithSessionID 把当前对话 ID 注入 ctx。handler 在任务开始时注入一次，
-// 后续 Agent ChatModel 与内置 Client 发出的 HTTP 请求都能在请求上下文里读到。
+// WithSessionID injects the current conversation ID into ctx. The handler injects it once when a task starts,
+// so subsequent HTTP requests from the Agent ChatModel and the built-in Client can read it from the request context.
 func WithSessionID(ctx context.Context, sessionID string) context.Context {
 	if ctx == nil {
 		return nil
@@ -40,7 +40,7 @@ func WithSessionID(ctx context.Context, sessionID string) context.Context {
 	return context.WithValue(ctx, sessionIDContextKey{}, id)
 }
 
-// SessionIDFromContext 读取 ctx 中的对话 ID，未注入时返回空串。
+// SessionIDFromContext reads the conversation ID from ctx, returning an empty string if none was injected.
 func SessionIDFromContext(ctx context.Context) string {
 	if ctx == nil {
 		return ""
@@ -49,9 +49,9 @@ func SessionIDFromContext(ctx context.Context) string {
 	return v
 }
 
-// renderHeaderValue 把值里的 %session_id% 替换为当前对话 ID。
-// 第二个返回值为 false 表示该头依赖会话 ID 但上下文里取不到，应当跳过下发，
-// 避免把字面量 "%session_id%" 发给上游造成脏数据。
+// renderHeaderValue replaces %session_id% in value with the current conversation ID.
+// The second return value is false when the header depends on a session ID that is unavailable in the context; it should be skipped
+// to avoid sending the literal "%session_id%" upstream and polluting upstream data.
 func renderHeaderValue(value, sessionID string) (string, bool) {
 	if !strings.Contains(value, sessionHeaderPlaceholder) {
 		return value, true
@@ -63,8 +63,8 @@ func renderHeaderValue(value, sessionID string) (string, bool) {
 	return strings.ReplaceAll(value, sessionHeaderPlaceholder, id), true
 }
 
-// normalizedCustomHeaders 返回规范化后的自定义请求头：
-// 去掉名称两端空白，丢弃空名称/空值，便于安全地写入 http.Header。
+// normalizedCustomHeaders returns normalized custom request headers:
+// it trims whitespace around names and drops empty names/values for safe insertion into http.Header.
 func normalizedCustomHeaders(cfg *config.OpenAIConfig) map[string]string {
 	if cfg == nil || len(cfg.Headers) == 0 {
 		return nil
@@ -153,11 +153,11 @@ func ResolveModelHeaders(cfg *config.OpenAIConfig, sessionID string) map[string]
 	return out
 }
 
-// applyCustomHeaders 把渠道配置的自定义请求头写入请求。
-// 同名的内置头（Authorization、Content-Type 等）会被配置值覆盖，
-// 因此只接受私有鉴权头的第三方 OpenAI 兼容网关也能正常调用。
-// 值中的 %session_id% 会替换为请求上下文里的当前对话 ID；
-// OpenCode 端点未配置该头时会自动补充稳定的 x-opencode-session。
+// applyCustomHeaders writes the channel's configured custom request headers to the request.
+// Built-in headers with the same name (Authorization, Content-Type, etc.) are overridden by configured values,
+// so third-party OpenAI-compatible gateways that only accept private auth headers can also be called normally.
+// The %session_id% token in values is replaced with the current conversation ID from the request context;
+// OpenCode endpoints automatically add a stable x-opencode-session header when it is not configured.
 func applyCustomHeaders(req *http.Request, cfg *config.OpenAIConfig) {
 	if req == nil || req.Header == nil {
 		return
@@ -168,7 +168,7 @@ func applyCustomHeaders(req *http.Request, cfg *config.OpenAIConfig) {
 	}
 }
 
-// headersRoundTripper 为经过 Agent ChatModel 的请求注入渠道自定义请求头。
+// headersRoundTripper injects channel custom request headers into requests going through the Agent ChatModel.
 type headersRoundTripper struct {
 	base http.RoundTripper
 	cfg  *config.OpenAIConfig

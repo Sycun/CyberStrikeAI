@@ -6,26 +6,26 @@ import (
 	"cyberstrike-ai/internal/database"
 )
 
-// WebshellSkillHintDefault 对话页 / Agent 单代理共用的 Skills 说明，放在 webshell 上下文末尾，
-// 供 AI 选择 skill 加载入口时参考。
-const WebshellSkillHintDefault = "Skills 包请使用「多代理 / Agent DeepAgent」会话中的内置 `skill` 工具渐进加载。"
+// WebshellSkillHintDefault is the Skills guidance shared by the chat page / Agent single-agent mode, placed at the end of the webshell context
+// for the AI to reference when choosing a skill loading entry point.
+const WebshellSkillHintDefault = "For skill packs, progressively load them using the built-in `skill` tool in a \"Multi-Agent / Agent DeepAgent\" session."
 
-// WebshellSkillHintMultiAgent 多代理 / Agent 多代理准备阶段使用的 Skills 说明
-const WebshellSkillHintMultiAgent = "Skills 包请使用 Agent 多代理内置 `skill` 工具。"
+// WebshellSkillHintMultiAgent is the Skills guidance used in the multi-agent / Agent multi-agent preparation stage
+const WebshellSkillHintMultiAgent = "For skill packs, use the built-in `skill` tool of the Agent multi-agent mode."
 
-// webshellAssistantToolList AI 助手在 WebShell 上下文下允许使用的工具清单（展示给模型用）。
-// 注意：此处只是展示字符串，真正的权限限制是在调用方设置的 roleTools 切片里。
-const webshellAssistantToolList = "webshell_exec、webshell_file_list、webshell_file_read、webshell_file_write、record_vulnerability、list_vulnerabilities、get_vulnerability、get_project_scope、upsert_project_fact、get_project_fact、list_project_facts、search_project_facts、deprecate_project_fact、restore_project_fact、list_knowledge_risk_types、search_knowledge_base"
+// webshellAssistantToolList is the list of tools the AI assistant may use in the WebShell context (shown to the model).
+// Note: this is only a display string; the actual permission restriction is enforced by the roleTools slice set by callers.
+const webshellAssistantToolList = "webshell_exec, webshell_file_list, webshell_file_read, webshell_file_write, record_vulnerability, list_vulnerabilities, get_vulnerability, get_project_scope, upsert_project_fact, get_project_fact, list_project_facts, search_project_facts, deprecate_project_fact, restore_project_fact, list_knowledge_risk_types, search_knowledge_base"
 
-// BuildWebshellAssistantContext 根据连接信息与用户原始消息组装 AI 助手的上下文提示词。
-// 上下文包含：连接 ID、备注、目标系统（及对应命令集建议）、响应编码、可用工具清单、Skills 加载入口、
-// 以及最终的用户请求。调用方只需要决定 skillHint 的文案（默认使用 WebshellSkillHintDefault）。
+// BuildWebshellAssistantContext assembles the AI assistant's context prompt from the connection info and the user's original message.
+// The context includes: connection ID, remark, target OS (with recommended command set), response encoding, available tool list, Skills loading entry point,
+// and the final user request. Callers only need to decide the skillHint text (defaulting to WebshellSkillHintDefault).
 //
-// 之所以把这段逻辑抽到共享函数里，是为了避免 agent.go / multi_agent_prepare.go 等多处复制粘贴，
-// 并确保当我们升级 OS / Encoding 文案时只需要改一处、测一处、同步生效。
+// This logic was extracted into a shared function to avoid copy-paste across agent.go / multi_agent_prepare.go and
+// to ensure OS / Encoding prompt updates happen in one place, tested once, and take effect everywhere.
 func BuildWebshellAssistantContext(conn *database.WebShellConnection, skillHint, userMsg string) string {
 	if conn == nil {
-		// 兜底：调用方已保证 conn 非 nil，这里只是防御性返回原消息
+		// Safeguard: callers already guarantee conn is non-nil; this is only a defensive return of the original message
 		return userMsg
 	}
 	remark := conn.Remark
@@ -33,7 +33,7 @@ func BuildWebshellAssistantContext(conn *database.WebShellConnection, skillHint,
 		remark = conn.URL
 	}
 
-	targetOS := resolveWebshellOS(conn.OS, conn.Type) // 归一为 "linux" / "windows"
+	targetOS := resolveWebshellOS(conn.OS, conn.Type) // Normalized to "linux" / "windows"
 	encoding := normalizeWebshellEncoding(conn.Encoding)
 	if skillHint == "" {
 		skillHint = WebshellSkillHintDefault
@@ -42,64 +42,64 @@ func BuildWebshellAssistantContext(conn *database.WebShellConnection, skillHint,
 	var b strings.Builder
 	b.Grow(512 + len(userMsg))
 
-	b.WriteString("[WebShell 助手上下文] 连接 ID：")
+	b.WriteString("[WebShell Assistant Context] Connection ID: ")
 	b.WriteString(conn.ID)
-	b.WriteString("，备注：")
+	b.WriteString(", remark: ")
 	b.WriteString(remark)
 	b.WriteByte('\n')
 
-	// 目标系统：明确告诉 AI 能用/不能用的命令集，避免它对着 Windows 发 ls/cat/rm
-	b.WriteString("- 目标系统：")
+	// Target OS: explicitly tells the AI which command set is usable/unusable, avoiding ls/cat/rm against Windows
+	b.WriteString("- Target OS: ")
 	b.WriteString(describeTargetOSForPrompt(targetOS))
 	b.WriteByte('\n')
 
-	// 响应编码：仅在非 auto 时显式告知，auto 模式由后端自适应，不打扰模型
+	// Response encoding: only mention explicitly when not auto; auto mode adapts on the backend and should not distract the model
 	if encHint := describeEncodingForPrompt(encoding); encHint != "" {
-		b.WriteString("- 响应编码：")
+		b.WriteString("- Response encoding: ")
 		b.WriteString(encHint)
 		b.WriteByte('\n')
 	}
 
-	// 工具清单 & connection_id 约束：保持旧有表达，AI 已熟悉
-	b.WriteString("可用工具（仅在该连接上操作时使用，connection_id 填 \"")
+	// Tool list & connection_id constraint: keep the familiar wording the AI already knows
+	b.WriteString("Available tools (use only when operating on this connection; set connection_id to \"")
 	b.WriteString(conn.ID)
-	b.WriteString("\"）：")
+	b.WriteString("\"): ")
 	b.WriteString(webshellAssistantToolList)
-	b.WriteString("。边渗透边记录：每确认新认知即 upsert_project_fact，每验证漏洞即 record_vulnerability，勿等会话结束。")
+	b.WriteString(". Record as you go: upsert_project_fact for every confirmed new finding, record_vulnerability for every verified vulnerability; do not wait until the session ends. ")
 	b.WriteString(skillHint)
-	b.WriteString("\n\n用户请求：")
+	b.WriteString("\n\nUser request: ")
 	b.WriteString(userMsg)
 
 	return b.String()
 }
 
-// describeTargetOSForPrompt 返回某个 OS 对应的中文描述 + 推荐命令集 + 反例，
-// 命令列表覆盖文件管理最常用的 6 类动作（查看/读/删/改名/建目录/查找），让 AI 能直接照抄。
+// describeTargetOSForPrompt returns the description + recommended command set + counterexamples for an OS,
+// covering the six most common file-management actions (list/read/delete/rename/mkdir/find) so the AI can copy them directly.
 func describeTargetOSForPrompt(targetOS string) string {
 	switch targetOS {
 	case "windows":
-		return "Windows（推荐 cmd/PowerShell：dir /a、type、del /q /f、move /y、md、ren；" +
-			"查找文件用 `dir /s /b 过滤词` 或 PowerShell `Get-ChildItem -Recurse`；" +
-			"避免 ls / cat / rm / mv / find 等 Unix 命令，否则将返回 `不是内部或外部命令`）"
+		return "Windows (recommended cmd/PowerShell: dir /a, type, del /q /f, move /y, md, ren; " +
+			"for file search use `dir /s /b filter-term` or PowerShell `Get-ChildItem -Recurse`; " +
+			"avoid Unix commands such as ls / cat / rm / mv / find, which return \"is not recognized as an internal or external command\")"
 	case "linux":
-		return "Linux/Unix（推荐 sh/bash：ls -la、cat、rm -f、mv、mkdir -p；" +
-			"查找文件用 `find /path -name '*pattern*'`；" +
-			"避免 dir、type、del、move 等 Windows 命令）"
+		return "Linux/Unix (recommended sh/bash: ls -la, cat, rm -f, mv, mkdir -p; " +
+			"for file search use `find /path -name '*pattern*'`; " +
+			"avoid Windows commands such as dir, type, del, move)"
 	default:
-		// 理论上不会走到这里，resolveWebshellOS 已经兜底
-		return "未知（请先执行 `uname || ver` 探测再决定命令集）"
+		// unreachable in practice; resolveWebshellOS already falls back
+		return "Unknown (run `uname || ver` first to probe the OS before choosing the command set)"
 	}
 }
 
-// describeEncodingForPrompt 返回响应编码的人类可读描述；auto 返回空串以减少 token。
+// describeEncodingForPrompt returns a human-readable description of the response encoding; auto returns an empty string to reduce tokens.
 func describeEncodingForPrompt(encoding string) string {
 	switch encoding {
 	case "utf-8":
-		return "UTF-8（目标原生 UTF-8，无需额外解码）"
+		return "UTF-8 (target is natively UTF-8; no extra decoding needed)"
 	case "gbk":
-		return "GBK（中文 Windows；后端已自动转码为 UTF-8 返回，若仍出现大量 \\uFFFD 替换字符说明命令失败或编码识别错误）"
+		return "GBK (Chinese Windows; the backend already transcodes to UTF-8, if many \\uFFFD replacement characters still appear the command failed or encoding detection was wrong)"
 	case "gb18030":
-		return "GB18030（后端已自动转码为 UTF-8 返回）"
+		return "GB18030 (the backend already transcoded to UTF-8)"
 	default:
 		return ""
 	}

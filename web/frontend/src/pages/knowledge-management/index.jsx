@@ -131,7 +131,7 @@ export default function KnowledgeManagementPage() {
     return (
         <div>
             <PageHeader
-                title={t('knowledge.title', null, '知识管理')}
+                title={t('knowledge.title', null, "Knowledge Management")}
                 description={t('knowledge.library.description')}
                 extra={(
                     <Space wrap>

@@ -63,7 +63,7 @@ func (db *DB) ListASMResources(enabledOnly bool) ([]*ASMResource, error) {
 	query += ` ORDER BY name COLLATE NOCASE, created_at`
 	rows, err := db.Query(query)
 	if err != nil {
-		return nil, fmt.Errorf("查询 ASM 资源失败: %w", err)
+		return nil, fmt.Errorf("failed to query ASM resource: %w", err)
 	}
 	defer rows.Close()
 
@@ -71,12 +71,12 @@ func (db *DB) ListASMResources(enabledOnly bool) ([]*ASMResource, error) {
 	for rows.Next() {
 		item, scanErr := scanASMResource(rows)
 		if scanErr != nil {
-			return nil, fmt.Errorf("读取 ASM 资源失败: %w", scanErr)
+			return nil, fmt.Errorf("failed to read ASM resource: %w", scanErr)
 		}
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("遍历 ASM 资源失败: %w", err)
+		return nil, fmt.Errorf("failed to iterate ASM resources: %w", err)
 	}
 	return items, nil
 }
@@ -84,17 +84,17 @@ func (db *DB) ListASMResources(enabledOnly bool) ([]*ASMResource, error) {
 func (db *DB) GetASMResource(id string) (*ASMResource, error) {
 	item, err := scanASMResource(db.QueryRow(`SELECT `+asmResourceColumns+` FROM asm_resources WHERE id = ?`, strings.TrimSpace(id)))
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("ASM 资源不存在")
+		return nil, fmt.Errorf("ASM resource not found")
 	}
 	if err != nil {
-		return nil, fmt.Errorf("获取 ASM 资源失败: %w", err)
+		return nil, fmt.Errorf("failed to get ASM resource: %w", err)
 	}
 	return item, nil
 }
 
 func (db *DB) CreateASMResource(item *ASMResource) error {
 	if item == nil {
-		return fmt.Errorf("ASM 资源不能为空")
+		return fmt.Errorf("ASM resource must not be empty")
 	}
 	now := time.Now().UTC()
 	if item.CreatedAt.IsZero() {
@@ -111,14 +111,14 @@ func (db *DB) CreateASMResource(item *ASMResource) error {
 		item.Status, item.LastError, item.LastTestAt, item.MetadataJSON, item.CreatedAt, item.UpdatedAt,
 	)
 	if err != nil {
-		return fmt.Errorf("创建 ASM 资源失败: %w", err)
+		return fmt.Errorf("failed to create ASM resource: %w", err)
 	}
 	return nil
 }
 
 func (db *DB) UpdateASMResource(item *ASMResource) error {
 	if item == nil {
-		return fmt.Errorf("ASM 资源不能为空")
+		return fmt.Errorf("ASM resource must not be empty")
 	}
 	item.UpdatedAt = time.Now().UTC()
 	result, err := db.Exec(`UPDATE asm_resources SET
@@ -130,11 +130,11 @@ func (db *DB) UpdateASMResource(item *ASMResource) error {
 		item.LastError, item.LastTestAt, item.MetadataJSON, item.UpdatedAt, item.ID,
 	)
 	if err != nil {
-		return fmt.Errorf("更新 ASM 资源失败: %w", err)
+		return fmt.Errorf("failed to update ASM resource: %w", err)
 	}
 	rows, err := result.RowsAffected()
 	if err == nil && rows == 0 {
-		return fmt.Errorf("ASM 资源不存在")
+		return fmt.Errorf("ASM resource not found")
 	}
 	return nil
 }
@@ -142,11 +142,11 @@ func (db *DB) UpdateASMResource(item *ASMResource) error {
 func (db *DB) DeleteASMResource(id string) error {
 	result, err := db.Exec(`DELETE FROM asm_resources WHERE id = ?`, strings.TrimSpace(id))
 	if err != nil {
-		return fmt.Errorf("删除 ASM 资源失败: %w", err)
+		return fmt.Errorf("failed to delete ASM resource: %w", err)
 	}
 	rows, err := result.RowsAffected()
 	if err == nil && rows == 0 {
-		return fmt.Errorf("ASM 资源不存在")
+		return fmt.Errorf("ASM resource not found")
 	}
 	return nil
 }

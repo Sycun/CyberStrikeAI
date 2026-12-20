@@ -19,21 +19,21 @@ import (
 func projectIDFromConversation(db *database.DB, ctx context.Context) (string, error) {
 	convID := mcpAuthorizationConversationID(ctx)
 	if convID == "" {
-		return "", fmt.Errorf("无法确定当前对话，请在对话上下文中使用项目事实工具")
+		return "", fmt.Errorf("unable to determine the current conversation; use project fact tools within a conversation context")
 	}
 	pid, err := db.GetConversationProjectID(convID)
 	if err != nil {
 		return "", err
 	}
 	if strings.TrimSpace(pid) == "" {
-		return "", fmt.Errorf("当前对话未绑定项目，请先在对话中选择项目或创建带项目的对话")
+		return "", fmt.Errorf("current conversation is not bound to a project; select a project in the conversation or create a conversation with a project first")
 	}
 	p, err := db.GetProject(pid)
 	if err != nil {
 		return "", err
 	}
 	if p.Status == database.ProjectStatusArchived {
-		return "", fmt.Errorf("项目已归档，恢复项目后可在对话中使用项目事实")
+		return "", fmt.Errorf("project is archived; restore the project before using project facts in a conversation")
 	}
 	return pid, nil
 }
@@ -45,30 +45,30 @@ func textResult(msg string, isErr bool) *mcp.ToolResult {
 	}
 }
 
-// registerProjectFactTools 注册项目黑板 MCP 工具。
+// registerProjectFactTools registers project blackboard MCP tools.
 func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *config.Config, logger *zap.Logger) {
 	if db == nil || cfg == nil || !cfg.Project.Enabled {
 		if logger != nil {
-			logger.Info("项目黑板工具未注册（未启用）")
+			logger.Info("project blackboard tools not registered (disabled)")
 		}
 		return
 	}
 
 	upsertTool := mcp.Tool{
 		Name: builtin.ToolUpsertProjectFact,
-		Description: "写入或更新项目黑板事实，用于跨会话沉淀可复现上下文（非正式漏洞条目；可交付漏洞另用 record_vulnerability）。" +
-			"边渗透边记录：每确认新认知（端口/入口/凭据/可利用点）后立即调用，同 fact_key 覆盖更新，勿等会话结束。" +
-			"禁止仅写结论：summary 须含什么+在哪+如何验证；body 须含攻击链/请求响应/命令等复现细节。" +
-			"发现类建议 fact_key 为 finding|chain|exploit|poc/<slug>，category 对应 finding|chain|exploit|poc，body 按攻击链模板填写。" +
-			"脚本成果用 category=note、artifact/<slug>，body 记工作目录相对路径、依赖、调用方式与成功证据；测试结果用 category=note、test/<slug>，body 记已测条件、证据及复测触发条件，阴性结论勿用 deprecated。" +
-			"环境类用 target|auth|infra|business/<slug>。同 fact_key 覆盖更新。需当前对话已绑定项目。",
-		ShortDescription: "写入/更新项目事实（含攻击链 body）",
+		Description: "Write or update project blackboard facts to preserve reproducible context across conversations (not formal vulnerability entries; use record_vulnerability for deliverable vulnerabilities)." +
+			"Record findings as you go: call immediately after confirming each new piece of knowledge (port/entry point/credential/exploitable vector), overwrite and update the same fact_key, and do not wait until the conversation ends." +
+			"Do not write conclusions only: summary must include what + where + how to verify; body must include reproduction details such as attack chain/requests and responses/commands." +
+			"For finding types, suggested fact_key is finding|chain|exploit|poc/<slug>, category corresponds to finding|chain|exploit|poc, and body should follow the attack chain template." +
+			"For script outputs use category=note, artifact/<slug>, and record the working-directory-relative path, dependencies, usage, and success evidence in body; for test results use category=note, test/<slug>, and record tested conditions, evidence, and retest triggers in body; do not use deprecated for negative conclusions." +
+			"For environment types use target|auth|infra|business/<slug>. Overwrite and update the same fact_key. The current conversation must be bound to a project.",
+		ShortDescription: "Write/update project fact (including attack chain body)",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"fact_key": map[string]interface{}{
 					"type":        "string",
-					"description": "项目内唯一 key：target/primary_domain、finding/sqli-login、exploit/upload-rce 等",
+					"description": "Unique key within the project: target/primary_domain, finding/sqli-login, exploit/upload-rce, etc.",
 				},
 				"category": map[string]interface{}{
 					"type":        "string",
@@ -77,50 +77,50 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 				},
 				"summary": map[string]interface{}{
 					"type":        "string",
-					"description": "索引用一行：结论 + 位置 + 触发/验证要点（勿仅写「存在 XSS」等空话）",
+					"description": "One-line index entry: conclusion + location + trigger/verification points (do not write vague statements such as \"XSS exists\")",
 				},
 				"body": map[string]interface{}{
 					"type": "string",
-					"description": "完整可复现详情（仅 get_project_fact 返回）：须含攻击链步骤、原始 HTTP/命令、响应现象、证据与关联。" +
-						"发现/利用类首次写入必填；环境类建议含来源证据。攻击链类可参考模板章节：结论、目标与入口、攻击链、Exploit/POC、关键证据、关联、备注。" +
-						"更新已有 fact_key 时若省略或留空 body，将保留库中已有 body（可只改 summary）。",
+					"description": "Complete reproducible details (returned only by get_project_fact): must include attack chain steps, raw HTTP/commands, observed responses, evidence, and relations." +
+						"Required on first write for finding/exploit categories; recommended to include source evidence for environment categories. Attack chain entries may follow template sections: conclusion, target and entry point, attack chain, exploit/PoC, key evidence, relations, notes." +
+						"When updating an existing fact_key, omitting or leaving body empty preserves the existing body in the database (you can update only summary).",
 				},
 				"confidence": map[string]interface{}{
 					"type":        "string",
-					"description": "confirmed | tentative | deprecated。升级为 confirmed 必须同时提供 confirmation_note。",
+					"description": "confirmed | tentative | deprecated. Upgrading to confirmed requires also providing confirmation_note.",
 					"enum":        []string{"confirmed", "tentative", "deprecated"},
 				},
 				"confirmation_note": map[string]interface{}{
 					"type":        "string",
-					"description": "把事实标为 confirmed 时的审核说明。省略则不能从其他可信度升级为已确认。",
+					"description": "Review note when marking the fact as confirmed. If omitted, the fact cannot be upgraded from another confidence level to confirmed.",
 				},
 				"pinned": map[string]interface{}{
 					"type":        "boolean",
-					"description": "是否优先出现在黑板索引",
+					"description": "Whether to show this fact first in the blackboard index",
 				},
 				"related_vulnerability_id": map[string]interface{}{
 					"type":        "string",
-					"description": "可选：关联的漏洞记录 ID",
+					"description": "Optional: related vulnerability record ID",
 				},
 				"asset_ids": map[string]interface{}{
 					"type":        "array",
-					"description": "可选：这条事实对应的资产 ID。传入后替换原关联；不传则保留。已确认且同时有成功工具回执时，计入资产观察覆盖。",
+					"description": "Optional: asset IDs associated with this fact. When provided, they replace existing associations; when omitted, existing ones are kept. When confirmed with successful tool receipts, they count toward asset observation coverage.",
 					"items":       map[string]interface{}{"type": "string"},
 				},
 				"execution_ids": map[string]interface{}{
 					"type":        "array",
-					"description": "可选：支持这条事实的成功工具执行 ID（tool_executions.id）。传入后替换原关联；不传则保留。",
+					"description": "Optional: successful tool execution IDs (tool_executions.id) supporting this fact. When provided, they replace existing associations; when omitted, existing ones are kept.",
 					"items":       map[string]interface{}{"type": "string"},
 				},
 				"links": map[string]interface{}{
 					"type":        "array",
-					"description": "可选：关系边（from → 当前 fact）。finding 至少 1 条 {from:target/*, type:discovered_on}；finding 上记录 exploit 用 {from:exploit/*, type:exploits}。省略保留已有边；传 [] 清空全部关系边。",
+					"description": "Optional: relation edges (from → current fact). finding requires at least 1 {from:target/*, type:discovered_on}; to record an exploit on a finding use {from:exploit/*, type:exploits}. Omit to keep existing edges; pass [] to clear all relation edges.",
 					"items": map[string]interface{}{
 						"type": "object",
 						"properties": map[string]interface{}{
 							"from": map[string]interface{}{
 								"type":        "string",
-								"description": "来源 fact_key：存储为 from → 当前 fact",
+								"description": "Source fact_key: stored as from → current fact",
 							},
 							"type": map[string]interface{}{
 								"type":        "string",
@@ -142,18 +142,18 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 	mcpServer.RegisterTool(upsertTool, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		projectID, err := projectIDFromConversation(db, ctx)
 		if err != nil {
-			return textResult("错误: "+err.Error(), true), nil
+			return textResult("Error: "+err.Error(), true), nil
 		}
 		factKey, _ := args["fact_key"].(string)
 		summary, _ := args["summary"].(string)
 		if database.IsContextCheckpointKey(factKey) {
-			return textResult("错误: note/context-* 为系统续接记录，不能用事实写入工具覆盖；项目共享事实请使用独立 fact_key", true), nil
+			return textResult("Error: note/context-* are system continuation records and cannot be overwritten with the fact write tool; use a distinct fact_key for shared project facts", true), nil
 		}
 		if strings.TrimSpace(factKey) == "" || strings.TrimSpace(summary) == "" {
-			return textResult("错误: fact_key 与 summary 必填", true), nil
+			return textResult("Error: fact_key and summary are required", true), nil
 		}
 		if len([]rune(summary)) > cfg.Project.FactSummaryMaxRunesEffective() {
-			return textResult(fmt.Sprintf("错误: summary 过长（最多 %d 字）", cfg.Project.FactSummaryMaxRunesEffective()), true), nil
+			return textResult(fmt.Sprintf("Error: summary is too long (max %d characters)", cfg.Project.FactSummaryMaxRunesEffective()), true), nil
 		}
 		f := &database.ProjectFact{
 			ProjectID:              projectID,
@@ -173,29 +173,29 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 		_, hasExecutions := args["execution_ids"]
 		created, err := db.SaveProjectFact(f, stringListArg(args["asset_ids"]), stringListArg(args["execution_ids"]), hasAssets, hasExecutions)
 		if err != nil {
-			return textResult("错误: "+err.Error(), true), nil
+			return textResult("Error: "+err.Error(), true), nil
 		}
 		if _, hasLinks := args["links"]; hasLinks {
 			linkInputs, err := project.ParseFactLinkInputs(args["links"])
 			if err != nil {
-				return textResult("错误: "+err.Error(), true), nil
+				return textResult("Error: "+err.Error(), true), nil
 			}
 			convID := mcpAuthorizationConversationID(ctx)
 			if err := project.PersistFactLinksFromParsed(db, projectID, created.FactKey, convID, linkInputs, true); err != nil {
-				return textResult("错误: 保存关系边失败: "+err.Error(), true), nil
+				return textResult("Error: failed to save relation edges: "+err.Error(), true), nil
 			}
 			created, _ = db.GetProjectFactByKey(projectID, created.FactKey)
 		} else if parsed := project.ParseLinksFromBody(created.Body); len(parsed) > 0 {
 			if err := project.PersistFactIncomingLinks(db, projectID, created.FactKey, parsed, true); err != nil {
-				return textResult("错误: 从 body 解析边失败: "+err.Error(), true), nil
+				return textResult("Error: failed to parse edges from body: "+err.Error(), true), nil
 			}
 			created, _ = db.GetProjectFactByKey(projectID, created.FactKey)
 		}
-		msg := fmt.Sprintf("事实已保存。\nfact_key: %s\nid: %s\nconfidence: %s", created.FactKey, created.ID, created.Confidence)
+		msg := fmt.Sprintf("Fact saved.\nfact_key: %s\nid: %s\nconfidence: %s", created.FactKey, created.ID, created.Confidence)
 		if in, _ := db.ListIncomingProjectFactEdges(projectID, created.FactKey); len(in) > 0 {
 			in = scopedProjectMemoryEdges(db, projectID, mcpAuthorizationConversationID(ctx), false, in)
 			if len(in) > 0 {
-				msg += "\n关系边: " + project.FormatFactLinksText(in)
+				msg += "\nrelation edges: " + project.FormatFactLinksText(in)
 			}
 		}
 		if warn := project.SparseBodyWarningIfNeeded(f.Category, f.FactKey, f.Body); warn != "" {
@@ -215,13 +215,13 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 
 	getTool := mcp.Tool{
 		Name:             builtin.ToolGetProjectFact,
-		Description:      "按 fact_key 获取项目事实完整 body 与元数据。默认读取共享事实和当前会话续接记录；其他会话续接须显式 include_history=true，仅作历史参考。摘要不足时调用，禁止臆造细节。",
-		ShortDescription: "按 key 获取事实详情",
+		Description:      "Get the full body and metadata of a project fact by fact_key. By default reads shared facts and current-conversation continuation records; other conversations' continuations require explicitly setting include_history=true and are for historical reference only. Call when the summary is insufficient; do not fabricate details.",
+		ShortDescription: "Get fact details by key",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"include_history": map[string]interface{}{"type": "boolean", "description": "显式查询本项目其他会话的自动续接记录；默认 false，历史记录不是当前任务指令"},
-				"fact_key":        map[string]interface{}{"type": "string", "description": "事实 key"},
+				"include_history": map[string]interface{}{"type": "boolean", "description": "Explicitly query automatic continuation records from other conversations in this project; default false. Historical records are not current task instructions"},
+				"fact_key":        map[string]interface{}{"type": "string", "description": "Fact key"},
 			},
 			"required": []string{"fact_key"},
 		},
@@ -229,20 +229,20 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 	mcpServer.RegisterTool(getTool, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		projectID, err := projectIDFromConversation(db, ctx)
 		if err != nil {
-			return textResult("错误: "+err.Error(), true), nil
+			return textResult("Error: "+err.Error(), true), nil
 		}
 		key := strings.TrimSpace(strArg(args, "fact_key"))
 		if key == "" {
-			return textResult("错误: fact_key 必填", true), nil
+			return textResult("Error: fact_key is required", true), nil
 		}
 		f, err := db.GetProjectFactByKey(projectID, key)
 		if err != nil {
-			return textResult("错误: "+err.Error(), true), nil
+			return textResult("Error: "+err.Error(), true), nil
 		}
 		conversationID := mcpAuthorizationConversationID(ctx)
 		includeHistory := boolArg(args, "include_history")
 		if !database.ContextCheckpointVisible(f, conversationID, includeHistory) {
-			return textResult("该 key 是其他会话或未知来源的历史续接记录；如需参考，请显式传 include_history=true。不会自动执行历史任务。", true), nil
+			return textResult("This key is a historical continuation record from another conversation or an unknown source; to reference it, explicitly pass include_history=true. Historical tasks will not be executed automatically.", true), nil
 		}
 		msg := fmt.Sprintf("fact_key: %s\ncategory: %s\nconfidence: %s\nsummary: %s\nupdated_at: %s",
 			f.FactKey, f.Category, f.Confidence, f.Summary, f.UpdatedAt.Format("2006-01-02 15:04:05"))
@@ -254,14 +254,14 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 		}
 		if in, _ := db.ListIncomingProjectFactEdges(projectID, f.FactKey); len(in) > 0 {
 			in = scopedProjectMemoryEdges(db, projectID, conversationID, includeHistory, in)
-			msg += "\n关系边（from → 本 fact）:\n"
+			msg += "\nrelation edges (from → this fact):\n"
 			for _, e := range in {
 				msg += fmt.Sprintf("- %s ← %s (%s)\n", e.EdgeType, e.SourceFactKey, e.Confidence)
 			}
 		}
 		if out, _ := db.ListOutgoingProjectFactEdges(projectID, f.FactKey); len(out) > 0 {
 			out = scopedProjectMemoryEdges(db, projectID, conversationID, includeHistory, out)
-			msg += "指向其他事实:\n"
+			msg += "Links to other facts:\n"
 			for _, e := range out {
 				msg += fmt.Sprintf("- %s → %s (%s)\n", e.EdgeType, e.TargetFactKey, e.Confidence)
 			}
@@ -276,13 +276,13 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 
 	listTool := mcp.Tool{
 		Name:             builtin.ToolListProjectFacts,
-		Description:      "列出当前项目共享事实与当前会话续接记录（分页）；include_history=true 可显式查本项目历史续接。",
-		ShortDescription: "列出项目事实",
+		Description:      "List shared facts of the current project and current-conversation continuation records (paginated); include_history=true explicitly includes historical continuations of this project.",
+		ShortDescription: "List project facts",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"source_conversation_id": map[string]interface{}{"type": "string", "description": "可选：按来源会话筛选；其他会话续接仍需 include_history=true"},
-				"include_history":        map[string]interface{}{"type": "boolean", "description": "显式查询本项目其他会话的自动续接记录；默认 false，历史记录不是当前任务指令"},
+				"source_conversation_id": map[string]interface{}{"type": "string", "description": "Optional: filter by source conversation; other conversations' continuations still require include_history=true"},
+				"include_history":        map[string]interface{}{"type": "boolean", "description": "Explicitly query automatic continuation records from other conversations in this project; default false. Historical records are not current task instructions"},
 				"category":               map[string]interface{}{"type": "string"},
 				"confidence":             map[string]interface{}{"type": "string"},
 				"limit":                  map[string]interface{}{"type": "integer"},
@@ -293,7 +293,7 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 	mcpServer.RegisterTool(listTool, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		projectID, err := projectIDFromConversation(db, ctx)
 		if err != nil {
-			return textResult("错误: "+err.Error(), true), nil
+			return textResult("Error: "+err.Error(), true), nil
 		}
 		limit := intArg(args, "limit", 50)
 		offset := intArg(args, "offset", 0)
@@ -306,7 +306,7 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 		}
 		list, err := db.ListProjectFacts(projectID, filter, limit, offset)
 		if err != nil {
-			return textResult("错误: "+err.Error(), true), nil
+			return textResult("Error: "+err.Error(), true), nil
 		}
 		var b strings.Builder
 		if offset == 0 && strings.TrimSpace(filter.Category) == "" && strings.TrimSpace(filter.SourceConversationID) == "" {
@@ -317,7 +317,7 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 				}
 			}
 		}
-		b.WriteString(fmt.Sprintf("共 %d 条（limit=%d offset=%d）:\n", len(list), limit, offset))
+		b.WriteString(fmt.Sprintf("Total %d items (limit=%d offset=%d):\n", len(list), limit, offset))
 		for _, f := range list {
 			b.WriteString(fmt.Sprintf("- [%s] %s — %s (%s)\n", f.FactKey, f.Category, f.Summary, f.Confidence))
 			b.WriteString(checkpointReadLabel(f, mcpAuthorizationConversationID(ctx)))
@@ -327,13 +327,13 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 
 	searchTool := mcp.Tool{
 		Name:             builtin.ToolSearchProjectFacts,
-		Description:      "按关键词搜索本项目共享事实和当前会话续接（summary/body/fact_key）；其他会话续接需 include_history=true。",
-		ShortDescription: "搜索项目事实",
+		Description:      "Search shared facts of this project and current-conversation continuations by keyword (summary/body/fact_key); other conversations' continuations require include_history=true.",
+		ShortDescription: "Search project facts",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"source_conversation_id": map[string]interface{}{"type": "string", "description": "可选：按来源会话筛选；其他会话续接仍需 include_history=true"},
-				"include_history":        map[string]interface{}{"type": "boolean", "description": "显式查询本项目其他会话的自动续接记录；默认 false，历史记录不是当前任务指令"},
+				"source_conversation_id": map[string]interface{}{"type": "string", "description": "Optional: filter by source conversation; other conversations' continuations still require include_history=true"},
+				"include_history":        map[string]interface{}{"type": "boolean", "description": "Explicitly query automatic continuation records from other conversations in this project; default false. Historical records are not current task instructions"},
 				"query":                  map[string]interface{}{"type": "string"},
 				"limit":                  map[string]interface{}{"type": "integer"},
 				"offset":                 map[string]interface{}{"type": "integer"},
@@ -344,18 +344,18 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 	mcpServer.RegisterTool(searchTool, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		projectID, err := projectIDFromConversation(db, ctx)
 		if err != nil {
-			return textResult("错误: "+err.Error(), true), nil
+			return textResult("Error: "+err.Error(), true), nil
 		}
 		q := strings.TrimSpace(strArg(args, "query"))
 		if q == "" {
-			return textResult("错误: query 必填", true), nil
+			return textResult("Error: query is required", true), nil
 		}
 		list, err := db.ListProjectFacts(projectID, database.ProjectFactListFilter{Search: q, RestrictContextCheckpoints: !boolArg(args, "include_history"), ContextConversationID: mcpAuthorizationConversationID(ctx), SourceConversationID: strArg(args, "source_conversation_id")}, intArg(args, "limit", 30), intArg(args, "offset", 0))
 		if err != nil {
-			return textResult("错误: "+err.Error(), true), nil
+			return textResult("Error: "+err.Error(), true), nil
 		}
 		var b strings.Builder
-		b.WriteString(fmt.Sprintf("搜索 \"%s\" 命中 %d 条:\n", q, len(list)))
+		b.WriteString(fmt.Sprintf("Search \"%s\" returned %d matches:\n", q, len(list)))
 		for _, f := range list {
 			b.WriteString(fmt.Sprintf("- [%s] %s — %s\n", f.FactKey, f.Category, f.Summary))
 			b.WriteString(checkpointReadLabel(f, mcpAuthorizationConversationID(ctx)))
@@ -365,8 +365,8 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 
 	deprecateTool := mcp.Tool{
 		Name:             builtin.ToolDeprecateProjectFact,
-		Description:      "将事实标记为 deprecated，从黑板索引中排除。",
-		ShortDescription: "废弃项目事实",
+		Description:      "Mark a fact as deprecated, excluding it from the blackboard index.",
+		ShortDescription: "Deprecate project fact",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -378,32 +378,32 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 	mcpServer.RegisterTool(deprecateTool, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		projectID, err := projectIDFromConversation(db, ctx)
 		if err != nil {
-			return textResult("错误: "+err.Error(), true), nil
+			return textResult("Error: "+err.Error(), true), nil
 		}
 		key := strings.TrimSpace(strArg(args, "fact_key"))
 		if database.IsContextCheckpointKey(key) {
 			f, err := db.GetProjectFactByKey(projectID, key)
 			if err != nil || !database.ContextCheckpointVisible(f, mcpAuthorizationConversationID(ctx), false) {
-				return textResult("错误: 不能修改其他会话的自动续接记录", true), nil
+				return textResult("Error: cannot modify automatic continuation records of another conversation", true), nil
 			}
 		}
 		if err := db.DeprecateProjectFact(projectID, key); err != nil {
-			return textResult("错误: "+err.Error(), true), nil
+			return textResult("Error: "+err.Error(), true), nil
 		}
-		return textResult("事实已标记为 deprecated: "+key, false), nil
+		return textResult("Fact marked as deprecated: "+key, false), nil
 	})
 
 	restoreTool := mcp.Tool{
 		Name:             builtin.ToolRestoreProjectFact,
-		Description:      "将已废弃（deprecated）的事实恢复为 tentative 或 confirmed，重新参与黑板索引。",
-		ShortDescription: "恢复已废弃的项目事实",
+		Description:      "Restore a deprecated fact to tentative or confirmed so it participates in the blackboard index again.",
+		ShortDescription: "Restore deprecated project fact",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"fact_key": map[string]interface{}{"type": "string"},
 				"confidence": map[string]interface{}{
 					"type":        "string",
-					"description": "恢复后的置信度：tentative（默认）或 confirmed",
+					"description": "Confidence after restore: tentative (default) or confirmed",
 					"enum":        []string{"tentative", "confirmed"},
 				},
 			},
@@ -413,41 +413,41 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 	mcpServer.RegisterTool(restoreTool, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		projectID, err := projectIDFromConversation(db, ctx)
 		if err != nil {
-			return textResult("错误: "+err.Error(), true), nil
+			return textResult("Error: "+err.Error(), true), nil
 		}
 		key := strings.TrimSpace(strArg(args, "fact_key"))
 		if database.IsContextCheckpointKey(key) {
 			f, err := db.GetProjectFactByKey(projectID, key)
 			if err != nil || !database.ContextCheckpointVisible(f, mcpAuthorizationConversationID(ctx), false) {
-				return textResult("错误: 不能修改其他会话的自动续接记录", true), nil
+				return textResult("Error: cannot modify automatic continuation records of another conversation", true), nil
 			}
 		}
 		if key == "" {
-			return textResult("错误: fact_key 必填", true), nil
+			return textResult("Error: fact_key is required", true), nil
 		}
 		conf := strArg(args, "confidence")
 		if err := db.RestoreProjectFact(projectID, key, conf); err != nil {
-			return textResult("错误: "+err.Error(), true), nil
+			return textResult("Error: "+err.Error(), true), nil
 		}
 		if conf == "" {
 			conf = "tentative"
 		}
-		return textResult(fmt.Sprintf("事实已恢复为 %s: %s", conf, key), false), nil
+		return textResult(fmt.Sprintf("Fact restored to %s: %s", conf, key), false), nil
 	})
 
 	credTool := mcp.Tool{
 		Name: builtin.ToolProjectCredentials,
-		Description: "查询或提取当前绑定项目的加密测试凭据（受有效期、撤销状态、用途限制和目标范围强校验）。" +
-			"action=list 仅返回脱敏摘要与状态；action=reveal 时传 credential_id（及匹配的 target_url / purpose）获取解密后的凭据。严禁将明文凭据写入摘要或报告。",
-		ShortDescription: "列出或按范围提取项目加密测试凭据",
+		Description: "Query or reveal encrypted test credentials of the currently bound project (strongly validated for expiration, revocation status, purpose restrictions, and target scope)." +
+			"action=list returns only masked summaries and status; for action=reveal pass credential_id (plus matching target_url / purpose) to get decrypted credentials. Never write plaintext credentials into summaries or reports.",
+		ShortDescription: "List or scope-reveal encrypted project test credentials",
 		Annotations:      map[string]bool{"readOnlyHint": true},
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"action":        map[string]interface{}{"type": "string", "enum": []string{"list", "reveal"}, "description": "list 返回脱敏摘要；reveal 按范围/用途/有效期校验后返回明文凭据"},
-				"credential_id": map[string]interface{}{"type": "string", "description": "action=reveal 时必填的凭据 ID"},
-				"target_url":    map[string]interface{}{"type": "string", "description": "即将使用该凭据的目标 URL 或主机，用于核对凭据 target_scope"},
-				"purpose":       map[string]interface{}{"type": "string", "description": "使用用途（如 http_auth / idor_compare / login），当凭据配置了 allowed_purposes 时必填"},
+				"action":        map[string]interface{}{"type": "string", "enum": []string{"list", "reveal"}, "description": "list returns masked summaries; reveal validates scope/purpose/expiry and returns plaintext credentials"},
+				"credential_id": map[string]interface{}{"type": "string", "description": "Credential ID required for action=reveal"},
+				"target_url":    map[string]interface{}{"type": "string", "description": "Target URL or host where the credential will be used, for checking the credential's target_scope"},
+				"purpose":       map[string]interface{}{"type": "string", "description": "Usage purpose (e.g. http_auth / idor_compare / login); required when the credential has allowed_purposes configured"},
 			},
 			"required": []string{"action"},
 		},
@@ -455,35 +455,35 @@ func registerProjectFactTools(mcpServer *mcp.Server, db *database.DB, cfg *confi
 	mcpServer.RegisterTool(credTool, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		projectID, err := projectIDFromConversation(db, ctx)
 		if err != nil {
-			return textResult("错误: "+err.Error(), true), nil
+			return textResult("Error: "+err.Error(), true), nil
 		}
 		action := strings.ToLower(strings.TrimSpace(strArg(args, "action")))
 		switch action {
 		case "list", "":
 			items, err := db.ListProjectCredentials(projectID)
 			if err != nil {
-				return textResult("错误: "+err.Error(), true), nil
+				return textResult("Error: "+err.Error(), true), nil
 			}
 			b, _ := json.Marshal(map[string]any{"credentials": items})
 			return textResult(string(b), false), nil
 		case "reveal":
 			credID := strings.TrimSpace(strArg(args, "credential_id"))
 			if credID == "" {
-				return textResult("错误: reveal 需要提供 credential_id", true), nil
+				return textResult("Error: reveal requires credential_id", true), nil
 			}
 			rev, err := db.RevealProjectCredential(projectID, credID, strArg(args, "target_url"), strArg(args, "purpose"))
 			if err != nil {
-				return textResult("错误: "+err.Error(), true), nil
+				return textResult("Error: "+err.Error(), true), nil
 			}
 			b, _ := json.Marshal(rev)
 			return textResult(string(b), false), nil
 		default:
-			return textResult("错误: action 仅支持 list 或 reveal", true), nil
+			return textResult("Error: action only supports list or reveal", true), nil
 		}
 	})
 
 	if logger != nil {
-		logger.Debug("项目黑板 MCP 工具注册成功")
+		logger.Debug("project blackboard MCP tools registered successfully")
 	}
 }
 
@@ -533,15 +533,15 @@ func checkpointReadLabel(f *database.ProjectFact, conversationID string) string 
 	if !database.IsContextCheckpointKey(f.FactKey) {
 		return ""
 	}
-	label := "当前会话工作记录"
+	label := "Current conversation work record"
 	if strings.TrimSpace(conversationID) == "" || f.SourceConversationID != conversationID {
-		label = "历史参考，非当前任务；核对当前授权、目标及凭据有效性"
+		label = "Historical reference, not the current task; verify current authorization, targets, and credential validity"
 	}
 	source := f.SourceConversationID
 	if source == "" {
-		source = "未知来源"
+		source = "unknown source"
 	}
-	return fmt.Sprintf("\n[续接记录：%s；来源会话=%s；更新时间=%s]\n", label, source, f.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"))
+	return fmt.Sprintf("\n[continuation record: %s; source conversation=%s; updated_at=%s]\n", label, source, f.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"))
 }
 
 func scopedProjectMemoryEdges(db *database.DB, projectID, conversationID string, includeHistory bool, edges []*database.ProjectFactEdge) []*database.ProjectFactEdge {

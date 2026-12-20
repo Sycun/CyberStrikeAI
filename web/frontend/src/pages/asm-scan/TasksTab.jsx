@@ -14,22 +14,22 @@ const { Text } = Typography;
 
 function buildProviderFilterOptions(t) {
     return [
-        { value: '', label: t('asmScan.tasks.filterAllProviders', null, '全部平台') },
-        { value: 'arl', label: t('asmScan.providers.arlLabel', null, 'ARL / 灯塔') },
-        { value: 'xingrin', label: t('asmScan.providers.xingrinLabel', null, 'XingRin / 星环') },
+        { value: '', label: t('asmScan.tasks.filterAllProviders', null, "All platforms") },
+        { value: 'arl', label: t('asmScan.providers.arlLabel', null, "ARL / Lighthouse") },
+        { value: 'xingrin', label: t('asmScan.providers.xingrinLabel', null, "XingRin") },
         { value: 'scopesentry', label: 'ScopeSentry' }
     ];
 }
 
 function buildStatusFilterOptions(t) {
     return [
-        { value: '', label: t('asmScan.tasks.filterAllStatuses', null, '全部任务状态') },
-        { value: 'running', label: t('asmScan.status.running', null, '扫描中') },
-        { value: 'submitted', label: t('asmScan.status.submitted', null, '已提交') },
-        { value: 'completed', label: t('asmScan.status.completed', null, '已完成') },
-        { value: 'scheduled', label: t('asmScan.status.scheduled', null, '定时定义') },
-        { value: 'stopped', label: t('asmScan.status.stopped', null, '已停止') },
-        { value: 'failed', label: t('asmScan.status.failed', null, '失败') }
+        { value: '', label: t('asmScan.tasks.filterAllStatuses', null, "All task statuses") },
+        { value: 'running', label: t('asmScan.status.running', null, "Scanning") },
+        { value: 'submitted', label: t('asmScan.status.submitted', null, "Submitted") },
+        { value: 'completed', label: t('asmScan.status.completed', null, "Completed") },
+        { value: 'scheduled', label: t('asmScan.status.scheduled', null, "Scheduled") },
+        { value: 'stopped', label: t('asmScan.status.stopped', null, "Stopped") },
+        { value: 'failed', label: t('asmScan.status.failed', null, "Failed") }
     ];
 }
 
@@ -52,7 +52,7 @@ export default function TasksTab({
     const providerFilterOptions = buildProviderFilterOptions(t);
     const statusFilterOptions = buildStatusFilterOptions(t);
     const resourceOptions = [
-        { value: '', label: t('asmScan.tasks.filterAllResources', null, '全部 ASM 资源') },
+        { value: '', label: t('asmScan.tasks.filterAllResources', null, "All ASM resources") },
         ...(Array.isArray(resources) ? resources.map(r => ({ value: r.id, label: r.name })) : [])
     ];
     const projectMap = useMemo(() => {
@@ -61,7 +61,7 @@ export default function TasksTab({
         return m;
     }, [projects]);
     const projectOptions = useMemo(() => [
-        { value: '', label: t('assets.allProjects', null, '全部项目') },
+        { value: '', label: t('assets.allProjects', null, "All projects") },
         ...(Array.isArray(projects) ? projects.map(p => ({ value: p.id, label: p.name || p.id })) : [])
     ], [projects, t]);
 
@@ -69,10 +69,10 @@ export default function TasksTab({
         setSyncingId(item.id);
         try {
             await asmApi.syncTask(item.id);
-            toastSuccess(t('asmScan.tasks.synced', null, '已同步任务状态'));
+            toastSuccess(t('asmScan.tasks.synced', null, "Task status synced"));
             tasksRes.reload({ silent: true });
         } catch (err) {
-            toastError(err, t('asmScan.tasks.syncFailed', null, '同步任务状态失败'));
+            toastError(err, t('asmScan.tasks.syncFailed', null, "Failed to sync task status"));
         } finally {
             setSyncingId('');
         }
@@ -80,14 +80,14 @@ export default function TasksTab({
 
     const quickStop = item => {
         confirmAction({
-            title: t('asmScan.tasks.confirmStop', { name: item.name || item.target }, '确定停止任务「{{name}}」？'),
+            title: t('asmScan.tasks.confirmStop', { name: item.name || item.target }, "Stop task \"{{name}}\"?"),
             onOk: async () => {
                 try {
                     await asmApi.stopTask(item.id);
-                    toastSuccess(t('asmScan.tasks.stopSent', null, '已发送停止指令'));
+                    toastSuccess(t('asmScan.tasks.stopSent', null, "Stop command sent"));
                     tasksRes.reload({ silent: true });
                 } catch (err) {
-                    toastError(err, t('asmScan.tasks.stopFailed', null, '停止任务失败'));
+                    toastError(err, t('asmScan.tasks.stopFailed', null, "Failed to stop task"));
                 }
             }
         });
@@ -95,7 +95,7 @@ export default function TasksTab({
 
     const columns = [
         {
-            title: t('asmScan.tasks.colNameTarget', null, '任务名称 / 目标'),
+            title: t('asmScan.tasks.colNameTarget', null, "Task name / Target"),
             dataIndex: 'name',
             render: (_, item) => {
                 const meta = providerMeta(item.provider);
@@ -109,9 +109,9 @@ export default function TasksTab({
                                     <Tag size="small" color="blue">{projectMap.get(item.project_id) || item.project_id}</Tag>
                                 )}
                                 {item.batch_size > 1 && (
-                                    <Tag size="small" color="purple">{t('asmScan.tasks.batchTag', { index: item.batch_index + 1, total: item.batch_size }, '批次 {{index}}/{{total}}')}</Tag>
+                                    <Tag size="small" color="purple">{t('asmScan.tasks.batchTag', { index: item.batch_index + 1, total: item.batch_size }, "Batch {{index}}/{{total}}")}</Tag>
                                 )}
-                                {item.creation_source === 'agent_mcp' && <Tag size="small" color="cyan">{t('asmScan.tasks.agentDispatched', null, 'Agent 下发')}</Tag>}
+                                {item.creation_source === 'agent_mcp' && <Tag size="small" color="cyan">{t('asmScan.tasks.agentDispatched', null, "Dispatched by Agent")}</Tag>}
                             </Space>
                             <div className="asm-mono">
                                 <Text type="tertiary" size="small">{item.target}</Text>
@@ -122,7 +122,7 @@ export default function TasksTab({
             }
         },
         {
-            title: t('asmScan.tasks.colResource', null, '所属资源'),
+            title: t('asmScan.tasks.colResource', null, "Resource"),
             dataIndex: 'resource_name',
             width: 160,
             render: (_, item) => (
@@ -133,7 +133,7 @@ export default function TasksTab({
             )
         },
         {
-            title: t('asmScan.tasks.colProgress', null, '扫描进度'),
+            title: t('asmScan.tasks.colProgress', null, "Scan progress"),
             dataIndex: 'status',
             width: 175,
             render: (_, item) => {
@@ -144,13 +144,13 @@ export default function TasksTab({
                             <Tag color={st.color}>{st.label}</Tag>
                             {item.stage && <Text type="tertiary" size="small">{item.stage}</Text>}
                         </Space>
-                        <Progress percent={Number(item.progress || 0)} size="small" style={{ width: 130 }} aria-label={t('asmScan.tasks.progressAria', null, '任务进度')} />
+                        <Progress percent={Number(item.progress || 0)} size="small" style={{ width: 130 }} aria-label={t('asmScan.tasks.progressAria', null, "Task progress")} />
                     </Space>
                 );
             }
         },
         {
-            title: t('asmScan.tasks.colSync', null, '结果与生态同步'),
+            title: t('asmScan.tasks.colSync', null, "Results & ecosystem sync"),
             dataIndex: 'result_sync',
             width: 195,
             render: (sync, item) => {
@@ -162,7 +162,7 @@ export default function TasksTab({
                             <Tag color={sm.color}>{sm.label}</Tag>
                             {hasIngested && (
                                 <Tag size="small" color="green">
-                                    {t('asmScan.tasks.ingestedTag', { assets: item.ingested_assets || 0, vulns: item.ingested_vulns || 0 }, '已汇入 {{assets}} 资产 / {{vulns}} 漏洞')}
+                                    {t('asmScan.tasks.ingestedTag', { assets: item.ingested_assets || 0, vulns: item.ingested_vulns || 0 }, "{{assets}} assets / {{vulns}} vulnerabilities ingested")}
                                 </Tag>
                             )}
                         </Space>
@@ -171,35 +171,35 @@ export default function TasksTab({
                                 completed: sync?.completed_types || 0,
                                 total: sync?.total_types || 0,
                                 count: sync?.item_count || 0
-                            }, '{{completed}}/{{total}} 类 · {{count}} 条本地记录')}
+                            }, "{{completed}}/{{total}} types · {{count}} local records")}
                         </Text>
                     </Space>
                 );
             }
         },
         {
-            title: t('common.createdAt', null, '创建时间'),
+            title: t('common.createdAt', null, "Created"),
             dataIndex: 'created_at',
             width: 155,
             render: v => formatDateTime(v)
         },
         {
-            title: t('common.actions', null, '操作'),
+            title: t('common.actions', null, "Actions"),
             key: 'actions',
             width: 300,
             render: (_, item) => (
                 <Space wrap spacing={6}>
                     <Button size="small" type="primary" theme="light" onClick={() => onSelectTask(item.id)}>
-                        {t('asmScan.tasks.viewDetails', null, '结果与详情')}
+                        {t('asmScan.tasks.viewDetails', null, "Results & details")}
                     </Button>
                     {canImportAssets && (
                         <Button
                             size="small"
                             icon={<IconCloudUploadStroked />}
                             onClick={() => onOpenImportAssets(item, [])}
-                            title={t('asmScan.ecosystem.importAssetsTitle', null, '导入统一资产库')}
+                            title={t('asmScan.ecosystem.importAssetsTitle', null, "Import into unified asset library")}
                         >
-                            {t('asmScan.tasks.importAssetsBtn', null, '入资产库')}
+                            {t('asmScan.tasks.importAssetsBtn', null, "To asset library")}
                         </Button>
                     )}
                     {canImportVulns && (
@@ -207,9 +207,9 @@ export default function TasksTab({
                             size="small"
                             icon={<IconShield />}
                             onClick={() => onOpenImportVulns(item, [])}
-                            title={t('asmScan.ecosystem.importVulnsTitle', null, '导入漏洞管理')}
+                            title={t('asmScan.ecosystem.importVulnsTitle', null, "Import into vulnerability management")}
                         >
-                            {t('asmScan.tasks.importVulnsBtn', null, '入漏洞库')}
+                            {t('asmScan.tasks.importVulnsBtn', null, "To vulnerability library")}
                         </Button>
                     )}
                     {canAssess && item.project_id && (
@@ -217,9 +217,9 @@ export default function TasksTab({
                             size="small"
                             icon={<IconArrowRight />}
                             onClick={() => navigate(`/deep-assessments?create=1&project_id=${encodeURIComponent(item.project_id)}`)}
-                            title={t('asmScan.tasks.assessTitle', null, '基于该项目资产发起深度测评')}
+                            title={t('asmScan.tasks.assessTitle', null, "Start a deep assessment based on this project's assets")}
                         >
-                            {t('deepAssessments.title', null, '深度测评')}
+                            {t('deepAssessments.title', null, "Deep assessments")}
                         </Button>
                     )}
                     <Button
@@ -228,7 +228,7 @@ export default function TasksTab({
                         icon={<IconSync />}
                         loading={syncingId === item.id}
                         onClick={() => quickSync(item)}
-                        aria-label={t('asmScan.tasks.syncProgress', null, '同步进度')}
+                        aria-label={t('asmScan.tasks.syncProgress', null, "Sync progress")}
                     />
                     {canManage && ['running', 'submitted', 'waiting'].includes(item.status) && (
                         <Button
@@ -237,7 +237,7 @@ export default function TasksTab({
                             type="danger"
                             icon={<IconStop />}
                             onClick={() => quickStop(item)}
-                            aria-label={t('tasks.stopTask', null, '停止任务')}
+                            aria-label={t('tasks.stopTask', null, "Stop task")}
                         />
                     )}
                 </Space>
@@ -251,18 +251,18 @@ export default function TasksTab({
         <>
             <ErrorBanner error={tasksRes.error} onRetry={tasksRes.reload} />
             <SectionCard
-                title={t('asmScan.tasks.listTitle', null, '扫描任务列表')}
-                extra={<Text type="tertiary" size="small">{t('asmScan.tasks.totalTasks', { total }, '共 {{total}} 个任务')}</Text>}
+                title={t('asmScan.tasks.listTitle', null, "Scan task list")}
+                extra={<Text type="tertiary" size="small">{t('asmScan.tasks.totalTasks', { total }, "{{total}} tasks in total")}</Text>}
             >
                 {hasNoResourcesAndNoTasks ? (
                     <div className="asm-empty-guide">
-                        <Text strong>{t('asmScan.tasks.emptyTitle', null, '尚未配置外部 ASM 测绘资源')}</Text>
+                        <Text strong>{t('asmScan.tasks.emptyTitle', null, "No external ASM mapping resources configured yet")}</Text>
                         <Text type="tertiary" size="small">
-                            {t('asmScan.tasks.emptyHint', null, '先接入 ARL（灯塔）、XingRin（星环）或 ScopeSentry 服务连接，即可在此统一下发扫描、浏览本地快照或交由 Pi Agent 自动复核。')}
+                            {t('asmScan.tasks.emptyHint', null, "Connect an ARL (Lighthouse), XingRin or ScopeSentry service to dispatch scans here, browse local snapshots, or let the Pi Agent automatically review them.")}
                         </Text>
                         {canManage && onOpenAddResource && (
                             <Button theme="solid" type="primary" icon={<IconPlus />} onClick={onOpenAddResource}>
-                                {t('asmScan.resources.addTitle', null, '新增 ASM 资源')}
+                                {t('asmScan.resources.addTitle', null, "Add ASM resource")}
                             </Button>
                         )}
                     </div>
@@ -302,12 +302,12 @@ export default function TasksTab({
                                     value={queryDraft}
                                     onChange={setQueryDraft}
                                     onEnterPress={() => setFilters(prev => ({ ...prev, query: queryDraft.trim(), page: 1 }))}
-                                    placeholder={t('asmScan.tasks.searchPlaceholder', null, '搜索任务名、目标或任务 ID')}
+                                    placeholder={t('asmScan.tasks.searchPlaceholder', null, "Search task name, target or task ID")}
                                     style={{ width: 240 }}
                                     showClear
                                 />
                                 <Button onClick={() => setFilters(prev => ({ ...prev, query: queryDraft.trim(), page: 1 }))}>
-                                    {t('asmScan.common.query', null, '查询')}
+                                    {t('asmScan.common.query', null, "Query")}
                                 </Button>
                             </div>
                         </div>
@@ -315,7 +315,7 @@ export default function TasksTab({
                             columns={columns}
                             dataSource={items}
                             loading={tasksRes.loading}
-                            emptyText={t('asmScan.tasks.emptyText', null, '暂无符合条件的 ASM 扫描任务')}
+                            emptyText={t('asmScan.tasks.emptyText', null, "No matching ASM scan tasks")}
                             pagination={{
                                 currentPage: filters.page,
                                 pageSize: filters.pageSize,

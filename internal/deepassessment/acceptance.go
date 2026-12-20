@@ -29,9 +29,9 @@ type AcceptanceLinkError struct {
 
 func (e *AcceptanceLinkError) Error() string {
 	if e == nil || e.Err == nil {
-		return "事实已保存，但验收项关联失败"
+		return "The fact was saved, but linking it to the acceptance item failed"
 	}
-	return "事实已保存，但验收项关联失败: " + e.Err.Error()
+	return "The fact was saved, but linking it to the acceptance item failed: " + e.Err.Error()
 }
 
 func (e *AcceptanceLinkError) Unwrap() error {
@@ -373,7 +373,7 @@ func (s *Store) SaveAcceptanceMapping(t *Task, number int, mapping AcceptanceMap
 	}
 	mapping.ReviewNote = strings.TrimSpace(mapping.ReviewNote)
 	if len(mapping.FactIDs) > 32 || len(mapping.ReceiptIDs) > 32 || len([]rune(mapping.ReviewNote)) > 2000 || mapping.Revision < 0 {
-		return fmt.Errorf("验收项最多关联 32 条事实、32 条直接回执，复核说明最多 2000 字符")
+		return fmt.Errorf("acceptance items can link at most 32 facts and 32 direct receipts, and review notes can contain at most 2000 characters")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -401,7 +401,7 @@ func (s *Store) SaveAcceptanceMapping(t *Task, number int, mapping AcceptanceMap
 			return err
 		}
 		if len(matches) != len(ids) {
-			return fmt.Errorf("证据不存在、不是原始回执或不属于本次测评")
+			return fmt.Errorf("evidence does not exist, is not an original receipt, or does not belong to this assessment")
 		}
 		*source.ids = ids
 	}
@@ -426,7 +426,7 @@ func resolveOriginalReceiptIDs(db acceptanceQueryer, taskID string, refs []strin
 		var id string
 		err := db.QueryRow(`SELECT id FROM deep_assessment_calls WHERE task_id=? AND (id=? OR execution_id=?) AND status='completed' AND `+originalEvidenceTool+` LIMIT 1`, taskID, ref, ref).Scan(&id)
 		if err != nil {
-			return nil, fmt.Errorf("证据不存在、不是成功原始回执或不属于本次测评: %s", ref)
+			return nil, fmt.Errorf("evidence does not exist, is not a successful original receipt, or does not belong to this assessment: %s", ref)
 		}
 		if !seen[id] {
 			seen[id] = true
@@ -489,7 +489,7 @@ func (s *Store) UpsertAgentAcceptanceMapping(t *Task, number int, input Acceptan
 			return false, err
 		}
 		if len(matches) != len(factIDs) {
-			return false, fmt.Errorf("证据不存在、不是原始回执或不属于本次测评")
+			return false, fmt.Errorf("evidence does not exist, is not an original receipt, or does not belong to this assessment")
 		}
 	}
 	receiptIDs, err := resolveOriginalReceiptIDs(tx, t.ID, input.ReceiptIDs)
@@ -500,7 +500,7 @@ func (s *Store) UpsertAgentAcceptanceMapping(t *Task, number int, input Acceptan
 		receiptIDs = receiptIDs[len(receiptIDs)-32:]
 	}
 	if len(factIDs) == 0 && len(receiptIDs) == 0 && !input.NeedsReview && note == "" {
-		return false, fmt.Errorf("请至少提供 1 条关联事实 ID、原始回执 ID 或复核说明")
+		return false, fmt.Errorf("provide at least one linked fact ID, original receipt ID, or review note")
 	}
 
 	var revision int64

@@ -2,8 +2,8 @@ apiVersion: plugins.csai.io/v1
 kind: WebPlugin
 metadata:
   id: log-review
-  title: 日志复核
-  summary: 对用户主动选择的离线运维日志生成文本摘要和复核记录
+  title: Log Review
+  summary: Generates text summaries and review records for offline operations logs actively selected by the user
   version: "1.0.0"
   repository: https://git.example.org/examples/log-review-demo.git
   license: Apache-2.0

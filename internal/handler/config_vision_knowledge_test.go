@@ -59,7 +59,7 @@ func TestTestEmbeddingAndClearingSavedKnowledgeOverrides(t *testing.T) {
 		"  base_path: knowledge_base",
 		"  embedding:",
 		"    provider: openai",
-		"    model: text-embedding-v4",
+		"    model: text-embedding-demo",
 		"    base_url: https://stale.example.test/v1",
 		"    api_key: sk-stale",
 		"",
@@ -86,7 +86,7 @@ func TestTestEmbeddingAndClearingSavedKnowledgeOverrides(t *testing.T) {
 			BasePath: "knowledge_base",
 			Embedding: config.EmbeddingConfig{
 				Provider: "openai",
-				Model:    "text-embedding-v4",
+				Model:    "text-embedding-demo",
 				BaseURL:  "https://stale.example.test/v1",
 				APIKey:   "sk-stale",
 			},
@@ -102,7 +102,7 @@ func TestTestEmbeddingAndClearingSavedKnowledgeOverrides(t *testing.T) {
 	// 1. TestEmbedding falls back to OpenAI base_url + masked OpenAI api_key when embedding fields are blank.
 	rec := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(rec)
-	probeBody := `{"embedding":{"provider":"openai","model":"text-embedding-v4","base_url":"","api_key":""},"openai":{"provider":"openai_compatible","base_url":"` + embedServer.URL + `/v1","api_key":"********","model":"demo-chat"}}`
+	probeBody := `{"embedding":{"provider":"openai","model":"text-embedding-demo","base_url":"","api_key":""},"openai":{"provider":"openai_compatible","base_url":"` + embedServer.URL + `/v1","api_key":"********","model":"demo-chat"}}`
 	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/config/test-embedding", strings.NewReader(probeBody))
 	ctx.Request.Header.Set("Content-Type", "application/json")
 	h.TestEmbedding(ctx)
@@ -130,7 +130,7 @@ func TestTestEmbeddingAndClearingSavedKnowledgeOverrides(t *testing.T) {
 	ctx, _ = gin.CreateTestContext(rec)
 	updateBody := `{
 		"vision":{"enabled":true,"provider":"","base_url":"","api_key":"","model":"qwen-vl-max","timeout_seconds":0},
-		"knowledge":{"enabled":true,"base_path":"knowledge_base","embedding":{"provider":"openai","model":"text-embedding-v4","base_url":"","api_key":""}}
+		"knowledge":{"enabled":true,"base_path":"knowledge_base","embedding":{"provider":"openai","model":"text-embedding-demo","base_url":"","api_key":""}}
 	}`
 	ctx.Request = httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(updateBody))
 	ctx.Request.Header.Set("Content-Type", "application/json")
@@ -364,7 +364,7 @@ func TestVisionChannelReuseListModelsProbeAndDeleteGuard(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &visionResp); err != nil {
 		t.Fatalf("decode failed TestVision response: %v", err)
 	}
-	if visionResp.Success || !strings.Contains(visionResp.Error, "未正确读取测试图片") {
+	if visionResp.Success || !strings.Contains(visionResp.Error, "did not correctly read the characters in the test image") {
 		t.Fatalf("expected text-only model failure on image probe, got %+v", visionResp)
 	}
 
@@ -395,7 +395,7 @@ func TestVisionChannelReuseListModelsProbeAndDeleteGuard(t *testing.T) {
 	}`))
 	ctx.Request.Header.Set("Content-Type", "application/json")
 	h.UpdateConfig(ctx)
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "视觉分析") {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "vision analysis") {
 		t.Fatalf("expected deleting referenced vision channel to fail with 400, got HTTP %d: %s", rec.Code, rec.Body.String())
 	}
 

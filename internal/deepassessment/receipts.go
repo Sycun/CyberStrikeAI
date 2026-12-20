@@ -58,7 +58,7 @@ func (s *Store) recoverStep(id, step string, revision int64, reconciled, acknowl
 	}
 	if acknowledgement {
 		if !reconciled {
-			return fmt.Errorf("请明确确认已核对调用结果及执行资源状态")
+			return fmt.Errorf("explicitly confirm that call results and execution resource status have been reconciled")
 		}
 		if st.Status == "reconciled" {
 			return nil
@@ -101,9 +101,9 @@ func (s *Store) recoverStep(id, step string, revision int64, reconciled, acknowl
 	t.NextWake = nil
 	if reconciled && !closed {
 		if t.Status == "needs_review" {
-			t.Summary = "仍有步骤的执行结果待核对，请继续查看回执。"
+			t.Summary = "Some steps still have execution results awaiting reconciliation; review the receipts."
 		} else {
-			t.Summary = "待核对步骤已处理，原会话和证据保留；任务尚未开始。"
+			t.Summary = "Steps awaiting reconciliation were processed; original session and evidence preserved; the task has not started."
 		}
 	}
 	t.RetryCount = 0
@@ -116,10 +116,10 @@ func (s *Store) recoverStep(id, step string, revision int64, reconciled, acknowl
 	if _, err = tx.Exec(`UPDATE deep_assessments SET status=?,payload=?,updated_at=? WHERE id=?`, t.Status, string(body), t.UpdatedAt, id); err != nil {
 		return err
 	}
-	kind, message := "retry", "步骤已重新排队，保留原会话；等待手动开始。"
+	kind, message := "retry", "Step re-queued with original session preserved; awaiting manual start."
 	if acknowledgement {
 		kind = "reconciled"
-		message = "已记录人工核对，原始回执与证据保留；未启动测评。"
+		message = "Manual reconciliation recorded; original receipts and evidence preserved; assessment not started."
 	}
 	if _, err = tx.Exec(`INSERT INTO deep_assessment_events(task_id,step_id,kind,message,created_at) VALUES(?,?,?,?,?)`, id, step, kind, message, t.UpdatedAt); err != nil {
 		return err

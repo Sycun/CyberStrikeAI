@@ -123,14 +123,14 @@ In **Permission management** (权限管理), enable the following (names and ide
 
 | Permission name (as shown in console) | Identifier | Notes |
 |--------------------------------------|------------|-------|
-| 获取与发送单聊、群组消息 (Get and send direct & group messages) | `im:message` | Base permission for sending and receiving; **required**. |
-| 接收群聊中@机器人消息事件 (Receive @bot messages in group chat) | `im:message.group_at_msg:readonly` | Required for group chat when users @ the bot. |
-| 读取用户发给机器人的单聊消息 (Read direct messages from users to bot) | `im:message.p2p_msg:readonly` | **Required** for 1:1 chat; otherwise no response in private chat. |
-| 获取单聊、群组消息 (Get direct & group messages) | `im:message:readonly` | **Required** to read message content. |
+| Get and send direct & group messages (获取与发送单聊、群组消息) | `im:message` | Base permission for sending and receiving; **required**. |
+| Receive @bot messages in group chat (接收群聊中@机器人消息事件) | `im:message.group_at_msg:readonly` | Required for group chat when users @ the bot. |
+| Read direct messages from users to bot (读取用户发给机器人的单聊消息) | `im:message.p2p_msg:readonly` | **Required** for 1:1 chat; otherwise no response in private chat. |
+| Get direct & group messages (获取单聊、群组消息) | `im:message:readonly` | **Required** to read message content. |
 
 **Event subscription** (configured separately): In **Event subscription** (事件订阅), add **Receive message** (**im.message.receive_v1**). Without it, the long-lived connection will not receive message events.
 
-- **1:1 chat**: Open the bot’s private chat in Lark and send e.g. “帮助” or “help”; no @ needed.  
+- **1:1 chat**: Open the bot’s private chat in Lark and send e.g. “help” or “帮助”; no @ needed.  
 - **Group chat**: Only messages that **@ the bot** are received and replied to.
 
 ---
@@ -200,7 +200,7 @@ In **Permission management** (权限管理), enable the following (names and ide
    When the page shows “Binding successful, WeChat robot enabled”, you’re done. `bot_token`, `ilink_bot_id`, etc. are saved to `config.yaml` and the iLink poll restarts automatically—**usually no manual service restart**.
 
 6. **Test in WeChat**  
-   Open the **private chat** with the CyberStrikeAI bot in WeChat and send “帮助” (help) or any text.
+   Open the **private chat** with the CyberStrikeAI bot in WeChat and send “help” (帮助) or any text.
 
 **Field reference (WeChat)**
 
@@ -231,7 +231,7 @@ In **Permission management** (权限管理), enable the following (names and ide
 |---------|------------|
 | QR code expired | Click “Generate QR code and bind” again (~5 min TTL) |
 | Phone asks for a pairing code | Enter the digits shown in WeChat on the web page |
-| Bound but no replies | Check logs for `微信 iLink 长轮询已启动` and `微信收到消息`; ensure “Enable WeChat robot” is on |
+| Bound but no replies | Check logs for `WeChat iLink long poll started` and `WeChat message received`; ensure “Enable WeChat robot” is on |
 | No reply after sleep / network drop | Auto-reconnect in ~5–60 s; restart CyberStrikeAI if still stuck |
 | Cannot generate QR code | Ensure outbound HTTPS to `https://ilinkai.weixin.qq.com` |
 
@@ -350,20 +350,20 @@ Send these **text commands** to the bot on any connected platform (text only):
 
 | Command | Description |
 |---------|-------------|
-| **绑定 \<code\>** or **bind \<code\>** | Bind the verified platform sender to the RBAC user that generated the code |
-| **解绑** or **unbind** | Remove the current platform identity binding |
-| **身份** or **whoami** | Show sender ID, authorization mode, binding status, and the effective RBAC user, roles, and scope |
-| **帮助** (help) | Show command help |
-| **列表** or **对话列表** (list) | List all conversation titles and IDs |
-| **切换 \<conversationID\>** or **继续 \<conversationID\>** | Continue in the given conversation |
-| **新对话** (new) | Start a new conversation |
-| **清空** (clear) | Clear current context (same effect as new conversation) |
-| **当前** (current) | Show current conversation ID and title |
-| **停止** (stop) | Abort the currently running task |
-| **角色** or **角色列表** (roles) | List all available roles (penetration testing, CTF, Web scan, etc.) |
-| **角色 \<roleName\>** or **切换角色 \<roleName\>** | Switch to the specified role |
-| **删除 \<conversationID\>** | Delete the specified conversation |
-| **版本** (version) | Show current CyberStrikeAI version |
+| **bind \<code\>** or **绑定 \<code\>** | Bind the verified platform sender to the RBAC user that generated the code |
+| **unbind** or **解绑** | Remove the current platform identity binding |
+| **whoami** or **身份** | Show sender ID, authorization mode, binding status, and the effective RBAC user, roles, and scope |
+| **help** (帮助) | Show command help |
+| **list** or **列表** / **对话列表** | List all conversation titles and IDs |
+| **switch \<conversationID\>** or **continue \<conversationID\>** (also **切换** / **继续**) | Continue in the given conversation |
+| **new** (新对话) | Start a new conversation |
+| **clear** (清空) | Clear current context (same effect as new conversation) |
+| **current** (当前) | Show current conversation ID and title |
+| **stop** (停止) | Abort the currently running task |
+| **roles** or **角色** / **角色列表** | List all available roles (Penetration Testing, CTF, Web Application Scanning, etc.) |
+| **role \<roleName\>** or **角色 \<roleName\>** / **切换角色 \<roleName\>** | Switch to the specified role |
+| **delete \<conversationID\>** or **删除 \<conversationID\>** | Delete the specified conversation |
+| **version** (版本) | Show current CyberStrikeAI version |
 
 Any other text is sent to the AI as a user message, same as in the web UI (e.g. penetration testing, security analysis).
 
@@ -374,7 +374,7 @@ Group messages are authorized as the actual sender, never as a group ID. In serv
 ## 5. How to use (do I need to @ the bot?)
 
 - **Personal WeChat**: Send directly in the **private chat** with the bot; **no @ needed** (group chat not supported).  
-- **DingTalk / Lark direct chat (recommended)**: **Search for the bot and open a direct chat**. Type “帮助” or any message; **no @ needed**.  
+- **DingTalk / Lark direct chat (recommended)**: **Search for the bot and open a direct chat**. Type “help” (帮助) or any message; **no @ needed**.  
 - **DingTalk / Lark group chat**: If the bot is in a group, only messages that **@ the bot** are received and answered; other group messages are ignored.
 
 Summary: **Personal WeChat and direct chat**—just send; **DingTalk/Lark in a group**—@ the bot first, then send.
@@ -481,10 +481,10 @@ TOKEN=$(curl -s -X POST "http://localhost:8080/api/auth/login" \
 curl -X POST "http://localhost:8080/api/robot/test" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer $TOKEN" \
-  -d '{"platform":"dingtalk","user_id":"test_user","text":"帮助"}'
+  -d '{"platform":"dingtalk","user_id":"test_user","text":"help"}'
 ```
 
-If the JSON response contains `"reply":"【CyberStrikeAI 机器人命令】..."`, command handling works. `help`, `version`, and `whoami` work before binding. `list`, `current`, and normal AI messages enforce RBAC: the test `platform + user_id` must already be bound or exactly match the service-account allowlist.
+If the JSON response contains a bot command reply such as `"reply":"[CyberStrikeAI Bot Commands]..."`, command handling works. `help`, `version`, and `whoami` work before binding. `list`, `current`, and normal AI messages enforce RBAC: the test `platform + user_id` must already be bound or exactly match the service-account allowlist.
 
 API: `POST /api/robot/test` (requires global `robot:write`). Body: `{"platform":"optional","user_id":"optional","text":"required"}`. Response: `{"reply":"..."}`. This endpoint simulates bot business logic only; it does not validate a third-party callback signature or long-lived connection.
 
@@ -503,9 +503,9 @@ Check in this order:
    Confirm “Enable WeChat robot” is checked and click **Apply configuration** if you just changed settings.
 
 3. **Application logs**  
-   - On startup: `微信 iLink 长轮询已启动`;  
-   - After sending a message: `微信收到消息`; if missing, binding may have failed or `bot_token` is invalid—try **Re-bind**.  
-   - `微信 iLink 长轮询异常，将自动重连`: wait for auto-reconnect or restart.
+   - On startup: `WeChat iLink long poll started`;  
+   - After sending a message: `WeChat message received`; if missing, binding may have failed or `bot_token` is invalid—try **Re-bind**.  
+   - `WeChat iLink long poll error, will reconnect automatically`: wait for auto-reconnect or restart.
 
 4. **Network**  
    The server must reach `https://ilinkai.weixin.qq.com` (outbound HTTPS). If QR generation fails, check this first.
@@ -527,9 +527,9 @@ Check in this order:
    Web changes require **Apply configuration**, which restarts the corresponding connection automatically. Restart the process only after editing `config.yaml` directly.
 
 3. **Application logs**  
-   - On startup you should see: `钉钉 Stream 正在连接…`, `钉钉 Stream 已启动（无需公网），等待收消息`.  
-   - If you see `钉钉 Stream 长连接退出` with an error, it’s usually wrong **Client ID / Client Secret** or **Stream not enabled** in the open platform.  
-   - After sending a message in DingTalk, you should see `钉钉收到消息` in the logs; if not, the platform is not pushing to this app (check that the bot is enabled and **Stream mode** is selected).
+   - On startup you should see: `DingTalk Stream connecting…`, `DingTalk Stream started (no public endpoint required), waiting for messages`.  
+   - If you see `DingTalk Stream long connection exited` with an error, it’s usually wrong **Client ID / Client Secret** or **Stream not enabled** in the open platform.  
+   - After sending a message in DingTalk, you should see `DingTalk message received` in the logs; if not, the platform is not pushing to this app (check that the bot is enabled and **Stream mode** is selected).
 
 4. **Open platform**  
    The app must be **published**. Under “Robot” you must enable **Stream** for receiving messages (HTTP callback only is not enough). Permission management must include robot receive/send message permissions.

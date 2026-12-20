@@ -61,7 +61,7 @@ export default function SkillsMonitorPage() {
     return (
         <div>
             <PageHeader
-                title={t('skills.monitorTitle', null, '技能状态')}
+                title={t('skills.monitorTitle', null, "Skills monitor")}
                 description={stats.data?.skills_dir ? t('skillsPage.stats.directory', { path: stats.data.skills_dir }) : t('skillsPage.stats.about')}
                 extra={(
                     <Space>

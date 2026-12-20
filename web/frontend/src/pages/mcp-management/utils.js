@@ -1,11 +1,11 @@
-/** MCP 管理页共用展示映射。 */
+/** Shared display mappings for the MCP management page. */
 
 export const CONNECTION_STATUS = {
-    connected: { color: 'green', label: '已连接' },
-    connecting: { color: 'blue', label: '连接中' },
-    disconnected: { color: 'amber', label: '未连接' },
-    disabled: { color: 'grey', label: '已停用' },
-    error: { color: 'red', label: '连接失败' }
+    connected: { color: 'green', label: 'Connected' },
+    connecting: { color: 'blue', label: 'Connecting' },
+    disconnected: { color: 'amber', label: 'Disconnected' },
+    disabled: { color: 'grey', label: 'Disabled' },
+    error: { color: 'red', label: 'Connection failed' }
 };
 
 export function connectionMeta(status, t) {

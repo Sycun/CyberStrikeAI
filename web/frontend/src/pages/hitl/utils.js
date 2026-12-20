@@ -1,11 +1,11 @@
-/** HITL 页共用：决策/审批方映射、载荷解析、审批时效文案。 */
+/** Shared HITL page helpers: decision/reviewer mappings, payload parsing, and approval deadline text. */
 import { translate } from '../../lib/messages.js';
 import { formatDateTime } from '../../lib/format';
 
 export const HITL_MODES = [
-    { value: 'off', label: '关闭', hint: '不拦截工具调用' },
-    { value: 'approval', label: '审批模式', hint: '只裁决通过/拒绝' },
-    { value: 'review_edit', label: '审查编辑模式', hint: '可收窄参数后放行' }
+    { value: 'off', label: 'Off', hint: 'Review is off' },
+    { value: 'approval', label: 'Approval', hint: 'Decisions are limited to approval or rejection.' },
+    { value: 'review_edit', label: 'Review and edit', hint: 'The reviewer may narrow the request.' }
 ];
 
 const DECISION_LABEL = { approve: 'hitl.decisionApprove', reject: 'hitl.decisionReject' };
@@ -61,7 +61,7 @@ export function decisionStatusLabel(status) {
     return status || '—';
 }
 
-/** payload 在库中是 JSON 字符串；旧会话也可能是对象。 */
+/** Stored payload is a JSON string; older sessions may also store an object. */
 export function parsePayload(raw) {
     if (!raw) return {};
     if (typeof raw === 'object') return raw;
@@ -73,7 +73,7 @@ export function parsePayload(raw) {
     }
 }
 
-/** 优先取结构化参数 argumentsObj，其次解析 arguments 字符串。 */
+/** Prefer structured argumentsObj; otherwise parse the arguments string. */
 export function payloadArguments(payload) {
     if (!payload || typeof payload !== 'object') return null;
     if (payload.argumentsObj && typeof payload.argumentsObj === 'object') return payload.argumentsObj;

@@ -103,7 +103,7 @@ func TestGetProjectScopeAndAssetSync_Issue17(t *testing.T) {
 		t.Fatalf("query_assets failed: res=%#v err=%v", assetsRes, err)
 	}
 	assetsText := toolResultText(assetsRes)
-	for _, want := range []string{"共 3 条", "target=location.com", "target=location2.net", "target=location3.org"} {
+	for _, want := range []string{"3 total", "target=location.com", "target=location2.net", "target=location3.org"} {
 		if !strings.Contains(assetsText, want) {
 			t.Fatalf("query_assets did not materialize scoped targets (%q):\n%s", want, assetsText)
 		}

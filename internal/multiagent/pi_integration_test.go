@@ -785,7 +785,7 @@ func TestPiContinuesTruncatedModelOutput(t *testing.T) {
 	}
 	requestsMu.Lock()
 	defer requestsMu.Unlock()
-	if len(requests) < 2 || !strings.Contains(requests[1], "Alpha-") || !strings.Contains(requests[1], "系统自动续写") {
+	if len(requests) < 2 || !strings.Contains(requests[1], "Alpha-") || !strings.Contains(requests[1], outputTruncationContinueMarker) {
 		t.Fatalf("continuation request lost the truncated text: %s", requests[1])
 	}
 }
@@ -830,8 +830,8 @@ func TestPiTransportFailureClassifiesTLSHandshakeReset(t *testing.T) {
 		t.Fatalf("unexpected error fields: %+v", fields)
 	}
 	msg := ClientRunErrorMessage(err)
-	if !strings.Contains(msg, "TLS") || !strings.Contains(msg, "api.openai.com") || !strings.Contains(msg, "直连未走代理") {
-		t.Fatalf("expected localized TLS error message with endpoint and route hint, got %q", msg)
+	if !strings.Contains(msg, "TLS") || !strings.Contains(msg, "api.openai.com") || !strings.Contains(msg, "direct connection without proxy") {
+		t.Fatalf("expected TLS error message with endpoint and route hint, got %q", msg)
 	}
 	proxied := ClientRunErrorMessage(fmt.Errorf("Pi runtime error: Connection error.: Client network socket disconnected before secure TLS connection was established [endpoint=api.example.com:8443, route=proxy http://127.0.0.1:7890]"))
 	if !strings.Contains(proxied, "api.example.com:8443") || !strings.Contains(proxied, "http://127.0.0.1:7890") {

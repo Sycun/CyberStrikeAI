@@ -21,7 +21,7 @@ test.describe('vision and knowledge frontend configuration', () => {
             knowledge: {
                 enabled: false,
                 base_path: 'knowledge_base',
-                embedding: { provider: 'openai', model: 'text-embedding-v4', base_url: '', api_key: '' },
+                embedding: { provider: 'openai', model: 'text-embedding-demo', base_url: '', api_key: '' },
                 retrieval: { top_k: 5, similarity_threshold: 0.4, multi_query: { max_queries: 4 }, rerank: {}, post_retrieve: {} },
                 indexing: { chunk_size: 512, chunk_overlap: 50 }
             },
@@ -58,7 +58,7 @@ test.describe('vision and knowledge frontend configuration', () => {
         } });
         mockApi.respond('POST', '/api/config/test-embedding', { json: {
             success: true,
-            model: 'text-embedding-v4',
+            model: 'text-embedding-demo',
             dimensions: 1024,
             latency_ms: 92
         } });
@@ -111,7 +111,7 @@ test.describe('vision and knowledge frontend configuration', () => {
             base_path: 'knowledge_base',
             embedding: {
                 provider: 'openai',
-                model: 'text-embedding-v4',
+                model: 'text-embedding-demo',
                 base_url: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
                 api_key: 'sk-embed-demo'
             }
@@ -250,7 +250,7 @@ test.describe('vision and knowledge frontend configuration', () => {
         // Switch Vision channel selector from default DeepSeek to the user's configured MiniMax channel.
         const channelSelect = vision.getByRole('combobox', { name: '复用模型通道', exact: true });
         await channelSelect.click();
-        await page.getByRole('option', { name: /MiniMax（MiniMax-VL-01）$/ }).click();
+        await page.getByRole('option', { name: /MiniMax \(MiniMax-VL-01\)$/ }).click();
 
         await expect(vision.getByText(/通常不支持图片输入/)).toHaveCount(0);
         await expect(vision.getByText('已启用 · MiniMax-VL-01', { exact: true })).toBeVisible();
@@ -298,5 +298,117 @@ test.describe('vision and knowledge frontend configuration', () => {
         const chatMain = await visit(page, 'chat');
         await chatMain.locator('.chat-composer-model').click();
         await expect(page.locator('.chat-reasoning-picker').getByText('辅助识图：MiniMax-VL-01', { exact: true })).toBeVisible();
+    });
+
+    test('knowledge embeddings reuse a configured model channel, list models from its catalogue, and probe without re-entering credentials', async ({ page, mockApi }) => {
+        const state = {
+            ai: {
+                default_channel: 'deepseek',
+                channels: {
+                    deepseek: {
+                        name: 'DeepSeek',
+                        provider: 'openai_compatible',
+                        base_url: 'https://api.deepseek.com/v1',
+                        model: 'deepseek-chat',
+                        api_key: '********'
+                    },
+                    embedder: {
+                        name: 'Embedder',
+                        provider: 'openai_compatible',
+                        base_url: 'https://embed.example.test/v1',
+                        model: 'chat-model',
+                        api_key: '********'
+                    }
+                }
+            },
+            vision: { enabled: false, model: '' },
+            knowledge: {
+                enabled: true,
+                base_path: 'knowledge_base',
+                embedding: { channel_id: '', provider: '', model: '', base_url: '', api_key: '' },
+                retrieval: { top_k: 5, similarity_threshold: 0.4, multi_query: { max_queries: 4 }, rerank: {}, post_retrieve: {} },
+                indexing: { chunk_size: 512, chunk_overlap: 50 }
+            },
+            tools: []
+        };
+
+        mockApi.respond('GET', '/api/config', () => ({ json: state }));
+        mockApi.respond('POST', '/api/config/list-models', ({ body }) => ({
+            json: {
+                success: true,
+                supported: true,
+                models: body.channel_id === 'embedder'
+                    ? ['text-embed-1', 'text-embed-2']
+                    : ['deepseek-chat'],
+                count: body.channel_id === 'embedder' ? 2 : 1
+            }
+        }));
+        mockApi.respond('POST', '/api/config/test-embedding', { json: {
+            success: true,
+            model: 'text-embed-2',
+            dimensions: 1024,
+            latency_ms: 77
+        } });
+        mockApi.respond('PUT', '/api/config', ({ body }) => {
+            if (body.knowledge) {
+                state.knowledge = { ...state.knowledge, ...body.knowledge };
+            }
+            return { json: {} };
+        });
+        mockApi.respond('POST', '/api/config/apply', { json: {} });
+
+        const main = await visit(page, 'settings?section=knowledge');
+        const knowledge = main.locator('.settings-knowledge-panel');
+
+        // Default channel is DeepSeek official, so inheriting it shows the embedding compatibility notice.
+        await expect(knowledge.getByText(/DeepSeek 官方或 Claude 接口/)).toBeVisible();
+
+        const channelSelect = knowledge.getByRole('combobox', { name: '复用模型通道', exact: true });
+        await channelSelect.click();
+        await page.getByRole('option', { name: /Embedder$/ }).click();
+        await expect(knowledge.getByText(/DeepSeek 官方或 Claude 接口/)).toHaveCount(0);
+
+        await knowledge.getByRole('button', { name: '获取模型列表', exact: true }).click();
+        await expect(knowledge.getByText('已获取 2 个模型', { exact: true })).toBeVisible();
+        expect(mockApi.calls('POST', '/api/config/list-models').at(-1).body).toMatchObject({
+            provider: 'openai_compatible',
+            channel_id: 'embedder',
+            base_url: 'https://embed.example.test/v1',
+            api_key: '********'
+        });
+
+        await knowledge.locator('.settings-model-picker').click();
+        await page.getByRole('option', { name: /text-embed-2$/ }).click();
+        await expect(knowledge.getByLabel('嵌入模型', { exact: true })).toHaveValue('text-embed-2');
+
+        await knowledge.getByRole('button', { name: '测试嵌入模型', exact: true }).click();
+        await expect(knowledge.getByText('1024 维', { exact: true })).toBeVisible();
+        await expect(knowledge.getByText('77 毫秒', { exact: true })).toBeVisible();
+        expect(mockApi.calls('POST', '/api/config/test-embedding').at(-1).body).toMatchObject({
+            channel_id: 'embedder',
+            embedding: {
+                channel_id: 'embedder',
+                model: 'text-embed-2',
+                base_url: '',
+                api_key: ''
+            }
+        });
+
+        await knowledge.getByRole('button', { name: '保存并应用', exact: true }).click();
+        await expect(knowledge.getByRole('button', { name: '保存并应用', exact: true })).toBeDisabled();
+        expect(mockApi.calls('PUT', '/api/config').at(-1).body.knowledge.embedding).toMatchObject({
+            channel_id: 'embedder',
+            model: 'text-embed-2',
+            base_url: '',
+            api_key: ''
+        });
+
+        // Deleting the referenced channel in the model panel is guarded while embeddings use it.
+        await page.getByRole('tab', { name: '模型与工具' }).click();
+        await expect(page).toHaveURL(/#\/settings\?section=models$/);
+        const probePanel = main.locator('.settings-channel-panel');
+        await probePanel.getByRole('combobox', { name: '通道', exact: true }).click();
+        await page.getByRole('option', { name: /Embedder/ }).click();
+        await expect(probePanel.getByRole('button', { name: '删除通道', exact: true })).toBeDisabled();
     });
 });

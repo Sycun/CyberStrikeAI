@@ -1,4 +1,4 @@
-/** 深度测评列表：筛选、进度、新建、删除与进入工作台。 */
+/** Deep assessment list: filtering, progress, creation, deletion, and opening the workbench. */
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button, Input, Progress, RadioGroup, Select, Space, Typography } from '@douyinfe/semi-ui';
@@ -63,7 +63,7 @@ export default function AssessmentList({ onOpen }) {
 
     useEffect(() => { setPage(0); }, [debouncedQuery, status, archived]);
 
-    // 列表投影不含目标与步骤，按行补一次 step_limit=1 的轻量详情，用于真实进度与目标展示。
+    // The list projection omits the objective and steps; fetch a lightweight detail with step_limit=1 per row for real progress and objective display.
     useEffect(() => {
         const pending = tasks.filter(task => !summaries[`${task.id}:${task.updated_at}`]);
         if (!pending.length) return undefined;
@@ -97,16 +97,16 @@ export default function AssessmentList({ onOpen }) {
 
     const removeTask = task => {
         confirmAction({
-            title: t('deepAssessments.delete', null, '删除'),
+            title: t('deepAssessments.delete', null, "Delete"),
             content: t('deepAssessments.deleteNamed', { name: task.name || task.id }),
-            okText: t('deepAssessments.delete', null, '删除'),
+            okText: t('deepAssessments.delete', null, "Delete"),
             onOk: async () => {
                 try {
                     await api.del(`/deep-assessments/${task.id}`);
-                    toastSuccess(t('deepAssessments.deleted', null, '已删除'));
+                    toastSuccess(t('deepAssessments.deleted', null, "Assessment deleted"));
                     await resource.reload();
                 } catch (error) {
-                    toastError(error, t('deepAssessments.deleteFailed', null, '删除失败'));
+                    toastError(error, t('deepAssessments.deleteFailed', null, "Could not delete assessment"));
                 }
             }
         });
@@ -114,7 +114,7 @@ export default function AssessmentList({ onOpen }) {
 
     const columns = [
         {
-            title: t('deepAssessments.name', null, '测评名称'),
+            title: t('deepAssessments.name', null, "Name"),
             dataIndex: 'name',
             width: 240,
             ellipsis: true,
@@ -128,7 +128,7 @@ export default function AssessmentList({ onOpen }) {
             )
         },
         {
-            title: t('deepAssessments.status', null, '状态'),
+            title: t('deepAssessments.status', null, "Status"),
             dataIndex: 'status',
             width: 130,
             render: (value, record) => (
@@ -140,7 +140,7 @@ export default function AssessmentList({ onOpen }) {
             )
         },
         {
-            title: t('deepAssessments.objective', null, '目标'),
+            title: t('deepAssessments.objective', null, "Objective"),
             dataIndex: 'summary',
             ellipsis: true,
             render: (value, record) => {
@@ -166,13 +166,13 @@ export default function AssessmentList({ onOpen }) {
             }
         },
         {
-            title: t('deepAssessments.rounds', null, '规划轮次'),
+            title: t('deepAssessments.rounds', null, "Planning rounds"),
             dataIndex: 'rounds',
             width: 100,
             render: value => formatNumber(value || 0)
         },
         {
-            title: t('deepAssessments.createdAt', null, '创建时间'),
+            title: t('deepAssessments.createdAt', null, "Created"),
             dataIndex: 'created_at',
             width: 170,
             render: value => formatDateTime(value)
@@ -193,7 +193,7 @@ export default function AssessmentList({ onOpen }) {
                         disabled={!canDelete || !canDeleteTask(record)}
                         onClick={() => removeTask(record)}
                     >
-                        {t('deepAssessments.delete', null, '删除')}
+                        {t('deepAssessments.delete', null, "Delete")}
                     </Button>
                 </Space>
             )
@@ -203,30 +203,30 @@ export default function AssessmentList({ onOpen }) {
     return (
         <div className="assessment-page">
             <PageHeader
-                title={t('deepAssessments.title', null, '深度测评')}
-                description={t('deepAssessments.subtitle', null, '围绕一个目标持续探索，保存证据与进度，跨会话继续执行。')}
+                title={t('deepAssessments.title', null, "Deep assessments")}
+                description={t('deepAssessments.subtitle', null, "Explore a target over time, preserve evidence and resume across sessions.")}
                 extra={[
                     <Button key="refresh" icon={<IconRefresh />} onClick={() => resource.reload()} loading={resource.loading}>
-                        {t('deepAssessments.refresh', null, '刷新')}
+                        {t('deepAssessments.refresh', null, "Refresh")}
                     </Button>,
                     <Button key="create" icon={<IconPlus />} theme="solid" type="primary" disabled={!canWrite} onClick={() => setCreateOpen(true)}>
-                        {t('deepAssessments.create', null, '新建测评')}
+                        {t('deepAssessments.create', null, "New assessment")}
                     </Button>
                 ]}
             />
             <ErrorBanner error={resource.error} onRetry={() => resource.reload()} />
             <SectionCard
                 className="assessment-list-card"
-                title={t('deepAssessments.listTitle', null, '测评列表')}
+                title={t('deepAssessments.listTitle', null, "Assessments")}
                 extra={(
                     <RadioGroup
                         className="assessment-view-options"
-                        aria-label={t('deepAssessments.archiveFilter', null, '归档状态')}
+                        aria-label={t('deepAssessments.archiveFilter', null, "Archive status")}
                         type="button"
                         value={archived ? 'archived' : 'unarchived'}
                         options={[
-                            { value: 'unarchived', label: t('deepAssessments.unarchivedTasks', null, '未归档') },
-                            { value: 'archived', label: t('deepAssessments.archivedTasks', null, '已归档') }
+                            { value: 'unarchived', label: t('deepAssessments.unarchivedTasks', null, "Unarchived") },
+                            { value: 'archived', label: t('deepAssessments.archivedTasks', null, "Archived") }
                         ]}
                         onChange={event => setArchived(event.target.value === 'archived')}
                     />
@@ -237,14 +237,14 @@ export default function AssessmentList({ onOpen }) {
                         prefix={<IconSearch />}
                         value={query}
                         onChange={setQuery}
-                        placeholder={t('deepAssessments.search', null, '搜索测评名称')}
+                        placeholder={t('deepAssessments.search', null, "Search assessments")}
                         style={{ width: 260 }}
                         showClear
                     />
                     <Select
                         value={status}
                         onChange={value => setStatus(value || '')}
-                        optionList={[{ value: '', label: t('deepAssessments.all', null, '全部状态') }, ...FILTER_STATUSES.map(value => ({ value, label: statusText(t, value) }))]}
+                        optionList={[{ value: '', label: t('deepAssessments.all', null, "All statuses") }, ...FILTER_STATUSES.map(value => ({ value, label: statusText(t, value) }))]}
                         style={{ width: 160 }}
                     />
                 </div>
@@ -255,16 +255,16 @@ export default function AssessmentList({ onOpen }) {
                     loading={resource.loading}
                     pagination={false}
                     scroll={{ x: 1220 }}
-                    emptyText={t('deepAssessments.empty', null, '暂无测评，先创建一个目标。')}
+                    emptyText={t('deepAssessments.empty', null, "No assessments yet. Create an objective to begin.")}
                 />
                 <div className="assessment-pager">
                     <Space>
                         <Button size="small" disabled={page === 0} onClick={() => setPage(value => Math.max(0, value - 1))}>
-                            {t('deepAssessments.previous', null, '上一页')}
+                            {t('deepAssessments.previous', null, "Previous")}
                         </Button>
                         <Text type="tertiary">{t('deepAssessments.page', { number: page + 1 })}</Text>
                         <Button size="small" disabled={!resource.data?.has_more} onClick={() => setPage(value => value + 1)}>
-                            {t('deepAssessments.next', null, '下一页')}
+                            {t('deepAssessments.next', null, "Next")}
                         </Button>
                     </Space>
                 </div>

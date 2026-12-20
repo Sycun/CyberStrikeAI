@@ -22,7 +22,7 @@ func TestSessionContextReloadsProjectResultsEveryTurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := &config.Config{Project: config.ProjectConfig{Enabled: true}}
+	cfg := &config.Config{Project: config.ProjectConfig{Enabled: true, FactIndexMaxRunes: 12000}}
 	cfg.Agent.WorkspaceRootDir = t.TempDir()
 	h := &AgentHandler{db: db, config: cfg, logger: zap.NewNop()}
 	var ids []string
@@ -53,7 +53,7 @@ func TestSessionContextReloadsProjectResultsEveryTurn(t *testing.T) {
 	}
 	for _, id := range ids {
 		block := h.agentSessionContextBlock(id)
-		for _, want := range []string{"artifacts/parse_capture.py", "input capture.txt", v.ID, "tracked-finding", "先恢复成果"} {
+		for _, want := range []string{"artifacts/parse_capture.py", "input capture.txt", v.ID, "tracked-finding", "restore prior results first"} {
 			if !strings.Contains(block, want) {
 				t.Errorf("conversation %s missing %s", id, want)
 			}

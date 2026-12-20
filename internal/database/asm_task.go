@@ -117,7 +117,7 @@ func scanASMTask(scanner interface{ Scan(...interface{}) error }) (*ASMTask, err
 
 func (db *DB) CreateASMTask(item *ASMTask) error {
 	if item == nil {
-		return fmt.Errorf("ASM 任务不能为空")
+		return fmt.Errorf("ASM task must not be empty")
 	}
 	now := time.Now().UTC()
 	if item.CreatedAt.IsZero() {
@@ -159,14 +159,14 @@ func (db *DB) CreateASMTask(item *ASMTask) error {
 		item.CreatedAt, item.UpdatedAt,
 	)
 	if err != nil {
-		return fmt.Errorf("创建 ASM 任务记录失败: %w", err)
+		return fmt.Errorf("failed to create ASM task record: %w", err)
 	}
 	return tx.Commit()
 }
 
 func (db *DB) UpdateASMTask(item *ASMTask) error {
 	if item == nil {
-		return fmt.Errorf("ASM 任务不能为空")
+		return fmt.Errorf("ASM task must not be empty")
 	}
 	item.UpdatedAt = time.Now().UTC()
 	if item.BatchSize < 1 {
@@ -198,10 +198,10 @@ func (db *DB) UpdateASMTask(item *ASMTask) error {
 		item.CreationSource, item.Name, item.Target, item.Status, item.Progress, item.Stage, item.SummaryJSON,
 		item.DetailJSON, item.LastError, item.LastSyncedAt, item.UpdatedAt, item.ID)
 	if err != nil {
-		return fmt.Errorf("更新 ASM 任务记录失败: %w", err)
+		return fmt.Errorf("failed to update ASM task record: %w", err)
 	}
 	if rows, rowsErr := result.RowsAffected(); rowsErr == nil && rows == 0 {
-		return fmt.Errorf("ASM 任务记录不存在")
+		return fmt.Errorf("ASM task record not found")
 	}
 	return tx.Commit()
 }
@@ -209,10 +209,10 @@ func (db *DB) UpdateASMTask(item *ASMTask) error {
 func (db *DB) GetASMTask(id string) (*ASMTask, error) {
 	item, err := scanASMTask(db.QueryRow(`SELECT `+asmTaskColumns+` FROM asm_tasks WHERE id = ?`, strings.TrimSpace(id)))
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("ASM 任务记录不存在")
+		return nil, fmt.Errorf("ASM task record not found")
 	}
 	if err != nil {
-		return nil, fmt.Errorf("获取 ASM 任务记录失败: %w", err)
+		return nil, fmt.Errorf("failed to get ASM task record: %w", err)
 	}
 	return item, nil
 }
@@ -223,7 +223,7 @@ func (db *DB) FindASMTask(resourceID, remoteTaskID string) (*ASMTask, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("查找 ASM 任务记录失败: %w", err)
+		return nil, fmt.Errorf("failed to find ASM task record: %w", err)
 	}
 	return item, nil
 }
@@ -274,24 +274,24 @@ func (db *DB) ListASMTasks(filter ASMTaskFilter) ([]*ASMTask, int, error) {
 	clause := strings.Join(where, " AND ")
 	var total int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM asm_tasks WHERE `+clause, args...).Scan(&total); err != nil {
-		return nil, 0, fmt.Errorf("统计 ASM 任务失败: %w", err)
+		return nil, 0, fmt.Errorf("failed to count ASM tasks: %w", err)
 	}
 	queryArgs := append(append([]interface{}{}, args...), pageSize, (page-1)*pageSize)
 	rows, err := db.Query(`SELECT `+asmTaskColumns+` FROM asm_tasks WHERE `+clause+` ORDER BY julianday(created_at) DESC, rowid DESC LIMIT ? OFFSET ?`, queryArgs...)
 	if err != nil {
-		return nil, 0, fmt.Errorf("查询 ASM 任务失败: %w", err)
+		return nil, 0, fmt.Errorf("failed to query ASM tasks: %w", err)
 	}
 	defer rows.Close()
 	items := make([]*ASMTask, 0)
 	for rows.Next() {
 		item, scanErr := scanASMTask(rows)
 		if scanErr != nil {
-			return nil, 0, fmt.Errorf("读取 ASM 任务失败: %w", scanErr)
+			return nil, 0, fmt.Errorf("failed to read ASM task: %w", scanErr)
 		}
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, 0, fmt.Errorf("遍历 ASM 任务失败: %w", err)
+		return nil, 0, fmt.Errorf("failed to iterate ASM tasks: %w", err)
 	}
 	return items, total, nil
 }
@@ -302,7 +302,7 @@ func (db *DB) UpsertASMTaskResult(taskID, assetType, payloadJSON string) error {
 		payload_json = excluded.payload_json, updated_at = excluded.updated_at`,
 		strings.TrimSpace(taskID), strings.TrimSpace(assetType), payloadJSON, time.Now().UTC())
 	if err != nil {
-		return fmt.Errorf("保存 ASM 结果快照失败: %w", err)
+		return fmt.Errorf("failed to save ASM result snapshot: %w", err)
 	}
 	return nil
 }
@@ -314,7 +314,7 @@ func (db *DB) GetASMTaskResult(taskID, assetType string) (string, *time.Time, er
 		return "", nil, nil
 	}
 	if err != nil {
-		return "", nil, fmt.Errorf("获取 ASM 结果快照失败: %w", err)
+		return "", nil, fmt.Errorf("failed to get ASM result snapshot: %w", err)
 	}
 	parsed := parseDBTime(updated)
 	return payload, &parsed, nil
@@ -324,11 +324,11 @@ func (db *DB) ReplaceASMResultItems(taskID, assetType string, items []ASMResultI
 	taskID, assetType = strings.TrimSpace(taskID), strings.TrimSpace(assetType)
 	tx, err := db.Begin()
 	if err != nil {
-		return fmt.Errorf("开启 ASM 结果事务失败: %w", err)
+		return fmt.Errorf("failed to start ASM results transaction: %w", err)
 	}
 	defer tx.Rollback()
 	if _, err = tx.Exec(`DELETE FROM asm_result_items WHERE task_id = ? AND asset_type = ?`, taskID, assetType); err != nil {
-		return fmt.Errorf("清理 ASM 旧结果失败: %w", err)
+		return fmt.Errorf("failed to clean up old ASM results: %w", err)
 	}
 	now := time.Now().UTC()
 	for index := range items {
@@ -337,7 +337,7 @@ func (db *DB) ReplaceASMResultItems(taskID, assetType string, items []ASMResultI
 			(task_id, asset_type, item_key, provider_key, payload_json, search_text, sort_order, updated_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, taskID, assetType, item.ItemKey, item.ProviderKey,
 			item.PayloadJSON, item.SearchText, item.SortOrder, now); err != nil {
-			return fmt.Errorf("保存 ASM 结果失败: %w", err)
+			return fmt.Errorf("failed to save ASM result: %w", err)
 		}
 	}
 	return tx.Commit()
@@ -354,19 +354,19 @@ func (db *DB) ListASMResultItems(taskID, assetType, query string, page, pageSize
 	}
 	var total int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM asm_result_items WHERE `+where, args...).Scan(&total); err != nil {
-		return nil, 0, fmt.Errorf("统计 ASM 结果失败: %w", err)
+		return nil, 0, fmt.Errorf("failed to count ASM results: %w", err)
 	}
 	queryArgs := append(append([]interface{}{}, args...), pageSize, (page-1)*pageSize)
 	rows, err := db.Query(`SELECT payload_json FROM asm_result_items WHERE `+where+` ORDER BY sort_order, item_key LIMIT ? OFFSET ?`, queryArgs...)
 	if err != nil {
-		return nil, 0, fmt.Errorf("查询 ASM 结果失败: %w", err)
+		return nil, 0, fmt.Errorf("failed to query ASM results: %w", err)
 	}
 	defer rows.Close()
 	result := make([]string, 0, pageSize)
 	for rows.Next() {
 		var raw string
 		if err := rows.Scan(&raw); err != nil {
-			return nil, 0, fmt.Errorf("读取 ASM 结果失败: %w", err)
+			return nil, 0, fmt.Errorf("failed to read ASM result: %w", err)
 		}
 		result = append(result, raw)
 	}
@@ -381,7 +381,7 @@ func (db *DB) GetASMResultItem(taskID, assetType, providerKey string) (string, e
 		return "", nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("获取 ASM 结果详情失败: %w", err)
+		return "", fmt.Errorf("failed to get ASM result details: %w", err)
 	}
 	return raw, nil
 }
@@ -396,7 +396,7 @@ func (db *DB) UpsertASMResultSyncState(state ASMResultSyncState) error {
 		strings.TrimSpace(state.TaskID), strings.TrimSpace(state.AssetType), strings.TrimSpace(state.Status),
 		state.ItemCount, state.LastError, state.StartedAt, state.SyncedAt, now)
 	if err != nil {
-		return fmt.Errorf("保存 ASM 结果同步状态失败: %w", err)
+		return fmt.Errorf("failed to save ASM result sync status: %w", err)
 	}
 	return nil
 }
@@ -405,7 +405,7 @@ func (db *DB) ListASMResultSyncStates(taskID string) ([]ASMResultSyncState, erro
 	rows, err := db.Query(`SELECT task_id, asset_type, status, item_count, last_error, started_at, synced_at, updated_at
 		FROM asm_result_sync_states WHERE task_id = ? ORDER BY asset_type`, strings.TrimSpace(taskID))
 	if err != nil {
-		return nil, fmt.Errorf("查询 ASM 结果同步状态失败: %w", err)
+		return nil, fmt.Errorf("failed to query ASM result sync status: %w", err)
 	}
 	defer rows.Close()
 	states := make([]ASMResultSyncState, 0)
@@ -414,7 +414,7 @@ func (db *DB) ListASMResultSyncStates(taskID string) ([]ASMResultSyncState, erro
 		var started, synced sql.NullString
 		var updated string
 		if err := rows.Scan(&state.TaskID, &state.AssetType, &state.Status, &state.ItemCount, &state.LastError, &started, &synced, &updated); err != nil {
-			return nil, fmt.Errorf("读取 ASM 结果同步状态失败: %w", err)
+			return nil, fmt.Errorf("failed to read ASM result sync status: %w", err)
 		}
 		state.UpdatedAt = parseDBTime(updated)
 		if started.Valid {
@@ -432,7 +432,7 @@ func (db *DB) ListASMResultSyncStates(taskID string) ([]ASMResultSyncState, erro
 
 func (db *DB) UpsertASMScreenshot(item *ASMScreenshot) error {
 	if item == nil {
-		return fmt.Errorf("ASM 截图不能为空")
+		return fmt.Errorf("ASM screenshot must not be empty")
 	}
 	if item.CreatedAt.IsZero() {
 		item.CreatedAt = time.Now().UTC()
@@ -445,7 +445,7 @@ func (db *DB) UpsertASMScreenshot(item *ASMScreenshot) error {
 		item.ID, item.TaskID, item.SourceURL, item.Label, item.FilePath, item.ContentType,
 		item.SizeBytes, item.SHA256, item.CreatedAt)
 	if err != nil {
-		return fmt.Errorf("保存 ASM 截图失败: %w", err)
+		return fmt.Errorf("failed to save ASM screenshot: %w", err)
 	}
 	return nil
 }
@@ -465,14 +465,14 @@ func (db *DB) ListASMScreenshots(taskID string) ([]*ASMScreenshot, error) {
 	rows, err := db.Query(`SELECT id, task_id, source_url, label, file_path, content_type,
 		size_bytes, sha256, created_at FROM asm_screenshots WHERE task_id = ? ORDER BY created_at, id`, strings.TrimSpace(taskID))
 	if err != nil {
-		return nil, fmt.Errorf("查询 ASM 截图失败: %w", err)
+		return nil, fmt.Errorf("failed to query ASM screenshots: %w", err)
 	}
 	defer rows.Close()
 	items := make([]*ASMScreenshot, 0)
 	for rows.Next() {
 		item, scanErr := scanASMScreenshot(rows)
 		if scanErr != nil {
-			return nil, fmt.Errorf("读取 ASM 截图失败: %w", scanErr)
+			return nil, fmt.Errorf("failed to read ASM screenshot: %w", scanErr)
 		}
 		items = append(items, item)
 	}
@@ -483,10 +483,10 @@ func (db *DB) GetASMScreenshot(id string) (*ASMScreenshot, error) {
 	item, err := scanASMScreenshot(db.QueryRow(`SELECT id, task_id, source_url, label, file_path,
 		content_type, size_bytes, sha256, created_at FROM asm_screenshots WHERE id = ?`, strings.TrimSpace(id)))
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("ASM 截图不存在")
+		return nil, fmt.Errorf("ASM screenshot not found")
 	}
 	if err != nil {
-		return nil, fmt.Errorf("获取 ASM 截图失败: %w", err)
+		return nil, fmt.Errorf("failed to get ASM screenshot: %w", err)
 	}
 	return item, nil
 }

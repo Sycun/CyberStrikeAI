@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"errors"
 	"strings"
 
 	"cyberstrike-ai/internal/database"
@@ -59,7 +60,7 @@ func resourceStillExists(db *database.DB, resourceType, resourceID string) (bool
 	case "vulnerability":
 		_, err := db.GetVulnerability(resourceID)
 		if err != nil {
-			return false, strings.Contains(err.Error(), "不存在")
+			return false, errors.Is(err, database.ErrVulnerabilityNotFound)
 		}
 		return true, true
 	case "batch_queue":

@@ -1,4 +1,4 @@
-/** 待审批：GET /hitl/pending，决策 POST /hitl/decision，忽略 POST /hitl/dismiss。 */
+/** Pending approvals: GET /hitl/pending, decide via POST /hitl/decision, dismiss via POST /hitl/dismiss. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     Button, Empty, Input, Pagination, Space, Spin, Tag, TextArea, Typography
@@ -191,11 +191,11 @@ export default function PendingPanel({ canWrite, onCountChange, refreshKey = 0 }
                     showClear
                     value={searchInput}
                     style={{ width: 300 }}
-                    placeholder={t('hitl.searchPlaceholder', null, '搜索工具、会话或载荷…')}
+                    placeholder={t('hitl.searchPlaceholder', null, "Tool, conversation, payload, comment…")}
                     onChange={value => { setSearchInput(value); setPage(1); }}
                 />
                 <Text type="tertiary" size="small">
-                    {t('hitl.pendingTitle', null, '待审批请求')} · {total}
+                    {t('hitl.pendingTitle', null, "Pending approvals")} · {total}
                 </Text>
             </div>
 
@@ -207,7 +207,7 @@ export default function PendingPanel({ canWrite, onCountChange, refreshKey = 0 }
 
             {!list.loading && !items.length && !list.error && (
                 <Empty
-                    title={t('hitl.emptyState', null, '暂无待审批请求')}
+                    title={t('hitl.emptyState', null, "No pending approvals")}
                     description={t('hitl.emptyReviewQueue')}
                     style={{ padding: 48 }}
                 />
