@@ -194,7 +194,7 @@ export default function ApiDocsPage() {
     return (
         <div className="api-docs-page">
             <PageHeader
-                title={t('apiDocs.title', null, 'API 文档')}
+                title={t('apiDocs.title', null, "API Docs")}
                 description={spec?.info?.description || t('apiDocs.viewer.overview')}
                 extra={<Button icon={<IconRefresh />} onClick={load} loading={loading}>{t('apiDocs.viewer.reload')}</Button>}
             />

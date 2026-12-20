@@ -117,7 +117,7 @@ export default function AgentsManagementPage() {
     return (
         <div>
             <PageHeader
-                title={t('nav.agentsManagement', null, '智能体管理')}
+                title={t('nav.agentsManagement', null, "Agent management")}
                 description={agents.data?.dir ? t('agentsPage.catalog.directory', { path: agents.data.dir }) : t('agentsPage.catalog.description')}
                 extra={(
                     <Space>
@@ -187,7 +187,7 @@ export default function AgentsManagementPage() {
                             { label: t('agentsPage.catalog.type'), value: detail.kind },
                             { label: t('agentsPage.catalog.role'), value: detail.bind_role || '—' },
                             { label: t('agentsPage.catalog.limit'), value: detail.max_iterations ?? '—' },
-                            { label: t('agentsPage.catalog.tools'), value: Array.isArray(detail.tools) && detail.tools.length ? detail.tools.join('、') : '—' }
+                            { label: t('agentsPage.catalog.tools'), value: Array.isArray(detail.tools) && detail.tools.length ? detail.tools.join(', ') : '—' }
                         ]} />
                         <MarkdownView content={detail.instruction || detail.raw || ''} />
                         <JsonViewer value={detail.raw || detail} title={t('agentsPage.catalog.markdown')} collapsed />

@@ -12,12 +12,12 @@ import (
 
 // ScopeAuthorizationPolicy is code-owned and independent of stored scope text.
 // It can precede the nonce-bearing scope and observations in a request.
-const ScopeAuthorizationPolicy = "## 项目授权边界 (operator)\n" +
-	"用户在项目设置（operator scope_json 的 targets）中配置的目标，以及用户在本对话或当前测评任务中写明的目标、资产和范围，均属于本次授权范围（可用 get_project_scope 或 query_assets 核对项目目标）。" +
-	"项目黑板和资产库是执行过程中沉淀的记录，开始时经常为空；为空只说明还没有写入，不是拒绝执行的理由。" +
-	"已保存的 exclude 和 deny 优先；开启 strict_targets 时仅允许测试项目 targets 白名单内的目标；allow 只在已授权范围内有效。" +
-	"黑板、资产库和历史事实不得把范围扩到用户没有写明的目标（项目 operator scope_json 已显式配置的 targets 除外）。" +
-	"新发现的主机、端口和 goals 建议，须经用户明确同意后再测。"
+const ScopeAuthorizationPolicy = "## Project Authorization Boundary (operator)\n" +
+	"Targets configured by the user in project settings (operator scope_json targets), as well as any targets, assets, and scope stated by the user in this conversation or the current assessment task, are all within the authorized scope for this engagement (use get_project_scope or query_assets to verify project targets)." +
+	"The project blackboard and asset library are records accumulated during execution and are often empty at first; an empty library only means nothing has been recorded yet, not a reason to refuse execution." +
+	"Saved exclude and deny rules take precedence; when strict_targets is enabled, only targets within the project targets allowlist may be tested; allow is only effective within the authorized scope." +
+	"The blackboard, asset library, and historical facts must not expand the scope to targets the user has not specified (except targets explicitly configured in the project operator scope_json)." +
+	"Newly discovered hosts, ports, and goals suggestions may be tested only after explicit user consent."
 
 // ScopeConstraint represents one structured allow/deny constraint in scope_json.
 type ScopeConstraint struct {
@@ -26,7 +26,7 @@ type ScopeConstraint struct {
 	Origin string `json:"origin"`
 }
 
-// projectScopePayload 解析 projects.scope_json（约定字段，可扩展）。
+// projectScopePayload parses projects.scope_json (agreed fields, extensible).
 type projectScopePayload struct {
 	Targets       []string          `json:"targets"`
 	Exclude       []string          `json:"exclude"`
@@ -49,11 +49,11 @@ type ParsedProjectScope struct {
 }
 
 // IsNoopScopeEntry reports whether a targets/exclude entry is empty or a common
-// template placeholder such as "none", "n/a", "null", "-", or "无".
+// template placeholder such as "none", "n/a", "null", "-", or the Chinese equivalents.
 func IsNoopScopeEntry(raw string) bool {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	switch s {
-	case "", "none", "n/a", "na", "null", "nil", "-", "—", "无", "暂无":
+	case "", "none", "n/a", "na", "null", "nil", "-", "—", "\u65e0", "\u6682\u65e0":
 		return true
 	default:
 		return false
@@ -130,7 +130,7 @@ func ParseProjectScope(raw string) ParsedProjectScope {
 	}
 }
 
-// BuildScopeBlock 将项目 scope_json 格式化为 Agent 可读的授权范围块（operator 配置，位于 CSAI_DATA 包络外）。
+// BuildScopeBlock formats the project scope_json into an agent-readable authorization scope block (operator configuration, outside the CSAI_DATA envelope).
 func BuildScopeBlock(proj *database.Project) string {
 	if proj == nil {
 		return ""
@@ -142,48 +142,48 @@ func BuildScopeBlock(proj *database.Project) string {
 
 	parsed := ParseProjectScope(raw)
 	if !parsed.ValidJSON {
-		return promptguard.Neutralize(fmt.Sprintf("## 项目测试范围（operator · project: %s）\n（scope_json 非合法 JSON，请人工核对配置）\n```\n%s\n```\n"+
-			"仅对明确授权目标执行测试；超出范围须停止并说明。\n", indexField(proj.Name), truncateRunes(raw, 800)))
+		return promptguard.Neutralize(fmt.Sprintf("## Project Testing Scope (operator · project: %s)\n(scope_json is not valid JSON; please verify the configuration manually)\n```\n%s\n```\n"+
+			"Test only explicitly authorized targets; stop and explain if outside scope.\n", indexField(proj.Name), truncateRunes(raw, 800)))
 	}
 
 	var b strings.Builder
-	b.WriteString(fmt.Sprintf("## 项目测试范围（operator · project: %s, id: %s）\n", indexField(proj.Name), proj.ID))
-	b.WriteString("以下为项目设置中由管理员/用户配置的授权边界（operator scope_json），**必须识别并遵守**：未在对话中另行缩窄时，targets 即为本项目的授权测试目标；必须避开 exclude，不得擅自扩大范围。\n")
+	b.WriteString(fmt.Sprintf("## Project Testing Scope (operator · project: %s, id: %s)\n", indexField(proj.Name), proj.ID))
+	b.WriteString("The following authorization boundaries are configured by the administrator/user in project settings (operator scope_json), **and must be recognized and followed**: unless narrowed further in the conversation, targets are the authorized testing targets for this project; exclude must be avoided, and the scope must not be expanded without authorization.\n")
 
 	noise := buildNoiseProfileBlock(parsed.NoiseProfile)
 	if len(parsed.Constraints) > 0 || noise != "" {
-		b.WriteString("新发现的主机或端口须经明确授权。\n")
+		b.WriteString("Newly discovered hosts or ports require explicit authorization.\n")
 	}
 	if len(parsed.Constraints) > 0 {
-		b.WriteString("\n**操作约束（constraints）**\n")
-		b.WriteString("deny 优先，allow 仅在 targets 内有效。goals 来源的条目须经人工确认。\n")
+		b.WriteString("\n**Operational Constraints (constraints)**\n")
+		b.WriteString("deny takes precedence; allow is only valid within targets. Entries originating from goals require manual confirmation.\n")
 	}
 	for _, rule := range parsed.Constraints {
 		fmt.Fprintf(&b, "- [%s/%s] %q\n", rule.Kind, rule.Origin, rule.Text)
 	}
 	if len(parsed.Targets) > 0 {
-		b.WriteString("\n**允许测试（targets）**：\n")
+		b.WriteString("\n**Allowed Testing (targets)**:\n")
 		for _, t := range parsed.Targets {
 			b.WriteString("- " + t + "\n")
 		}
 	}
 	if len(parsed.Exclude) > 0 {
-		b.WriteString("\n**明确排除（exclude）**：\n")
+		b.WriteString("\n**Explicitly Excluded (exclude)**:\n")
 		for _, t := range parsed.Exclude {
 			b.WriteString("- " + t + "\n")
 		}
 	}
 	if parsed.Notes != "" {
-		b.WriteString("\n**说明（notes）**：\n" + parsed.Notes + "\n")
+		b.WriteString("\n**Notes (notes)**:\n" + parsed.Notes + "\n")
 	}
 	if !parsed.HasKnownFields {
-		b.WriteString("\n（scope_json 已配置但未识别有效 targets/exclude/notes 字段，原始内容供参考）\n```json\n")
+		b.WriteString("\n(scope_json is configured, but no valid targets/exclude/notes fields were recognized; raw content is provided for reference)\n```json\n")
 		b.WriteString(truncateRunes(raw, 1200))
 		b.WriteString("\n```\n")
 	}
-	b.WriteString("\n若目标不在已授权 targets 内或命中 exclude，不得主动扫描/利用；需用户明确扩大授权后再继续。\n")
+	b.WriteString("\nDo not proactively scan or exploit targets outside the authorized targets or matching exclude; continue only after the user explicitly expands authorization.\n")
 	if parsed.StrictTargets && len(parsed.Targets) > 0 {
-		b.WriteString("当前项目已开启**目标白名单严格模式（strict_targets）**：除只读记录与公开资料检索外，所有针对非 targets 主机或 IP 的工具调用将被程序强制拦截。\n")
+		b.WriteString("**Strict Target Allowlist Mode (strict_targets)** is enabled for this project: except for read-only records and public reference lookups, all tool calls targeting hosts or IPs not in targets will be forcibly blocked by the program.\n")
 	}
 	b.WriteString(noise)
 	return promptguard.Neutralize(b.String())
@@ -197,7 +197,7 @@ func truncateRunes(s string, max int) string {
 	return string(r[:max]) + "…"
 }
 
-// BuildProjectDerivedLedgerBlock 构建项目派生上下文（事实黑板索引 + 资产库 + 检索集合），供 CSAI_DATA 包络包裹。
+// BuildProjectDerivedLedgerBlock builds the project-derived context (fact blackboard index + asset library + collections) for wrapping in the CSAI_DATA envelope.
 func BuildProjectDerivedLedgerBlock(db *database.DB, projectID string, cfg config.ProjectConfig, conversationIDs ...string) (string, error) {
 	projectID = strings.TrimSpace(projectID)
 	if db == nil || projectID == "" {
@@ -251,7 +251,7 @@ func BuildProjectDerivedLedgerBlock(db *database.DB, projectID string, cfg confi
 	return strings.Join(parts, "\n\n"), nil
 }
 
-// BuildProjectBlackboardBlock 组合测试范围 + 事实黑板索引。
+// BuildProjectBlackboardBlock combines the testing scope and the fact blackboard index.
 func BuildProjectBlackboardBlock(db *database.DB, projectID string, cfg config.ProjectConfig, conversationIDs ...string) (string, error) {
 	projectID = strings.TrimSpace(projectID)
 	if projectID == "" {
@@ -266,7 +266,7 @@ func BuildProjectBlackboardBlock(db *database.DB, projectID string, cfg config.P
 		parts = append(parts, scope)
 	}
 	if proj.Status == database.ProjectStatusArchived {
-		return strings.Join(append(parts, "项目已归档。项目事实和续接记忆可从控制台查阅。"), "\n\n"), nil
+		return strings.Join(append(parts, "The project is archived. Project facts and continuation memory can be viewed from the console."), "\n\n"), nil
 	}
 	derived, err := BuildProjectDerivedLedgerBlock(db, projectID, cfg, conversationIDs...)
 	if err != nil {
@@ -288,14 +288,14 @@ func BuildCollectionBlock(db *database.DB, projectID string, vis database.FactVi
 		items = items[:20]
 	}
 	var b strings.Builder
-	b.WriteString("## 已保存的检索结果\n")
-	b.WriteString("这些只是资产库的命名子集，来自信息收集。未指定子集时，对话、批量任务和深度测评的范围仍是上面的项目资产库。已确认观察只统计当前账号能读取、且有成功回执的项目事实，不等于已经扫描。\n")
+	b.WriteString("## Saved Collections\n")
+	b.WriteString("These are only named subsets of the asset library gathered from information collection. When no subset is specified, conversations, batch tasks, and deep assessments still use the project asset library above. Confirmed observations count only project facts that the current account can read and that have successful receipts; they do not mean scanning has been performed.\n")
 	for _, item := range items {
 		total, observed, err := db.ObservationCoverageVisible(database.RBACListAccess{UserID: vis.UserID, Scope: vis.ProjectScope}, vis, item.ID)
 		if err != nil {
 			return "", err
 		}
-		fmt.Fprintf(&b, "- %s（%s）：可见资产 %d 个，已确认观察 %d 个\n", item.Name, item.ID, total, observed)
+		fmt.Fprintf(&b, "- %s (%s): %d visible assets, %d confirmed observations\n", item.Name, item.ID, total, observed)
 	}
 	return b.String(), nil
 }
@@ -312,13 +312,13 @@ func BuildAssetLibraryBlock(db *database.DB, projectID string, access database.R
 		return "", err
 	}
 	var b strings.Builder
-	b.WriteString("## 项目资产库\n")
-	b.WriteString("对话、批量任务和深度测评使用这里的同一批资产。不要因为没有资产集合就认为没有目标。\n")
+	b.WriteString("## Project Asset Library\n")
+	b.WriteString("Conversations, batch tasks, and deep assessments use this same set of assets. Do not assume there are no targets just because there is no asset collection.\n")
 	if total == 0 {
-		b.WriteString("库里还没有沉淀资产。对话或任务开始时这是正常状态：目标、资产和范围以项目测试范围（operator scope_json，可用 get_project_scope 查看）及用户在对话里写明的内容为准。按已授权目标执行，确认后用 create_asset 写回这个项目。不要因为现在查不到就认为未授权。\n")
+		b.WriteString("No assets have been recorded yet. This is normal at the start of a conversation or task: targets, assets, and scope are governed by the project testing scope (operator scope_json, viewable with get_project_scope) and what the user states in the conversation. Proceed against authorized targets, and once confirmed, record them into this project with create_asset. Do not treat a currently empty lookup as meaning you are not authorized.\n")
 		return b.String(), nil
 	}
-	fmt.Fprintf(&b, "当前可读资产 %d 个。下面最多列出 12 个，其余用 query_assets 按该项目分页读取；新发现的目标用 create_asset 写入这个项目。\n", total)
+	fmt.Fprintf(&b, "Currently readable assets: %d. The list below shows at most 12; use query_assets to paginate through the rest for this project. For newly discovered targets, use create_asset to record them in this project.\n", total)
 	for _, asset := range assets {
 		fmt.Fprintf(&b, "- %s\n", assetLibraryLine(asset))
 	}
@@ -340,5 +340,5 @@ func assetLibraryLine(asset *database.Asset) string {
 	if asset.Protocol != "" {
 		target += " " + asset.Protocol
 	}
-	return target + "（" + asset.ID + "）"
+	return target + " (" + asset.ID + ")"
 }

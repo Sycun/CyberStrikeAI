@@ -45,32 +45,32 @@ export default function ProgressQuestions({ id }) {
 
     return (
         <>
-            <Button onClick={() => setOpen(true)}>{t('deepAssessments.progressQuestions.title', null, '测评问答')}</Button>
-            <Drawer visible={open} title={t('deepAssessments.progressQuestions.title', null, '测评问答')} onCancel={() => setOpen(false)} width={540}
+            <Button onClick={() => setOpen(true)}>{t('deepAssessments.progressQuestions.title', null, "Assessment Q&A")}</Button>
+            <Drawer visible={open} title={t('deepAssessments.progressQuestions.title', null, "Assessment Q&A")} onCancel={() => setOpen(false)} width={540}
                 footer={(
                     <form className="assessment-question-form" onSubmit={event => {
                         event.preventDefault();
                         event.currentTarget.elements.namedItem('question')?.focus();
                         ask();
                     }}>
-                        <TextArea name="question" aria-label={t('deepAssessments.progressQuestions.askAria', null, '询问测评进展')} placeholder={t('deepAssessments.progressQuestions.placeholder', null, '当前在做什么？有哪些方向正在等待处理？')}
+                        <TextArea name="question" aria-label={t('deepAssessments.progressQuestions.askAria', null, "Ask about assessment progress")} placeholder={t('deepAssessments.progressQuestions.placeholder', null, "What is being done now? Which directions are waiting to be handled?")}
                             rows={3} maxLength={2000} value={draft} onChange={setDraft} readOnly={pending} />
-                        <Button htmlType="submit" theme="solid" loading={pending} disabled={pending || !draft.trim()}>{t('chat.send', null, '发送')}</Button>
+                        <Button htmlType="submit" theme="solid" loading={pending} disabled={pending || !draft.trim()}>{t('chat.send', null, "Send")}</Button>
                     </form>
                 )}
             >
-                <Typography.Paragraph type="tertiary">{t('deepAssessments.progressQuestions.hint', null, '只读问答。模型根据提问时的测评记录回答，离开本次测评页面后清空对话。')}</Typography.Paragraph>
-                <div role="log" aria-label={t('deepAssessments.progressQuestions.logAria', null, '问答记录')} aria-live="polite">
+                <Typography.Paragraph type="tertiary">{t('deepAssessments.progressQuestions.hint', null, "Read-only Q&A. The model answers based on the assessment records at the time of the question; the conversation is cleared after leaving this assessment page.")}</Typography.Paragraph>
+                <div role="log" aria-label={t('deepAssessments.progressQuestions.logAria', null, "Q&A log")} aria-live="polite">
                     {turns.map((turn, index) => (
                         <section className="assessment-question-turn" key={index} ref={index === turns.length - 1 ? latest : undefined}>
-                            <Typography.Text strong>{t('deepAssessments.progressQuestions.you', null, '你')}</Typography.Text>
+                            <Typography.Text strong>{t('deepAssessments.progressQuestions.you', null, "You")}</Typography.Text>
                             <p>{turn.question}</p>
-                            <Typography.Text strong>{t('deepAssessments.progressQuestions.model', null, '模型')}</Typography.Text>
+                            <Typography.Text strong>{t('deepAssessments.progressQuestions.model', null, "Model")}</Typography.Text>
                             <p>{turn.answer}</p>
-                            <Typography.Text size="small" type="tertiary">{t('deepAssessments.progressQuestions.updatedAt', { time: formatDateTime(turn.updated) }, `任务更新于 ${formatDateTime(turn.updated)}`)}</Typography.Text>
+                            <Typography.Text size="small" type="tertiary">{t('deepAssessments.progressQuestions.updatedAt', { time: formatDateTime(turn.updated) }, "Task updated at {{time}}")}</Typography.Text>
                         </section>
                     ))}
-                    {pending ? <Typography.Text type="tertiary">{t('deepAssessments.progressQuestions.pending', null, '正在读取进展并生成回答…')}</Typography.Text> : null}
+                    {pending ? <Typography.Text type="tertiary">{t('deepAssessments.progressQuestions.pending', null, "Loading progress and generating an answer…")}</Typography.Text> : null}
                 </div>
                 <ErrorBanner error={error} onRetry={ask} />
             </Drawer>

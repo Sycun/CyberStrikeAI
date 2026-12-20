@@ -1,4 +1,4 @@
-/** 任务专属加密测试凭据库（AES-256-GCM 静态加密，前端永不回显明文，支撑多账号越权对照）。 */
+/** Task-specific encrypted test credential vault (AES-256-GCM encryption at rest; plaintext is never echoed by the frontend, supporting multi-account authorization comparison). */
 import { useRef, useState } from 'react';
 import { Button, Form, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { IconDelete, IconPlus } from '@douyinfe/semi-icons';
@@ -10,12 +10,12 @@ import { useT } from '../../lib/i18n';
 const { Text } = Typography;
 
 const AUTH_KIND_LABELS = {
-    password: t => t('deepAssessments.credentials.authPassword', null, '账号密码'),
+    password: t => t('deepAssessments.credentials.authPassword', null, "Username & password"),
     bearer: () => 'Bearer Token',
     cookie: () => 'Session Cookie',
     api_key: () => 'API Key',
-    header: t => t('deepAssessments.credentials.authHeader', null, '自定义 Header'),
-    other: t => t('deepAssessments.credentials.authOther', null, '其他凭据')
+    header: t => t('deepAssessments.credentials.authHeader', null, "Custom header"),
+    other: t => t('deepAssessments.credentials.authOther', null, "Other credentials")
 };
 const authKindText = (t, value) => (AUTH_KIND_LABELS[value] ? AUTH_KIND_LABELS[value](t) : value);
 
@@ -44,7 +44,7 @@ function CredentialEditor({ endpoint, item, onClose, onSaved }) {
             } else {
                 await api.post(endpoint, payload);
             }
-            toastSuccess(t('deepAssessments.credentials.saved', null, '测试凭据已加密保存'));
+            toastSuccess(t('deepAssessments.credentials.saved', null, "Test credentials saved encrypted"));
             onSaved?.();
         } catch (err) {
             setError(err);
@@ -57,11 +57,11 @@ function CredentialEditor({ endpoint, item, onClose, onSaved }) {
         <Drawer
             visible
             title={isEdit
-                ? t('deepAssessments.credentials.editTitle', null, '编辑测试凭据')
-                : t('deepAssessments.credentials.addTitle', null, '新增测试凭据')}
+                ? t('deepAssessments.credentials.editTitle', null, "Edit test credentials")
+                : t('deepAssessments.credentials.addTitle', null, "Add test credentials")}
             aria-label={isEdit
-                ? t('deepAssessments.credentials.editTitle', null, '编辑测试凭据')
-                : t('deepAssessments.credentials.addTitle', null, '新增测试凭据')}
+                ? t('deepAssessments.credentials.editTitle', null, "Edit test credentials")
+                : t('deepAssessments.credentials.addTitle', null, "Add test credentials")}
             onCancel={onClose}
             width={520}
             closable={!saving}
@@ -69,15 +69,15 @@ function CredentialEditor({ endpoint, item, onClose, onSaved }) {
             maskClosable={!saving}
             footer={(
                 <div className="assessment-form-actions">
-                    <Button onClick={onClose} disabled={saving}>{t('common.cancel', null, '取消')}</Button>
+                    <Button onClick={onClose} disabled={saving}>{t('common.cancel', null, "Cancel")}</Button>
                     <Button theme="solid" type="primary" onClick={() => formRef.current?.submitForm()} loading={saving}>
-                        {t('deepAssessments.credentials.saveEncrypted', null, '加密保存')}
+                        {t('deepAssessments.credentials.saveEncrypted', null, "Save encrypted")}
                     </Button>
                 </div>
             )}
         >
             <Text type="tertiary">
-                {t('deepAssessments.credentials.description', null, '口令/令牌采用 AES-256-GCM 绑定当前测评 ID 静态加密存储，列表不回显明文；活跃 Worker 可通过 assessment_credentials 工具按角色取用做水平/垂直越权对照，回执落库自动脱敏。')}
+                {t('deepAssessments.credentials.description', null, "Passwords/tokens are encrypted at rest with AES-256-GCM bound to the current assessment ID, and plaintext is never echoed in lists; active Workers can use the assessment_credentials tool per role for horizontal/vertical privilege comparison, and receipts are automatically redacted when stored.")}
             </Text>
             <Form
                 getFormApi={inst => { formRef.current = inst; }}
@@ -89,48 +89,48 @@ function CredentialEditor({ endpoint, item, onClose, onSaved }) {
                 <div className="assessment-form-grid">
                     <Form.Input
                         field="label"
-                        label={t('deepAssessments.credentials.name', null, '凭据名称')}
-                        placeholder={t('deepAssessments.credentials.namePlaceholder', null, '例如：普通买家账号 A')}
+                        label={t('deepAssessments.credentials.name', null, "Credential name")}
+                        placeholder={t('deepAssessments.credentials.namePlaceholder', null, "Example: regular buyer account A")}
                         maxLength={120}
-                        rules={[{ required: true, message: t('deepAssessments.credentials.nameRequired', null, '请填写凭据名称') }]}
+                        rules={[{ required: true, message: t('deepAssessments.credentials.nameRequired', null, "Enter a credential name") }]}
                     />
                     <Form.Input
                         field="role_tag"
-                        label={t('deepAssessments.credentials.roleTag', null, '角色标识（推荐）')}
-                        placeholder={t('deepAssessments.credentials.roleTagPlaceholder', null, '例如：admin / user_a / user_b')}
+                        label={t('deepAssessments.credentials.roleTag', null, "Role tag (recommended)")}
+                        placeholder={t('deepAssessments.credentials.roleTagPlaceholder', null, "Example: admin / user_a / user_b")}
                         maxLength={80}
                     />
                     <Form.Select
                         field="auth_kind"
-                        label={t('deepAssessments.credentials.authKind', null, '认证方式')}
+                        label={t('deepAssessments.credentials.authKind', null, "Authentication method")}
                         optionList={Object.entries(AUTH_KIND_LABELS).map(([value, label]) => ({ value, label: label(t) }))}
                         style={{ width: '100%' }}
                     />
                     <Form.Input
                         field="username"
-                        label={t('deepAssessments.credentials.username', null, '账号名 / Header 名（选填）')}
-                        placeholder={t('deepAssessments.credentials.usernamePlaceholder', null, '例如：alice@corp.test 或 X-Api-Key')}
+                        label={t('deepAssessments.credentials.username', null, "Username / header name (optional)")}
+                        placeholder={t('deepAssessments.credentials.usernamePlaceholder', null, "Example: alice@corp.test or X-Api-Key")}
                         maxLength={200}
                     />
                 </div>
                 <Form.Input
                     field="target_scope"
-                    label={t('deepAssessments.credentials.targetScope', null, '适用目标或登录入口（选填）')}
-                    placeholder={t('deepAssessments.credentials.targetScopePlaceholder', null, '例如：https://app.example.com/api/login')}
+                    label={t('deepAssessments.credentials.targetScope', null, "Target scope or login endpoint (optional)")}
+                    placeholder={t('deepAssessments.credentials.targetScopePlaceholder', null, "Example: https://app.example.com/api/login")}
                     maxLength={240}
                 />
                 <Form.Input
                     field="secret"
                     mode="password"
                     label={isEdit
-                        ? t('deepAssessments.credentials.secretEditLabel', { hint: item.secret_hint || '' }, `密码 / Token（留空保留原密文 ${item.secret_hint || ''}）`)
-                        : t('deepAssessments.credentials.secretNewLabel', null, '密码 / Token 原文')}
+                        ? t('deepAssessments.credentials.secretEditLabel', { hint: item.secret_hint || '' }, "Password / Token (leave blank to keep existing secret {{hint}})")
+                        : t('deepAssessments.credentials.secretNewLabel', null, "Password / raw Token")}
                     placeholder={isEdit
-                        ? t('deepAssessments.credentials.secretKeepPlaceholder', null, '不修改密文请留空')
-                        : t('deepAssessments.credentials.secretNewPlaceholder', null, '输入密码、Bearer Token 或 Cookie 值')}
-                    rules={isEdit ? [] : [{ required: true, message: t('deepAssessments.credentials.secretRequired', null, '请填写密码或令牌内容') }]}
+                        ? t('deepAssessments.credentials.secretKeepPlaceholder', null, "Leave blank to keep the existing secret")
+                        : t('deepAssessments.credentials.secretNewPlaceholder', null, "Enter the password, Bearer Token, or Cookie value")}
+                    rules={isEdit ? [] : [{ required: true, message: t('deepAssessments.credentials.secretRequired', null, "Enter the password or token content") }]}
                 />
-                <Form.TextArea field="notes" label={t('deepAssessments.credentials.notes', null, '测试说明（选填）')} rows={2} maxLength={1000} />
+                <Form.TextArea field="notes" label={t('deepAssessments.credentials.notes', null, "Test notes (optional)")} rows={2} maxLength={1000} />
                 <ErrorBanner error={error} />
             </Form>
         </Drawer>
@@ -146,44 +146,44 @@ export default function TaskCredentialsCard({ id, canWrite, reloadToken }) {
 
     const removeCred = record => {
         confirmAction({
-            title: t('deepAssessments.credentials.deleteTitle', null, '删除测试凭据'),
-            content: t('deepAssessments.credentials.deleteContent', { label: record.label }, `确认删除测试凭据「${record.label}」？`),
-            okText: t('deepAssessments.credentials.delete', null, '删除'),
+            title: t('deepAssessments.credentials.deleteTitle', null, "Delete test credential"),
+            content: t('deepAssessments.credentials.deleteContent', { label: record.label }, "Delete test credential \"{{label}}\"?"),
+            okText: t('deepAssessments.credentials.delete', null, "Delete"),
             onOk: async () => {
                 try {
                     await api.del(`${endpoint}/${encodeURIComponent(record.id)}`);
-                    toastSuccess(t('deepAssessments.credentials.deleted', null, '已删除测试凭据'));
+                    toastSuccess(t('deepAssessments.credentials.deleted', null, "Test credential deleted"));
                     resource.reload();
                 } catch (err) {
-                    toastError(err, t('deepAssessments.credentials.deleteFailed', null, '删除失败'));
+                    toastError(err, t('deepAssessments.credentials.deleteFailed', null, "Delete failed"));
                 }
             }
         });
     };
 
     const columns = [
-        { title: t('deepAssessments.credentials.colLabel', null, '凭据名称'), dataIndex: 'label', render: (v, r) => <Text strong>{v || r.id}</Text> },
+        { title: t('deepAssessments.credentials.colLabel', null, "Credential name"), dataIndex: 'label', render: (v, r) => <Text strong>{v || r.id}</Text> },
         {
-            title: t('deepAssessments.credentials.colRoleTag', null, '角色标签'),
+            title: t('deepAssessments.credentials.colRoleTag', null, "Role tag"),
             dataIndex: 'role_tag',
             width: 120,
             render: v => v ? <Tag size="small" color="cyan">{v}</Tag> : '—'
         },
         {
-            title: t('deepAssessments.credentials.colAuthKind', null, '认证类型'),
+            title: t('deepAssessments.credentials.colAuthKind', null, "Auth type"),
             dataIndex: 'auth_kind',
             width: 130,
             render: v => <Tag size="small">{authKindText(t, v) || v}</Tag>
         },
-        { title: t('deepAssessments.credentials.colUsername', null, '账号 / 标识'), dataIndex: 'username', render: v => v || '—' },
-        { title: t('deepAssessments.credentials.colSecretHint', null, '密文掩码'), dataIndex: 'secret_hint', width: 120, render: v => <Text code>{v || '••••'}</Text> },
-        { title: t('deepAssessments.credentials.colScope', null, '适用范围'), dataIndex: 'target_scope', render: v => v || '—' },
+        { title: t('deepAssessments.credentials.colUsername', null, "Account / identifier"), dataIndex: 'username', render: v => v || '—' },
+        { title: t('deepAssessments.credentials.colSecretHint', null, "Secret mask"), dataIndex: 'secret_hint', width: 120, render: v => <Text code>{v || '••••'}</Text> },
+        { title: t('deepAssessments.credentials.colScope', null, "Scope"), dataIndex: 'target_scope', render: v => v || '—' },
         ...(canWrite ? [{
-            title: t('common.actions', null, '操作'),
+            title: t('common.actions', null, "Actions"),
             width: 140,
             render: (_, record) => (
                 <Space>
-                    <Button size="small" theme="borderless" onClick={() => setEditing(record)}>{t('deepAssessments.credentials.edit', null, '编辑')}</Button>
+                    <Button size="small" theme="borderless" onClick={() => setEditing(record)}>{t('deepAssessments.credentials.edit', null, "Edit")}</Button>
                     <Button size="small" type="danger" theme="borderless" icon={<IconDelete />} onClick={() => removeCred(record)} />
                 </Space>
             )
@@ -192,11 +192,11 @@ export default function TaskCredentialsCard({ id, canWrite, reloadToken }) {
 
     return (
         <SectionCard
-            title={t('deepAssessments.credentials.sectionTitle', null, '任务专属测试凭据库（静态加密）')}
-            description={t('deepAssessments.credentials.sectionDescription', null, '配置多角色测试账号（如 admin / user_a / user_b）供 Worker 按需执行越权与鉴权对比，口令加密存储且回执自动脱敏。')}
+            title={t('deepAssessments.credentials.sectionTitle', null, "Task-specific test credential vault (encrypted at rest)")}
+            description={t('deepAssessments.credentials.sectionDescription', null, "Configure multi-role test accounts (e.g. admin / user_a / user_b) so Workers can run authorization and privilege comparison on demand; secrets are stored encrypted and receipts are automatically redacted.")}
             extra={canWrite ? (
                 <Button icon={<IconPlus />} size="small" onClick={() => setEditing({ auth_kind: 'password' })}>
-                    {t('deepAssessments.credentials.add', null, '新增凭据')}
+                    {t('deepAssessments.credentials.add', null, "Add credential")}
                 </Button>
             ) : null}
         >
@@ -207,7 +207,7 @@ export default function TaskCredentialsCard({ id, canWrite, reloadToken }) {
                 rowKey="id"
                 loading={resource.loading}
                 pagination={false}
-                emptyText={t('deepAssessments.credentials.empty', null, '暂未配置测试账号凭据。')}
+                emptyText={t('deepAssessments.credentials.empty', null, "No test account credentials configured yet.")}
             />
             {editing && canWrite ? (
                 <CredentialEditor

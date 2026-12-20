@@ -33,16 +33,16 @@ func (u AIChannelUpdate) merge(cfg *config.Config) (*config.AIConfig, error) {
 	id := strings.TrimSpace(u.ChannelID)
 	if u.Delete {
 		if u != (AIChannelUpdate{ChannelID: u.ChannelID, Delete: true}) {
-			return nil, fmt.Errorf("删除通道不能与新建、编辑或设为默认同时提交")
+			return nil, fmt.Errorf("Cannot delete a channel while also creating, editing, or setting it as default")
 		}
 		if _, ok := ai.Channels[id]; id == "" || !ok {
-			return nil, fmt.Errorf("通道已不存在，请刷新配置后重试")
+			return nil, fmt.Errorf("Channel no longer exists; refresh the configuration and try again")
 		}
 		if len(ai.Channels) == 1 {
-			return nil, fmt.Errorf("至少需要保留一个模型通道")
+			return nil, fmt.Errorf("At least one model channel must be kept")
 		}
 		if config.NormalizeAIChannelID(id) == config.NormalizeAIChannelID(ai.DefaultChannel) {
-			return nil, fmt.Errorf("请先将其他通道设为默认，再删除此通道")
+			return nil, fmt.Errorf("Set another channel as default before deleting this channel")
 		}
 		for _, fallback := range cfg.MultiAgent.Runtime.ModelFailoverChannels {
 			fb := strings.TrimSpace(fallback)
@@ -50,27 +50,30 @@ func (u AIChannelUpdate) merge(cfg *config.Config) (*config.AIConfig, error) {
 				continue
 			}
 			if _, resolvedID, ok := ai.ResolveChannel(fb); (ok && resolvedID == id) || strings.EqualFold(fb, id) {
-				return nil, fmt.Errorf("此通道已用于模型故障切换，请先将它从 model_failover_channels 中移除")
+				return nil, fmt.Errorf("This channel is used for model failover; remove it from model_failover_channels first")
 			}
 		}
 		if strings.TrimSpace(cfg.Vision.ChannelID) != "" && config.NormalizeAIChannelID(cfg.Vision.ChannelID) == config.NormalizeAIChannelID(id) {
-			return nil, fmt.Errorf("此通道已用于视觉分析，请先在视觉分析中切换其他通道")
+			return nil, fmt.Errorf("This channel is used for vision analysis; switch vision analysis to another channel first")
+		}
+		if strings.TrimSpace(cfg.Knowledge.Embedding.ChannelID) != "" && config.NormalizeAIChannelID(cfg.Knowledge.Embedding.ChannelID) == config.NormalizeAIChannelID(id) {
+			return nil, fmt.Errorf("This channel is used for knowledge embeddings; switch the knowledge embedding channel first")
 		}
 		delete(ai.Channels, id)
 		return &ai, nil
 	}
 	if u.Create {
 		if id == "" || id != config.NormalizeAIChannelID(id) {
-			return nil, fmt.Errorf("通道 ID 仅支持小写字母、数字和分隔用的单个连字符")
+			return nil, fmt.Errorf("Channel ID may contain only lowercase letters, digits, and single hyphens as separators")
 		}
 		if u.Model == nil || strings.TrimSpace(*u.Model) == "" {
-			return nil, fmt.Errorf("请填写模型名称")
+			return nil, fmt.Errorf("Enter a model name")
 		}
 		// Keep the legacy main model addressable when adding its first sibling.
 		ai.EnsureDefaultFromOpenAI(cfg.OpenAI)
 		for existing := range ai.Channels {
 			if config.NormalizeAIChannelID(existing) == id {
-				return nil, fmt.Errorf("通道 ID %s 已存在", id)
+				return nil, fmt.Errorf("Channel ID %s already exists", id)
 			}
 		}
 	} else if id == "" && len(ai.Channels) == 0 {
@@ -79,7 +82,7 @@ func (u AIChannelUpdate) merge(cfg *config.Config) (*config.AIConfig, error) {
 	}
 	ch, ok := ai.Channels[id]
 	if !u.Create && (!ok || id == "") {
-		return nil, fmt.Errorf("通道已不存在，请刷新配置后重试")
+		return nil, fmt.Errorf("Channel no longer exists; refresh the configuration and try again")
 	}
 	if u.ImageInput != nil {
 		switch strings.TrimSpace(*u.ImageInput) {
@@ -88,7 +91,7 @@ func (u AIChannelUpdate) merge(cfg *config.Config) (*config.AIConfig, error) {
 		case "enabled", "disabled":
 			ch.ImageInput = strings.TrimSpace(*u.ImageInput)
 		default:
-			return nil, fmt.Errorf("图片输入模式无效")
+			return nil, fmt.Errorf("Invalid image input mode")
 		}
 	} else if (u.Model != nil && strings.TrimSpace(*u.Model) != ch.Model) ||
 		(u.BaseURL != nil && strings.TrimSpace(*u.BaseURL) != ch.BaseURL) ||
@@ -118,7 +121,7 @@ func (u AIChannelUpdate) merge(cfg *config.Config) (*config.AIConfig, error) {
 	} {
 		if field.value != nil {
 			if *field.value < 0 {
-				return nil, fmt.Errorf("%s 不能为负数", field.name)
+				return nil, fmt.Errorf("%s cannot be negative", field.name)
 			}
 			*field.target = *field.value
 		}

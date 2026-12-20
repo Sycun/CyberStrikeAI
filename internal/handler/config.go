@@ -34,51 +34,51 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// KnowledgeToolRegistrar 知识库工具注册器接口
+// KnowledgeToolRegistrar is the knowledge base tool registrar interface
 type KnowledgeToolRegistrar func() error
 
-// VulnerabilityToolRegistrar 漏洞工具注册器接口
+// VulnerabilityToolRegistrar is the vulnerability tool registrar interface
 type VulnerabilityToolRegistrar func() error
 
-// WebshellToolRegistrar WebShell 工具注册器接口（ApplyConfig 时重新注册）
+// WebshellToolRegistrar is the WebShell tool registrar interface (re-registered on ApplyConfig)
 type WebshellToolRegistrar func() error
 
-// SkillsToolRegistrar Skills工具注册器接口
+// SkillsToolRegistrar is the Skills tool registrar interface
 type SkillsToolRegistrar func() error
 
-// BatchTaskToolRegistrar 批量任务 MCP 工具注册器（ApplyConfig 时重新注册）
+// BatchTaskToolRegistrar is the batch task MCP tool registrar (re-registered on ApplyConfig)
 type BatchTaskToolRegistrar func() error
 
-// ASMToolRegistrar ASM MCP 工具注册器（ApplyConfig 时重新注册）
+// ASMToolRegistrar is the ASM MCP tool registrar (re-registered on ApplyConfig)
 type ASMToolRegistrar func() error
 
-// C2ToolRegistrar C2 MCP 工具注册器（ApplyConfig 时 ClearTools 之后调用）
+// C2ToolRegistrar is the C2 MCP tool registrar (called after ClearTools during ApplyConfig)
 type C2ToolRegistrar func() error
 
-// C2Runtime ApplyConfig 时按配置启停 C2 子系统（由 internal/app.App 实现）
+// C2Runtime starts or stops the C2 subsystem according to configuration during ApplyConfig (implemented by internal/app.App)
 type C2Runtime interface {
 	ReconcileC2AfterConfigApply() error
 }
 
-// RetrieverUpdater 检索器更新接口
+// RetrieverUpdater is the retriever update interface
 type RetrieverUpdater interface {
 	UpdateConfig(config *knowledge.RetrievalConfig)
 }
 
-// KnowledgeInitializer 知识库初始化器接口
+// KnowledgeInitializer is the knowledge base initializer interface
 type KnowledgeInitializer func() (*KnowledgeHandler, error)
 
-// AppUpdater App更新接口（用于更新App中的知识库组件）
+// AppUpdater is the app update interface (used to update knowledge base components in the app)
 type AppUpdater interface {
 	UpdateKnowledgeComponents(handler *KnowledgeHandler, manager interface{}, retriever interface{}, indexer interface{})
 }
 
-// RobotRestarter 机器人连接重启器（用于配置应用后重启钉钉/飞书长连接）
+// RobotRestarter restarts robot connections (used to restart DingTalk/Lark long connections after configuration is applied)
 type RobotRestarter interface {
 	RestartRobotConnections()
 }
 
-// ConfigHandler 配置处理器
+// ConfigHandler is the configuration handler
 type ConfigHandler struct {
 	operations                 *OperationsHandler
 	webSearch                  *websearch.Service
@@ -86,28 +86,73 @@ type ConfigHandler struct {
 	config                     *config.Config
 	mcpServer                  *mcp.Server
 	executor                   *security.Executor
-	agent                      AgentUpdater               // Agent接口，用于更新Agent配置
-	attackChainHandler         AttackChainUpdater         // 攻击链处理器接口，用于更新配置
-	externalMCPMgr             *mcp.ExternalMCPManager    // 外部MCP管理器
-	knowledgeToolRegistrar     KnowledgeToolRegistrar     // 知识库工具注册器（可选）
-	vulnerabilityToolRegistrar VulnerabilityToolRegistrar // 漏洞工具注册器（可选）
-	webshellToolRegistrar      WebshellToolRegistrar      // WebShell 工具注册器（可选）
-	skillsToolRegistrar        SkillsToolRegistrar        // Skills工具注册器（可选）
-	batchTaskToolRegistrar     BatchTaskToolRegistrar     // 批量任务 MCP 工具（可选）
-	asmToolRegistrar           ASMToolRegistrar           // ASM MCP 工具（可选）
-	c2ToolRegistrar            C2ToolRegistrar            // C2 MCP 工具（可选）
-	c2Runtime                  C2Runtime                  // C2 启停（可选）
-	retrieverUpdater           RetrieverUpdater           // 检索器更新器（可选）
-	knowledgeInitializer       KnowledgeInitializer       // 知识库初始化器（可选）
-	appUpdater                 AppUpdater                 // App更新器（可选）
-	robotRestarter             RobotRestarter             // 机器人连接重启器（可选），ApplyConfig 时重启钉钉/飞书
+	agent                      AgentUpdater               // Agent interface, used to update agent configuration
+	attackChainHandler         AttackChainUpdater         // Attack chain handler interface, used to update configuration
+	externalMCPMgr             *mcp.ExternalMCPManager    // External MCP manager
+	knowledgeToolRegistrar     KnowledgeToolRegistrar     // Knowledge base tool registrar (optional)
+	vulnerabilityToolRegistrar VulnerabilityToolRegistrar // Vulnerability tool registrar (optional)
+	webshellToolRegistrar      WebshellToolRegistrar      // WebShell tool registrar (optional)
+	skillsToolRegistrar        SkillsToolRegistrar        // Skills tool registrar (optional)
+	batchTaskToolRegistrar     BatchTaskToolRegistrar     // Batch task MCP tools (optional)
+	asmToolRegistrar           ASMToolRegistrar           // ASM MCP tools (optional)
+	c2ToolRegistrar            C2ToolRegistrar            // C2 MCP tools (optional)
+	c2Runtime                  C2Runtime                  // C2 start/stop control (optional)
+	retrieverUpdater           RetrieverUpdater           // Retriever updater (optional)
+	knowledgeInitializer       KnowledgeInitializer       // Knowledge base initializer (optional)
+	appUpdater                 AppUpdater                 // App updater (optional)
+	robotRestarter             RobotRestarter             // Robot connection restarter (optional); restarts DingTalk/Lark on ApplyConfig
 	audit                      *audit.Service
 	db                         *database.DB
 	logger                     *zap.Logger
 	mu                         sync.RWMutex
 	toolGuard                  *toolguard.Manager
-	toolGuardRevision          string                  // protected by mu; advanced only after a successful save
-	lastEmbeddingConfig        *config.EmbeddingConfig // 上一次的嵌入模型配置（用于检测变更）
+	toolGuardRevision          string                    // protected by mu; advanced only after a successful save
+	lastEmbeddingSnapshot      *embeddingRuntimeSnapshot // Previous applied embedding runtime configuration (used to detect changes)
+}
+
+// embeddingRuntimeSnapshot captures the effective embedding endpoint used to
+// initialize the knowledge base so ApplyConfig can detect both direct
+// knowledge.embedding updates and changes to the referenced/default AI channel.
+type embeddingRuntimeSnapshot struct {
+	ChannelID string
+	Provider  string
+	Model     string
+	BaseURL   string
+	APIKey    string
+	Headers   string
+}
+
+func resolveEmbeddingRuntimeSnapshot(cfg *config.Config) *embeddingRuntimeSnapshot {
+	if cfg == nil || !cfg.Knowledge.Enabled {
+		return nil
+	}
+	emb := cfg.Knowledge.Embedding
+	snap := &embeddingRuntimeSnapshot{
+		ChannelID: strings.TrimSpace(emb.ChannelID),
+		Provider:  strings.TrimSpace(emb.Provider),
+		Model:     strings.TrimSpace(emb.Model),
+		BaseURL:   strings.TrimSpace(emb.BaseURL),
+		APIKey:    strings.TrimSpace(emb.APIKey),
+	}
+	if eff, ok := cfg.EmbeddingOpenAIConfig(); ok {
+		snap.Provider = strings.TrimSpace(eff.Provider)
+		snap.Model = strings.TrimSpace(eff.Model)
+		snap.BaseURL = strings.TrimSpace(eff.BaseURL)
+		snap.APIKey = strings.TrimSpace(eff.APIKey)
+		if len(eff.Headers) > 0 {
+			if raw, err := json.Marshal(eff.Headers); err == nil {
+				snap.Headers = string(raw)
+			}
+		}
+	}
+	return snap
+}
+
+func embeddingRuntimeSnapshotEqual(a, b *embeddingRuntimeSnapshot) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 func (h *ConfigHandler) SetDB(db *database.DB) {
@@ -116,138 +161,130 @@ func (h *ConfigHandler) SetDB(db *database.DB) {
 
 func (h *ConfigHandler) validateRobotServiceAccounts(robots config.RobotsConfig) error {
 	if h.db == nil {
-		return fmt.Errorf("RBAC 服务不可用，无法校验机器人服务账号")
+		return fmt.Errorf("RBAC service unavailable; cannot validate robot service accounts")
 	}
 	for platform, userID := range robots.ServiceAccountUserIDs() {
 		user, err := h.db.GetRBACUserByID(userID)
 		if err != nil {
-			return fmt.Errorf("robots.%s.auth.service_user_id 对应用户不存在", platform)
+			return fmt.Errorf("The user referenced by robots.%s.auth.service_user_id does not exist", platform)
 		}
 		if !user.Enabled {
-			return fmt.Errorf("robots.%s.auth.service_user_id 对应用户已禁用", platform)
+			return fmt.Errorf("The user referenced by robots.%s.auth.service_user_id is disabled", platform)
 		}
 	}
 	return nil
 }
 
-// AttackChainUpdater 攻击链处理器更新接口
+// AttackChainUpdater is the attack chain handler update interface
 type AttackChainUpdater interface {
 	UpdateConfig(cfg *config.OpenAIConfig)
 }
 
-// AgentUpdater Agent更新接口
+// AgentUpdater is the agent update interface
 type AgentUpdater interface {
 	UpdateConfig(cfg *config.OpenAIConfig)
 	UpdateMaxIterations(maxIterations int)
 	UpdateToolDescriptionMode(mode string)
 }
 
-// NewConfigHandler 创建新的配置处理器
+// NewConfigHandler creates a new configuration handler
 func NewConfigHandler(configPath string, cfg *config.Config, mcpServer *mcp.Server, executor *security.Executor, agent AgentUpdater, attackChainHandler AttackChainUpdater, externalMCPMgr *mcp.ExternalMCPManager, logger *zap.Logger) *ConfigHandler {
-	// 保存初始的嵌入模型配置（如果知识库已启用）
-	var lastEmbeddingConfig *config.EmbeddingConfig
-	if cfg.Knowledge.Enabled {
-		lastEmbeddingConfig = &config.EmbeddingConfig{
-			Provider: cfg.Knowledge.Embedding.Provider,
-			Model:    cfg.Knowledge.Embedding.Model,
-			BaseURL:  cfg.Knowledge.Embedding.BaseURL,
-			APIKey:   cfg.Knowledge.Embedding.APIKey,
-		}
-	}
+	// Save the initial effective embedding runtime configuration (if the knowledge base is enabled)
+	lastEmbeddingSnapshot := resolveEmbeddingRuntimeSnapshot(cfg)
 	search := websearch.New(cfg.WebSearch)
 	search.Register(mcpServer)
 	return &ConfigHandler{
-		webSearch:           search,
-		configPath:          configPath,
-		config:              cfg,
-		mcpServer:           mcpServer,
-		executor:            executor,
-		agent:               agent,
-		attackChainHandler:  attackChainHandler,
-		externalMCPMgr:      externalMCPMgr,
-		logger:              logger,
-		lastEmbeddingConfig: lastEmbeddingConfig,
+		webSearch:             search,
+		configPath:            configPath,
+		config:                cfg,
+		mcpServer:             mcpServer,
+		executor:              executor,
+		agent:                 agent,
+		attackChainHandler:    attackChainHandler,
+		externalMCPMgr:        externalMCPMgr,
+		logger:                logger,
+		lastEmbeddingSnapshot: lastEmbeddingSnapshot,
 	}
 }
 
-// SetKnowledgeToolRegistrar 设置知识库工具注册器
+// SetKnowledgeToolRegistrar sets the knowledge base tool registrar
 func (h *ConfigHandler) SetKnowledgeToolRegistrar(registrar KnowledgeToolRegistrar) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.knowledgeToolRegistrar = registrar
 }
 
-// SetVulnerabilityToolRegistrar 设置漏洞工具注册器
+// SetVulnerabilityToolRegistrar sets the vulnerability tool registrar
 func (h *ConfigHandler) SetVulnerabilityToolRegistrar(registrar VulnerabilityToolRegistrar) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.vulnerabilityToolRegistrar = registrar
 }
 
-// SetWebshellToolRegistrar 设置 WebShell 工具注册器
+// SetWebshellToolRegistrar sets the WebShell tool registrar
 func (h *ConfigHandler) SetWebshellToolRegistrar(registrar WebshellToolRegistrar) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.webshellToolRegistrar = registrar
 }
 
-// SetSkillsToolRegistrar 设置Skills工具注册器
+// SetSkillsToolRegistrar sets the Skills tool registrar
 func (h *ConfigHandler) SetSkillsToolRegistrar(registrar SkillsToolRegistrar) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.skillsToolRegistrar = registrar
 }
 
-// SetBatchTaskToolRegistrar 设置批量任务 MCP 工具注册器
+// SetBatchTaskToolRegistrar sets the batch task MCP tool registrar
 func (h *ConfigHandler) SetBatchTaskToolRegistrar(registrar BatchTaskToolRegistrar) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.batchTaskToolRegistrar = registrar
 }
 
-// SetASMToolRegistrar 设置 ASM MCP 工具注册器
+// SetASMToolRegistrar sets the ASM MCP tool registrar
 func (h *ConfigHandler) SetASMToolRegistrar(registrar ASMToolRegistrar) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.asmToolRegistrar = registrar
 }
 
-// SetC2ToolRegistrar 设置 C2 MCP 工具注册器
+// SetC2ToolRegistrar sets the C2 MCP tool registrar
 func (h *ConfigHandler) SetC2ToolRegistrar(registrar C2ToolRegistrar) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.c2ToolRegistrar = registrar
 }
 
-// SetC2Runtime 设置 C2 运行时（Apply 时启停）
+// SetC2Runtime sets the C2 runtime (started/stopped on Apply)
 func (h *ConfigHandler) SetC2Runtime(rt C2Runtime) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.c2Runtime = rt
 }
 
-// SetRetrieverUpdater 设置检索器更新器
+// SetRetrieverUpdater sets the retriever updater
 func (h *ConfigHandler) SetRetrieverUpdater(updater RetrieverUpdater) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.retrieverUpdater = updater
 }
 
-// SetKnowledgeInitializer 设置知识库初始化器
+// SetKnowledgeInitializer sets the knowledge base initializer
 func (h *ConfigHandler) SetKnowledgeInitializer(initializer KnowledgeInitializer) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.knowledgeInitializer = initializer
 }
 
-// SetAppUpdater 设置App更新器
+// SetAppUpdater sets the app updater
 func (h *ConfigHandler) SetAppUpdater(updater AppUpdater) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.appUpdater = updater
 }
 
-// SetRobotRestarter 设置机器人连接重启器（ApplyConfig 时用于重启钉钉/飞书长连接）
+// SetRobotRestarter sets the robot connection restarter (used to restart DingTalk/Lark long connections during ApplyConfig)
 func (h *ConfigHandler) SetRobotRestarter(restarter RobotRestarter) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -261,7 +298,7 @@ func (h *ConfigHandler) SetAudit(s *audit.Service) {
 	h.audit = s
 }
 
-// ApplyWechatRobotBinding 微信 iLink 扫码绑定成功后写入配置并重启机器人连接
+// ApplyWechatRobotBinding writes the configuration after a WeChat iLink QR-code binding succeeds and restarts robot connections
 func (h *ConfigHandler) ApplyWechatRobotBinding(wc config.RobotWechatConfig) error {
 	h.mu.Lock()
 	wc.Enabled = true
@@ -273,14 +310,14 @@ func (h *ConfigHandler) ApplyWechatRobotBinding(wc config.RobotWechatConfig) err
 	if h.robotRestarter != nil {
 		h.robotRestarter.RestartRobotConnections()
 	}
-	h.logger.Info("微信机器人绑定已保存",
+	h.logger.Info("WeChat robot binding saved",
 		zap.String("ilink_bot_id", wc.ILinkBotID),
 		zap.Bool("enabled", wc.Enabled),
 	)
 	return nil
 }
 
-// GetConfigResponse 获取配置响应
+// GetConfigResponse is the get-config response
 type GetConfigResponse struct {
 	Proxy        config.ProxyConfig        `json:"proxy"`
 	AgentRuntime config.AgentRuntimeConfig `json:"agent_runtime"`
@@ -304,24 +341,24 @@ type GetConfigResponse struct {
 	ImageInputDefaults    map[string]bool `json:"image_input_defaults,omitempty"`
 }
 
-// ToolConfigInfo 工具配置信息
+// ToolConfigInfo holds tool configuration information
 type ToolConfigInfo struct {
 	Name        string                 `json:"name"`
 	Description string                 `json:"description"`
 	Enabled     bool                   `json:"enabled"`
-	IsExternal  bool                   `json:"is_external,omitempty"`  // 是否为外部MCP工具
-	ExternalMCP string                 `json:"external_mcp,omitempty"` // 外部MCP名称（如果是外部工具）
-	RoleEnabled *bool                  `json:"role_enabled,omitempty"` // 该工具在当前角色中是否启用（nil表示未指定角色或使用所有工具）
-	InputSchema map[string]interface{} `json:"input_schema,omitempty"` // 工具参数 JSON Schema（用于前端展示详情）
+	IsExternal  bool                   `json:"is_external,omitempty"`  // Whether this is an external MCP tool
+	ExternalMCP string                 `json:"external_mcp,omitempty"` // External MCP name (if this is an external tool)
+	RoleEnabled *bool                  `json:"role_enabled,omitempty"` // Whether this tool is enabled in the current role (nil means no role specified or all tools are used)
+	InputSchema map[string]interface{} `json:"input_schema,omitempty"` // Tool parameter JSON Schema (used by the frontend to display details)
 }
 
-// GetConfig 获取当前配置
+// GetConfig returns the current configuration
 func (h *ConfigHandler) GetConfig(c *gin.Context) {
 	includeToolsStr := strings.ToLower(strings.TrimSpace(c.DefaultQuery("include_tools", "1")))
 	includeTools := includeToolsStr != "0" && includeToolsStr != "false" && includeToolsStr != "no"
 
 	h.mu.RLock()
-	// 仅在读锁内快速拷贝内存配置快照，避免在持有锁期间执行外部 MCP 网络探测或扫盘。
+	// Only copy the in-memory configuration snapshot quickly under the read lock; avoid external MCP network probes or disk scans while holding the lock.
 	var tools []ToolConfigInfo
 	var mcpServer *mcp.Server
 	var externalMCPMgr *mcp.ExternalMCPManager
@@ -434,7 +471,7 @@ func (h *ConfigHandler) GetConfig(c *gin.Context) {
 	}
 	h.mu.RUnlock()
 
-	// 锁外执行外部 MCP 工具读取（绑定请求 Context，客户端切页断开立即中止）与子代理目录扫描。
+	// Perform external MCP tool reads outside the lock (bound to the request Context so disconnecting or navigating away aborts immediately) and scan the sub-agent directory.
 	if includeTools && externalMCPMgr != nil {
 		externalTools := h.getExternalMCPToolsWithManager(c.Request.Context(), externalMCPMgr, pickDesc)
 		if len(externalTools) > 0 {
@@ -447,27 +484,27 @@ func (h *ConfigHandler) GetConfig(c *gin.Context) {
 
 	response, err := maskedConfigResponse(respModel)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "配置序列化失败"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to serialize configuration"})
 		return
 	}
 	c.JSON(http.StatusOK, response)
 }
 
-// GetToolsResponse 获取工具列表响应（分页）
+// GetToolsResponse is the get-tools response (paginated)
 type GetToolsResponse struct {
 	Tools        []ToolConfigInfo `json:"tools"`
 	Total        int              `json:"total"`
-	TotalEnabled int              `json:"total_enabled"` // 已启用的工具总数
+	TotalEnabled int              `json:"total_enabled"` // Total number of enabled tools
 	Page         int              `json:"page"`
 	PageSize     int              `json:"page_size"`
 	TotalPages   int              `json:"total_pages"`
 }
 
-// GetTools 获取工具列表（支持分页和搜索）
+// GetTools returns the tool list (supports pagination and search)
 func (h *ConfigHandler) GetTools(c *gin.Context) {
 	c.Header("Cache-Control", "no-store, no-cache, must-revalidate")
 
-	// 解析分页参数
+	// Parse pagination parameters
 	page := 1
 	pageSize := 20
 	if pageStr := c.Query("page"); pageStr != "" {
@@ -481,15 +518,15 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 		}
 	}
 
-	// 解析搜索参数
+	// Parse search parameters
 	searchTerm := c.Query("search")
 	searchTermLower := ""
 	if searchTerm != "" {
 		searchTermLower = strings.ToLower(searchTerm)
 	}
 
-	// 解析状态筛选: tool_filter=on|off（角色弹窗等优先，避免与网关/代理对 enabled 的特殊处理冲突）
-	// 兼容旧参数 enabled=true|false
+	// Parse status filter: tool_filter=on|off (preferred for role dialogs, avoiding conflicts with gateway/proxy special handling of enabled)
+	// For backward compatibility with the legacy enabled=true|false parameter
 	var filterEnabled *bool
 	toolFilter := strings.TrimSpace(strings.ToLower(c.Query("tool_filter")))
 	switch toolFilter {
@@ -519,10 +556,10 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 		refreshExternal = true
 	}
 
-	// 按外部 MCP 名称筛选（MCP 管理页左侧卡片 → 右侧工具列表联动）
+	// Filter by external MCP name (links the left-hand card on the MCP management page to the right-hand tool list)
 	externalMCPFilter := strings.TrimSpace(c.Query("external_mcp"))
 
-	// 快照配置后立即释放锁，避免外部 MCP 网络 IO 阻塞整个配置子系统
+	// Release the lock immediately after snapshotting configuration to avoid external MCP network I/O blocking the entire configuration subsystem
 	h.mu.RLock()
 	securityTools := append([]config.ToolConfig(nil), h.config.Security.Tools...)
 	roles := h.config.Roles
@@ -535,14 +572,14 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 		return pickToolDescriptionWithMode(toolDescriptionMode, shortDesc, fullDesc)
 	}
 
-	// 解析角色参数，用于过滤工具并标注启用状态
+	// Parse the role parameter to filter tools and mark enabled status
 	roleName := c.Query("role")
-	var roleToolsSet map[string]bool // 角色配置的工具集合
-	var roleUsesAllTools bool = true // 角色是否使用所有工具（默认角色）
-	if roleName != "" && roleName != "默认" && roles != nil {
+	var roleToolsSet map[string]bool // Tool set configured for the role
+	var roleUsesAllTools bool = true // Whether the role uses all tools (default role)
+	if roleName != "" && roleName != "Default" && roles != nil {
 		if role, exists := roles[roleName]; exists && role.Enabled {
 			if len(role.Tools) > 0 {
-				// 角色配置了工具列表，只使用这些工具
+				// The role has a configured tool list; use only these tools
 				roleToolsSet = make(map[string]bool)
 				for _, toolKey := range role.Tools {
 					roleToolsSet[toolKey] = true
@@ -552,7 +589,7 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 		}
 	}
 
-	// 获取所有内部工具并应用搜索过滤
+	// Get all internal tools and apply search filtering
 	configToolMap := make(map[string]bool)
 	allTools := make([]ToolConfigInfo, 0, len(securityTools))
 	for _, tool := range securityTools {
@@ -564,10 +601,10 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 			IsExternal:  false,
 		}
 
-		// 根据角色配置标注工具状态
+		// Mark tool status according to role configuration
 		if roleName != "" {
 			if roleUsesAllTools {
-				// 角色使用所有工具，标注启用的工具为role_enabled=true
+				// Role uses all tools; mark enabled tools as role_enabled=true
 				if tool.Enabled {
 					roleEnabled := true
 					toolInfo.RoleEnabled = &roleEnabled
@@ -576,29 +613,29 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 					toolInfo.RoleEnabled = &roleEnabled
 				}
 			} else {
-				// 角色配置了工具列表，检查工具是否在列表中
-				// 内部工具使用工具名称作为key
+				// Role has a configured tool list; check whether the tool is in the list
+				// Internal tools use the tool name as the key
 				if roleToolsSet[tool.Name] {
-					roleEnabled := tool.Enabled // 工具必须在角色列表中且本身启用
+					roleEnabled := tool.Enabled // The tool must be in the role's list and enabled itself
 					toolInfo.RoleEnabled = &roleEnabled
 				} else {
-					// 不在角色列表中，标记为false
+					// Not in the role's list; mark as false
 					roleEnabled := false
 					toolInfo.RoleEnabled = &roleEnabled
 				}
 			}
 		}
 
-		// 如果有关键词，进行搜索过滤
+		// Apply search filtering when a keyword is provided
 		if searchTermLower != "" {
 			nameLower := strings.ToLower(toolInfo.Name)
 			descLower := strings.ToLower(toolInfo.Description)
 			if !strings.Contains(nameLower, searchTermLower) && !strings.Contains(descLower, searchTermLower) {
-				continue // 不匹配，跳过
+				continue // No match; skip
 			}
 		}
 
-		// 状态筛选
+		// Status filter
 		if filterEnabled != nil && toolInfo.Enabled != *filterEnabled {
 			continue
 		}
@@ -606,11 +643,11 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 		allTools = append(allTools, toolInfo)
 	}
 
-	// 从MCP服务器获取所有已注册的工具（包括直接注册的工具，如知识检索工具）
+	// Get all registered tools from the MCP server (including directly registered tools such as knowledge retrieval tools)
 	if mcpServer != nil {
 		mcpTools := mcpServer.GetAllTools()
 		for _, mcpTool := range mcpTools {
-			// 跳过已经在配置文件中的工具（避免重复）
+			// Skip tools already present in the configuration file (to avoid duplicates)
 			if configToolMap[mcpTool.Name] {
 				continue
 			}
@@ -624,36 +661,36 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 				IsExternal:  false,
 			}
 
-			// 根据角色配置标注工具状态
+			// Mark tool status according to role configuration
 			if roleName != "" {
 				if roleUsesAllTools {
-					// 角色使用所有工具，直接注册的工具默认启用
+					// Role uses all tools; directly registered tools are enabled by default
 					roleEnabled := true
 					toolInfo.RoleEnabled = &roleEnabled
 				} else {
-					// 角色配置了工具列表，检查工具是否在列表中
-					// 内部工具使用工具名称作为key
+					// Role has a configured tool list; check whether the tool is in the list
+					// Internal tools use the tool name as the key
 					if roleToolsSet[mcpTool.Name] {
-						roleEnabled := true // 在角色列表中且工具本身启用
+						roleEnabled := true // In the role's list and the tool itself is enabled
 						toolInfo.RoleEnabled = &roleEnabled
 					} else {
-						// 不在角色列表中，标记为false
+						// Not in the role's list; mark as false
 						roleEnabled := false
 						toolInfo.RoleEnabled = &roleEnabled
 					}
 				}
 			}
 
-			// 如果有关键词，进行搜索过滤
+			// Apply search filtering when a keyword is provided
 			if searchTermLower != "" {
 				nameLower := strings.ToLower(toolInfo.Name)
 				descLower := strings.ToLower(toolInfo.Description)
 				if !strings.Contains(nameLower, searchTermLower) && !strings.Contains(descLower, searchTermLower) {
-					continue // 不匹配，跳过
+					continue // No match; skip
 				}
 			}
 
-			// 状态筛选
+			// Status filter
 			if filterEnabled != nil && toolInfo.Enabled != *filterEnabled {
 				continue
 			}
@@ -662,7 +699,7 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 		}
 	}
 
-	// 获取外部MCP工具（可走缓存，不持有 config 锁）
+	// Get external MCP tools (may use cache; does not hold the config lock)
 	if includeExternal && externalMCPMgr != nil {
 		if refreshExternal {
 			externalMCPMgr.InvalidateAllToolCaches()
@@ -670,39 +707,39 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 		ctx := context.Background()
 		externalTools := h.getExternalMCPToolsWithManager(ctx, externalMCPMgr, pickDesc)
 
-		// 应用搜索过滤和角色配置
+		// Apply search filtering and role configuration
 		for _, toolInfo := range externalTools {
-			// 搜索过滤
+			// Search filter
 			if searchTermLower != "" {
 				nameLower := strings.ToLower(toolInfo.Name)
 				descLower := strings.ToLower(toolInfo.Description)
 				if !strings.Contains(nameLower, searchTermLower) && !strings.Contains(descLower, searchTermLower) {
-					continue // 不匹配，跳过
+					continue // No match; skip
 				}
 			}
 
-			// 根据角色配置标注工具状态
+			// Mark tool status according to role configuration
 			if roleName != "" {
 				if roleUsesAllTools {
-					// 角色使用所有工具，标注启用的工具为role_enabled=true
+					// Role uses all tools; mark enabled tools as role_enabled=true
 					roleEnabled := toolInfo.Enabled
 					toolInfo.RoleEnabled = &roleEnabled
 				} else {
-					// 角色配置了工具列表，检查工具是否在列表中
-					// 外部工具使用 "mcpName::toolName" 格式作为key
+					// Role has a configured tool list; check whether the tool is in the list
+					// External tools use the "mcpName::toolName" format as the key
 					externalToolKey := fmt.Sprintf("%s::%s", toolInfo.ExternalMCP, toolInfo.Name)
 					if roleToolsSet[externalToolKey] {
-						roleEnabled := toolInfo.Enabled // 工具必须在角色列表中且本身启用
+						roleEnabled := toolInfo.Enabled // The tool must be in the role's list and enabled itself
 						toolInfo.RoleEnabled = &roleEnabled
 					} else {
-						// 不在角色列表中，标记为false
+						// Not in the role's list; mark as false
 						roleEnabled := false
 						toolInfo.RoleEnabled = &roleEnabled
 					}
 				}
 			}
 
-			// 状态筛选
+			// Status filter
 			if filterEnabled != nil && toolInfo.Enabled != *filterEnabled {
 				continue
 			}
@@ -711,9 +748,9 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 		}
 	}
 
-	// 如果角色配置了工具列表，过滤工具（只保留列表中的工具，但保留其他工具并标记为禁用）
-	// 注意：这里我们不直接过滤掉工具，而是保留所有工具，但通过 role_enabled 字段标注状态
-	// 这样前端可以显示所有工具，并标注哪些工具在当前角色中可用
+	// If the role has a configured tool list, filter tools (keep only tools in the list, but retain other tools and mark them disabled)
+	// Note: we do not filter tools out directly here; we keep all tools and mark their status via the role_enabled field
+	// This lets the frontend show all tools and mark which ones are available in the current role
 
 	if externalMCPFilter != "" {
 		filtered := make([]ToolConfigInfo, 0)
@@ -725,7 +762,7 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 		allTools = filtered
 	}
 
-	// 统一按名称排序后再分页，避免配置文件中顺序导致「全部」与「仅已启用」前几页看起来完全一致
+	// Sort uniformly by name before pagination, avoiding identical first pages for "All" and "Enabled only" caused by configuration file ordering
 	sort.SliceStable(allTools, func(i, j int) bool {
 		key := func(t ToolConfigInfo) string {
 			if t.IsExternal && t.ExternalMCP != "" {
@@ -737,13 +774,13 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 	})
 
 	total := len(allTools)
-	// 统计已启用的工具数（在角色中的启用工具数）
+	// Count enabled tools (enabled tools in the role)
 	totalEnabled := 0
 	for _, tool := range allTools {
 		if tool.RoleEnabled != nil && *tool.RoleEnabled {
 			totalEnabled++
 		} else if tool.RoleEnabled == nil && tool.Enabled {
-			// 如果未指定角色，统计所有启用的工具
+			// If no role is specified, count all enabled tools
 			totalEnabled++
 		}
 	}
@@ -753,7 +790,7 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 		totalPages = 1
 	}
 
-	// 计算分页范围
+	// Calculate pagination range
 	offset := (page - 1) * pageSize
 	end := offset + pageSize
 	if end > total {
@@ -777,7 +814,7 @@ func (h *ConfigHandler) GetTools(c *gin.Context) {
 	})
 }
 
-// UpdateConfigRequest 更新配置请求
+// UpdateConfigRequest is the update-config request
 type UpdateConfigRequest struct {
 	Proxy          *config.ProxyConfig         `json:"proxy,omitempty"`
 	AgentRuntime   *AgentRuntimeUpdate         `json:"agent_runtime,omitempty"`
@@ -801,8 +838,8 @@ type UpdateConfigRequest struct {
 	Storage        *config.StorageConfig       `json:"storage,omitempty"`
 }
 
-// AgentConfigUpdate 用于 PATCH /api/config 的 agent 段：仅 JSON 中出现的字段（指针非 nil）覆盖内存配置。
-// 避免旧版「整包替换 *AgentConfig」时，未传的整型字段被反序列化为 0 误覆盖（例如 tool_timeout_minutes 变成 0）。
+// AgentConfigUpdate is the agent section for PATCH /api/config: only fields present in the JSON (non-nil pointers) overwrite the in-memory configuration.
+// This avoids the legacy full-struct replacement of *AgentConfig overwriting omitted integer fields with zero after deserialization (for example, tool_timeout_minutes becoming 0).
 type AgentConfigUpdate struct {
 	MaxIterations                      *int    `json:"max_iterations,omitempty"`
 	ToolTimeoutMinutes                 *int    `json:"tool_timeout_minutes,omitempty"`
@@ -844,19 +881,19 @@ func applyAgentConfigUpdate(dst *config.AgentConfig, src *AgentConfigUpdate) {
 	}
 }
 
-// ToolEnableStatus 工具启用状态
+// ToolEnableStatus represents a tool's enabled status
 type ToolEnableStatus struct {
 	Name        string `json:"name"`
 	Enabled     bool   `json:"enabled"`
-	IsExternal  bool   `json:"is_external,omitempty"`  // 是否为外部MCP工具
-	ExternalMCP string `json:"external_mcp,omitempty"` // 外部MCP名称（如果是外部工具）
+	IsExternal  bool   `json:"is_external,omitempty"`  // Whether this is an external MCP tool
+	ExternalMCP string `json:"external_mcp,omitempty"` // External MCP name (if this is an external tool)
 }
 
-// UpdateConfig 更新配置
+// UpdateConfig updates configuration
 func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 	var req UpdateConfigRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的请求参数: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request parameters: " + err.Error()})
 		return
 	}
 
@@ -865,7 +902,7 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 	channelUpdate := req.AIChannel != nil
 	if channelUpdate {
 		if req.AI != nil || req.OpenAI != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "ai_channel 不能与 ai 或 openai 同时更新"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "ai_channel cannot be updated together with ai or openai"})
 			return
 		}
 		ai, err := req.AIChannel.merge(h.config)
@@ -878,7 +915,7 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 	auditModelUpdate := req.HitlAuditModel != nil
 	if auditModelUpdate {
 		if req.Hitl != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "hitl_audit_model 不能与 hitl 同时更新"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "hitl_audit_model cannot be updated together with hitl"})
 			return
 		}
 		hitl, err := req.HitlAuditModel.merge(h.config)
@@ -888,12 +925,13 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 		}
 		req.Hitl, req.HitlAuditModel = hitl, nil
 	}
+	knowledgeEmbeddingKeyMasked := req.Knowledge != nil && req.Knowledge.Embedding.APIKey == maskedSecret
 	if err := restoreConfigRequestSecrets(&req, h.config); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 	if auditModelUpdate && req.Hitl.EffectiveAuditBackend() == config.HitlAuditBackendTypeSafe && strings.TrimSpace(req.Hitl.AuditModel.APIKey) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "TypeSafe API Key 不能为空"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "TypeSafe API Key cannot be empty"})
 		return
 	}
 	if req.OpenAI != nil {
@@ -911,10 +949,19 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 		}
 	}
 
+	previousEmbeddingBaseURL := ""
+	if eff, ok := h.config.EmbeddingOpenAIConfig(); ok {
+		previousEmbeddingBaseURL = strings.TrimRight(eff.OpenAIBaseURL(), "/")
+		if previousEmbeddingBaseURL == "" {
+			previousEmbeddingBaseURL = "https://api.openai.com/v1"
+		}
+	}
+
 	previousProxy := h.config.Proxy
 	previousRuntime := h.config.AgentRuntime
 	previousAI, previousOpenAI := h.config.AI, h.config.OpenAI
 	previousVision := h.config.Vision
+	previousKnowledge := h.config.Knowledge
 	previousHitl := cloneHitlConfig(h.config.Hitl)
 	saved := false
 	defer func() {
@@ -922,6 +969,7 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 			h.config.Proxy = previousProxy
 			h.config.AgentRuntime = previousRuntime
 			h.config.Vision = previousVision
+			h.config.Knowledge = previousKnowledge
 			if channelUpdate {
 				h.config.AI, h.config.OpenAI = previousAI, previousOpenAI
 			}
@@ -962,11 +1010,11 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 		h.config.AgentRuntime = updated
 	}
 
-	// 更新OpenAI配置（若同时提交 ai 与 openai，以多通道 ai 及 ai.default_channel 为准，防止旧 openai 覆盖新切换的默认通道）
+	// Update OpenAI configuration (if ai and openai are submitted together, use the multi-channel ai and ai.default_channel so the old openai cannot overwrite the newly switched default channel)
 	if req.AI != nil {
 		h.config.AI = *req.AI
 		h.config.ApplyDefaultAIChannel()
-		h.logger.Info("更新 AI 通道配置",
+		h.logger.Info("Updating AI channel configuration",
 			zap.String("default_channel", h.config.AI.DefaultChannel),
 			zap.Int("channels", len(h.config.AI.Channels)),
 		)
@@ -980,7 +1028,7 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 			}
 			h.config.AI.Channels[def] = config.AIChannelFromOpenAI(def, name, h.config.OpenAI)
 		}
-		h.logger.Info("更新OpenAI配置",
+		h.logger.Info("Updating OpenAI configuration",
 			zap.String("base_url", h.config.OpenAI.BaseURL),
 			zap.String("model", h.config.OpenAI.Model),
 		)
@@ -991,7 +1039,7 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 		if rawChannelID != "" {
 			normID := config.NormalizeAIChannelID(rawChannelID)
 			if _, ok := h.config.AI.Channels[normID]; !ok {
-				c.JSON(http.StatusBadRequest, gin.H{"error": "视觉分析所选模型通道不存在，请刷新配置后重新选择"})
+				c.JSON(http.StatusBadRequest, gin.H{"error": "The model channel selected for vision analysis does not exist; refresh the configuration and select again"})
 				return
 			}
 			req.Vision.ChannelID = normID
@@ -1002,49 +1050,49 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 		candidate.Vision = *req.Vision
 		effVision, ok := candidate.VisionOpenAIConfig()
 		if req.Vision.Enabled && (!ok || strings.TrimSpace(effVision.Model) == "") {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "启用视觉分析时请填写视觉模型名称，或选择已配置模型的 AI 通道"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "To enable vision analysis, enter a vision model name or select an AI channel with a configured model"})
 			return
 		}
 		h.config.Vision = *req.Vision
-		h.logger.Info("更新 Vision 配置",
+		h.logger.Info("Updating Vision configuration",
 			zap.Bool("enabled", h.config.Vision.Enabled),
 			zap.String("channel_id", h.config.Vision.ChannelID),
 			zap.String("model", effVision.Model),
 		)
 	}
 
-	// 更新FOFA配置
+	// Update FOFA configuration
 	if req.FOFA != nil {
 		h.config.FOFA = *req.FOFA
-		h.logger.Info("更新FOFA配置", zap.String("base_url", h.config.FOFA.BaseURL))
+		h.logger.Info("Updating FOFA configuration", zap.String("base_url", h.config.FOFA.BaseURL))
 	}
 	if req.ZoomEye != nil {
 		h.config.ZoomEye = *req.ZoomEye
-		h.logger.Info("更新ZoomEye配置", zap.String("base_url", h.config.ZoomEye.BaseURL))
+		h.logger.Info("Updating ZoomEye configuration", zap.String("base_url", h.config.ZoomEye.BaseURL))
 	}
 	if req.Quake != nil {
 		h.config.Quake = *req.Quake
-		h.logger.Info("更新Quake配置", zap.String("base_url", h.config.Quake.BaseURL))
+		h.logger.Info("Updating Quake configuration", zap.String("base_url", h.config.Quake.BaseURL))
 	}
 	if req.Shodan != nil {
 		h.config.Shodan = *req.Shodan
-		h.logger.Info("更新Shodan配置", zap.String("base_url", h.config.Shodan.BaseURL))
+		h.logger.Info("Updating Shodan configuration", zap.String("base_url", h.config.Shodan.BaseURL))
 	}
 
-	// 更新MCP配置
+	// Update MCP configuration
 	if req.MCP != nil {
 		h.config.MCP = *req.MCP
-		h.logger.Info("更新MCP配置",
+		h.logger.Info("Updating MCP configuration",
 			zap.Bool("enabled", h.config.MCP.Enabled),
 			zap.String("host", h.config.MCP.Host),
 			zap.Int("port", h.config.MCP.Port),
 		)
 	}
 
-	// 更新Agent配置（按字段合并，避免部分 JSON 把未出现的字段写成 0）
+	// Update agent configuration (merge by field so partial JSON does not write omitted fields as 0)
 	if req.Agent != nil {
 		applyAgentConfigUpdate(&h.config.Agent, req.Agent)
-		h.logger.Info("更新Agent配置",
+		h.logger.Info("Updating agent configuration",
 			zap.Int("max_iterations", h.config.Agent.MaxIterations),
 			zap.Int("tool_timeout_minutes", h.config.Agent.ToolTimeoutMinutes),
 			zap.Int("tool_wait_timeout_seconds", h.config.Agent.ToolWaitTimeoutSeconds),
@@ -1100,7 +1148,7 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 			}
 			h.config.Hitl.RetentionDays = &v
 		}
-		h.logger.Info("更新HITL配置",
+		h.logger.Info("Updating HITL configuration",
 			zap.String("audit_backend", h.config.Hitl.AuditBackend),
 			zap.String("default_reviewer", h.config.Hitl.DefaultReviewer),
 			zap.Int("tool_whitelist", len(h.config.Hitl.ToolWhitelist)),
@@ -1138,7 +1186,7 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 			if st.Categories == nil {
 				st.Categories = make(map[string]config.StorageCategoryConfig, len(req.Storage.Categories))
 			}
-			// 只接受注册表内的类别键，未注册的键直接忽略，避免被写进 config.yaml。
+			// Accept only category keys from the registry; ignore unregistered keys so they are not written to config.yaml.
 			for _, key := range config.StorageCategoryOrder {
 				patch, ok := req.Storage.Categories[key]
 				if !ok {
@@ -1159,7 +1207,7 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 				st.Categories[key] = cur
 			}
 		}
-		h.logger.Info("更新运行空间清理配置",
+		h.logger.Info("Updating workspace cleanup configuration",
 			zap.Bool("auto_clean", st.AutoCleanEffective()),
 			zap.Int("interval_minutes", st.IntervalMinutesEffective()),
 			zap.Int("orphan_grace_days", st.OrphanGraceDaysEffective()),
@@ -1167,28 +1215,45 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 		)
 	}
 
-	// 更新Knowledge配置
+	// Update Knowledge configuration
 	if req.Knowledge != nil {
-		// 保存旧的嵌入模型配置（用于检测变更）
-		if h.config.Knowledge.Enabled {
-			h.lastEmbeddingConfig = &config.EmbeddingConfig{
-				Provider: h.config.Knowledge.Embedding.Provider,
-				Model:    h.config.Knowledge.Embedding.Model,
-				BaseURL:  h.config.Knowledge.Embedding.BaseURL,
-				APIKey:   h.config.Knowledge.Embedding.APIKey,
+		rawChannelID := strings.TrimSpace(req.Knowledge.Embedding.ChannelID)
+		if rawChannelID != "" {
+			normID := config.NormalizeAIChannelID(rawChannelID)
+			if _, ok := h.config.AI.Channels[normID]; !ok {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "The model channel selected for knowledge embeddings does not exist; refresh the configuration and select again"})
+				return
+			}
+			req.Knowledge.Embedding.ChannelID = normID
+		} else {
+			req.Knowledge.Embedding.ChannelID = ""
+		}
+		if knowledgeEmbeddingKeyMasked {
+			candidate := *h.config
+			candidate.Knowledge = *req.Knowledge
+			if eff, ok := candidate.EmbeddingOpenAIConfig(); ok {
+				currentBase := strings.TrimRight(eff.OpenAIBaseURL(), "/")
+				if currentBase == "" {
+					currentBase = "https://api.openai.com/v1"
+				}
+				if previousEmbeddingBaseURL != "" && currentBase != previousEmbeddingBaseURL {
+					c.JSON(http.StatusBadRequest, gin.H{"error": "Embedding endpoint changed; re-enter the API key"})
+					return
+				}
 			}
 		}
 		h.config.Knowledge = *req.Knowledge
-		h.logger.Info("更新Knowledge配置",
+		h.logger.Info("Updating Knowledge configuration",
 			zap.Bool("enabled", h.config.Knowledge.Enabled),
 			zap.String("base_path", h.config.Knowledge.BasePath),
+			zap.String("embedding_channel_id", h.config.Knowledge.Embedding.ChannelID),
 			zap.String("embedding_model", h.config.Knowledge.Embedding.Model),
 			zap.Int("retrieval_top_k", h.config.Knowledge.Retrieval.TopK),
 			zap.Float64("similarity_threshold", h.config.Knowledge.Retrieval.SimilarityThreshold),
 		)
 	}
 
-	// 更新机器人配置
+	// Update robot configuration
 	if req.Robots != nil {
 		if err := config.ValidateWecomConfig(req.Robots.Wecom); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -1203,7 +1268,7 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 			return
 		}
 		h.config.Robots = *req.Robots
-		h.logger.Info("更新机器人配置",
+		h.logger.Info("Updating robot configuration",
 			zap.Bool("wechat_enabled", h.config.Robots.Wechat.Enabled),
 			zap.Bool("wecom_enabled", h.config.Robots.Wecom.Enabled),
 			zap.Bool("dingtalk_enabled", h.config.Robots.Dingtalk.Enabled),
@@ -1218,10 +1283,10 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 	if req.C2 != nil {
 		v := req.C2.Enabled
 		h.config.C2.Enabled = &v
-		h.logger.Info("更新C2配置", zap.Bool("enabled", v))
+		h.logger.Info("Updating C2 configuration", zap.Bool("enabled", v))
 	}
 
-	// 多代理标量（sub_agents 等仍由 config.yaml 维护；指针字段按需增量更新，省略时保留现有值）
+	// Multi-agent scalars (sub_agents etc. are still maintained in config.yaml; pointer fields are updated incrementally as needed, preserving existing values when omitted)
 	if req.MultiAgent != nil {
 		if req.MultiAgent.Enabled != nil {
 			h.config.MultiAgent.Enabled = *req.MultiAgent.Enabled
@@ -1290,7 +1355,7 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 		if toolSearchAlwaysVisibleTools != nil {
 			h.config.MultiAgent.Runtime.ToolSearchAlwaysVisibleTools = dedupeToolNameList(*toolSearchAlwaysVisibleTools)
 		}
-		h.logger.Info("更新多代理配置",
+		h.logger.Info("Updating multi-agent configuration",
 			zap.Bool("enabled", h.config.MultiAgent.Enabled),
 			zap.String("robot_default_agent_mode", config.NormalizeRobotAgentMode(h.config.MultiAgent)),
 			zap.Bool("batch_use_multi_agent", h.config.MultiAgent.BatchUseMultiAgent),
@@ -1308,67 +1373,67 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 		)
 	}
 
-	// 更新工具启用状态
+	// Update tool enabled status
 	if req.Tools != nil {
-		// 分离内部工具和外部工具
+		// Separate internal tools and external tools
 		internalToolMap := make(map[string]bool)
-		// 外部工具状态：MCP名称 -> 工具名称 -> 启用状态
+		// External tool status: MCP name -> tool name -> enabled status
 		externalMCPToolMap := make(map[string]map[string]bool)
 
 		for _, toolStatus := range req.Tools {
 			if toolStatus.IsExternal && toolStatus.ExternalMCP != "" {
-				// 外部工具：保存每个工具的独立状态
+				// External tools: save the independent state of each tool
 				mcpName := toolStatus.ExternalMCP
 				if externalMCPToolMap[mcpName] == nil {
 					externalMCPToolMap[mcpName] = make(map[string]bool)
 				}
 				externalMCPToolMap[mcpName][toolStatus.Name] = toolStatus.Enabled
 			} else {
-				// 内部工具
+				// Internal tools
 				internalToolMap[toolStatus.Name] = toolStatus.Enabled
 			}
 		}
 
-		// 更新内部工具状态
+		// Update internal tool status
 		for i := range h.config.Security.Tools {
 			if enabled, ok := internalToolMap[h.config.Security.Tools[i].Name]; ok {
 				h.config.Security.Tools[i].Enabled = enabled
-				h.logger.Info("更新工具启用状态",
+				h.logger.Info("Updating tool enabled status",
 					zap.String("tool", h.config.Security.Tools[i].Name),
 					zap.Bool("enabled", enabled),
 				)
 			}
 		}
 
-		// 更新外部MCP工具状态
+		// Update external MCP tool status
 		if h.externalMCPMgr != nil {
 			for mcpName, toolStates := range externalMCPToolMap {
-				// 更新配置中的工具启用状态
+				// Update tool enabled status in configuration
 				if h.config.ExternalMCP.Servers == nil {
 					h.config.ExternalMCP.Servers = make(map[string]config.ExternalMCPServerConfig)
 				}
 				cfg, exists := h.config.ExternalMCP.Servers[mcpName]
 				if !exists {
-					h.logger.Warn("外部MCP配置不存在", zap.String("mcp", mcpName))
+					h.logger.Warn("External MCP configuration does not exist", zap.String("mcp", mcpName))
 					continue
 				}
 
-				// 初始化ToolEnabled map
+				// Initialize the ToolEnabled map
 				if cfg.ToolEnabled == nil {
 					cfg.ToolEnabled = make(map[string]bool)
 				}
 
-				// 更新每个工具的启用状态
+				// Update each tool's enabled status
 				for toolName, enabled := range toolStates {
 					cfg.ToolEnabled[toolName] = enabled
-					h.logger.Info("更新外部工具启用状态",
+					h.logger.Info("Updating external tool enabled status",
 						zap.String("mcp", mcpName),
 						zap.String("tool", toolName),
 						zap.Bool("enabled", enabled),
 					)
 				}
 
-				// 检查是否有任何工具启用，如果有则启用MCP
+				// Check whether any tool is enabled; if so, enable the MCP
 				hasEnabledTool := false
 				for _, enabled := range cfg.ToolEnabled {
 					if enabled {
@@ -1377,36 +1442,36 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 					}
 				}
 
-				// 如果MCP之前未启用，但现在有工具启用，则启用MCP
-				// 如果MCP之前已启用，保持启用状态（允许部分工具禁用）
+				// If the MCP was previously disabled but a tool is now enabled, enable the MCP
+				// If the MCP was already enabled, keep it enabled (allowing some tools to be disabled)
 				if !cfg.ExternalMCPEnable && hasEnabledTool {
 					cfg.ExternalMCPEnable = true
-					h.logger.Info("自动启用外部MCP（因为有工具启用）", zap.String("mcp", mcpName))
+					h.logger.Info("Automatically enabling external MCP (a tool is enabled)", zap.String("mcp", mcpName))
 				}
 
 				h.config.ExternalMCP.Servers[mcpName] = cfg
 			}
 
-			// 同步更新 externalMCPMgr 中的配置，确保 GetConfigs() 返回最新配置
-			// 在循环外部统一更新，避免重复调用
+			// Synchronize the configuration in externalMCPMgr so GetConfigs() returns the latest configuration
+			// Update once outside the loop to avoid repeated calls
 			h.externalMCPMgr.LoadConfigs(&h.config.ExternalMCP)
 
-			// 处理MCP连接状态（异步启动，避免阻塞）
+			// Handle MCP connection status (start asynchronously to avoid blocking)
 			for mcpName := range externalMCPToolMap {
 				cfg := h.config.ExternalMCP.Servers[mcpName]
-				// 如果MCP需要启用，确保客户端已启动
+				// If the MCP should be enabled, ensure the client is started
 				if cfg.ExternalMCPEnable {
-					// 启动外部MCP（如果未启动）- 异步执行，避免阻塞
+					// Start the external MCP (if not started) asynchronously to avoid blocking
 					client, exists := h.externalMCPMgr.GetClient(mcpName)
 					if !exists || !client.IsConnected() {
 						go func(name string) {
 							if err := h.externalMCPMgr.StartClient(name); err != nil {
-								h.logger.Warn("启动外部MCP失败",
+								h.logger.Warn("Failed to start external MCP",
 									zap.String("mcp", name),
 									zap.Error(err),
 								)
 							} else {
-								h.logger.Info("启动外部MCP",
+								h.logger.Info("Starting external MCP",
 									zap.String("mcp", name),
 								)
 							}
@@ -1419,10 +1484,10 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 
 	h.config.NormalizeAIProviderProfiles()
 
-	// 保存配置到文件
+	// Save configuration to file
 	if err := h.saveConfig(); err != nil {
-		h.logger.Error("保存配置失败", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "保存配置失败: " + err.Error()})
+		h.logger.Error("Failed to save configuration", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save configuration: " + err.Error()})
 		return
 	}
 
@@ -1431,12 +1496,12 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 		h.executor.SetProxyConfig(h.config.Proxy)
 	}
 	if h.audit != nil {
-		h.audit.RecordOK(c, "config", "update", "更新内存配置", "config", "", nil)
+		h.audit.RecordOK(c, "config", "update", "Updated in-memory configuration", "config", "", nil)
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "配置已更新"})
+	c.JSON(http.StatusOK, gin.H{"message": "Configuration updated"})
 }
 
-// TestOpenAIRequest 测试OpenAI连接请求
+// TestOpenAIRequest is the OpenAI connection test request
 type TestOpenAIRequest struct {
 	CredentialScope     string            `json:"credential_scope,omitempty"`
 	ChannelID           string            `json:"channel_id,omitempty"`
@@ -1459,6 +1524,16 @@ func probeModelContext(ctx context.Context, provider, baseURL, apiKey, model str
 	if llm.IsClaudeProvider(provider) {
 		return modelmeta.ContextInfo{}
 	}
+	cfg := &config.OpenAIConfig{Provider: provider, BaseURL: baseURL, APIKey: apiKey, Model: model, Headers: headers}
+	if resolved := strings.TrimRight(cfg.OpenAIBaseURL(), "/"); resolved != "" {
+		baseURL = resolved
+		cfg.BaseURL = resolved
+	}
+	sessionID := openai.SessionIDFromContext(ctx)
+	if sessionID == "" {
+		sessionID = "connect-test"
+	}
+	headers = openai.ResolveModelHeaders(cfg, sessionID)
 	probeCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	return modelmeta.DetectContext(probeCtx, baseURL, model, apiKey, &http.Client{
@@ -1556,7 +1631,7 @@ func dedupeContextWarnings(warnings []string) []string {
 func (h *ConfigHandler) DetectContext(c *gin.Context) {
 	var req DetectContextRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的请求参数: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request parameters: " + err.Error()})
 		return
 	}
 	resolvedKey, resolveErr := h.resolveProbeSecret(req.APIKey, req.ChannelID, req.BaseURL, req.CredentialScope)
@@ -1574,23 +1649,20 @@ func (h *ConfigHandler) DetectContext(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"success":   false,
 			"supported": false,
-			"error":     "Claude (Anthropic Messages API) 不提供上下文窗口探测，请手动填写",
+			"error":     "Claude (Anthropic Messages API) does not provide context window probing; enter it manually",
 		})
 		return
 	}
 	if strings.TrimSpace(req.Model) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "模型不能为空"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Model cannot be empty"})
 		return
 	}
-	baseURL := strings.TrimSuffix(strings.TrimSpace(req.BaseURL), "/")
-	if baseURL == "" {
-		baseURL = "https://api.openai.com/v1"
-	}
+	baseURL := probeBaseURL(req.Provider, req.BaseURL)
 	info := probeModelContext(c.Request.Context(), req.Provider, baseURL, req.APIKey, req.Model, resolvedHeaders)
 	if info.ProbeFailed {
-		errMsg := "未能访问模型元数据接口，无法自动检测上下文窗口，请检查服务状态、Base URL 或手动填写"
+		errMsg := "Unable to reach the model metadata endpoint; cannot detect the context window automatically. Check the service status or Base URL, or enter it manually"
 		if info.ProbeStatus > 0 {
-			errMsg = fmt.Sprintf("模型元数据接口返回 HTTP %d，无法自动检测上下文窗口，请检查服务状态或手动填写", info.ProbeStatus)
+			errMsg = fmt.Sprintf("The model metadata endpoint returned HTTP %d; cannot detect the context window automatically. Check the service status or enter it manually", info.ProbeStatus)
 		}
 		c.JSON(http.StatusOK, gin.H{
 			"success":     false,
@@ -1609,11 +1681,11 @@ func (h *ConfigHandler) DetectContext(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
-// TestOpenAI 测试OpenAI API连接是否可用
+// TestOpenAI tests whether the OpenAI API connection is available
 func (h *ConfigHandler) TestOpenAI(c *gin.Context) {
 	var req TestOpenAIRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的请求参数: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request parameters: " + err.Error()})
 		return
 	}
 	h.testOpenAI(c, req)
@@ -1632,11 +1704,11 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 		return
 	}
 	if strings.TrimSpace(req.APIKey) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "API Key 不能为空"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "API Key cannot be empty"})
 		return
 	}
 	if strings.TrimSpace(req.Model) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "模型不能为空"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Model cannot be empty"})
 		return
 	}
 	if req.TestImage {
@@ -1644,14 +1716,7 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 		return
 	}
 
-	baseURL := strings.TrimSuffix(strings.TrimSpace(req.BaseURL), "/")
-	if baseURL == "" {
-		if strings.EqualFold(strings.TrimSpace(req.Provider), "claude") {
-			baseURL = "https://api.anthropic.com"
-		} else {
-			baseURL = "https://api.openai.com/v1"
-		}
-	}
+	baseURL := probeBaseURL(req.Provider, req.BaseURL)
 
 	// Identify local servers before the completion so the first connection
 	// test already uses the output-limit field supported by that backend.
@@ -1667,7 +1732,7 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 		maxTokensField: 5,
 	}
 
-	// OpenAI-compatible 通道使用内部客户端；Claude 通道在下方直接使用 Agent agenticclaude。
+	// OpenAI-compatible channels use the internal client; Claude channels use the agenticclaude Agent directly below.
 	tmpCfg := &config.OpenAIConfig{
 		Provider: req.Provider,
 		BaseURL:  baseURL,
@@ -1679,8 +1744,8 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
 	defer cancel()
-	// 连接测试没有真实对话上下文，用一个明确的探测值填充 %session_id%，
-	// 这样带会话占位符的渠道也能在测试时把自定义头真实发出去。
+	// A connection test has no real conversation context, so fill %session_id% with an explicit probe value
+	// so channels with a session placeholder still send custom headers during testing.
 	ctx = openai.WithSessionID(ctx, "connect-test")
 
 	start := time.Now()
@@ -1716,14 +1781,14 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 		if apiErr, ok := err.(*openai.APIError); ok {
 			c.JSON(http.StatusOK, gin.H{
 				"success":     false,
-				"error":       fmt.Sprintf("API 返回错误 (HTTP %d): %s", apiErr.StatusCode, apiErr.Body),
+				"error":       fmt.Sprintf("API returned error (HTTP %d): %s", apiErr.StatusCode, apiErr.Body),
 				"status_code": apiErr.StatusCode,
 			})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
-			"error":   "连接失败: " + err.Error(),
+			"error":   "Connection failed: " + err.Error(),
 		})
 		return
 	}
@@ -1757,14 +1822,14 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 	if len(chatResp.Choices) == 0 {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
-			"error":   "API 响应缺少 choices 字段，请检查 Base URL 路径是否正确",
+			"error":   "API response is missing the choices field; check whether the Base URL path is correct",
 		})
 		return
 	}
 	if chatResp.ID == "" && chatResp.Model == "" {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
-			"error":   "API 响应格式不符合预期，请检查 Base URL 是否正确",
+			"error":   "API response format is unexpected; check whether the Base URL is correct",
 		})
 		return
 	}
@@ -1793,7 +1858,7 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 	if !hasMessageFields {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
-			"error":   "API 响应缺少有效的 choices[0].message 字段，请检查 Base URL 或服务商兼容性",
+			"error":   "API response is missing a valid choices[0].message field; check the Base URL or provider compatibility",
 		})
 		return
 	}
@@ -1818,7 +1883,7 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 	c.JSON(http.StatusOK, metadata)
 }
 
-// TestTypeSafeRequest 测试 TypeSafe / Jev 连接。
+// TestTypeSafeRequest tests the TypeSafe / Jev connection.
 type TestTypeSafeRequest struct {
 	CredentialScope string `json:"credential_scope,omitempty"`
 	ChannelID       string `json:"channel_id,omitempty"`
@@ -1827,11 +1892,11 @@ type TestTypeSafeRequest struct {
 	Model           string `json:"model"`
 }
 
-// TestTypeSafe 用一条最小 Noul 验证 TypeSafe System One 是否可用。
+// TestTypeSafe verifies that TypeSafe System One is available using a minimal Noul.
 func (h *ConfigHandler) TestTypeSafe(c *gin.Context) {
 	var req TestTypeSafeRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的请求参数: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request parameters: " + err.Error()})
 		return
 	}
 	h.testTypeSafe(c, req)
@@ -1845,7 +1910,7 @@ func (h *ConfigHandler) testTypeSafe(c *gin.Context, req TestTypeSafeRequest) {
 	}
 	req.APIKey = resolvedKey
 	if strings.TrimSpace(req.APIKey) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "TypeSafe API Key 不能为空"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "TypeSafe API Key cannot be empty"})
 		return
 	}
 
@@ -1860,14 +1925,14 @@ func (h *ConfigHandler) testTypeSafe(c *gin.Context, req TestTypeSafeRequest) {
 		if apiErr, ok := err.(*typesafe.APIError); ok {
 			c.JSON(http.StatusOK, gin.H{
 				"success":     false,
-				"error":       fmt.Sprintf("API 返回错误 (HTTP %d): %s", apiErr.StatusCode, apiErr.Body),
+				"error":       fmt.Sprintf("API returned error (HTTP %d): %s", apiErr.StatusCode, apiErr.Body),
 				"status_code": apiErr.StatusCode,
 			})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
-			"error":   "连接失败: " + err.Error(),
+			"error":   "Connection failed: " + err.Error(),
 		})
 		return
 	}
@@ -1885,7 +1950,7 @@ func (h *ConfigHandler) testTypeSafe(c *gin.Context, req TestTypeSafeRequest) {
 	})
 }
 
-// ListModelsRequest 获取模型列表请求（OpenAI 兼容 GET /models）。
+// ListModelsRequest is the list-models request (OpenAI-compatible GET /models).
 type ListModelsRequest struct {
 	ContextProfile  string `json:"context_profile,omitempty"`
 	CredentialScope string `json:"credential_scope,omitempty"`
@@ -1895,11 +1960,11 @@ type ListModelsRequest struct {
 	APIKey          string `json:"api_key"`
 }
 
-// ListModels 代理调用上游 GET /models，返回可用模型 id 列表。
+// ListModels proxies a request to the upstream GET /models and returns the list of available model IDs.
 func (h *ConfigHandler) ListModels(c *gin.Context) {
 	var req ListModelsRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的请求参数: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request parameters: " + err.Error()})
 		return
 	}
 
@@ -1909,7 +1974,8 @@ func (h *ConfigHandler) ListModels(c *gin.Context) {
 		return
 	}
 	req.APIKey = resolvedKey
-	provider := strings.TrimSpace(req.Provider)
+	requestedProvider := strings.TrimSpace(req.Provider)
+	provider := requestedProvider
 	if provider == "" {
 		provider = "openai"
 	}
@@ -1917,22 +1983,20 @@ func (h *ConfigHandler) ListModels(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"success":   false,
 			"supported": false,
-			"error":     "Claude (Anthropic Messages API) 不支持自动获取模型列表，请手动填写",
+			"error":     "Claude (Anthropic Messages API) does not support automatic model listing; enter the model manually",
 		})
 		return
 	}
 
 	if strings.TrimSpace(req.APIKey) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "API Key 不能为空"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "API Key cannot be empty"})
 		return
 	}
 
-	baseURL := strings.TrimSuffix(strings.TrimSpace(req.BaseURL), "/")
-	if baseURL == "" {
-		baseURL = "https://api.openai.com/v1"
-	}
+	rawBaseURL := strings.TrimSuffix(strings.TrimSpace(req.BaseURL), "/")
 
 	var storedHeaders map[string]string
+	var storedProvider string
 	h.mu.RLock()
 	if h.config != nil {
 		var stored config.OpenAIConfig
@@ -1940,17 +2004,27 @@ func (h *ConfigHandler) ListModels(c *gin.Context) {
 		if chID := strings.TrimSpace(req.ChannelID); chID != "" {
 			if ch, ok := h.config.AI.Channels[chID]; ok {
 				stored = ch.ToOpenAIConfig()
+				storedProvider = stored.Provider
 				hasStored = true
 			}
 		} else if req.CredentialScope == "openai" {
 			stored = h.config.OpenAI
+			storedProvider = stored.Provider
 			hasStored = true
 		}
-		if hasStored && sameChannelHeaderIdentity(provider, baseURL, req.APIKey, stored.Provider, stored.BaseURL, stored.APIKey) {
+		if hasStored && sameChannelHeaderIdentity(provider, rawBaseURL, req.APIKey, stored.Provider, stored.BaseURL, stored.APIKey) {
 			storedHeaders = config.ExpandHeaderMap(stored.Headers)
 		}
 	}
 	h.mu.RUnlock()
+
+	baseProvider := provider
+	if rawBaseURL == "" && config.IsOpenCodeProviderName(storedProvider) &&
+		(requestedProvider == "" || strings.EqualFold(requestedProvider, "openai") || strings.EqualFold(requestedProvider, "openai_compatible")) {
+		baseProvider = storedProvider
+		provider = storedProvider
+	}
+	baseURL := probeBaseURL(baseProvider, rawBaseURL)
 
 	tmpCfg := &config.OpenAIConfig{
 		Provider: provider,
@@ -1962,6 +2036,7 @@ func (h *ConfigHandler) ListModels(c *gin.Context) {
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
 	defer cancel()
+	ctx = openai.WithSessionID(ctx, "connect-test")
 
 	models, err := client.ListModels(ctx)
 	if err != nil {
@@ -1969,7 +2044,7 @@ func (h *ConfigHandler) ListModels(c *gin.Context) {
 			c.JSON(http.StatusOK, gin.H{
 				"success":   false,
 				"supported": true,
-				"error":     fmt.Sprintf("API 返回错误 (HTTP %d): %s", apiErr.StatusCode, apiErr.Body),
+				"error":     fmt.Sprintf("API returned error (HTTP %d): %s", apiErr.StatusCode, apiErr.Body),
 			})
 			return
 		}
@@ -2022,18 +2097,18 @@ func sameChannelHeaderIdentity(providerA, urlA, keyA, providerB, urlB, keyB stri
 		strings.TrimSpace(keyA) == strings.TrimSpace(keyB)
 }
 
-// TestVisionRequest 测试 Vision 模型连接与图片识别能力；支持直接复用任意已配置 AI 通道或使用独立覆盖参数。
+// TestVisionRequest tests Vision model connectivity and image recognition; it can reuse any configured AI channel directly or use standalone override parameters.
 type TestVisionRequest struct {
 	ChannelID string              `json:"channel_id,omitempty"`
 	Vision    config.VisionConfig `json:"vision"`
 	OpenAI    config.OpenAIConfig `json:"openai,omitempty"`
 }
 
-// TestVision 测试视觉模型图片识别能力（发送合成验证码图片并校验读取结果）。
+// TestVision tests a vision model's image recognition ability by sending a synthetic captcha image and verifying the read result.
 func (h *ConfigHandler) TestVision(c *gin.Context) {
 	var req TestVisionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的请求参数: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request parameters: " + err.Error()})
 		return
 	}
 	selectedChannelID := strings.TrimSpace(req.Vision.ChannelID)
@@ -2051,7 +2126,7 @@ func (h *ConfigHandler) TestVision(c *gin.Context) {
 			ch, _, ok := h.config.AI.ResolveChannel(req.Vision.ChannelID)
 			if !ok {
 				h.mu.RUnlock()
-				c.JSON(http.StatusBadRequest, gin.H{"error": "视觉分析所选模型通道不存在，请刷新配置后重新选择"})
+				c.JSON(http.StatusBadRequest, gin.H{"error": "The model channel selected for vision analysis does not exist; refresh the configuration and select again"})
 				return
 			}
 			storedBase = ch
@@ -2059,7 +2134,7 @@ func (h *ConfigHandler) TestVision(c *gin.Context) {
 			ch, _, ok := h.config.AI.ResolveChannel(req.ChannelID)
 			if !ok {
 				h.mu.RUnlock()
-				c.JSON(http.StatusBadRequest, gin.H{"error": "通道已不存在，请刷新配置后重试"})
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Channel no longer exists; refresh the configuration and try again"})
 				return
 			}
 			storedBase = ch
@@ -2119,56 +2194,138 @@ func (h *ConfigHandler) TestVision(c *gin.Context) {
 	}
 	oa := req.Vision.OpenAICfgEffective(base)
 	if strings.TrimSpace(oa.APIKey) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "API Key 不能为空（可选择已配置密钥的模型通道或填写独立 API 密钥）"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "API Key cannot be empty (select a model channel with a configured key or enter a standalone API key)"})
 		return
 	}
 	if strings.TrimSpace(oa.Model) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "视觉模型不能为空（可填写视觉模型名称或选择已配置模型的通道）"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Vision model cannot be empty (enter a vision model name or select a channel with a configured model)"})
 		return
 	}
 
 	h.runVisionImageProbe(c, runtime, oa, req.Vision.DetailEffective())
 }
 
-// TestEmbeddingRequest 测试知识库嵌入模型连接；embedding.api_key/base_url 留空时可传 openai 段作回退。
+// TestEmbeddingRequest tests the knowledge base embedding model connection. It
+// can reuse any configured AI channel (embedding.channel_id or legacy top-level
+// channel_id) or use explicit embedding overrides/custom OpenAI-compatible endpoint.
 type TestEmbeddingRequest struct {
 	ChannelID string                 `json:"channel_id,omitempty"`
 	Embedding config.EmbeddingConfig `json:"embedding"`
 	OpenAI    config.OpenAIConfig    `json:"openai,omitempty"`
 }
 
-// TestEmbedding 测试知识库 Embedding 模型 API 连接。
+// TestEmbedding tests connectivity to the knowledge base Embedding model API.
 func (h *ConfigHandler) TestEmbedding(c *gin.Context) {
 	var req TestEmbeddingRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的请求参数: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request parameters: " + err.Error()})
 		return
 	}
-	mainKey, mainErr := h.resolveProbeSecret(req.OpenAI.APIKey, req.ChannelID, req.OpenAI.BaseURL, "openai")
-	if mainErr != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": mainErr.Error()})
-		return
-	}
-	req.OpenAI.APIKey = mainKey
 
-	embedKey, embedErr := h.resolveProbeSecret(req.Embedding.APIKey, "", req.Embedding.BaseURL, "knowledgeEmbedding")
-	if embedErr != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": embedErr.Error()})
-		return
+	embeddingChannelID := strings.TrimSpace(req.Embedding.ChannelID)
+	requestChannelID := strings.TrimSpace(req.ChannelID)
+	selectedChannelID := embeddingChannelID
+	if selectedChannelID == "" {
+		selectedChannelID = requestChannelID
 	}
-	req.Embedding.APIKey = embedKey
 
-	effectiveKey := strings.TrimSpace(req.Embedding.APIKey)
-	if effectiveKey == "" {
-		effectiveKey = strings.TrimSpace(req.OpenAI.APIKey)
+	var storedBase config.OpenAIConfig
+	var storedEmbeddingKey string
+	var storedEmbeddingBaseURL string
+	h.mu.RLock()
+	if h.config != nil {
+		storedEmbeddingKey = strings.TrimSpace(h.config.Knowledge.Embedding.APIKey)
+		if eff, ok := h.config.EmbeddingOpenAIConfig(); ok {
+			storedEmbeddingBaseURL = strings.TrimRight(eff.OpenAIBaseURL(), "/")
+		}
+		switch {
+		case embeddingChannelID != "":
+			ch, _, ok := h.config.AI.ResolveChannel(embeddingChannelID)
+			if !ok {
+				h.mu.RUnlock()
+				c.JSON(http.StatusBadRequest, gin.H{"error": "The model channel selected for knowledge embeddings does not exist; refresh the configuration and select again"})
+				return
+			}
+			storedBase = ch
+		case requestChannelID != "":
+			ch, _, ok := h.config.AI.ResolveChannel(requestChannelID)
+			if !ok {
+				h.mu.RUnlock()
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Channel no longer exists; refresh the configuration and try again"})
+				return
+			}
+			storedBase = ch
+		default:
+			storedBase, _, _ = h.config.ResolveAIChannel("")
+		}
 	}
-	if effectiveKey == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "API Key 不能为空（可填写嵌入模型 API Key 或复用默认通道）"})
+	h.mu.RUnlock()
+
+	// Compatibility with legacy callers that pass explicit top-level openai connection fields.
+	if strings.TrimSpace(req.OpenAI.Provider) != "" ||
+		strings.TrimSpace(req.OpenAI.BaseURL) != "" ||
+		strings.TrimSpace(req.OpenAI.APIKey) != "" ||
+		strings.TrimSpace(req.OpenAI.Model) != "" {
+		mainKey, mainErr := h.resolveProbeSecret(req.OpenAI.APIKey, selectedChannelID, req.OpenAI.BaseURL, "openai")
+		if mainErr != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": mainErr.Error()})
+			return
+		}
+		req.OpenAI.APIKey = mainKey
+		effProvider := strings.TrimSpace(req.OpenAI.Provider)
+		if effProvider == "" {
+			effProvider = storedBase.Provider
+		}
+		effURL := strings.TrimSpace(req.OpenAI.BaseURL)
+		if effURL == "" {
+			effURL = storedBase.BaseURL
+		}
+		effKey := strings.TrimSpace(req.OpenAI.APIKey)
+		if effKey == "" {
+			effKey = storedBase.APIKey
+		}
+		if !sameChannelHeaderIdentity(effProvider, effURL, effKey, storedBase.Provider, storedBase.BaseURL, storedBase.APIKey) {
+			storedBase.Headers = nil
+		}
+		if strings.TrimSpace(req.OpenAI.Provider) != "" {
+			storedBase.Provider = strings.TrimSpace(req.OpenAI.Provider)
+		}
+		if strings.TrimSpace(req.OpenAI.BaseURL) != "" {
+			storedBase.BaseURL = strings.TrimSpace(req.OpenAI.BaseURL)
+		}
+		if strings.TrimSpace(req.OpenAI.APIKey) != "" {
+			storedBase.APIKey = strings.TrimSpace(req.OpenAI.APIKey)
+		}
+	}
+
+	restoredSavedKey := false
+	if req.Embedding.APIKey == maskedSecret {
+		if storedEmbeddingKey == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Field api_key has no saved credential; enter a new value"})
+			return
+		}
+		req.Embedding.APIKey = storedEmbeddingKey
+		restoredSavedKey = true
+	}
+
+	effectiveOA := req.Embedding.OpenAICfgEffective(storedBase)
+	if strings.TrimSpace(effectiveOA.Model) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Embedding model name cannot be empty"})
 		return
 	}
-	if strings.TrimSpace(req.Embedding.Model) == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "嵌入模型名称不能为空"})
+	if strings.TrimSpace(effectiveOA.APIKey) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "API Key cannot be empty (enter an embedding model API Key or reuse a configured AI channel)"})
 		return
+	}
+	if restoredSavedKey && storedEmbeddingBaseURL != "" {
+		effectiveBaseURL := strings.TrimRight(effectiveOA.OpenAIBaseURL(), "/")
+		if effectiveBaseURL == "" {
+			effectiveBaseURL = "https://api.openai.com/v1"
+		}
+		if effectiveBaseURL != storedEmbeddingBaseURL {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Embedding endpoint changed; re-enter the API key"})
+			return
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
@@ -2177,12 +2334,12 @@ func (h *ConfigHandler) TestEmbedding(c *gin.Context) {
 	start := time.Now()
 	modelName, dims, err := knowledge.ProbeEmbedding(ctx, &config.KnowledgeConfig{
 		Embedding: req.Embedding,
-	}, &req.OpenAI, h.logger)
+	}, &storedBase, h.logger)
 	latency := time.Since(start)
 	if err != nil {
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
-			"error":   "连接失败: " + err.Error(),
+			"error":   "Connection failed: " + err.Error(),
 		})
 		return
 	}
@@ -2195,9 +2352,9 @@ func (h *ConfigHandler) TestEmbedding(c *gin.Context) {
 	})
 }
 
-// ApplyConfig 应用配置（重新加载并重启相关服务）
+// ApplyConfig applies configuration (reloads and restarts related services)
 func (h *ConfigHandler) ApplyConfig(c *gin.Context) {
-	// 先检查是否需要动态初始化知识库（在锁外执行，避免阻塞其他请求）
+	// First check whether the knowledge base needs dynamic initialization (run outside the lock to avoid blocking other requests)
 	var needInitKnowledge bool
 	var knowledgeInitializer KnowledgeInitializer
 
@@ -2208,105 +2365,98 @@ func (h *ConfigHandler) ApplyConfig(c *gin.Context) {
 	}
 	h.mu.RUnlock()
 
-	// 如果需要动态初始化知识库，在锁外执行（这是耗时操作）
+	// Perform dynamic knowledge base initialization outside the lock if needed (this is time-consuming)
 	if needInitKnowledge {
-		h.logger.Info("检测到知识库从禁用变为启用，开始动态初始化知识库组件")
+		h.logger.Info("Knowledge base changed from disabled to enabled; starting dynamic initialization of knowledge base components")
 		if _, err := knowledgeInitializer(); err != nil {
-			h.logger.Error("动态初始化知识库失败", zap.Error(err))
+			h.logger.Error("Failed to dynamically initialize knowledge base", zap.Error(err))
 			if h.audit != nil {
-				h.audit.RecordFail(c, "config", "apply", "应用配置失败：初始化知识库", map[string]interface{}{"error": err.Error()})
+				h.audit.RecordFail(c, "config", "apply", "Failed to apply configuration: initializing knowledge base", map[string]interface{}{"error": err.Error()})
 			}
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "初始化知识库失败: " + err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initialize knowledge base: " + err.Error()})
 			return
 		}
-		h.logger.Debug("知识库动态初始化完成，工具已注册")
+		h.logger.Debug("Dynamic knowledge base initialization complete; tools registered")
 	}
 
-	// 检查嵌入模型配置是否变更（需要在锁外执行，避免阻塞）
+	// Check whether the effective embedding model/channel configuration changed (must run outside the lock to avoid blocking)
 	var needReinitKnowledge bool
 	var reinitKnowledgeInitializer KnowledgeInitializer
 	h.mu.RLock()
-	if h.config.Knowledge.Enabled && h.knowledgeInitializer != nil && h.lastEmbeddingConfig != nil {
-		// 检查嵌入模型配置是否变更
-		currentEmbedding := h.config.Knowledge.Embedding
-		if currentEmbedding.Provider != h.lastEmbeddingConfig.Provider ||
-			currentEmbedding.Model != h.lastEmbeddingConfig.Model ||
-			currentEmbedding.BaseURL != h.lastEmbeddingConfig.BaseURL ||
-			currentEmbedding.APIKey != h.lastEmbeddingConfig.APIKey {
+	if h.config.Knowledge.Enabled && h.knowledgeInitializer != nil && h.lastEmbeddingSnapshot != nil {
+		currentSnapshot := resolveEmbeddingRuntimeSnapshot(h.config)
+		if !embeddingRuntimeSnapshotEqual(currentSnapshot, h.lastEmbeddingSnapshot) {
 			needReinitKnowledge = true
 			reinitKnowledgeInitializer = h.knowledgeInitializer
-			h.logger.Info("检测到嵌入模型配置变更，需要重新初始化知识库组件",
-				zap.String("old_model", h.lastEmbeddingConfig.Model),
-				zap.String("new_model", currentEmbedding.Model),
-				zap.String("old_base_url", h.lastEmbeddingConfig.BaseURL),
-				zap.String("new_base_url", currentEmbedding.BaseURL),
+			h.logger.Info("Embedding model configuration changed; knowledge base components need to be reinitialized",
+				zap.String("old_model", h.lastEmbeddingSnapshot.Model),
+				zap.String("new_model", currentSnapshot.Model),
+				zap.String("old_base_url", h.lastEmbeddingSnapshot.BaseURL),
+				zap.String("new_base_url", currentSnapshot.BaseURL),
+				zap.String("old_channel_id", h.lastEmbeddingSnapshot.ChannelID),
+				zap.String("new_channel_id", currentSnapshot.ChannelID),
 			)
 		}
 	}
 	h.mu.RUnlock()
 
-	// 如果需要重新初始化知识库（嵌入模型配置变更），在锁外执行
+	// Reinitialize the knowledge base outside the lock if needed (embedding model configuration changed)
 	if needReinitKnowledge {
-		h.logger.Info("开始重新初始化知识库组件（嵌入模型配置已变更）")
+		h.logger.Info("Starting reinitialization of knowledge base components (embedding model configuration changed)")
 		if _, err := reinitKnowledgeInitializer(); err != nil {
-			h.logger.Error("重新初始化知识库失败", zap.Error(err))
+			h.logger.Error("Failed to reinitialize knowledge base", zap.Error(err))
 			if h.audit != nil {
-				h.audit.RecordFail(c, "config", "apply", "应用配置失败：重新初始化知识库", map[string]interface{}{"error": err.Error()})
+				h.audit.RecordFail(c, "config", "apply", "Failed to apply configuration: reinitializing knowledge base", map[string]interface{}{"error": err.Error()})
 			}
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "重新初始化知识库失败: " + err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to reinitialize knowledge base: " + err.Error()})
 			return
 		}
-		h.logger.Info("知识库组件重新初始化完成")
+		h.logger.Info("Knowledge base components reinitialized")
 	}
 
-	// C2：在 ClearTools 之前按配置启停（随后由 c2ToolRegistrar 注册 MCP 工具）
+	// C2: start/stop according to configuration before ClearTools (then c2ToolRegistrar registers MCP tools)
 	h.mu.RLock()
 	c2Rt := h.c2Runtime
 	h.mu.RUnlock()
 	if c2Rt != nil {
 		if err := c2Rt.ReconcileC2AfterConfigApply(); err != nil {
-			h.logger.Error("C2 配置应用失败", zap.Error(err))
+			h.logger.Error("Failed to apply C2 configuration", zap.Error(err))
 			if h.audit != nil {
-				h.audit.RecordFail(c, "config", "apply", "应用配置失败：C2", map[string]interface{}{"error": err.Error()})
+				h.audit.RecordFail(c, "config", "apply", "Failed to apply configuration: C2", map[string]interface{}{"error": err.Error()})
 			}
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "C2 启动失败: " + err.Error()})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to start C2: " + err.Error()})
 			return
 		}
 	}
 
-	// 现在获取写锁，执行快速的操作
+	// Now acquire the write lock and perform the fast operations
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	// 如果重新初始化了知识库，更新嵌入模型配置记录
-	if needReinitKnowledge && h.config.Knowledge.Enabled {
-		h.lastEmbeddingConfig = &config.EmbeddingConfig{
-			Provider: h.config.Knowledge.Embedding.Provider,
-			Model:    h.config.Knowledge.Embedding.Model,
-			BaseURL:  h.config.Knowledge.Embedding.BaseURL,
-			APIKey:   h.config.Knowledge.Embedding.APIKey,
-		}
-		h.logger.Info("已更新嵌入模型配置记录")
+	// Update the recorded effective embedding runtime configuration (if the knowledge base is enabled)
+	if h.config.Knowledge.Enabled {
+		h.lastEmbeddingSnapshot = resolveEmbeddingRuntimeSnapshot(h.config)
+		h.logger.Info("Updated recorded embedding model configuration")
 	}
 
-	// 从 tools 目录重新加载工具配置（新增/修改/删除 yaml 后无需重启）
+	// Reload tool configuration from the tools directory (adding/modifying/deleting YAML files no longer requires a restart)
 	if err := config.ReloadSecurityToolsFromDir(h.config, h.configPath); err != nil {
-		h.logger.Error("重新加载工具配置失败", zap.Error(err))
+		h.logger.Error("Failed to reload tool configuration", zap.Error(err))
 		if h.audit != nil {
-			h.audit.RecordFail(c, "config", "apply", "应用配置失败：重新加载工具", map[string]interface{}{"error": err.Error()})
+			h.audit.RecordFail(c, "config", "apply", "Failed to apply configuration: reloading tools", map[string]interface{}{"error": err.Error()})
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "重新加载工具配置失败: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to reload tool configuration: " + err.Error()})
 		return
 	}
-	h.logger.Debug("已从 tools 目录重新加载工具配置", zap.Int("tools_count", len(h.config.Security.Tools)))
+	h.logger.Debug("Reloaded tool configuration from the tools directory", zap.Int("tools_count", len(h.config.Security.Tools)))
 
-	// 重新注册工具（根据新的启用状态）
-	h.logger.Debug("重新注册工具")
+	// Re-register tools (according to the new enabled status)
+	h.logger.Debug("Re-registering tools")
 
-	// 清空MCP服务器中的工具
+	// Clear tools from the MCP server
 	h.mcpServer.ClearTools()
 
-	// 重新注册安全工具
+	// Re-register security tools
 	h.executor.SetProxyConfig(h.config.Proxy)
 	h.executor.SetToolOutputMaxBytes(h.config.MultiAgent.Runtime.ReductionMaxLengthForTruncEffective())
 	h.executor.SetToolOutputSpillRoot(h.config.MultiAgent.Runtime.ReductionRootDir)
@@ -2319,82 +2469,82 @@ func (h *ConfigHandler) ApplyConfig(c *gin.Context) {
 		h.operations.RegisterTools()
 	}
 
-	// 重新注册漏洞记录工具（内置工具，必须注册）
+	// Re-register vulnerability recording tools (built-in tools that must be registered)
 	if h.vulnerabilityToolRegistrar != nil {
-		h.logger.Info("重新注册漏洞记录工具")
+		h.logger.Info("Re-registering vulnerability recording tools")
 		if err := h.vulnerabilityToolRegistrar(); err != nil {
-			h.logger.Error("重新注册漏洞记录工具失败", zap.Error(err))
+			h.logger.Error("Failed to re-register vulnerability recording tools", zap.Error(err))
 		} else {
-			h.logger.Info("漏洞记录工具已重新注册")
+			h.logger.Info("Vulnerability recording tools re-registered")
 		}
 	}
 
-	// 重新注册 WebShell 工具（内置工具，必须注册）
+	// Re-register WebShell tools (built-in tools that must be registered)
 	if h.webshellToolRegistrar != nil {
-		h.logger.Info("重新注册 WebShell 工具")
+		h.logger.Info("Re-registering WebShell tools")
 		if err := h.webshellToolRegistrar(); err != nil {
-			h.logger.Error("重新注册 WebShell 工具失败", zap.Error(err))
+			h.logger.Error("Failed to re-register WebShell tools", zap.Error(err))
 		} else {
-			h.logger.Info("WebShell 工具已重新注册")
+			h.logger.Info("WebShell tools re-registered")
 		}
 	}
 
-	// 重新注册Skills工具（内置工具，必须注册）
+	// Re-register Skills tools (built-in tools that must be registered)
 	if h.skillsToolRegistrar != nil {
-		h.logger.Info("重新注册Skills工具")
+		h.logger.Info("Re-registering Skills tools")
 		if err := h.skillsToolRegistrar(); err != nil {
-			h.logger.Error("重新注册Skills工具失败", zap.Error(err))
+			h.logger.Error("Failed to re-register Skills tools", zap.Error(err))
 		} else {
-			h.logger.Info("Skills工具已重新注册")
+			h.logger.Info("Skills tools re-registered")
 		}
 	}
 
-	// 重新注册批量任务 MCP 工具
+	// Re-register batch task MCP tools
 	if h.batchTaskToolRegistrar != nil {
-		h.logger.Info("重新注册批量任务 MCP 工具")
+		h.logger.Info("Re-registering batch task MCP tools")
 		if err := h.batchTaskToolRegistrar(); err != nil {
-			h.logger.Error("重新注册批量任务 MCP 工具失败", zap.Error(err))
+			h.logger.Error("Failed to re-register batch task MCP tools", zap.Error(err))
 		} else {
-			h.logger.Info("批量任务 MCP 工具已重新注册")
+			h.logger.Info("Batch task MCP tools re-registered")
 		}
 	}
 
-	// 重新注册 ASM MCP 工具（ApplyConfig 会先 ClearTools，需同步恢复内置 ASM 工具）
+	// Re-register ASM MCP tools (ApplyConfig clears tools first, so built-in ASM tools must be restored in sync)
 	if h.asmToolRegistrar != nil {
-		h.logger.Info("重新注册 ASM MCP 工具")
+		h.logger.Info("Re-registering ASM MCP tools")
 		if err := h.asmToolRegistrar(); err != nil {
-			h.logger.Error("重新注册 ASM MCP 工具失败", zap.Error(err))
+			h.logger.Error("Failed to re-register ASM MCP tools", zap.Error(err))
 		} else {
-			h.logger.Info("ASM MCP 工具已重新注册")
+			h.logger.Info("ASM MCP tools re-registered")
 		}
 	}
 
-	// 重新注册 C2 MCP 工具（仅当 C2 已启动）
+	// Re-register C2 MCP tools (only when C2 is started)
 	if h.c2ToolRegistrar != nil {
-		h.logger.Info("重新注册 C2 MCP 工具")
+		h.logger.Info("Re-registering C2 MCP tools")
 		if err := h.c2ToolRegistrar(); err != nil {
-			h.logger.Error("重新注册 C2 MCP 工具失败", zap.Error(err))
+			h.logger.Error("Failed to re-register C2 MCP tools", zap.Error(err))
 		} else {
-			h.logger.Info("C2 MCP 工具已处理")
+			h.logger.Info("C2 MCP tools processed")
 		}
 	}
 
-	// 如果知识库启用，重新注册知识库工具
+	// If the knowledge base is enabled, re-register knowledge base tools
 	if h.config.Knowledge.Enabled && h.knowledgeToolRegistrar != nil {
-		h.logger.Info("重新注册知识库工具")
+		h.logger.Info("Re-registering knowledge base tools")
 		if err := h.knowledgeToolRegistrar(); err != nil {
-			h.logger.Error("重新注册知识库工具失败", zap.Error(err))
+			h.logger.Error("Failed to re-register knowledge base tools", zap.Error(err))
 		} else {
-			h.logger.Info("知识库工具已重新注册")
+			h.logger.Info("Knowledge base tools re-registered")
 		}
 	}
 
-	// 更新Agent的OpenAI配置
+	// Update the Agent's OpenAI configuration
 	if h.agent != nil {
 		h.agent.UpdateConfig(&h.config.OpenAI)
 		h.agent.UpdateMaxIterations(h.config.Agent.MaxIterations)
 		h.agent.UpdateToolDescriptionMode(h.config.Security.ToolDescriptionMode)
-		h.logger.Info("Agent配置已更新")
+		h.logger.Info("Agent configuration updated")
 	}
 	if h.mcpServer != nil {
 		h.mcpServer.ConfigureHTTPToolCallTimeoutFromAgentMinutes(h.config.Agent.ToolTimeoutMinutes)
@@ -2418,7 +2568,7 @@ func (h *ConfigHandler) ApplyConfig(c *gin.Context) {
 		})
 	}
 
-	// 更新AttackChainHandler的OpenAI与运行时配置
+	// Update AttackChainHandler's OpenAI and runtime configuration
 	if h.attackChainHandler != nil {
 		if rtUpdater, ok := h.attackChainHandler.(interface {
 			SetAgentRuntime(config.AgentRuntimeConfig)
@@ -2426,10 +2576,10 @@ func (h *ConfigHandler) ApplyConfig(c *gin.Context) {
 			rtUpdater.SetAgentRuntime(h.config.AgentRuntime)
 		}
 		h.attackChainHandler.UpdateConfig(&h.config.OpenAI)
-		h.logger.Info("AttackChainHandler配置已更新")
+		h.logger.Info("AttackChainHandler configuration updated")
 	}
 
-	// 更新检索器配置（如果知识库启用）
+	// Update retriever configuration (if the knowledge base is enabled)
 	if h.config.Knowledge.Enabled && h.retrieverUpdater != nil {
 		if rtUpdater, ok := h.retrieverUpdater.(interface {
 			SetAgentRuntime(config.AgentRuntimeConfig)
@@ -2438,29 +2588,24 @@ func (h *ConfigHandler) ApplyConfig(c *gin.Context) {
 		}
 		retrievalConfig := knowledge.RetrievalConfigFromYAML(h.config.Knowledge.Retrieval)
 		h.retrieverUpdater.UpdateConfig(retrievalConfig)
-		h.logger.Info("检索器配置已更新",
+		h.logger.Info("Retriever configuration updated",
 			zap.Int("top_k", retrievalConfig.TopK),
 			zap.Float64("similarity_threshold", retrievalConfig.SimilarityThreshold),
 		)
 	}
 
-	// 更新嵌入模型配置记录（如果知识库启用）
+	// Update the recorded embedding model configuration (if the knowledge base is enabled)
 	if h.config.Knowledge.Enabled {
-		h.lastEmbeddingConfig = &config.EmbeddingConfig{
-			Provider: h.config.Knowledge.Embedding.Provider,
-			Model:    h.config.Knowledge.Embedding.Model,
-			BaseURL:  h.config.Knowledge.Embedding.BaseURL,
-			APIKey:   h.config.Knowledge.Embedding.APIKey,
-		}
+		h.lastEmbeddingSnapshot = resolveEmbeddingRuntimeSnapshot(h.config)
 	}
 
-	// 重启钉钉/飞书长连接，使前端修改的机器人配置立即生效（无需重启服务）
+	// Restart DingTalk/Lark long connections so robot configuration changes from the frontend take effect immediately (without restarting the service)
 	if h.robotRestarter != nil {
 		h.robotRestarter.RestartRobotConnections()
-		h.logger.Info("已触发机器人连接重启（钉钉/飞书）")
+		h.logger.Info("Triggered robot connection restart (DingTalk/Lark)")
 	}
 
-	h.logger.Info("配置已应用",
+	h.logger.Info("Configuration applied",
 		zap.Int("tools_count", len(h.config.Security.Tools)),
 	)
 
@@ -2469,7 +2614,7 @@ func (h *ConfigHandler) ApplyConfig(c *gin.Context) {
 			Category: "config",
 			Action:   "apply",
 			Result:   "success",
-			Message:  "配置已应用",
+			Message:  "Configuration applied",
 			Detail: map[string]interface{}{
 				"tools_count":       len(h.config.Security.Tools),
 				"knowledge_enabled": h.config.Knowledge.Enabled,
@@ -2479,13 +2624,13 @@ func (h *ConfigHandler) ApplyConfig(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"message":     "配置已应用",
+		"message":     "Configuration applied",
 		"tools_count": len(h.config.Security.Tools),
 	})
 }
 
-// SetUpdateSource 记录一键更新的更新源（单个仓库地址；空 = 回到官方仓库）。
-// 走与其他设置相同的写入路径：备份旧文件、按 YAML 文档只改 update 段、原子落盘。
+// SetUpdateSource records the one-click update source (a single repository URL; empty = revert to the official repository).
+// Uses the same write path as other settings: back up the old file, modify only the update section of the YAML document, and write atomically.
 func (h *ConfigHandler) SetUpdateSource(repo string) error {
 	h.mu.RLock()
 	cur := h.config.Update
@@ -2494,7 +2639,7 @@ func (h *ConfigHandler) SetUpdateSource(repo string) error {
 	return h.SetUpdateConfig(cur)
 }
 
-// SetUpdateConfig 记录一键更新的仓库地址、目标分支与可选更新代理（留空分别回到官方仓库/默认分支/系统环境）。
+// SetUpdateConfig records the one-click update repository URL, target branch, and optional update proxy (leave blank to revert to the official repository/default branch/system environment respectively).
 func (h *ConfigHandler) SetUpdateConfig(cfg config.UpdateConfig) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -2512,39 +2657,39 @@ func (h *ConfigHandler) SetUpdateConfig(cfg config.UpdateConfig) error {
 	return nil
 }
 
-// UpdateSource 读当前配置的更新源地址（加读锁；更新处理器每次请求现读，保存后立即生效）。
+// UpdateSource reads the current configured update source URL (under a read lock; the update handler reads it per request, so saves take effect immediately).
 func (h *ConfigHandler) UpdateSource() string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.config.Update.Repo
 }
 
-// GetUpdateConfig 读当前配置的更新源仓库和目标分支。
+// GetUpdateConfig reads the currently configured update repository and target branch.
 func (h *ConfigHandler) GetUpdateConfig() config.UpdateConfig {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.config.Update
 }
 
-// saveConfig 保存配置到文件
+// saveConfig saves configuration to file
 func (h *ConfigHandler) saveConfig() error {
 	configFileMu.Lock()
 	defer configFileMu.Unlock()
 	h.config.NormalizeAIProviderProfiles()
 
-	// 读取现有配置文件并创建备份
+	// Read the existing configuration file and create a backup
 	data, err := os.ReadFile(h.configPath)
 	if err != nil {
-		return fmt.Errorf("读取配置文件失败: %w", err)
+		return fmt.Errorf("Failed to read configuration file: %w", err)
 	}
 
 	if err := os.WriteFile(h.configPath+".backup", data, 0644); err != nil {
-		h.logger.Warn("创建配置备份失败", zap.Error(err))
+		h.logger.Warn("Failed to create configuration backup", zap.Error(err))
 	}
 
 	root, err := loadYAMLDocument(h.configPath)
 	if err != nil {
-		return fmt.Errorf("解析配置文件失败: %w", err)
+		return fmt.Errorf("Failed to parse configuration file: %w", err)
 	}
 
 	updateProxyConfig(root, h.config.Proxy)
@@ -2567,14 +2712,14 @@ func (h *ConfigHandler) saveConfig() error {
 	updateHitlConfig(root, h.config.Hitl)
 	updateStorageConfig(root, h.config.Storage)
 	updateMultiAgentConfig(root, h.config.MultiAgent)
-	// 更新外部MCP配置（使用external_mcp.go中的函数，同一包中可直接调用）
+	// Update external MCP configuration (using the function from external_mcp.go, callable directly within the same package)
 	updateExternalMCPConfig(root, h.config.ExternalMCP)
 
 	if err := writeYAMLDocument(h.configPath, root); err != nil {
-		return fmt.Errorf("保存配置文件失败: %w", err)
+		return fmt.Errorf("Failed to save configuration file: %w", err)
 	}
 
-	// 更新工具配置文件中的enabled状态
+	// Update the enabled status in tool configuration files
 	if h.config.Security.ToolsDir != "" {
 		configDir := filepath.Dir(h.configPath)
 		toolsDir := h.config.Security.ToolsDir
@@ -2584,34 +2729,34 @@ func (h *ConfigHandler) saveConfig() error {
 
 		for _, tool := range h.config.Security.Tools {
 			toolFile := filepath.Join(toolsDir, tool.Name+".yaml")
-			// 检查文件是否存在
+			// Check whether the file exists
 			if _, err := os.Stat(toolFile); os.IsNotExist(err) {
-				// 尝试.yml扩展名
+				// Try the .yml extension
 				toolFile = filepath.Join(toolsDir, tool.Name+".yml")
 				if _, err := os.Stat(toolFile); os.IsNotExist(err) {
-					h.logger.Warn("工具配置文件不存在", zap.String("tool", tool.Name))
+					h.logger.Warn("Tool configuration file does not exist", zap.String("tool", tool.Name))
 					continue
 				}
 			}
 
 			toolDoc, err := loadYAMLDocument(toolFile)
 			if err != nil {
-				h.logger.Warn("解析工具配置失败", zap.String("tool", tool.Name), zap.Error(err))
+				h.logger.Warn("Failed to parse tool configuration", zap.String("tool", tool.Name), zap.Error(err))
 				continue
 			}
 
 			setBoolInMap(toolDoc.Content[0], "enabled", tool.Enabled)
 
 			if err := writeYAMLDocument(toolFile, toolDoc); err != nil {
-				h.logger.Warn("保存工具配置文件失败", zap.String("tool", tool.Name), zap.Error(err))
+				h.logger.Warn("Failed to save tool configuration file", zap.String("tool", tool.Name), zap.Error(err))
 				continue
 			}
 
-			h.logger.Info("更新工具配置", zap.String("tool", tool.Name), zap.Bool("enabled", tool.Enabled))
+			h.logger.Info("Updating tool configuration", zap.String("tool", tool.Name), zap.Bool("enabled", tool.Enabled))
 		}
 	}
 
-	h.logger.Info("配置已保存", zap.String("path", h.configPath))
+	h.logger.Info("Configuration saved", zap.String("path", h.configPath))
 	return nil
 }
 
@@ -2684,8 +2829,8 @@ func updateMCPConfig(doc *yaml.Node, cfg config.MCPConfig) {
 	setIntInMap(mcpNode, "port", cfg.Port)
 }
 
-// updateUpdateSourceConfig 写入一键更新的更新源（update 段的 repo、channel、branch 与 proxy 字段）。
-// 全部为默认空值（或仅默认 stable 且无其它自定义项）时删掉整段，运行时按官方仓库正式版与系统环境处理。
+// updateUpdateSourceConfig writes the one-click update source (repo, channel, branch, and proxy fields in the update section).
+// Remove the entire section when all values are default/empty (or channel is only the default stable with no other custom entries); at runtime the official repository stable release and system environment are used.
 func updateUpdateSourceConfig(doc *yaml.Node, cfg config.UpdateConfig) {
 	root := doc.Content[0]
 	repo := strings.TrimSpace(cfg.Repo)
@@ -2882,7 +3027,7 @@ func updateAIConfig(doc *yaml.Node, cfg config.AIConfig) error {
 		if len(ch.Reasoning.ExtraRequestFields) > 0 {
 			_, value := ensureKeyValue(rn, "extra_request_fields")
 			if err := value.Encode(ch.Reasoning.ExtraRequestFields); err != nil {
-				return fmt.Errorf("保存 AI 通道 %s 的扩展请求字段失败: %w", id, err)
+				return fmt.Errorf("Failed to save extra request fields for AI channel %s: %w", id, err)
 			}
 		}
 		if len(rn.Content) == 0 {
@@ -2913,14 +3058,19 @@ func updateKnowledgeConfig(doc *yaml.Node, cfg config.KnowledgeConfig) {
 	setBoolInMap(knowledgeNode, "enabled", cfg.Enabled)
 	setStringInMap(knowledgeNode, "base_path", cfg.BasePath)
 
-	// 更新嵌入配置
+	// Update embedding configuration
 	embeddingNode := ensureMap(knowledgeNode, "embedding")
+	if chID := strings.TrimSpace(cfg.Embedding.ChannelID); chID != "" {
+		setStringInMap(embeddingNode, "channel_id", chID)
+	} else {
+		removeKeyFromMap(embeddingNode, "channel_id")
+	}
 	setStringInMap(embeddingNode, "provider", strings.TrimSpace(cfg.Embedding.Provider))
 	setStringInMap(embeddingNode, "model", strings.TrimSpace(cfg.Embedding.Model))
 	setStringInMap(embeddingNode, "base_url", strings.TrimSpace(cfg.Embedding.BaseURL))
 	setStringInMap(embeddingNode, "api_key", strings.TrimSpace(cfg.Embedding.APIKey))
 
-	// 更新检索配置
+	// Update retrieval configuration
 	retrievalNode := ensureMap(knowledgeNode, "retrieval")
 	setIntInMap(retrievalNode, "top_k", cfg.Retrieval.TopK)
 	setFloatInMap(retrievalNode, "similarity_threshold", cfg.Retrieval.SimilarityThreshold)
@@ -2937,7 +3087,7 @@ func updateKnowledgeConfig(doc *yaml.Node, cfg config.KnowledgeConfig) {
 	setIntInMap(postNode, "max_context_chars", cfg.Retrieval.PostRetrieve.MaxContextChars)
 	setIntInMap(postNode, "max_context_tokens", cfg.Retrieval.PostRetrieve.MaxContextTokens)
 
-	// 更新索引配置
+	// Update indexing configuration
 	indexingNode := ensureMap(knowledgeNode, "indexing")
 	setStringInMap(indexingNode, "chunk_strategy", cfg.Indexing.ChunkStrategy)
 	setIntInMap(indexingNode, "request_timeout_seconds", cfg.Indexing.RequestTimeoutSeconds)
@@ -2978,7 +3128,7 @@ func mergeHitlToolWhitelistSlice(existing, add []string) []string {
 	return out
 }
 
-// SetHitlToolWhitelist 将全局免审批工具白名单整表写入 config.yaml（替换，非合并）。
+// SetHitlToolWhitelist writes the entire global approval-exempt tool whitelist to config.yaml (replaces rather than merges).
 func (h *ConfigHandler) SetHitlToolWhitelist(tools []string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -2986,13 +3136,13 @@ func (h *ConfigHandler) SetHitlToolWhitelist(tools []string) error {
 	if err := h.saveConfig(); err != nil {
 		return err
 	}
-	h.logger.Info("HITL 全局工具白名单已写入配置文件",
+	h.logger.Info("HITL global tool whitelist written to configuration file",
 		zap.Int("count", len(h.config.Hitl.ToolWhitelist)),
 	)
 	return nil
 }
 
-// MergeHitlToolWhitelistIntoConfig 将会话侧栏提交的免审批工具名合并进内存配置并写入 config.yaml（与全局白名单去重规则一致：小写键、保留首次出现的原始大小写）。
+// MergeHitlToolWhitelistIntoConfig merges approval-exempt tool names submitted from the conversation sidebar into the in-memory configuration and writes them to config.yaml (using the same deduplication rule as the global whitelist: lowercase keys, preserving the original casing of the first occurrence).
 func (h *ConfigHandler) MergeHitlToolWhitelistIntoConfig(add []string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -3001,7 +3151,7 @@ func (h *ConfigHandler) MergeHitlToolWhitelistIntoConfig(add []string) error {
 	if err := h.saveConfig(); err != nil {
 		return err
 	}
-	h.logger.Info("HITL 全局工具白名单已合并写入配置文件",
+	h.logger.Info("HITL global tool whitelist merged into configuration file",
 		zap.Int("count", len(merged)),
 	)
 	return nil
@@ -3018,7 +3168,7 @@ func updateHitlConfig(doc *yaml.Node, cfg config.HitlConfig) {
 	setStringInMap(auditModelNode, "model", cfg.AuditModel.Model)
 	setStringMapInMap(auditModelNode, "headers", cfg.AuditModel.Headers)
 	setStringInMap(ensureMap(auditModelNode, "reasoning"), "profile", cfg.AuditModel.Reasoning.Profile)
-	// flow 样式 [a, b, c] 单行展示，工具多时比块序列省行数
+	// Flow style [a, b, c] displays on one line, saving lines over block sequences when there are many tools
 	setFlowStringSliceInMap(hitlNode, "tool_whitelist", cfg.ToolWhitelist)
 	setStringInMap(hitlNode, "default_mode", cfg.EffectiveDefaultMode())
 	setStringInMap(hitlNode, "default_reviewer", cfg.EffectiveDefaultReviewer())
@@ -3028,7 +3178,7 @@ func updateHitlConfig(doc *yaml.Node, cfg config.HitlConfig) {
 	setStringInMap(hitlNode, "audit_agent_prompt_review_edit", cfg.AuditAgentPromptReviewEdit)
 }
 
-// updateStorageConfig 把运行空间清理策略写回 config.yaml，保留文件其余内容与注释。
+// updateStorageConfig writes the workspace cleanup policy back to config.yaml, preserving the rest of the file and its comments.
 func updateStorageConfig(doc *yaml.Node, cfg config.StorageConfig) {
 	root := doc.Content[0]
 	storageNode := ensureMap(root, "storage")
@@ -3037,7 +3187,7 @@ func updateStorageConfig(doc *yaml.Node, cfg config.StorageConfig) {
 	setIntInMap(storageNode, "orphan_grace_days", cfg.OrphanGraceDaysEffective())
 	setIntInMap(storageNode, "active_grace_hours", cfg.ActiveGraceHoursEffective())
 
-	// 按固定顺序输出，避免每次保存都因 map 迭代顺序不同而重排整个文件。
+	// Output in a fixed order so the entire file is not reordered on each save due to map iteration order.
 	categoriesNode := ensureMap(storageNode, "categories")
 	for _, key := range config.StorageCategoryOrder {
 		categoryNode := ensureMap(categoriesNode, key)
@@ -3046,7 +3196,7 @@ func updateStorageConfig(doc *yaml.Node, cfg config.StorageConfig) {
 	}
 }
 
-// UpdateHitlDefaultConfig 更新全局默认人机协同配置并写入 config.yaml。
+// UpdateHitlDefaultConfig updates the global default human-in-the-loop configuration and writes it to config.yaml.
 func (h *ConfigHandler) UpdateHitlDefaultConfig(mode, reviewer string, timeoutSeconds int) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -3059,7 +3209,7 @@ func (h *ConfigHandler) UpdateHitlDefaultConfig(mode, reviewer string, timeoutSe
 	if err := h.saveConfig(); err != nil {
 		return err
 	}
-	h.logger.Info("HITL 全局默认配置已写入配置文件",
+	h.logger.Info("HITL global default configuration written to configuration file",
 		zap.String("default_mode", h.config.Hitl.DefaultMode),
 		zap.String("default_reviewer", h.config.Hitl.DefaultReviewer),
 		zap.Int("default_timeout_seconds", timeoutSeconds),
@@ -3067,7 +3217,7 @@ func (h *ConfigHandler) UpdateHitlDefaultConfig(mode, reviewer string, timeoutSe
 	return nil
 }
 
-// UpdateHitlDefaultReviewer 更新全局默认审批方并写入 config.yaml。
+// UpdateHitlDefaultReviewer updates the global default reviewer and writes it to config.yaml.
 func (h *ConfigHandler) UpdateHitlDefaultReviewer(reviewer string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -3075,11 +3225,11 @@ func (h *ConfigHandler) UpdateHitlDefaultReviewer(reviewer string) error {
 	if err := h.saveConfig(); err != nil {
 		return err
 	}
-	h.logger.Info("HITL 全局默认审批方已写入配置文件", zap.String("default_reviewer", h.config.Hitl.DefaultReviewer))
+	h.logger.Info("HITL global default reviewer written to configuration file", zap.String("default_reviewer", h.config.Hitl.DefaultReviewer))
 	return nil
 }
 
-// UpdateHitlAuditAgentStrategy 更新审批/审查编辑两套审计 Agent 提示词并写入 config.yaml。
+// UpdateHitlAuditAgentStrategy updates the two audit agent prompts (approval and review-edit) and writes them to config.yaml.
 func (h *ConfigHandler) UpdateHitlAuditAgentStrategy(approvalPrompt, reviewEditPrompt string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -3088,7 +3238,7 @@ func (h *ConfigHandler) UpdateHitlAuditAgentStrategy(approvalPrompt, reviewEditP
 	if err := h.saveConfig(); err != nil {
 		return err
 	}
-	h.logger.Info("HITL 审计 Agent 提示词已写入配置文件")
+	h.logger.Info("HITL audit agent prompts written to configuration file")
 	return nil
 }
 
@@ -3266,7 +3416,7 @@ func setStringInMap(mapNode *yaml.Node, key, value string) {
 	valueNode.Value = value
 }
 
-// setStringMapInMap 把 map[string]string 写成 YAML 映射节点（键排序，空值删除）。
+// setStringMapInMap writes a map[string]string as a YAML mapping node (keys sorted, empty values removed).
 func setStringMapInMap(mapNode *yaml.Node, key string, values map[string]string) {
 	if len(values) == 0 {
 		removeKeyFromMap(mapNode, key)
@@ -3389,8 +3539,8 @@ func setFloatInMap(mapNode *yaml.Node, key string, value float64) {
 	valueNode.Kind = yaml.ScalarNode
 	valueNode.Tag = "!!float"
 	valueNode.Style = 0
-	// 对于0.0到1.0之间的值（如 similarity_threshold），使用%.1f确保0.0被明确序列化为"0.0"
-	// 对于其他值，使用%g自动选择最合适的格式
+	// For values between 0.0 and 1.0 (such as similarity_threshold), use %.1f to ensure 0.0 is explicitly serialized as "0.0"
+	// For other values, use %g to automatically choose the most suitable format
 	if value >= 0.0 && value <= 1.0 {
 		valueNode.Value = fmt.Sprintf("%.1f", value)
 	} else {
@@ -3398,7 +3548,7 @@ func setFloatInMap(mapNode *yaml.Node, key string, value float64) {
 	}
 }
 
-// getExternalMCPTools 获取外部MCP工具列表（公共方法）
+// getExternalMCPTools returns the external MCP tool list (public method)
 func (h *ConfigHandler) getExternalMCPTools(ctx context.Context) []ToolConfigInfo {
 	if h.externalMCPMgr == nil {
 		return nil
@@ -3406,7 +3556,7 @@ func (h *ConfigHandler) getExternalMCPTools(ctx context.Context) []ToolConfigInf
 	return h.getExternalMCPToolsWithManager(ctx, h.externalMCPMgr, h.pickToolDescription)
 }
 
-// getExternalMCPToolsWithManager 获取外部 MCP 工具（不持有 config 锁，供 GetTools 等热路径使用）
+// getExternalMCPToolsWithManager returns external MCP tools without holding the config lock, for hot paths such as GetTools
 func (h *ConfigHandler) getExternalMCPToolsWithManager(
 	ctx context.Context,
 	mgr *mcp.ExternalMCPManager,
@@ -3422,9 +3572,9 @@ func (h *ConfigHandler) getExternalMCPToolsWithManager(
 
 	externalTools, err := mgr.GetAllTools(timeoutCtx)
 	if err != nil {
-		h.logger.Warn("获取外部MCP工具失败（可能连接断开），尝试返回缓存的工具",
+		h.logger.Warn("Failed to get external MCP tools (connection may be down); attempting to return cached tools",
 			zap.Error(err),
-			zap.String("hint", "如果外部MCP工具未显示，请检查连接状态或点击刷新按钮"),
+			zap.String("hint", "If external MCP tools are not displayed, check the connection status or click the refresh button"),
 		)
 	}
 
@@ -3454,7 +3604,7 @@ func (h *ConfigHandler) getExternalMCPToolsWithManager(
 	return result
 }
 
-// parseExternalToolName 解析外部工具名称（格式：mcpName::toolName）
+// parseExternalToolName parses an external tool name (format: mcpName::toolName)
 func (h *ConfigHandler) parseExternalToolName(fullName string) (mcpName, toolName string) {
 	idx := strings.Index(fullName, "::")
 	if idx > 0 {
@@ -3463,7 +3613,7 @@ func (h *ConfigHandler) parseExternalToolName(fullName string) (mcpName, toolNam
 	return "", ""
 }
 
-// calculateExternalToolEnabled 计算外部工具的启用状态
+// calculateExternalToolEnabled determines whether an external tool is enabled
 func (h *ConfigHandler) calculateExternalToolEnabled(mcpName, toolName string, configs map[string]config.ExternalMCPServerConfig) bool {
 	return h.calculateExternalToolEnabledWithManager(mcpName, toolName, configs, h.externalMCPMgr)
 }
@@ -3499,8 +3649,8 @@ func (h *ConfigHandler) calculateExternalToolEnabledWithManager(
 	return true
 }
 
-// pickToolDescription 根据 security.tool_description_mode 选择 short 或 full 描述并限制长度。
-// 调用方若已持有 h.mu 读锁，须直接读 mode 并调用 pickToolDescriptionWithMode，避免嵌套 RLock 死锁。
+// pickToolDescription selects the short or full description according to security.tool_description_mode and limits its length.
+// If the caller already holds the h.mu read lock, it must read the mode directly and call pickToolDescriptionWithMode to avoid a nested RLock deadlock.
 func (h *ConfigHandler) pickToolDescription(shortDesc, fullDesc string) string {
 	return pickToolDescriptionWithMode(h.config.Security.ToolDescriptionMode, shortDesc, fullDesc)
 }
@@ -3519,11 +3669,11 @@ func pickToolDescriptionWithMode(mode, shortDesc, fullDesc string) string {
 	return description
 }
 
-// GetToolSchema 获取单个工具的 inputSchema（按需加载，避免列表接口返回大量 schema 数据）
+// GetToolSchema returns a single tool's inputSchema (loaded on demand to avoid returning large schema data in list endpoints)
 func (h *ConfigHandler) GetToolSchema(c *gin.Context) {
 	toolName := c.Param("name")
 	if toolName == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "工具名称不能为空"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Tool name cannot be empty"})
 		return
 	}
 
@@ -3545,7 +3695,7 @@ func (h *ConfigHandler) GetToolSchema(c *gin.Context) {
 				}
 			}
 		}
-		c.JSON(http.StatusNotFound, gin.H{"error": "外部工具未找到"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "External tool not found"})
 		return
 	}
 
@@ -3561,7 +3711,7 @@ func (h *ConfigHandler) GetToolSchema(c *gin.Context) {
 		}
 	}
 
-	// MCP 注册工具（如知识检索）
+	// MCP-registered tools (such as knowledge retrieval)
 	if mcpServer != nil {
 		for _, mt := range mcpServer.GetAllTools() {
 			if mt.Name == toolName {
@@ -3571,11 +3721,11 @@ func (h *ConfigHandler) GetToolSchema(c *gin.Context) {
 		}
 	}
 
-	c.JSON(http.StatusNotFound, gin.H{"error": "工具未找到"})
+	c.JSON(http.StatusNotFound, gin.H{"error": "Tool not found"})
 }
 
-// buildInputSchemaFromParams 从 YAML 工具的 ParameterConfig 构建 JSON Schema（用于前端展示）。
-// 不依赖 MCP 服务器注册状态，所有工具（包括未启用的）都能返回参数定义。
+// buildInputSchemaFromParams builds a JSON Schema from a YAML tool's ParameterConfig (for frontend display).
+// It does not depend on MCP server registration status, so all tools (including disabled ones) can return parameter definitions.
 func buildInputSchemaFromParams(params []config.ParameterConfig) map[string]interface{} {
 	if len(params) == 0 {
 		return nil

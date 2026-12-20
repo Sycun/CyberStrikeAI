@@ -33,7 +33,7 @@ func newDeepAssessmentLanguageTestRouter(t *testing.T) (*AgentHandler, *gin.Engi
 		t.Fatal(err)
 	}
 	cfg := &config.Config{}
-	cfg.Roles = map[string]config.RoleConfig{"默认": {Enabled: true}}
+	cfg.Roles = map[string]config.RoleConfig{"Default": {Enabled: true}}
 	h := &AgentHandler{db: db, config: cfg, logger: zap.NewNop()}
 	if err := h.InitDeepAssessments(func() (*config.Config, error) { return cfg, nil }); err != nil {
 		t.Fatal(err)
@@ -189,7 +189,7 @@ func TestDeepAssessmentContextInjectsLanguageRequirement(t *testing.T) {
 	}
 	task.Language = ""
 	ctx := deepAssessmentContext(task)
-	if strings.Contains(ctx, "Output language requirement") || strings.Contains(ctx, "输出语言要求") {
+	if strings.Contains(ctx, "Output language requirement") {
 		t.Fatalf("legacy task context must not gain a language requirement: %s", ctx)
 	}
 }
@@ -199,7 +199,7 @@ func TestDeepAssessmentReportLanguage(t *testing.T) {
 	router := assessmentFindingRouter(h, task.OwnerID, map[string]bool{"assessments:read": true, "asset:read": true})
 	router.GET("/api/deep-assessments/:id/report", h.DeepAssessmentReport)
 	const path = "/api/deep-assessments/task/report"
-	const note = "## 目标\n原始记录 %s"
+	const note = "## Objective\nOriginal record %s"
 	han := regexp.MustCompile(`\p{Han}`)
 	report := func(query string) string {
 		t.Helper()
@@ -209,8 +209,8 @@ func TestDeepAssessmentReportLanguage(t *testing.T) {
 		}
 		return w.Body.String()
 	}
-	if !strings.Contains(report(""), "生成时间") {
-		t.Fatal("legacy report should default to Chinese")
+	if !strings.Contains(report(""), "Generated at") {
+		t.Fatal("legacy report should default to English")
 	}
 	if err := h.deepAssessments.Store.Change(task.ID, "", "", "", func(v *deepassessment.Task) error {
 		v.Language = "en-US"

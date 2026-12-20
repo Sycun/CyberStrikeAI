@@ -20,7 +20,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// MonitorHandler 监控处理器
+// MonitorHandler is the monitoring handler.
 type MonitorHandler struct {
 	mcpServer        *mcp.Server
 	externalMCPMgr   *mcp.ExternalMCPManager
@@ -43,35 +43,35 @@ func (h *MonitorHandler) SetAudit(s *audit.Service) {
 	h.audit = s
 }
 
-// NewMonitorHandler 创建新的监控处理器
+// NewMonitorHandler creates a new monitor handler.
 func NewMonitorHandler(mcpServer *mcp.Server, executor *security.Executor, db *database.DB, logger *zap.Logger) *MonitorHandler {
 	return &MonitorHandler{
 		mcpServer:      mcpServer,
-		externalMCPMgr: nil, // 将在创建后设置
+		externalMCPMgr: nil, // set after construction
 		executor:       executor,
 		db:             db,
 		logger:         logger,
 	}
 }
 
-// SetExternalMCPManager 设置外部MCP管理器
+// SetExternalMCPManager sets the external MCP manager.
 func (h *MonitorHandler) SetExternalMCPManager(mgr *mcp.ExternalMCPManager) {
 	h.externalMCPMgr = mgr
 }
 
-// SetTaskManager 设置 Agent 任务管理器（用于 Agent execute 等按 executionId 终止）。
+// SetTaskManager sets the Agent task manager (used to cancel Agent execute and similar tasks by executionId).
 func (h *MonitorHandler) SetTaskManager(mgr *AgentTaskManager) {
 	h.taskManager = mgr
 }
 
-// SetAgentHandler 设置 Agent 处理器（MCP 监控终止与对话页「中断并继续」共用逻辑）。
+// SetAgentHandler sets the Agent handler (shared logic for MCP monitor cancellation and chat "interrupt and continue").
 func (h *MonitorHandler) SetAgentHandler(ah *AgentHandler) {
 	h.agentHandler = ah
 }
 
 const monitorPageTopTools = 6
 
-// MonitorStatsSummary 工具调用汇总
+// MonitorStatsSummary summarizes tool calls.
 type MonitorStatsSummary struct {
 	TotalCalls   int        `json:"totalCalls"`
 	SuccessCalls int        `json:"successCalls"`
@@ -81,7 +81,7 @@ type MonitorStatsSummary struct {
 	ToolCount    int        `json:"toolCount"`
 }
 
-// MonitorResponse 监控响应
+// MonitorResponse is the monitoring response.
 type MonitorResponse struct {
 	Executions    []*mcp.ToolExecution `json:"executions"`
 	Summary       *MonitorStatsSummary `json:"summary"`
@@ -94,15 +94,15 @@ type MonitorResponse struct {
 	RetentionDays int                  `json:"retentionDays"`
 }
 
-// StatsResponse 统计信息响应（Dashboard 等）
+// StatsResponse is the statistics response (for Dashboard and similar clients).
 type StatsResponse struct {
 	Summary  *MonitorStatsSummary `json:"summary"`
 	TopTools []*mcp.ToolStats     `json:"topTools"`
 }
 
-// Monitor 获取监控信息
+// Monitor returns monitoring information.
 func (h *MonitorHandler) Monitor(c *gin.Context) {
-	// 解析分页参数
+	// Parse pagination parameters.
 	page := 1
 	pageSize := 20
 	if pageStr := c.Query("page"); pageStr != "" {
@@ -116,9 +116,9 @@ func (h *MonitorHandler) Monitor(c *gin.Context) {
 		}
 	}
 
-	// 解析状态筛选参数
+	// Parse status filter parameter.
 	status := c.Query("status")
-	// 解析工具筛选参数（兼容 mcp__tool 与内部 mcp::tool）
+	// Parse tool filter parameter (supports both mcp__tool and internal mcp::tool).
 	toolName := normalizeToolNameFilter(c.Query("tool"))
 
 	access := notificationAccessFromContext(c)
@@ -241,13 +241,13 @@ func (h *MonitorHandler) loadExecutionListWithPagination(page, pageSize int, sta
 	offset := (page - 1) * pageSize
 	executions, err := h.db.LoadToolExecutionListPageForAccess(offset, pageSize, status, toolName, access)
 	if err != nil {
-		h.logger.Warn("从数据库加载执行记录列表失败，回退到内存数据", zap.Error(err))
+		h.logger.Warn("failed to load execution list from database; falling back to in-memory data", zap.Error(err))
 		return h.loadExecutionListWithPaginationFromMemory(page, pageSize, status, toolName, access)
 	}
 
 	total, err := h.db.CountToolExecutionsForAccess(status, toolName, access)
 	if err != nil {
-		h.logger.Warn("获取执行记录总数失败", zap.Error(err))
+		h.logger.Warn("failed to get total execution count", zap.Error(err))
 		total = offset + len(executions)
 		if len(executions) == pageSize {
 			total = offset + len(executions) + 1
@@ -357,12 +357,12 @@ func (h *MonitorHandler) monitorExecutionAllowed(c *gin.Context, id string) bool
 func (h *MonitorHandler) loadExecutionsWithPagination(page, pageSize int, status, toolName string) ([]*mcp.ToolExecution, int) {
 	if h.db == nil {
 		allExecutions := h.mcpServer.GetAllExecutions()
-		// 如果指定了状态筛选或工具筛选，先进行筛选
+		// Apply status or tool filters first if specified.
 		if status != "" || toolName != "" {
 			filtered := make([]*mcp.ToolExecution, 0)
 			for _, exec := range allExecutions {
 				matchStatus := status == "" || exec.Status == status
-				// 支持部分匹配（模糊搜索）
+				// Support partial matching (fuzzy search).
 				matchTool := toolNameFilterMatches(exec.ToolName, toolName)
 				if matchStatus && matchTool {
 					filtered = append(filtered, exec)
@@ -385,14 +385,14 @@ func (h *MonitorHandler) loadExecutionsWithPagination(page, pageSize int, status
 	offset := (page - 1) * pageSize
 	executions, err := h.db.LoadToolExecutionsWithPagination(offset, pageSize, status, toolName)
 	if err != nil {
-		h.logger.Warn("从数据库加载执行记录失败，回退到内存数据", zap.Error(err))
+		h.logger.Warn("failed to load execution records from database; falling back to in-memory data", zap.Error(err))
 		allExecutions := h.mcpServer.GetAllExecutions()
-		// 如果指定了状态筛选或工具筛选，先进行筛选
+		// Apply status or tool filters first if specified.
 		if status != "" || toolName != "" {
 			filtered := make([]*mcp.ToolExecution, 0)
 			for _, exec := range allExecutions {
 				matchStatus := status == "" || exec.Status == status
-				// 支持部分匹配（模糊搜索）
+				// Support partial matching (fuzzy search).
 				matchTool := toolNameFilterMatches(exec.ToolName, toolName)
 				if matchStatus && matchTool {
 					filtered = append(filtered, exec)
@@ -412,11 +412,11 @@ func (h *MonitorHandler) loadExecutionsWithPagination(page, pageSize int, status
 		return allExecutions[offset:end], total
 	}
 
-	// 获取总数（考虑状态筛选和工具筛选）
+	// Get total count (accounting for status and tool filters).
 	total, err := h.db.CountToolExecutions(status, toolName)
 	if err != nil {
-		h.logger.Warn("获取执行记录总数失败", zap.Error(err))
-		// 回退：使用已加载的记录数估算
+		h.logger.Warn("failed to get total execution count", zap.Error(err))
+		// Fallback: estimate from the number of loaded records.
 		total = offset + len(executions)
 		if len(executions) == pageSize {
 			total = offset + len(executions) + 1
@@ -436,7 +436,7 @@ func (h *MonitorHandler) loadStatsSummary(topN int) (*MonitorStatsSummary, []*mc
 		if err == nil {
 			return dbStatsSummaryToMonitor(result), result.TopTools
 		}
-		h.logger.Warn("从数据库加载统计汇总失败，回退到内存数据", zap.Error(err))
+		h.logger.Warn("failed to load stats summary from database; falling back to in-memory data", zap.Error(err))
 	}
 
 	stats := h.loadStatsMap()
@@ -500,10 +500,10 @@ func summarizeToolStats(stats map[string]*mcp.ToolStats, topN int) (*MonitorStat
 }
 
 func (h *MonitorHandler) loadStatsMap() map[string]*mcp.ToolStats {
-	// 合并内部MCP服务器和外部MCP管理器的统计信息
+	// Merge stats from the internal MCP server and external MCP manager.
 	stats := make(map[string]*mcp.ToolStats)
 
-	// 加载内部MCP服务器的统计信息
+	// Load stats from the internal MCP server.
 	if h.db == nil {
 		internalStats := h.mcpServer.GetStats()
 		for k, v := range internalStats {
@@ -512,7 +512,7 @@ func (h *MonitorHandler) loadStatsMap() map[string]*mcp.ToolStats {
 	} else {
 		dbStats, err := h.db.LoadToolStats()
 		if err != nil {
-			h.logger.Warn("从数据库加载统计信息失败，回退到内存数据", zap.Error(err))
+			h.logger.Warn("failed to load stats from database; falling back to in-memory data", zap.Error(err))
 			internalStats := h.mcpServer.GetStats()
 			for k, v := range internalStats {
 				stats[k] = v
@@ -524,17 +524,17 @@ func (h *MonitorHandler) loadStatsMap() map[string]*mcp.ToolStats {
 		}
 	}
 
-	// 合并外部MCP管理器的统计信息
+	// Merge stats from the external MCP manager.
 	if h.externalMCPMgr != nil {
 		externalStats := h.externalMCPMgr.GetToolStats()
 		for k, v := range externalStats {
-			// 如果已存在，合并统计信息
+			// If already present, merge the stats.
 			if existing, exists := stats[k]; exists {
 				existing.TotalCalls += v.TotalCalls
 				existing.SuccessCalls += v.SuccessCalls
 				existing.FailedCalls += v.FailedCalls
 				existing.BlockedCalls += v.BlockedCalls
-				// 使用最新的调用时间
+				// Use the latest call time.
 				if v.LastCallTime != nil && (existing.LastCallTime == nil || v.LastCallTime.After(*existing.LastCallTime)) {
 					existing.LastCallTime = v.LastCallTime
 				}
@@ -547,15 +547,15 @@ func (h *MonitorHandler) loadStatsMap() map[string]*mcp.ToolStats {
 	return stats
 }
 
-// GetExecution 获取特定执行记录
+// GetExecution retrieves a specific execution record.
 func (h *MonitorHandler) GetExecution(c *gin.Context) {
 	id := c.Param("id")
 	if !h.monitorExecutionAllowed(c, id) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "无权访问该资源"})
+		c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to access this resource"})
 		return
 	}
 
-	// 先从内部MCP服务器查找
+	// Look up in the internal MCP server first.
 	exec, exists := h.mcpServer.GetExecution(id)
 	if exists {
 		h.enrichExecutionsConversationID([]*mcp.ToolExecution{exec})
@@ -563,7 +563,7 @@ func (h *MonitorHandler) GetExecution(c *gin.Context) {
 		return
 	}
 
-	// 如果找不到，尝试从外部MCP管理器查找
+	// If not found, try the external MCP manager.
 	if h.externalMCPMgr != nil {
 		exec, exists = h.externalMCPMgr.GetExecution(id)
 		if exists {
@@ -573,7 +573,7 @@ func (h *MonitorHandler) GetExecution(c *gin.Context) {
 		}
 	}
 
-	// 如果都找不到，尝试从数据库查找（如果使用数据库存储）
+	// If still not found, try the database (when database storage is used).
 	if h.db != nil {
 		exec, err := h.db.GetToolExecution(id)
 		if err == nil && exec != nil {
@@ -583,19 +583,19 @@ func (h *MonitorHandler) GetExecution(c *gin.Context) {
 		}
 	}
 
-	c.JSON(http.StatusNotFound, gin.H{"error": "执行记录未找到"})
+	c.JSON(http.StatusNotFound, gin.H{"error": "Execution record not found"})
 }
 
-// CancelExecution 手动取消进行中的 MCP 工具调用（仅取消该次 tools/call 的上下文，不停止整条 Agent / 迭代任务）
-// 请求体可选 JSON：{ "note": "用户说明" }，将与工具已返回输出合并交给模型（含「用户终止说明」标题块，与命令行原文区分）。
+// CancelExecution manually cancels an in-progress MCP tool call (only cancels that tools/call context; does not stop the whole Agent / iteration task).
+// Optional JSON request body: { "note": "user explanation" }; it is merged with any output already returned by the tool and passed to the model (with a "User cancellation note" heading block, distinct from the CLI text).
 func (h *MonitorHandler) CancelExecution(c *gin.Context) {
 	id := c.Param("id")
 	if id == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "执行记录ID不能为空"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Execution record ID cannot be empty"})
 		return
 	}
 	if !h.monitorExecutionAllowed(c, id) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "无权访问该资源"})
+		c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to access this resource"})
 		return
 	}
 	note := ""
@@ -604,7 +604,7 @@ func (h *MonitorHandler) CancelExecution(c *gin.Context) {
 		Note string `json:"note"`
 	}
 	if err := dec.Decode(&body); err != nil && !errors.Is(err, io.EOF) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体须为 JSON，例如 {\"note\":\"说明\"}，可为空对象"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Request body must be JSON, for example {\"note\":\"explanation\"}; an empty object is allowed"})
 		return
 	}
 	note = strings.TrimSpace(body.Note)
@@ -612,7 +612,7 @@ func (h *MonitorHandler) CancelExecution(c *gin.Context) {
 	convID := h.conversationIDForRunningExecution(id)
 	if convID != "" && h.agentHandler != nil {
 		if ok, payload := h.agentHandler.cancelToolContinueAfter(convID, id, note); ok {
-			h.logger.Info("MCP 监控页终止工具（与对话中断并继续一致）",
+			h.logger.Info("MCP monitor page cancelling tool (consistent with chat interrupt and continue)",
 				zap.String("executionId", id),
 				zap.String("conversationId", convID),
 				zap.Bool("hasNote", note != ""),
@@ -622,16 +622,16 @@ func (h *MonitorHandler) CancelExecution(c *gin.Context) {
 		}
 	}
 	if h.mcpServer.CancelToolExecutionWithNote(id, note) {
-		h.logger.Info("已请求取消 MCP 工具执行", zap.String("executionId", id), zap.String("source", "internal"), zap.Bool("hasNote", note != ""))
-		c.JSON(http.StatusOK, gin.H{"message": "已发送终止信号", "executionId": id})
+		h.logger.Info("requested cancellation of MCP tool execution", zap.String("executionId", id), zap.String("source", "internal"), zap.Bool("hasNote", note != ""))
+		c.JSON(http.StatusOK, gin.H{"message": "Cancellation signal sent", "executionId": id})
 		return
 	}
 	if h.externalMCPMgr != nil && h.externalMCPMgr.CancelToolExecutionWithNote(id, note) {
-		h.logger.Info("已请求取消 MCP 工具执行", zap.String("executionId", id), zap.String("source", "external"), zap.Bool("hasNote", note != ""))
-		c.JSON(http.StatusOK, gin.H{"message": "已发送终止信号", "executionId": id})
+		h.logger.Info("requested cancellation of MCP tool execution", zap.String("executionId", id), zap.String("source", "external"), zap.Bool("hasNote", note != ""))
+		c.JSON(http.StatusOK, gin.H{"message": "Cancellation signal sent", "executionId": id})
 		return
 	}
-	c.JSON(http.StatusNotFound, gin.H{"error": "未找到进行中的工具执行，或该任务已结束"})
+	c.JSON(http.StatusNotFound, gin.H{"error": "No in-progress tool execution found, or the task has already ended"})
 }
 
 func (h *MonitorHandler) enrichExecutionsConversationID(executions []*mcp.ToolExecution) {
@@ -680,7 +680,7 @@ func (h *MonitorHandler) lookupExecution(id string) *mcp.ToolExecution {
 	return nil
 }
 
-// BatchGetToolNames 批量获取工具执行摘要（消除前端 N+1 请求）
+// BatchGetToolNames retrieves tool execution summaries in bulk (eliminates frontend N+1 requests).
 func (h *MonitorHandler) BatchGetToolNames(c *gin.Context) {
 	var req struct {
 		IDs []string `json:"ids"`
@@ -700,19 +700,19 @@ func (h *MonitorHandler) BatchGetToolNames(c *gin.Context) {
 		if !h.monitorExecutionAllowed(c, id) {
 			continue
 		}
-		// 先从内部MCP服务器查找
+		// Look up in the internal MCP server first.
 		if exec, exists := h.mcpServer.GetExecution(id); exists {
 			result[id] = executionSummary{ToolName: exec.ToolName, Status: exec.Status}
 			continue
 		}
-		// 再从外部MCP管理器查找
+		// Then look up in the external MCP manager.
 		if h.externalMCPMgr != nil {
 			if exec, exists := h.externalMCPMgr.GetExecution(id); exists {
 				result[id] = executionSummary{ToolName: exec.ToolName, Status: exec.Status}
 				continue
 			}
 		}
-		// 最后从数据库查找
+		// Finally look up in the database.
 		if h.db != nil {
 			if exec, err := h.db.GetToolExecution(id); err == nil && exec != nil {
 				result[id] = executionSummary{ToolName: exec.ToolName, Status: exec.Status}
@@ -723,7 +723,7 @@ func (h *MonitorHandler) BatchGetToolNames(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
-// GetStats 获取统计信息
+// GetStats returns statistics.
 func (h *MonitorHandler) GetStats(c *gin.Context) {
 	topN := 30
 	if topStr := c.Query("top"); topStr != "" {
@@ -738,7 +738,7 @@ func (h *MonitorHandler) GetStats(c *gin.Context) {
 	})
 }
 
-// CallsTimelinePoint 调用趋势数据点
+// CallsTimelinePoint is a call trend data point.
 type CallsTimelinePoint struct {
 	T       time.Time `json:"t"`
 	Total   int       `json:"total"`
@@ -746,13 +746,13 @@ type CallsTimelinePoint struct {
 	Blocked int       `json:"blocked"`
 }
 
-// CallsTimelineSummary 调用趋势汇总
+// CallsTimelineSummary summarizes call trends.
 type CallsTimelineSummary struct {
 	TotalCalls int `json:"totalCalls"`
 	Peak       int `json:"peak"`
 }
 
-// CallsTimelineResponse 调用趋势响应
+// CallsTimelineResponse is the call trend response.
 type CallsTimelineResponse struct {
 	Range   string               `json:"range"`
 	Points  []CallsTimelinePoint `json:"points"`
@@ -810,7 +810,7 @@ func (h *MonitorHandler) loadCallsTimeline(cfg callsTimelineConfig) []CallsTimel
 	if h.db != nil {
 		dbBuckets, err := h.db.LoadCallsTimeline(since, cfg.dailyBuckets)
 		if err != nil {
-			h.logger.Warn("从数据库加载调用趋势失败，回退到内存数据", zap.Error(err))
+			h.logger.Warn("failed to load call trends from database; falling back to in-memory data", zap.Error(err))
 		} else {
 			for _, b := range dbBuckets {
 				key := truncateToBucket(b.BucketTime, cfg.bucketSize, cfg.dailyBuckets)
@@ -841,7 +841,7 @@ func (h *MonitorHandler) loadCallsTimeline(cfg callsTimelineConfig) []CallsTimel
 	return buildCallsTimelinePoints(cfg, bucketMap)
 }
 
-// GetCallsTimeline 获取 MCP 工具调用趋势
+// GetCallsTimeline returns MCP tool call trends.
 func (h *MonitorHandler) GetCallsTimeline(c *gin.Context) {
 	cfg, _ := parseCallsTimelineRange(c.Query("range"))
 	points := h.loadCallsTimeline(cfg)
@@ -861,38 +861,38 @@ func (h *MonitorHandler) GetCallsTimeline(c *gin.Context) {
 	})
 }
 
-// DeleteExecution 删除执行记录
+// DeleteExecution deletes an execution record.
 func (h *MonitorHandler) DeleteExecution(c *gin.Context) {
 	id := c.Param("id")
 	if id == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "执行记录ID不能为空"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Execution record ID cannot be empty"})
 		return
 	}
 	if !h.monitorExecutionAllowed(c, id) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "无权访问该资源"})
+		c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to access this resource"})
 		return
 	}
 
-	// 如果使用数据库，先获取执行记录信息，然后删除并更新统计
+	// When using the database, fetch the execution records first, then delete them and update stats.
 	if h.db != nil {
-		// 先获取执行记录信息（用于更新统计）
+		// Fetch execution record info first (for updating stats).
 		exec, err := h.db.GetToolExecution(id)
 		if err != nil {
-			// 如果找不到记录，可能已经被删除，直接返回成功
-			h.logger.Warn("执行记录不存在，可能已被删除", zap.String("executionId", id), zap.Error(err))
-			c.JSON(http.StatusOK, gin.H{"message": "执行记录不存在或已被删除"})
+			// If the record is not found it may already have been deleted; return success.
+			h.logger.Warn("execution record does not exist and may have been deleted", zap.String("executionId", id), zap.Error(err))
+			c.JSON(http.StatusOK, gin.H{"message": "Execution record does not exist or has already been deleted"})
 			return
 		}
 
-		// 删除执行记录
+		// Delete the execution record.
 		err = h.db.DeleteToolExecution(id)
 		if err != nil {
-			h.logger.Error("删除执行记录失败", zap.Error(err), zap.String("executionId", id))
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "删除执行记录失败: " + err.Error()})
+			h.logger.Error("failed to delete execution record", zap.Error(err), zap.String("executionId", id))
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete execution record: " + err.Error()})
 			return
 		}
 
-		// 更新统计信息（减少相应的计数）
+		// Update stats (decrement the corresponding counts).
 		totalCalls := 1
 		successCalls := 0
 		failedCalls := 0
@@ -904,60 +904,60 @@ func (h *MonitorHandler) DeleteExecution(c *gin.Context) {
 
 		if exec.ToolName != "" {
 			if err := h.db.DecreaseToolStats(exec.ToolName, totalCalls, successCalls, failedCalls); err != nil {
-				h.logger.Warn("更新统计信息失败", zap.Error(err), zap.String("toolName", exec.ToolName))
-				// 不返回错误，因为记录已经删除成功
+				h.logger.Warn("failed to update statistics", zap.Error(err), zap.String("toolName", exec.ToolName))
+				// Do not return an error because the record was already deleted.
 			}
 		}
 
-		h.logger.Info("执行记录已从数据库删除", zap.String("executionId", id), zap.String("toolName", exec.ToolName))
+		h.logger.Info("execution record deleted from database", zap.String("executionId", id), zap.String("toolName", exec.ToolName))
 		if h.audit != nil {
-			h.audit.RecordOK(c, "tool", "execution_delete", "删除工具执行记录", "tool_execution", id, map[string]interface{}{
+			h.audit.RecordOK(c, "tool", "execution_delete", "Deleted tool execution record", "tool_execution", id, map[string]interface{}{
 				"tool_name": exec.ToolName,
 			})
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "执行记录已删除"})
+		c.JSON(http.StatusOK, gin.H{"message": "Execution record deleted"})
 		return
 	}
 
-	// 如果不使用数据库，尝试从内存中删除（内部MCP服务器）
-	// 注意：内存中的记录可能已经被清理，所以这里只记录日志
-	h.logger.Info("尝试删除内存中的执行记录", zap.String("executionId", id))
-	c.JSON(http.StatusOK, gin.H{"message": "执行记录已删除（如果存在）"})
+	// When not using the database, try deleting from memory (internal MCP server).
+	// Note: in-memory records may already have been pruned, so only log here.
+	h.logger.Info("attempting to delete in-memory execution record", zap.String("executionId", id))
+	c.JSON(http.StatusOK, gin.H{"message": "Execution record deleted (if it existed)"})
 }
 
-// DeleteExecutions 批量删除执行记录
+// DeleteExecutions deletes execution records in bulk.
 func (h *MonitorHandler) DeleteExecutions(c *gin.Context) {
 	var request struct {
 		IDs []string `json:"ids"`
 	}
 
 	if err := c.ShouldBindJSON(&request); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "请求参数无效: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request parameters: " + err.Error()})
 		return
 	}
 
 	if len(request.IDs) == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "执行记录ID列表不能为空"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Execution record ID list cannot be empty"})
 		return
 	}
 	for _, id := range request.IDs {
 		if !h.monitorExecutionAllowed(c, id) {
-			c.JSON(http.StatusForbidden, gin.H{"error": "无权访问一个或多个执行记录"})
+			c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to access one or more execution records"})
 			return
 		}
 	}
 
-	// 如果使用数据库，先获取执行记录信息，然后删除并更新统计
+	// When using the database, fetch the execution records first, then delete them and update stats.
 	if h.db != nil {
-		// 先获取执行记录信息（用于更新统计）
+		// Fetch execution record info first (for updating stats).
 		executions, err := h.db.GetToolExecutionsByIds(request.IDs)
 		if err != nil {
-			h.logger.Error("获取执行记录失败", zap.Error(err))
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "获取执行记录失败: " + err.Error()})
+			h.logger.Error("failed to get execution records", zap.Error(err))
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get execution records: " + err.Error()})
 			return
 		}
 
-		// 按工具名称分组统计需要减少的数量
+		// Group the counts to decrement by tool name.
 		toolStats := make(map[string]struct {
 			totalCalls   int
 			successCalls int
@@ -979,39 +979,39 @@ func (h *MonitorHandler) DeleteExecutions(c *gin.Context) {
 			toolStats[exec.ToolName] = stats
 		}
 
-		// 批量删除执行记录
+		// Delete execution records in bulk.
 		err = h.db.DeleteToolExecutions(request.IDs)
 		if err != nil {
-			h.logger.Error("批量删除执行记录失败", zap.Error(err), zap.Int("count", len(request.IDs)))
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "批量删除执行记录失败: " + err.Error()})
+			h.logger.Error("failed to batch delete execution records", zap.Error(err), zap.Int("count", len(request.IDs)))
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to batch delete execution records: " + err.Error()})
 			return
 		}
 
-		// 更新统计信息（减少相应的计数）
+		// Update stats (decrement the corresponding counts).
 		for toolName, stats := range toolStats {
 			if err := h.db.DecreaseToolStats(toolName, stats.totalCalls, stats.successCalls, stats.failedCalls); err != nil {
-				h.logger.Warn("更新统计信息失败", zap.Error(err), zap.String("toolName", toolName))
-				// 不返回错误，因为记录已经删除成功
+				h.logger.Warn("failed to update statistics", zap.Error(err), zap.String("toolName", toolName))
+				// Do not return an error because the record was already deleted.
 			}
 		}
 
-		h.logger.Info("批量删除执行记录成功", zap.Int("count", len(request.IDs)))
+		h.logger.Info("batch deleted execution records successfully", zap.Int("count", len(request.IDs)))
 		if h.audit != nil {
-			h.audit.RecordOK(c, "tool", "execution_delete_batch", "批量删除工具执行记录", "tool_execution", "", map[string]interface{}{
+			h.audit.RecordOK(c, "tool", "execution_delete_batch", "Batch deleted tool execution records", "tool_execution", "", map[string]interface{}{
 				"count": len(request.IDs),
 			})
 		}
-		c.JSON(http.StatusOK, gin.H{"message": "成功删除执行记录", "deleted": len(executions)})
+		c.JSON(http.StatusOK, gin.H{"message": "Execution records deleted successfully", "deleted": len(executions)})
 		return
 	}
 
-	// 如果不使用数据库，尝试从内存中删除（内部MCP服务器）
-	// 注意：内存中的记录可能已经被清理，所以这里只记录日志
-	h.logger.Info("尝试批量删除内存中的执行记录", zap.Int("count", len(request.IDs)))
-	c.JSON(http.StatusOK, gin.H{"message": "执行记录已删除（如果存在）"})
+	// When not using the database, try deleting from memory (internal MCP server).
+	// Note: in-memory records may already have been pruned, so only log here.
+	h.logger.Info("attempting to batch delete in-memory execution records", zap.Int("count", len(request.IDs)))
+	c.JSON(http.StatusOK, gin.H{"message": "Execution record deleted (if it existed)"})
 }
 
-// normalizeToolNameFilter 将模型侧 mcp__tool 转为内部存储用的 mcp::tool。
+// normalizeToolNameFilter converts model-side mcp__tool to internal storage mcp::tool.
 func normalizeToolNameFilter(name string) string {
 	name = strings.TrimSpace(name)
 	if name == "" {

@@ -1,4 +1,4 @@
-/* 深度测评页面私有布局样式；颜色只用 Semi 变量。 */
+/* Deep assessment page private layout styles; use Semi variables for colors only. */
 
 .assessment-page {
     display: flex;
@@ -269,7 +269,7 @@
     gap: 8px;
 }
 
-/* 图谱 */
+/* Graph */
 .assessment-graph-brief {
     margin-bottom: 12px;
     border: 1px solid var(--semi-color-border);

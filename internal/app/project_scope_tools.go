@@ -108,7 +108,7 @@ func resolveBoundProjectIDForTool(db *database.DB, ctx context.Context) (string,
 	return strings.TrimSpace(pid), nil
 }
 
-// registerProjectScopeTools 注册项目测试范围（Scope JSON）只读查询工具，不依赖 project.enabled 开关。
+// registerProjectScopeTools registers read-only project test scope (Scope JSON) query tools; it does not depend on the project.enabled switch.
 func registerProjectScopeTools(mcpServer *mcp.Server, db *database.DB, logger *zap.Logger) {
 	if mcpServer == nil || db == nil {
 		return
@@ -116,30 +116,30 @@ func registerProjectScopeTools(mcpServer *mcp.Server, db *database.DB, logger *z
 
 	tool := mcp.Tool{
 		Name: builtin.ToolGetProjectScope,
-		Description: "读取项目设置中的测试范围（Projects > Settings > Scope JSON：targets 目标站点/主机/网段、exclude 排除项、notes 备注、constraints 操作约束、noise_profile 噪音档位、strict_targets 白名单硬门禁）。" +
-			"若当前对话已绑定项目，无需传参即可返回当前绑定项目的授权目标范围；" +
-			"若当前对话未绑定项目（例如正在准备批量任务、深度测评或按名称引用项目），可传 project_id（支持项目 ID 或精确项目名）或 search 列出可访问项目及其 Scope JSON 目标。",
-		ShortDescription: "查询项目测试范围（Scope JSON 目标/排除项/备注）与可访问项目列表",
+		Description: "Read the test scope from project settings (Projects > Settings > Scope JSON: targets = target sites/hosts/subnets, exclude = exclusions, notes = notes, constraints = operational constraints, noise_profile = noise level, strict_targets = strict whitelist gate)." +
+			"If the current conversation is bound to a project, no arguments are required to return the authorized target scope of the bound project; " +
+			"If the current conversation is not bound to a project (for example, while preparing batch tasks, deep assessments, or referencing a project by name), pass project_id (project ID or exact project name) or search to list accessible projects and their Scope JSON targets.",
+		ShortDescription: "Query project test scope (Scope JSON targets/exclusions/notes) and accessible project list",
 		Annotations:      map[string]bool{"readOnlyHint": true},
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"project_id": map[string]interface{}{
 					"type":        "string",
-					"description": "可选：项目 ID（或精确项目名称）。已绑定项目的对话省略此项即可自动读取当前项目；不能跨项目读取其他项目。",
+					"description": "Optional: project ID (or exact project name). Conversations bound to a project can omit this to automatically read the current project; cross-project reads are not allowed.",
 				},
 				"search": map[string]interface{}{
 					"type":        "string",
-					"description": "可选：未绑定项目时按项目名称、描述或范围关键字筛选可访问项目列表。",
+					"description": "Optional: when no project is bound, filter the accessible project list by project name, description, or scope keywords.",
 				},
 				"status": map[string]interface{}{
 					"type":        "string",
 					"enum":        []string{"active", "archived", "all"},
-					"description": "可选：列出项目时的状态筛选，默认 active。",
+					"description": "Optional: status filter when listing projects; defaults to active.",
 				},
 				"limit": map[string]interface{}{
 					"type":        "integer",
-					"description": "可选：列出项目时的最大返回条数（默认 20，最大 50）。",
+					"description": "Optional: maximum number of results when listing projects (default 20, max 50).",
 				},
 			},
 		},
@@ -148,22 +148,22 @@ func registerProjectScopeTools(mcpServer *mcp.Server, db *database.DB, logger *z
 	mcpServer.RegisterTool(tool, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		boundID, err := resolveBoundProjectIDForTool(db, ctx)
 		if err != nil {
-			return textResult("错误: "+err.Error(), true), nil
+			return textResult("Error: "+err.Error(), true), nil
 		}
 		reqProject := strings.TrimSpace(strArg(args, "project_id"))
 
 		if boundID != "" {
 			proj, getErr := db.GetProject(boundID)
 			if getErr != nil || proj == nil {
-				return textResult("错误: 无法读取当前绑定项目", true), nil
+				return textResult("Error: unable to read current bound project", true), nil
 			}
 			if reqProject != "" && reqProject != boundID && !strings.EqualFold(strings.TrimSpace(proj.Name), reqProject) {
-				return textResult(fmt.Sprintf("错误: 当前对话已绑定项目 %s（%s），不能跨项目读取 %s", proj.Name, boundID, reqProject), true), nil
+				return textResult(fmt.Sprintf("Error: current conversation is bound to project %s (%s); cannot read %s across projects", proj.Name, boundID, reqProject), true), nil
 			}
 			view := buildProjectScopeToolView(ctx, db, proj, true, true)
 			encoded, mErr := json.MarshalIndent(view, "", "  ")
 			if mErr != nil {
-				return textResult("错误: "+mErr.Error(), true), nil
+				return textResult("Error: "+mErr.Error(), true), nil
 			}
 			return textResult(string(encoded), false), nil
 		}
@@ -179,19 +179,19 @@ func registerProjectScopeTools(mcpServer *mcp.Server, db *database.DB, logger *z
 		if reqProject != "" {
 			if proj, getErr := db.GetProject(reqProject); getErr == nil && proj != nil {
 				if hasPrincipal && !db.UserCanAccessResource(userID, scope, "project", proj.ID) {
-					return textResult("错误: 无权访问指定项目", true), nil
+					return textResult("Error: no permission to access the specified project", true), nil
 				}
 				view := buildProjectScopeToolView(ctx, db, proj, false, true)
 				encoded, mErr := json.MarshalIndent(view, "", "  ")
 				if mErr != nil {
-					return textResult("错误: "+mErr.Error(), true), nil
+					return textResult("Error: "+mErr.Error(), true), nil
 				}
 				return textResult(string(encoded), false), nil
 			}
 			// Fallback: resolve exact project name among accessible projects.
 			candidates, listErr := db.ListProjectsForAccess("", reqProject, 50, 0, userID, scope)
 			if listErr != nil {
-				return textResult("错误: "+listErr.Error(), true), nil
+				return textResult("Error: "+listErr.Error(), true), nil
 			}
 			var exact []*database.Project
 			for _, p := range candidates {
@@ -203,12 +203,12 @@ func registerProjectScopeTools(mcpServer *mcp.Server, db *database.DB, logger *z
 				view := buildProjectScopeToolView(ctx, db, exact[0], false, true)
 				encoded, mErr := json.MarshalIndent(view, "", "  ")
 				if mErr != nil {
-					return textResult("错误: "+mErr.Error(), true), nil
+					return textResult("Error: "+mErr.Error(), true), nil
 				}
 				return textResult(string(encoded), false), nil
 			}
 			if len(candidates) == 0 {
-				return textResult(fmt.Sprintf("错误: 未找到可访问的项目 %q", reqProject), true), nil
+				return textResult(fmt.Sprintf("Error: no accessible project found for %q", reqProject), true), nil
 			}
 			views := make([]projectScopeToolView, 0, len(candidates))
 			for _, p := range candidates {
@@ -223,7 +223,7 @@ func registerProjectScopeTools(mcpServer *mcp.Server, db *database.DB, logger *z
 				"projects":              views,
 			}, "", "  ")
 			if mErr != nil {
-				return textResult("错误: "+mErr.Error(), true), nil
+				return textResult("Error: "+mErr.Error(), true), nil
 			}
 			return textResult(string(encoded), false), nil
 		}
@@ -246,9 +246,9 @@ func registerProjectScopeTools(mcpServer *mcp.Server, db *database.DB, logger *z
 		projects, listErr := db.ListProjectsForAccess(statusFilter, search, limit, 0, userID, scope)
 		if listErr != nil {
 			if logger != nil {
-				logger.Warn("列出项目测试范围失败", zap.Error(listErr))
+				logger.Warn("failed to list project test scopes", zap.Error(listErr))
 			}
-			return textResult("错误: "+listErr.Error(), true), nil
+			return textResult("Error: "+listErr.Error(), true), nil
 		}
 		total, _ := db.CountProjectsForAccess(statusFilter, search, userID, scope)
 		syncSingle := len(projects) == 1
@@ -264,7 +264,7 @@ func registerProjectScopeTools(mcpServer *mcp.Server, db *database.DB, logger *z
 			"projects":              views,
 		}, "", "  ")
 		if mErr != nil {
-			return textResult("错误: "+mErr.Error(), true), nil
+			return textResult("Error: "+mErr.Error(), true), nil
 		}
 		return textResult(string(encoded), false), nil
 	})

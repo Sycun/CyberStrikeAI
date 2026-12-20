@@ -66,7 +66,7 @@ func TestEnsureSchemaCancelsPendingInterruptsAfterRestart(t *testing.T) {
 		Scan(&content, &updatedAt); err != nil {
 		t.Fatalf("query reconciled assistant message: %v", err)
 	}
-	if content != "任务因服务重启已中断，审批已取消。" {
+	if content != "The task was interrupted because the service restarted, and the approval was cancelled." {
 		t.Fatalf("assistant content=%q, want restart interruption notice", content)
 	}
 	if !updatedAt.Valid {
@@ -101,7 +101,7 @@ func TestEnsureSchemaFinalizesOnlyHistoricalPlaceholdersWithTerminalEvidence(t *
 	if err != nil {
 		t.Fatalf("create superseded placeholder: %v", err)
 	}
-	later, err := db.AddMessage(supersededConversation.ID, "user", "继续", nil)
+	later, err := db.AddMessage(supersededConversation.ID, "user", "continue", nil)
 	if err != nil {
 		t.Fatalf("create later message: %v", err)
 	}
@@ -146,7 +146,7 @@ func TestEnsureSchemaFinalizesOnlyHistoricalPlaceholdersWithTerminalEvidence(t *
 	if err != nil {
 		t.Fatalf("create active conversation: %v", err)
 	}
-	earlier, err := db.AddMessage(activeConversation.ID, "user", "开始", nil)
+	earlier, err := db.AddMessage(activeConversation.ID, "user", "start", nil)
 	if err != nil {
 		t.Fatalf("create preceding message: %v", err)
 	}
@@ -180,9 +180,9 @@ func TestEnsureSchemaFinalizesOnlyHistoricalPlaceholdersWithTerminalEvidence(t *
 			t.Fatalf("message %s event=%q, want %q", messageID, eventType, wantEvent)
 		}
 	}
-	assertTerminal(superseded.ID, "任务因服务重启已中断。", "cancelled")
-	assertTerminal(timedOut.ID, "任务等待审批超时，已自动拒绝。", "timeout")
-	assertTerminal(rejected.ID, "任务审批已拒绝，执行已停止。", "cancelled")
+	assertTerminal(superseded.ID, "The task was interrupted because the service restarted.", "cancelled")
+	assertTerminal(timedOut.ID, "The task timed out waiting for approval and was automatically rejected.", "timeout")
+	assertTerminal(rejected.ID, "The task approval was rejected and execution has stopped.", "cancelled")
 
 	var activeContent string
 	if err := db.QueryRow(`SELECT content FROM messages WHERE id = ?`, potentiallyActive.ID).Scan(&activeContent); err != nil {

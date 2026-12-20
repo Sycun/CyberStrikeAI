@@ -1,4 +1,4 @@
-/** 复测漏洞：从原始对话创建独立分支并跳转聊天页一键执行（POST /vulnerabilities/:id/retest）。 */
+/** Retest vulnerability: create an independent branch from the original conversation and jump to chat to run it in one click (POST /vulnerabilities/:id/retest). */
 import { useEffect, useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Form, Typography } from '@douyinfe/semi-ui';
@@ -11,12 +11,12 @@ const { Text } = Typography;
 const MAX_PROMPT = 20000;
 
 export function retestPromptDraft(vuln, t) {
-    // 不传 vars，保留 {{vulnerability_id}} 等占位符由服务端在创建分支时解析。
+    // Do not pass vars; keep placeholders such as {{vulnerability_id}} for the server to resolve when creating the branch.
     const base = t('vulnerabilityRetest.defaultPrompt', null,
-        '请帮我对漏洞 {{vulnerability_id}} 进行验证，确认是否已修复。完成后更新该漏洞状态。');
+        "Please verify whether vulnerability {{vulnerability_id}} has been fixed. Update its status when verification is complete.");
     const guidance = String(vuln?.retest_notes || '').trim();
     if (!guidance) return base;
-    return `${base}\n\n${t('vulnerabilityRetest.guidanceHeading', null, '验证方式（来自漏洞记录的复测方式）：')}\n${guidance}`;
+    return `${base}\n\n${t('vulnerabilityRetest.guidanceHeading', null, "Verification method (from the finding's retest notes):")}\n${guidance}`;
 }
 
 export default function RetestModal({ visible, vuln, onClose }) {
@@ -36,7 +36,7 @@ export default function RetestModal({ visible, vuln, onClose }) {
             const result = await api.post(`/vulnerabilities/${encodeURIComponent(vuln.id)}/retest`, {
                 prompt: String(values.prompt || '').trim()
             });
-            // 服务端已解析占位符；交给聊天页在分支上自动发送。
+            // The server has resolved placeholders; hand off to chat to auto-send on the branch.
             queueRetestAutosend(result.conversation.id, result.prompt);
             onClose?.();
             navigate(`/chat?conversation=${encodeURIComponent(result.conversation.id)}`);
@@ -55,14 +55,14 @@ export default function RetestModal({ visible, vuln, onClose }) {
             closeOnEsc={!saving}
             onCancel={saving ? undefined : onClose}
             cancelButtonProps={{ disabled: saving }}
-            title={t('vulnerabilityRetest.title', null, '复测漏洞')}
+            title={t('vulnerabilityRetest.title', null, "Retest vulnerability")}
             formId={formId}
-            okText={t('vulnerabilityRetest.confirm', null, '确认并开始复测')}
+            okText={t('vulnerabilityRetest.confirm', null, "Confirm and start retest")}
             confirmLoading={saving}
         >
             <Text strong>{vuln?.title}</Text>
             <Text type="tertiary" size="small">
-                {t('vulnerabilityRetest.hint', null, '每次确认都会从原始对话创建独立分支，继承原项目和历史，可继续多轮验证。')}
+                {t('vulnerabilityRetest.hint', null, "Each confirmation creates an independent branch from the original conversation, preserving its project and history for follow-up turns.")}
             </Text>
             <Form id={formId} key={`${visible}-${vuln?.id || ''}`} onSubmit={submit}
                 initValues={{ prompt: retestPromptDraft(vuln, t) }}>
@@ -72,12 +72,12 @@ export default function RetestModal({ visible, vuln, onClose }) {
                     rows={8}
                     maxCount={MAX_PROMPT}
                     autosize
-                    label={t('vulnerabilityRetest.promptLabel', null, '复测提示词')}
-                    extraText={t('vulnerabilityRetest.placeholderHint', null, '占位符发送时自动替换，也支持在后续对话中手动输入。')}
+                    label={t('vulnerabilityRetest.promptLabel', null, "Retest prompt")}
+                    extraText={t('vulnerabilityRetest.placeholderHint', null, "Placeholders are replaced when sending. You can also type them in follow-up messages.")}
                     rules={[{
                         required: true,
                         whitespace: true,
-                        message: t('vulnerabilityRetest.promptRequired', null, '请输入复测提示词。')
+                        message: t('vulnerabilityRetest.promptRequired', null, "Enter a retest prompt.")
                     }]}
                 />
                 <ErrorBanner error={error} />

@@ -45,6 +45,7 @@ func TestAgentContinuationSettingsPersistOnResource(t *testing.T) {
 }
 
 func TestAgentContinuationSettingsRejectUnknownBehaviorWithoutAutoRun(t *testing.T) {
+	// Multi-byte rune exercises rune-safe prompt truncation.
 	settings := normalizeAgentContinuationSettings(&AgentContinuationSettings{
 		Behavior:      "unexpected",
 		DeliveryMode:  "unsafe-now",
@@ -80,7 +81,7 @@ func TestAgentContinuationHistoryExposesInteractionModeAndExecutionProfile(t *te
 	task := &database.ASMTask{
 		ID: "asmtask-profile", ResourceID: "resource-profile", ResourceName: "ScopeSentry",
 		Provider: ProviderScopeSentry, RemoteTaskID: "remote-profile", Name: "template scan", Target: "192.0.2.55",
-		OptionsJSON: `{"template_id":"template-55","_execution_profile":{"kind":"template","label":"ScopeSentry 模板","id":"template-55","name":"外网全量模板"}}`,
+		OptionsJSON: `{"template_id":"template-55","_execution_profile":{"kind":"template","label":"ScopeSentry Template","id":"template-55","name":"External Full Template"}}`,
 		Status:      "completed", Progress: 100, SummaryJSON: "{}", DetailJSON: "{}",
 	}
 	if err := service.db.CreateASMTask(task); err != nil {
@@ -104,7 +105,7 @@ func TestAgentContinuationHistoryExposesInteractionModeAndExecutionProfile(t *te
 	if item.InteractionMode != "system_push" {
 		t.Fatalf("interaction mode = %q, want system_push", item.InteractionMode)
 	}
-	if meaningfulString(item.Tasks[0].ExecutionProfile["name"]) != "外网全量模板" {
+	if meaningfulString(item.Tasks[0].ExecutionProfile["name"]) != "External Full Template" {
 		t.Fatalf("execution profile missing from continuation task: %#v", item.Tasks[0].ExecutionProfile)
 	}
 	continuation.Status = "agent_consumed"
@@ -167,8 +168,8 @@ func TestTaskCenterManualASMTaskCreatesOptInAgentContinuation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conversation, err := service.db.CreateConversation("ASM 自动分析", database.ConversationCreateMeta{
-		Source: "asm_task_center_auto_agent", RoleName: "默认", AgentMode: "eino_single",
+	conversation, err := service.db.CreateConversation("ASM Auto Analysis", database.ConversationCreateMeta{
+		Source: "asm_task_center_auto_agent", RoleName: "Default", AgentMode: "eino_single",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -195,10 +196,10 @@ func TestTaskCenterManualASMTaskCreatesOptInAgentContinuation(t *testing.T) {
 	if err != nil || !pending {
 		t.Fatalf("task-center prompt was not prepared: prompt=%q pending=%v err=%v", prompt, pending, err)
 	}
-	if !strings.Contains(prompt, resource.ID) || !strings.Contains(prompt, "扫描结果与截图全部本地化后启动") || !strings.Contains(prompt, "192.0.2.32") {
+	if !strings.Contains(prompt, resource.ID) || !strings.Contains(prompt, "after all scan results and screenshots were localized") || !strings.Contains(prompt, "192.0.2.32") {
 		t.Fatalf("task-center prompt is missing completed local-result guidance: %q", prompt)
 	}
-	if strings.Contains(prompt, "sleep") || strings.Contains(prompt, "轮询") {
+	if strings.Contains(prompt, "sleep") || strings.Contains(strings.ToLower(prompt), "polling") {
 		t.Fatalf("completed task-center prompt must not contain waiting instructions: %q", prompt)
 	}
 	page, err := service.ListAgentContinuations(AgentContinuationHistoryFilter{
@@ -394,7 +395,7 @@ func TestCompletedASMTaskUsesIdlePromptWhenAgentAlreadyStopped(t *testing.T) {
 	if _, err = service.db.AddMessage(conversation.ID, "user", "authorized target", nil); err != nil {
 		t.Fatal(err)
 	}
-	pendingAssistant, err := service.db.AddMessage(conversation.ID, "assistant", "处理中...", nil)
+	pendingAssistant, err := service.db.AddMessage(conversation.ID, "assistant", "Processing...", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -645,6 +646,7 @@ func TestLegacyUserStopWithPersistedNotificationSelfHealsToSuccess(t *testing.T)
 		t.Fatal(err)
 	}
 	const taskID = "asmtask_legacy_delivered"
+	// Legacy Chinese notification fixture mirrors historical persisted notifications.
 	if _, err := service.db.AddMessage(conversation.ID, "user", "ASM 扫描结果已完成。\n任务 ID："+taskID, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -695,7 +697,7 @@ func TestRepairMissingASMContinuationTurnTiming(t *testing.T) {
 	if _, err = service.db.AddMessage(conversation.ID, "user", "authorized target", nil); err != nil {
 		t.Fatal(err)
 	}
-	original, err := service.db.AddMessage(conversation.ID, "assistant", "处理中...", nil)
+	original, err := service.db.AddMessage(conversation.ID, "assistant", "Processing...", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -720,7 +722,7 @@ func TestRepairMissingASMContinuationTurnTiming(t *testing.T) {
 		byID[message.ID] = message
 	}
 	repairedOriginal := byID[original.ID]
-	if repairedOriginal.Content == "处理中..." || repairedOriginal.UpdatedAt.Before(repairedOriginal.CreatedAt) {
+	if repairedOriginal.Content == "Processing..." || repairedOriginal.UpdatedAt.Before(repairedOriginal.CreatedAt) {
 		t.Fatalf("stale foreground timer was not finalized: %#v", repairedOriginal)
 	}
 	repairedResumed := byID[resumed.ID]

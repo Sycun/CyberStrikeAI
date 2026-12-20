@@ -1,4 +1,4 @@
-/** 通用异步数据装载：统一 loading / error / reload 语义，支持卸载自动取消与静默轮询防重入。 */
+/** Generic async data loader: consistent loading / error / reload semantics, with automatic cancellation on unmount and re-entrancy protection for silent polling. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { runWithAbortSignal } from '../lib/http';
 
@@ -12,7 +12,7 @@ export function useResource(loader, deps = [], { initial = null, skip = false } 
 
     const reload = useCallback(async (options = {}) => {
         if (skip) return null;
-        // 静默轮询若上一次请求仍在途中则跳过，避免高延迟链路下堆叠请求占满 HTTP/1.1 连接槽。
+        // Skip silent polling while the previous request is still in flight, avoiding stacked requests that exhaust HTTP/1.1 connection slots on high-latency links.
         if (options.silent && !options.force && inFlightRef.current) return null;
 
         abortRef.current?.abort();

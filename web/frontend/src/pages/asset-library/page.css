@@ -1,4 +1,4 @@
-/* 资产库页面私有布局样式（颜色一律使用 Semi 变量）。 */
+/* Layout styles private to the asset library page (always use Semi variables for colors). */
 .asset-library-page { display: flex; flex-direction: column; gap: 0; }
 
 .asset-library-filters { display: flex; flex-direction: column; gap: 8px; }

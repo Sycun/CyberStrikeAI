@@ -1,4 +1,4 @@
-/** 资产相关的轻量展示原子：截断文本、风险/状态/协议标签、标签列表。 */
+/** Lightweight asset display primitives: truncated text, risk/status/protocol tags, and tag lists. */
 import { Space, Tag, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { RISK_COLORS, riskLevelOf, riskLabel, statusLabel } from './assetConstants';
 

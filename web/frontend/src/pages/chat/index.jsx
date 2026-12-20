@@ -1,4 +1,4 @@
-/** 对话工作台：会话列表、消息区、流式发送、审批和执行计划。 */
+/** Chat workspace: conversation list, message area, streaming send, approvals, and execution plan. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button, Collapse, Progress, SideSheet, Typography } from '@douyinfe/semi-ui';
@@ -33,7 +33,7 @@ const ROLE_STORAGE_KEY = 'csai-chat-role';
 
 function chatRoleValue(value) {
     const name = typeof value === 'string' ? value.trim() : '';
-    return !name || name === '默认' ? '' : name;
+    return !name || name === 'Default' ? '' : name;
 }
 const EMPTY_PLAN = { tasks: [], total: 0, completed: 0, activeStep: 0, running: false };
 const EMPTY_DETAIL = { conversation: null, messages: [], loading: false, error: null };
@@ -209,7 +209,7 @@ export default function Page() {
             setDetail(EMPTY_DETAIL);
             return null;
         }
-        // 后台任务轮询期间，若同会话已有请求在途则跳过，避免慢网/大历史场景下 detailSeq 互相作废导致无限转圈。
+        // During background task polling, skip if a request for the same conversation is already in flight, to avoid slow networks or large histories invalidating detailSeq in turn and spinning forever.
         if (silent && !force && detailInFlightRef.current.active && detailInFlightRef.current.id === id) {
             return null;
         }
@@ -265,7 +265,7 @@ export default function Page() {
             );
             setApprovalSnapshot({ id, items });
         } catch (error) {
-            /* 审批轮询失败不打断对话 */
+            /* Approval polling failures should not interrupt the conversation */
         }
     }, [canReadHitl]);
 
@@ -281,7 +281,7 @@ export default function Page() {
             const payload = await api.get(`/conversations/${encodeURIComponent(id)}/plan-tasks`);
             if (seq === planSeq.current && conversationRef.current === id) setPlan(payload && typeof payload === 'object' ? payload : EMPTY_PLAN);
         } catch (error) {
-            /* 计划看板按需刷新，失败静默 */
+            /* Refresh the plan board on demand; ignore failures silently */
         } finally {
             if (seq === planSeq.current && conversationRef.current === id) setPlanLoading(false);
         }
@@ -324,9 +324,9 @@ export default function Page() {
     });
     const { live, sending, lastEvents, reset: resetRun, isStreaming } = run;
 
-    // 会话切换：清空流式状态并按需加载历史
+    // Conversation switch: clear streaming state and load history as needed
     useEffect(() => {
-        // 极速回复可能先于路由提交完成，绑定会话时仍须保留最终事件。
+        // A very fast reply may arrive before the route commit completes; keep the final event when binding the conversation.
         const newlyBound = conversationId && boundByRun.current === conversationId;
         boundByRun.current = null;
         if (newlyBound || isStreaming(conversationId)) return;
@@ -445,7 +445,7 @@ export default function Page() {
             if (!projectFilter || projectFilter === projectId) openGroup(projectId || DEFAULT_WORKSPACE);
             reloadList();
         } catch (error) {
-            toastError(error, t('chat.projectChangeFailed', null, '更新对话所属项目失败'));
+            toastError(error, t('chat.projectChangeFailed', null, "Failed to update the conversation project"));
         } finally {
             setProjectSaving(false);
         }
@@ -453,7 +453,7 @@ export default function Page() {
 
     const clearSelection = useCallback(() => setDetail(EMPTY_DETAIL), []);
 
-    // 新建对话默认先进入本地草稿态，发出第一条消息时再由后端创建会话，避免残留空会话。
+    // New conversations start in a local draft state by default; the backend creates the session when the first message is sent, avoiding leftover empty conversations.
     const startNewChat = useCallback(() => {
         clearSelection();
         setSearchParams({}, { replace: true });
@@ -516,13 +516,13 @@ export default function Page() {
                 comment: comment || ''
             });
             toastSuccess(decision === 'approve'
-                ? t('chat.hitlApproved', null, '已批准本次调用')
-                : t('chat.hitlRejected', null, '已拒绝本次调用'));
+                ? t('chat.hitlApproved', null, "Request approved")
+                : t('chat.hitlRejected', null, "Request rejected"));
             setApprovalSnapshot(previous => previous?.id === id
                 ? { id, items: previous.items.filter(row => String(row.id || row.interruptId) !== item.interruptId) }
                 : previous);
         } catch (error) {
-            toastError(error, t('chat.hitlDecisionFailed', null, '提交审批失败'));
+            toastError(error, t('chat.hitlDecisionFailed', null, "Could not submit decision"));
         } finally {
             if (conversationRef.current === id) {
                 setHitlBusy('');
@@ -538,12 +538,12 @@ export default function Page() {
         setHitlBusy(item.interruptId);
         try {
             await api.post('/hitl/dismiss', { interruptId: item.interruptId });
-            toastSuccess(t('chat.hitlDismissed', null, '已忽略该审批'));
+            toastSuccess(t('chat.hitlDismissed', null, "Review dismissed"));
             setApprovalSnapshot(previous => previous?.id === id
                 ? { id, items: previous.items.filter(row => String(row.id || row.interruptId) !== item.interruptId) }
                 : previous);
         } catch (error) {
-            toastError(error, t('chat.hitlDismissFailed', null, '忽略审批失败'));
+            toastError(error, t('chat.hitlDismissFailed', null, "Could not dismiss review"));
         } finally {
             if (conversationRef.current === id) {
                 setHitlBusy('');
@@ -581,7 +581,7 @@ export default function Page() {
                 updateAttachments(prev => prev.map(item => (
                     item.id === entry.id ? { ...item, uploading: false, error: true } : item
                 )));
-                toastError(error, t('chat.attachmentUploadFailed', { name: entry.fileName }, `附件 ${entry.fileName} 上传失败`));
+                toastError(error, t('chat.attachmentUploadFailed', { name: entry.fileName }, "Failed"));
             }
         }));
     }, [updateComposer, t]);
@@ -614,20 +614,20 @@ export default function Page() {
         if (!canWrite || !canExecute || sending || backgroundRunning || checkingRun || projectSaving || model.waitingForChannel || !roleResolved) return;
         const text = draft.trim();
         if (!text && !attachments.length) {
-            toastWarning(t('chat.emptyMessage', null, '请输入内容或添加附件'));
+            toastWarning(t('chat.emptyMessage', null, "Enter a message or attach a file"));
             return;
         }
         if (attachments.some(item => item.uploading)) {
-            toastWarning(t('chat.waitingAttachmentsUpload', null, '附件仍在上传，请稍候'));
+            toastWarning(t('chat.waitingAttachmentsUpload', null, "Waiting for attachments to finish uploading…"));
             return;
         }
         const ready = attachments.filter(item => item.serverPath && !item.error);
         if (attachments.length && ready.length !== attachments.length) {
-            toastWarning(t('chat.attachmentsUploadIncomplete', null, '存在上传失败的附件，请移除后再发送'));
+            toastWarning(t('chat.attachmentsUploadIncomplete', null, "Some attachments failed to upload. Remove the failed items or pick files again before sending."));
             return;
         }
 
-        const message = text || t('chat.filePrompt', null, '请解析我上传的附件。');
+        const message = text || t('chat.filePrompt', null, "Please analyze the attached file.");
         const displayContent = ready.length
             ? `${message}\n${ready.map(item => `📎 ${item.fileName}`).join('\n')}`
             : message;
@@ -652,7 +652,7 @@ export default function Page() {
         });
     }, [attachments, backgroundRunning, canWrite, canExecute, canDecideHitl, checkingRun, conversationId, draft, draftHitl, mode, model, newProjectId, projectSaving, resetRun, role, roleResolved, run, sending, t, updateComposer]);
 
-    // 漏洞页创建复测分支后跳转过来：自动发出服务端已解析的复测提示词（一键执行）。
+    // After creating a retest branch on the vulnerability page and navigating here: automatically send the server-resolved retest prompt (one-click execution).
     const retestAutoSentRef = useRef(new Set());
     const retestNotifiedRef = useRef('');
     const retestDraftRestoredRef = useRef('');
@@ -666,16 +666,16 @@ export default function Page() {
             return;
         }
         if (detail.error || !canWrite || !canExecute) {
-            // 无法发送时提示并放弃自动执行；服务端仍保存 pending_prompt，回填输入框供手动续发。
+            // If sending is impossible, warn and abandon auto-execution; the server still stores pending_prompt, so restore it into the input for manual continuation.
             if (retestNotifiedRef.current !== conversationId) {
                 retestNotifiedRef.current = conversationId;
                 consumeRetestAutosend(conversationId);
-                toastWarning(t('vulnerabilityRetest.startFailed', null, '复测尚未成功发送，提示词已保存在分支中，请返回该分支继续。'));
+                toastWarning(t('vulnerabilityRetest.startFailed', null, "The retest was not sent. Its prompt is saved in the branch; return there to continue."));
             }
             return;
         }
         if (sending || backgroundRunning || checkingRun || !roleResolved) return;
-        // 等分支详情加载完成再发送：角色/审批配置继承自原始对话。
+        // Wait for branch details to finish loading before sending: role/approval settings inherit from the original conversation.
         if (detail.conversation?.id !== conversationId) return;
         consumeRetestAutosend(conversationId);
         const id = conversationRef.current;
@@ -693,7 +693,7 @@ export default function Page() {
     }, [conversationId, detail.conversation, detail.error, sending, backgroundRunning, checkingRun,
         roleResolved, canWrite, canExecute, mode, model, resetRun, role, run, t, updateComposer]);
 
-    // 插件平台等功能页一键交接给 CSAI Agent：打开新对话时自动发出或回填任务提示词。
+    // One-click handoff from feature pages such as the plugin hub to CSAI Agent: when a new conversation opens, automatically send or fill the task prompt.
     useEffect(() => {
         if (conversationId) return;
         const entry = peekAgentHandoff();
@@ -730,17 +730,17 @@ export default function Page() {
     }, [conversationId, sending, backgroundRunning, checkingRun, model, roleResolved,
         canWrite, canExecute, canDecideHitl, draftHitl, mode, newProjectId, resetRun, role, run, updateComposer]);
 
-    // 手动打开复测分支或自动发送被中断时：把服务端保存的 pending_prompt 回填输入框。
+    // When manually opening a retest branch or when auto-send was interrupted: restore the server-saved pending_prompt into the input.
     useEffect(() => {
         const conversation = detail.conversation;
         const pendingPrompt = String(conversation?.retest?.pending_prompt || '').trim();
         if (!conversationId || conversation?.id !== conversationId || !pendingPrompt) return;
         if (retestAutoSentRef.current.has(conversationId)) return;
-        // 一键执行还在等前置条件时不回填，避免发送时输入框残留提示词。
+        // Do not restore while one-click execution is still waiting on preconditions, to avoid leaving the prompt in the input when sending.
         if (peekRetestAutosend(conversationId)) return;
         if (sending || backgroundRunning) return;
         if (String(draft || '').trim()) return;
-        // 只回填一次：用户清空后不再覆盖。
+        // Restore only once: do not overwrite after the user clears it.
         if (retestDraftRestoredRef.current !== conversationId) {
             retestDraftRestoredRef.current = conversationId;
             updateComposer(conversationId, current => ({ ...current, draft: pendingPrompt }));
@@ -761,19 +761,19 @@ export default function Page() {
     }, [conversation, conversationId, groupOpen, openGroup, projectFilter, projectGroup]);
 
     const defaultTotal = groups.find(group => !group.projectId)?.total || 0;
-    // 分组顺序沿用后端按组内最新活跃时间 MAX(updated_at) 倒序返回的结果；默认工作区为空时隐藏。
+    // Group order follows the backend's descending order by latest activity in the group MAX(updated_at); hide the default workspace when empty.
     const workspaceGroups = groups.map(group => (group.projectId ? {
         id: group.projectId,
-        title: projects.find(project => project.id === group.projectId)?.name || t('chat.boundProject', null, '已绑定项目'),
+        title: projects.find(project => project.id === group.projectId)?.name || t('chat.boundProject', null, "Linked project"),
         total: group.total,
         projectId: group.projectId
     } : {
         id: DEFAULT_WORKSPACE,
-        title: t('chat.defaultWorkspace', null, '默认工作区'),
+        title: t('chat.defaultWorkspace', null, "Default workspace"),
         total: group.total
     }));
     if (!groups.some(group => !group.projectId)) {
-        workspaceGroups.unshift({ id: DEFAULT_WORKSPACE, title: t('chat.defaultWorkspace', null, '默认工作区'), total: defaultTotal });
+        workspaceGroups.unshift({ id: DEFAULT_WORKSPACE, title: t('chat.defaultWorkspace', null, "Default workspace"), total: defaultTotal });
     }
     const visibleGroups = workspaceGroups.filter(group => group.id !== DEFAULT_WORKSPACE || group.total > 0);
 
@@ -874,8 +874,8 @@ export default function Page() {
                             <div className="chat-plan-pill">
                                 <span className="chat-plan-dot" aria-hidden="true" />
                                 <span className="chat-plan-text">
-                                    {t('chat.planTasks', null, '执行计划')} {plan.completed}/{plan.total}
-                                    {plan.activeStep ? ` · ${t('chat.planStep', { step: plan.activeStep }, `第 ${plan.activeStep} 步`)}` : ''}
+                                    {t('chat.planTasks', null, "Execution plan")} {plan.completed}/{plan.total}
+                                    {plan.activeStep ? ` · ${t('chat.planStep', { step: plan.activeStep }, "Step {{step}}")}` : ''}
                                 </span>
                                 <Progress
                                     percent={Math.round((Number(plan.completed || 0) / Math.max(1, Number(plan.total))) * 100)}
@@ -891,14 +891,14 @@ export default function Page() {
                                         setPlanOpen(true);
                                     }}
                                 >
-                                    {t('chat.planDetails', null, '详情')}
+                                    {t('chat.planDetails', null, "Details")}
                                 </button>
                             </div>
                         </div>
                     )}
                     {lastEvents.length > 0 && !live && (
                         <Collapse className="chat-events-strip">
-                            <Collapse.Panel itemKey="1" header={`${t('chat.rawEvents', null, '本轮原始事件')} · ${lastEvents.length}`}>
+                            <Collapse.Panel itemKey="1" header={`${t('chat.rawEvents', null, "Raw events for this turn")} · ${lastEvents.length}`}>
                                 <pre className="chat-pre">
                                     {lastEvents.map((event, index) => `${index + 1}. ${JSON.stringify(event)}`).join('\n')}
                                 </pre>
@@ -968,7 +968,7 @@ export default function Page() {
                 placement="left"
                 width={300}
                 onCancel={() => setSidebarOpen(false)}
-                title={t('chat.conversations', null, '会话列表')}
+                title={t('chat.conversations', null, "Conversations")}
                 bodyStyle={{ padding: 0 }}
             >
                 {sidebar}

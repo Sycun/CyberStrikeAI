@@ -1,28 +1,28 @@
-# 前端设计系统
+# Frontend Design System
 
-主应用前端已统一迁移到 [Semi Design](https://semi.design/zh-CN/)（React 19 + Vite），
-不再维护手写 HTML/CSS/JS 的组件体系。
+The main application frontend has been fully migrated to [Semi Design](https://semi.design/zh-CN/) (React 19 + Vite).
+The hand-written HTML/CSS/JS component system is no longer maintained.
 
-## 结构
+## Structure
 
-- 页面：`web/frontend/src/pages/<页面 id>/index.jsx`，路由 `#/<页面 id>`。
-- 共享组件：`web/frontend/src/components/ui.jsx`（PageHeader、SectionCard、DataTable、StatGrid、ErrorBanner、MarkdownView、JsonViewer、Drawer 等）。
-- 外壳样式：`web/frontend/src/styles/app.css`，只放布局与共享排版；颜色一律用 Semi 变量。
-- 构建产物：`web/static/app/`，由 Go 直接提供。
+- Pages: `web/frontend/src/pages/<page id>/index.jsx`, routed at `#/<page id>`.
+- Shared components: `web/frontend/src/components/ui.jsx` (PageHeader, SectionCard, DataTable, StatGrid, ErrorBanner, MarkdownView, JsonViewer, Drawer, etc.).
+- Shell styles: `web/frontend/src/styles/app.css`, containing only layout and shared typography; always use Semi variables for colors.
+- Build output: `web/static/app/`, served directly by Go.
 
-## 颜色与主题
+## Colors and Theme
 
-品牌主色 `#3266e3`（暗色 `#81a7ff`），通过覆盖 `--semi-color-primary` 等变量接入 Semi 主题，
-暗色由 `body[theme-mode="dark"]` 驱动，偏好保存在 `localStorage['cyberstrike-theme']`（system/light/dark）。
+The brand primary color is `#3266e3` (dark mode `#81a7ff`), integrated into the Semi theme by overriding variables such as `--semi-color-primary`.
+Dark mode is driven by `body[theme-mode="dark"]`, and the preference is stored in `localStorage['cyberstrike-theme']` (`system`/`light`/`dark`).
 
-## 组件约定
+## Component Conventions
 
-- 列表页用 `DataTable` + `useResource`，统一 loading / 空态 / 错误态（`ErrorBanner`）。
-- 指标卡用 `StatGrid`/`StatCard`；详情抽屉用 `Drawer`（封装 Semi `SideSheet`）。
-- 危险操作用 `confirmAction`；反馈用 `toastSuccess`/`toastError`。
-- Markdown 统一走 `MarkdownView`（marked + DOMPurify），不要自行插入 HTML。
+- List pages use `DataTable` + `useResource`, with consistent loading / empty / error states (`ErrorBanner`).
+- Metric cards use `StatGrid`/`StatCard`; detail drawers use `Drawer` (wrapping Semi `SideSheet`).
+- Dangerous actions use `confirmAction`; feedback uses `toastSuccess`/`toastError`.
+- Markdown always goes through `MarkdownView` (marked + DOMPurify); do not inject HTML yourself.
 
-## 校验
+## Verification
 
 ```sh
 npm ci --prefix web/frontend
@@ -30,5 +30,5 @@ npm run --prefix web/frontend build
 go test ./internal/app -run TestSPA -count=1
 ```
 
-`internal/app/spa_test.go` 会检查 `web/static/app/index.html` 引用的哈希资源是否存在，
-防止构建产物缺失或未提交。页面开发契约见 `web/frontend/CONTRACT.md`。
+`internal/app/spa_test.go` verifies that the hashed assets referenced by `web/static/app/index.html` exist,
+preventing missing or uncommitted build artifacts. For the page development contract, see `web/frontend/CONTRACT.md`.

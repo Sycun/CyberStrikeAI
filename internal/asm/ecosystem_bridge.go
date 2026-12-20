@@ -37,10 +37,10 @@ func ValidateProjectTargetScope(db *database.DB, projectID, rawTarget string) er
 	}
 	proj, err := db.GetProject(projectID)
 	if err != nil {
-		return fmt.Errorf("无法读取项目范围 (%s): %w", projectID, err)
+		return fmt.Errorf("failed to read project scope (%s): %w", projectID, err)
 	}
 	if proj.Status == database.ProjectStatusArchived {
-		return fmt.Errorf("项目 %s 已归档，无法下发新的 ASM 扫描任务", proj.Name)
+		return fmt.Errorf("project %s is archived; new ASM scan tasks cannot be created", proj.Name)
 	}
 	rawScope := strings.TrimSpace(proj.ScopeJSON)
 	if rawScope == "" {
@@ -71,7 +71,7 @@ func ValidateProjectTargetScope(db *database.DB, projectID, rawTarget string) er
 		}
 		for _, ex := range excludes {
 			if ex.matches(candHost, candIP, candCIDR) {
-				return fmt.Errorf("目标 %q 命中项目 %q 的排除边界 (%s)，禁止下发扫描", candidate, proj.Name, ex.raw)
+				return fmt.Errorf("target %q matches an exclusion boundary of project %q (%s); scanning is prohibited", candidate, proj.Name, ex.raw)
 			}
 		}
 		if len(allows) > 0 {
@@ -83,7 +83,7 @@ func ValidateProjectTargetScope(db *database.DB, projectID, rawTarget string) er
 				}
 			}
 			if !matched {
-				return fmt.Errorf("目标 %q 不在项目 %q 已声明的测试范围 (targets) 内", candidate, proj.Name)
+				return fmt.Errorf("target %q is not within the declared testing scope (targets) of project %q", candidate, proj.Name)
 			}
 		}
 	}
@@ -142,8 +142,9 @@ func (m scopeMatcher) matches(candDomain string, candIP net.IP, candCIDR *net.IP
 }
 
 func splitTargetTokens(raw string) []string {
+	// Accept full-width Chinese commas and semicolons alongside ASCII separators.
 	fields := strings.FieldsFunc(raw, func(r rune) bool {
-		return r == '\n' || r == '\r' || r == '\t' || r == ' ' || r == ',' || r == ';' || r == '，' || r == '；'
+		return r == '\n' || r == '\r' || r == '\t' || r == ' ' || r == ',' || r == ';' || r == '\uff0c' || r == '\uff1b'
 	})
 	out := make([]string, 0, len(fields))
 	for _, f := range fields {
@@ -347,7 +348,7 @@ func (g *asmImportScopeGuard) allows(domain, host, ip string) bool {
 func (s *Service) resolveLocalASMTask(resourceID, taskID string) (*database.ASMTask, error) {
 	taskID = strings.TrimSpace(taskID)
 	if taskID == "" {
-		return nil, fmt.Errorf("task_id 不能为空")
+		return nil, fmt.Errorf("task_id must not be empty")
 	}
 	if item, err := s.db.GetASMTask(taskID); err == nil && item != nil {
 		return item, nil
@@ -357,7 +358,7 @@ func (s *Service) resolveLocalASMTask(resourceID, taskID string) (*database.ASMT
 			return item, nil
 		}
 	}
-	return nil, fmt.Errorf("未找到本地 ASM 任务记录: %s", taskID)
+	return nil, fmt.Errorf("local ASM task record not found: %s", taskID)
 }
 
 func (s *Service) loadLocalizedTaskItems(ctx context.Context, task *database.ASMTask, assetType string, allowedKeys map[string]bool, skipSyncTrigger bool) ([]map[string]interface{}, error) {
@@ -412,17 +413,17 @@ func (s *Service) ImportTaskAssets(ctx context.Context, req ImportTaskAssetsRequ
 		var projErr error
 		proj, projErr = s.db.GetProject(projectID)
 		if projErr != nil {
-			return ImportTaskAssetsResult{}, fmt.Errorf("目标项目不存在: %w", projErr)
+			return ImportTaskAssetsResult{}, fmt.Errorf("target project does not exist: %w", projErr)
 		}
 		if proj.Status == database.ProjectStatusArchived {
-			return ImportTaskAssetsResult{}, fmt.Errorf("项目 %s 已归档，无法导入资产", proj.Name)
+			return ImportTaskAssetsResult{}, fmt.Errorf("project %s is archived; assets cannot be imported", proj.Name)
 		}
 	}
 	scopeGuard := s.newASMImportScopeGuard(task, proj)
 
 	types := normalizeImportAssetTypes(task.Provider, req.AssetTypes)
 	if len(types) == 0 {
-		return ImportTaskAssetsResult{}, fmt.Errorf("未指定当前平台支持的可导入资产类型")
+		return ImportTaskAssetsResult{}, fmt.Errorf("no importable asset types supported by the current platform were specified")
 	}
 	keySet := stringSliceSet(req.ItemKeys)
 
@@ -526,11 +527,11 @@ func (s *Service) ImportTaskAssets(ctx context.Context, req ImportTaskAssetsRequ
 				if title == "" {
 					title = strings.TrimSpace(task.Target)
 				}
-				colName = fmt.Sprintf("ASM · %s · %s", providerDisplayName(task.Provider), title)
+				colName = fmt.Sprintf("ASM \u00b7 %s \u00b7 %s", providerDisplayName(task.Provider), title)
 			}
 			col, colErr := s.db.CreateAssetCollection(projectID, colName, sourceTag, sourceQuery, req.OwnerUserID, upsertRes.AppliedIDs)
 			if colErr != nil {
-				return out, fmt.Errorf("资产已入库，但创建资产集合失败: %w", colErr)
+				return out, fmt.Errorf("assets were saved, but creating the asset collection failed: %w", colErr)
 			}
 			out.Collection = col
 		}
@@ -773,10 +774,10 @@ func (s *Service) ImportTaskVulnerabilities(ctx context.Context, req ImportTaskV
 		var projErr error
 		proj, projErr = s.db.GetProject(projectID)
 		if projErr != nil {
-			return ImportTaskVulnerabilitiesResult{}, fmt.Errorf("目标项目不存在: %w", projErr)
+			return ImportTaskVulnerabilitiesResult{}, fmt.Errorf("target project does not exist: %w", projErr)
 		}
 		if proj.Status == database.ProjectStatusArchived {
-			return ImportTaskVulnerabilitiesResult{}, fmt.Errorf("项目 %s 已归档，无法导入漏洞", proj.Name)
+			return ImportTaskVulnerabilitiesResult{}, fmt.Errorf("project %s is archived; vulnerabilities cannot be imported", proj.Name)
 		}
 	}
 	scopeGuard := s.newASMImportScopeGuard(task, proj)
@@ -807,7 +808,7 @@ func (s *Service) ImportTaskVulnerabilities(ctx context.Context, req ImportTaskV
 
 	types := normalizeImportVulnerabilityTypes(task.Provider, req.ResultTypes, req.IncludeExposures)
 	if len(types) == 0 {
-		return ImportTaskVulnerabilitiesResult{}, fmt.Errorf("未指定当前平台支持的可导入风险/漏洞类型")
+		return ImportTaskVulnerabilitiesResult{}, fmt.Errorf("no importable risk/vulnerability types supported by the current platform were specified")
 	}
 	minRank := severityRank(req.MinSeverity)
 	keySet := stringSliceSet(req.ItemKeys)
@@ -909,7 +910,7 @@ func (s *Service) autoIngestLocalizedTaskToEcosystem(ctx context.Context, item *
 		SkipSyncTrigger:  true,
 		Automated:        true,
 	}); err != nil && s.logger != nil {
-		s.logger.Warn("ASM 完成自动沉淀统一资产库失败", zap.String("task_id", item.ID), zap.Error(err))
+		s.logger.Warn("failed to automatically persist ASM completion into the unified asset library", zap.String("task_id", item.ID), zap.Error(err))
 	}
 	if _, err := s.ImportTaskVulnerabilities(ctx, ImportTaskVulnerabilitiesRequest{
 		TaskID:          item.ID,
@@ -919,7 +920,7 @@ func (s *Service) autoIngestLocalizedTaskToEcosystem(ctx context.Context, item *
 		OwnerUserID:     owner,
 		SkipSyncTrigger: true,
 	}); err != nil && s.logger != nil {
-		s.logger.Warn("ASM 完成自动沉淀漏洞库失败", zap.String("task_id", item.ID), zap.Error(err))
+		s.logger.Warn("failed to automatically persist ASM completion into the vulnerability database", zap.String("task_id", item.ID), zap.Error(err))
 	}
 }
 
@@ -1000,22 +1001,22 @@ func mapASMRowToVulnerability(task *database.ASMTask, resultType string, row map
 		if title == "" {
 			cname := firstNonEmpty(row, "cname", "value", "service")
 			if cname != "" {
-				title = "子域名接管风险 (" + cname + ")"
+				title = "Subdomain Takeover Risk (" + cname + ")"
 			} else {
-				title = "子域名接管风险"
+				title = "Subdomain Takeover Risk"
 			}
 		}
 	case "fileleak":
 		if title == "" {
-			title = "敏感文件/目录泄露: " + truncateStr(firstNonEmpty(row, "title", "url", "path"), 80)
+			title = "Sensitive File/Directory Exposure: " + truncateStr(firstNonEmpty(row, "title", "url", "path"), 80)
 		}
 	case "sensitive":
 		if title == "" {
 			ruleName := firstNonEmpty(row, "name", "sid", "rule", "type", "color")
 			if ruleName != "" {
-				title = "页面/接口敏感信息暴露 (" + ruleName + ")"
+				title = "Sensitive Page/API Information Exposure (" + ruleName + ")"
 			} else {
-				title = "页面/接口敏感信息暴露"
+				title = "Sensitive Page/API Information Exposure"
 			}
 		}
 	}
@@ -1024,7 +1025,7 @@ func mapASMRowToVulnerability(task *database.ASMTask, resultType string, row map
 		return nil
 	}
 	if title == "" {
-		title = fmt.Sprintf("[%s] %s 风险发现", providerDisplayName(task.Provider), resultType)
+		title = fmt.Sprintf("[%s] %s risk finding", providerDisplayName(task.Provider), resultType)
 	}
 	if target == "" {
 		target = task.Target
@@ -1062,7 +1063,7 @@ func mapASMRowToVulnerability(task *database.ASMTask, resultType string, row map
 		}
 	}
 	if len(descParts) == 0 {
-		descParts = append(descParts, fmt.Sprintf("由外部 ASM 平台 %s（任务：%s）检出的 %s 风险记录。", providerDisplayName(task.Provider), firstNonEmptyStr(task.Name, task.ID), vulnType))
+		descParts = append(descParts, fmt.Sprintf("%s risk record detected by external ASM platform %s (task: %s).", vulnType, providerDisplayName(task.Provider), firstNonEmptyStr(task.Name, task.ID)))
 	}
 
 	evidenceParts := make([]string, 0, 6)
@@ -1083,15 +1084,15 @@ func mapASMRowToVulnerability(task *database.ASMTask, resultType string, row map
 	}
 
 	curlCmd := firstNonEmpty(row, "curl_command", "curl")
-	repro := fmt.Sprintf("1. 访问或针对目标 `%s` 复核 ASM 任务 `%s` (%s) 检出的触发点。\n2. 结合证据中的请求包/匹配特征进行安全无害化验证。", target, firstNonEmptyStr(task.Name, task.ID), providerDisplayName(task.Provider))
+	repro := fmt.Sprintf("1. Inspect the trigger point detected by ASM task `%s` (%s) for target `%s`.\n2. Perform safe, non-destructive verification using the request payloads/matching characteristics in the evidence.", firstNonEmptyStr(task.Name, task.ID), providerDisplayName(task.Provider), target)
 	if curlCmd != "" {
-		repro += "\n3. 参考复现命令：\n```\n" + truncateStr(curlCmd, 1500) + "\n```"
+		repro += "\n3. Reference reproduction command:\n```\n" + truncateStr(curlCmd, 1500) + "\n```"
 	}
 
 	remediation := firstNonEmptyStr(
 		firstNonEmpty(row, "remediation", "solution", "suggestion", "reference"),
 		firstNonEmpty(detailMap, "remediation", "solution", "suggestion"),
-		"结合具体组件版本、访问控制与输入校验修复该安全隐患，修复后在漏洞管理中发起一键复测确认关闭。",
+		"Remediate this security issue based on the specific component version, access controls, and input validation, then trigger a one-click retest in vulnerability management to confirm closure.",
 	)
 
 	return &database.Vulnerability{
@@ -1105,39 +1106,40 @@ func mapASMRowToVulnerability(task *database.ASMTask, resultType string, row map
 		Status:          "open",
 		Type:            truncateStr(vulnType, 120),
 		Target:          truncateStr(target, 500),
-		Preconditions:   "外部网络可达（来自 ASM 扫描结果导入，建议结合人工或 Agent 复测确认）",
+		Preconditions:   "Externally reachable (imported from ASM scan results; manual or Agent retest is recommended for confirmation)",
 		ReproSteps:      repro,
 		Evidence:        strings.Join(evidenceParts, "\n\n"),
-		Impact:          fmt.Sprintf("目标 `%s` 存在 %s（等级：%s）潜在安全风险。", target, title, severity),
+		Impact:          fmt.Sprintf("Target `%s` has a potential security risk: %s (severity: %s).", target, title, severity),
 		Recommendation:  truncateStr(remediation, 2000),
-		RetestNotes:     "修复后可通过漏洞详情抽屉点击「一键复测」验证同一触发路径是否已阻断或修复。",
+		RetestNotes:     "After remediation, open the vulnerability detail drawer and click \"One-click Retest\" to verify whether the same trigger path is blocked or fixed.",
 	}
 }
 
 func normalizeVulnSeverity(raw, resultType string) string {
 	s := strings.ToLower(strings.TrimSpace(raw))
+	// Upstream ARL/ScopeSentry deployments may emit Chinese severity labels.
 	switch s {
-	case "critical", "crit", "严重", "紧急", "4", "5":
+	case "critical", "crit", "\u4e25\u91cd", "\u7d27\u6025", "4", "5":
 		return "critical"
-	case "high", "高", "高危", "red", "3":
+	case "high", "\u9ad8", "\u9ad8\u5371", "red", "3":
 		return "high"
-	case "medium", "med", "moderate", "中", "中危", "orange", "yellow", "2":
+	case "medium", "med", "moderate", "\u4e2d", "\u4e2d\u5371", "orange", "yellow", "2":
 		return "medium"
-	case "low", "低", "低危", "blue", "1":
+	case "low", "\u4f4e", "\u4f4e\u5371", "blue", "1":
 		return "low"
-	case "info", "informational", "信息", "提示", "green", "0":
+	case "info", "informational", "\u4fe1\u606f", "\u63d0\u793a", "green", "0":
 		return "info"
 	}
 	switch {
-	case strings.Contains(s, "crit") || strings.Contains(s, "严重"):
+	case strings.Contains(s, "crit") || strings.Contains(s, "\u4e25\u91cd"):
 		return "critical"
-	case strings.Contains(s, "high") || strings.Contains(s, "高"):
+	case strings.Contains(s, "high") || strings.Contains(s, "\u9ad8"):
 		return "high"
-	case strings.Contains(s, "med") || strings.Contains(s, "中"):
+	case strings.Contains(s, "med") || strings.Contains(s, "\u4e2d"):
 		return "medium"
-	case strings.Contains(s, "low") || strings.Contains(s, "低"):
+	case strings.Contains(s, "low") || strings.Contains(s, "\u4f4e"):
 		return "low"
-	case strings.Contains(s, "info") || strings.Contains(s, "信息"):
+	case strings.Contains(s, "info") || strings.Contains(s, "\u4fe1\u606f"):
 		return "info"
 	}
 	switch resultType {

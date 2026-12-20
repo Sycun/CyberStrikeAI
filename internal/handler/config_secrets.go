@@ -61,7 +61,7 @@ func transformSecretTree(tree, current interface{}, restoring bool) error {
 				if restoring && text == maskedSecret {
 					stored, ok := previous[key].(string)
 					if !ok || stored == "" {
-						return fmt.Errorf("字段 %s 没有已保存凭据，请填写新的值", key)
+						return fmt.Errorf("Field %s has no saved credential; enter a new value", key)
 					}
 					node[key] = stored
 				}
@@ -145,7 +145,7 @@ func (h *ConfigHandler) resolveProbeSecret(key, channelID, baseURL, scope string
 		return key, nil
 	}
 	if scope == "new_channel" {
-		return "", fmt.Errorf("新通道没有已保存凭据，请填写 API Key")
+		return "", fmt.Errorf("The new channel has no saved credential; enter an API Key")
 	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -153,7 +153,7 @@ func (h *ConfigHandler) resolveProbeSecret(key, channelID, baseURL, scope string
 		if ch, ok := h.config.AI.Channels[channelID]; ok && ch.APIKey != "" {
 			return ch.APIKey, nil
 		}
-		return "", fmt.Errorf("通道没有已保存凭据，请填写 API Key")
+		return "", fmt.Errorf("Channel has no saved credential; enter an API Key")
 	}
 	var scoped string
 	switch scope {
@@ -167,7 +167,23 @@ func (h *ConfigHandler) resolveProbeSecret(key, channelID, baseURL, scope string
 		scoped = h.config.OpenAI.APIKey
 	case "":
 	default:
-		return "", fmt.Errorf("未知凭据范围")
+		return "", fmt.Errorf("Unknown credential scope")
+	}
+	if scope == "knowledgeEmbedding" {
+		if scoped == "" {
+			return "", fmt.Errorf("No saved API Key")
+		}
+		savedURL := strings.TrimSpace(h.config.Knowledge.Embedding.BaseURL)
+		if savedURL == "" {
+			if eff, ok := h.config.EmbeddingOpenAIConfig(); ok {
+				savedURL = strings.TrimSpace(eff.BaseURL)
+			}
+		}
+		if strings.TrimSpace(baseURL) != "" && savedURL != "" &&
+			probeHeaderURL("openai", baseURL) != probeHeaderURL("openai", savedURL) {
+			return "", fmt.Errorf("Embedding endpoint changed; re-enter the API key")
+		}
+		return scoped, nil
 	}
 	if scope != "" {
 		if scoped == "" {
@@ -176,7 +192,7 @@ func (h *ConfigHandler) resolveProbeSecret(key, channelID, baseURL, scope string
 		if scoped != "" {
 			return scoped, nil
 		}
-		return "", fmt.Errorf("没有已保存的 API Key")
+		return "", fmt.Errorf("No saved API Key")
 	}
 	keys := map[string]bool{}
 	add := func(url, secret string) {
@@ -197,5 +213,5 @@ func (h *ConfigHandler) resolveProbeSecret(key, channelID, baseURL, scope string
 			return secret, nil
 		}
 	}
-	return "", fmt.Errorf("无法唯一确定已保存凭据，请选择通道或填写 API Key")
+	return "", fmt.Errorf("Could not uniquely determine a saved credential; select a channel or enter an API Key")
 }

@@ -28,7 +28,7 @@ func clampProjectDescription(s string) string {
 	return string(r[:maxProjectDescriptionRunes])
 }
 
-// ProjectHandler 项目管理处理器。
+// ProjectHandler handles project management.
 type ProjectHandler struct {
 	audit   *audit.Service
 	runtime *AgentHandler
@@ -37,7 +37,7 @@ type ProjectHandler struct {
 	logger  *zap.Logger
 }
 
-// NewProjectHandler 创建项目管理处理器。
+// NewProjectHandler creates a project management handler.
 func NewProjectHandler(db *database.DB, logger *zap.Logger) *ProjectHandler {
 	return &ProjectHandler{db: db, logger: logger}
 }
@@ -66,7 +66,7 @@ func (h *ProjectHandler) CreateProject(c *gin.Context) {
 	}
 	created, err := h.db.CreateProject(p)
 	if err != nil {
-		h.logger.Error("创建项目失败", zap.Error(err))
+		h.logger.Error("failed to create project", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -90,7 +90,7 @@ func (h *ProjectHandler) GetDashboardSummary(c *gin.Context) {
 	session, _ := security.CurrentSession(c)
 	summary, err := h.db.GetProjectDashboardSummaryForAccess(limit, session.UserID, session.Scope)
 	if err != nil {
-		h.logger.Error("获取项目仪表盘摘要失败", zap.Error(err))
+		h.logger.Error("failed to get project dashboard summary", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -138,8 +138,8 @@ func (h *ProjectHandler) ListProjects(c *gin.Context) {
 func (h *ProjectHandler) GetProjectStats(c *gin.Context) {
 	stats, err := project.GetProjectStats(h.db, c.Param("id"))
 	if err != nil {
-		if strings.Contains(err.Error(), "不存在") {
-			c.JSON(http.StatusNotFound, gin.H{"error": "项目不存在"})
+		if errors.Is(err, database.ErrProjectNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "project not found"})
 			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -152,7 +152,7 @@ func (h *ProjectHandler) GetProjectStats(c *gin.Context) {
 func (h *ProjectHandler) ListProjectConversations(c *gin.Context) {
 	projectID := c.Param("id")
 	if _, err := h.db.GetProject(projectID); err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "项目不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "project not found"})
 		return
 	}
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "100"))
@@ -178,7 +178,7 @@ func (h *ProjectHandler) ListProjectConversations(c *gin.Context) {
 func (h *ProjectHandler) GetProject(c *gin.Context) {
 	p, err := h.db.GetProject(c.Param("id"))
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "项目不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "project not found"})
 		return
 	}
 	c.JSON(http.StatusOK, p)
@@ -194,7 +194,7 @@ func (h *ProjectHandler) UpdateProject(c *gin.Context) {
 	if req.Name != nil {
 		s := strings.TrimSpace(*req.Name)
 		if s == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "项目名称不能为空"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "project name cannot be empty"})
 			return
 		}
 		req.Name = &s
@@ -208,7 +208,7 @@ func (h *ProjectHandler) UpdateProject(c *gin.Context) {
 		req.Status = &s
 	}
 	if req.LessonsMode != nil && *req.LessonsMode != database.ProjectLessonsOff && *req.LessonsMode != database.ProjectLessonsShadow && *req.LessonsMode != database.ProjectLessonsInject {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "lessons_mode 必须为 off、shadow 或 inject"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "lessons_mode must be off, shadow, or inject"})
 		return
 	}
 	p, err := h.db.UpdateProject(c.Param("id"), req)
@@ -273,7 +273,7 @@ func (h *ProjectHandler) deleteRecords(id string, access database.ProjectDeleteA
 			for key, queue := range queues.queues {
 				if queue.ProjectID == id {
 					if _, active := queues.queueExecutors[key]; active || queue.Status == BatchQueueStatusRunning {
-						return fmt.Errorf("%w（批量任务）", database.ErrProjectBusy)
+						return fmt.Errorf("%w (batch task)", database.ErrProjectBusy)
 					}
 				}
 			}
@@ -333,7 +333,7 @@ func (h *ProjectHandler) DeleteProject(c *gin.Context) {
 		return
 	}
 	if h.audit != nil {
-		h.audit.RecordOK(c, "project", "delete", "永久删除项目及其关联数据", "project", id, nil)
+		h.audit.RecordOK(c, "project", "delete", "permanently delete project and its associated data", "project", id, nil)
 	}
 	if err := h.db.FinishProjectDeletion(id); err != nil {
 		c.JSON(http.StatusAccepted, gin.H{"cleanup_pending": true})
@@ -363,7 +363,7 @@ type upsertFactRequest struct {
 	LinksText              *string           `json:"links_text"`
 }
 
-// updateFactRequest 部分更新事实；指针字段省略=不修改，body 传 "" 可清空（仍走 merge 逻辑见 Upsert）。
+// updateFactRequest partially updates a fact; omitted pointer fields mean no change, and passing "" for body clears it (it still follows the merge logic in Upsert).
 type updateFactRequest struct {
 	FactKey                *string            `json:"fact_key"`
 	Category               *string            `json:"category"`
@@ -387,10 +387,10 @@ func factLinksFromRequest(links []factLinkRequest, linksText *string) (*project.
 			from := strings.TrimSpace(l.From)
 			edgeType := strings.TrimSpace(l.Type)
 			if from == "" {
-				return nil, fmt.Errorf("links[%d] 须含 from", i)
+				return nil, fmt.Errorf("links[%d] must include from", i)
 			}
 			if edgeType == "" {
-				return nil, fmt.Errorf("links[%d] 须含 type", i)
+				return nil, fmt.Errorf("links[%d] must include type", i)
 			}
 			parsed.Incoming = append(parsed.Incoming, database.ProjectFactEdgeFromInput{
 				From: from, Type: edgeType, Confidence: strings.TrimSpace(l.Confidence),
@@ -478,7 +478,7 @@ func (h *ProjectHandler) factResponseWithLinks(c *gin.Context, projectID string,
 	}
 }
 
-// ListFacts GET /api/projects/:id/facts （fact_key 查询参数可获取单条详情）
+// ListFacts GET /api/projects/:id/facts (the fact_key query parameter retrieves a single fact's details)
 func (h *ProjectHandler) ListFacts(c *gin.Context) {
 	projectID := c.Param("id")
 	if key := strings.TrimSpace(c.Query("fact_key")); key != "" {
@@ -549,7 +549,7 @@ func (h *ProjectHandler) ListFacts(c *gin.Context) {
 func (h *ProjectHandler) GetFactGraph(c *gin.Context) {
 	projectID := c.Param("id")
 	if _, err := h.db.GetProject(projectID); err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "项目不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "project not found"})
 		return
 	}
 	view := c.DefaultQuery("view", "path")
@@ -582,8 +582,8 @@ func (h *ProjectHandler) GetFactGraph(c *gin.Context) {
 	c.JSON(http.StatusOK, graph)
 }
 
-// note/context-* 由压缩流程独占写入；手工改写会让目标会话把它当成当前工作记录。
-const reservedContextCheckpointError = "note/context-* 为系统续接记录，不能在控制台创建或改写；项目共享事实请使用独立 fact_key"
+// note/context-* entries are written exclusively by the compaction flow; manual edits would make the target conversation treat them as its current work records.
+const reservedContextCheckpointError = "note/context-* are system continuation records and cannot be created or overwritten from the console; use a separate fact_key for shared project facts"
 
 // CreateFact POST /api/projects/:id/facts
 func (h *ProjectHandler) CreateFact(c *gin.Context) {
@@ -634,7 +634,7 @@ func (h *ProjectHandler) UpdateFact(c *gin.Context) {
 	projectID := c.Param("id")
 	existing, err := h.db.GetProjectFact(c.Param("factId"))
 	if err != nil || existing.ProjectID != projectID {
-		c.JSON(http.StatusNotFound, gin.H{"error": "事实不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "fact not found"})
 		return
 	}
 	oldFactKey := existing.FactKey
@@ -720,7 +720,7 @@ func (h *ProjectHandler) UpdateFact(c *gin.Context) {
 func (h *ProjectHandler) DeleteFact(c *gin.Context) {
 	existing, err := h.db.GetProjectFact(c.Param("factId"))
 	if err != nil || existing.ProjectID != c.Param("id") {
-		c.JSON(http.StatusNotFound, gin.H{"error": "事实不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "fact not found"})
 		return
 	}
 	if err := h.db.DeleteProjectFact(existing.ID); err != nil {
@@ -750,7 +750,7 @@ func (h *ProjectHandler) DeprecateFact(c *gin.Context) {
 
 type restoreFactRequest struct {
 	FactKey    string `json:"fact_key" binding:"required"`
-	Confidence string `json:"confidence"` // 可选：confirmed | tentative，默认 tentative
+	Confidence string `json:"confidence"` // Optional: confirmed | tentative, defaults to tentative
 }
 
 // RestoreFact POST /api/projects/:id/facts/restore
@@ -819,7 +819,7 @@ func (h *ProjectHandler) DeleteFactEdge(c *gin.Context) {
 	edgeID := c.Param("edgeId")
 	edge, err := h.db.GetProjectFactEdge(edgeID)
 	if err != nil || edge.ProjectID != projectID {
-		c.JSON(http.StatusNotFound, gin.H{"error": "边不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "edge not found"})
 		return
 	}
 	if err := h.db.DeleteProjectFactEdge(edgeID); err != nil {
@@ -841,7 +841,7 @@ func (h *ProjectHandler) PromoteAttackChain(c *gin.Context) {
 	session, ok := security.CurrentSession(c)
 	if !ok || !h.db.UserCanAccessResource(session.UserID, session.Scope, "project", projectID) ||
 		!h.db.UserCanAccessResource(session.UserID, session.Scope, "conversation", conversationID) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "无权访问目标项目或来源对话"})
+		c.JSON(http.StatusForbidden, gin.H{"error": "no permission to access the target project or source conversation"})
 		return
 	}
 	result, err := attackchain.PromoteToProject(h.db, projectID, conversationID)

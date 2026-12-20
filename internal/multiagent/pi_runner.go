@@ -147,7 +147,7 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 	}
 	planLimitReached := false
 	planCalls := 0
-	// plan_execute_loop_max_iterations <= 0 表示不单独限制 executor 委派步数，统一受 agent.max_iterations（及主代理 max_iterations）约束。
+	// plan_execute_loop_max_iterations <= 0 means executor delegation steps are not limited separately; they are governed by agent.max_iterations (and the main orchestrator max_iterations).
 	planLimit := ma.PlanExecuteLoopMaxIterations
 	main.extraTools = append(main.extraTools, agentruntime.Tool{Name: "exit", Description: "Finish with the verified final deliverable", Parameters: piToolSchema(map[string]any{"final_result": str}, "final_result")})
 	if mode == "supervisor" {
@@ -542,9 +542,9 @@ func (r *piRun) run(ctx context.Context, message string) (*RunResult, error) {
 			if json.Unmarshal(e.Data, &data) == nil && data.Result != nil {
 				key, err := savePiContextCheckpoint(r.db, r.cfg.Project, r.projectID, r.conversationID, r.agentID, data.Result.Summary, data.SessionFile, data.EntryID)
 				if err != nil {
-					progress("progress", "保存项目续接记录失败；Pi 会话记录仍保留", map[string]any{"kind": "context_checkpoint_error"})
+					progress("progress", "Failed to save project resume record; the Pi session record is still preserved", map[string]any{"kind": "context_checkpoint_error"})
 				} else if key != "" {
-					progress("context_checkpoint", "已保存项目续接记录", map[string]any{"factKey": key, "sessionFile": data.SessionFile, "sessionEntryId": data.EntryID})
+					progress("context_checkpoint", "Saved project resume record", map[string]any{"factKey": key, "sessionFile": data.SessionFile, "sessionEntryId": data.EntryID})
 				}
 			}
 		}
@@ -615,9 +615,9 @@ func (r *piRun) run(ctx context.Context, message string) (*RunResult, error) {
 			}
 			if json.Unmarshal(e.Data, &retry) == nil {
 				code, detail := piModelTransportFailure(retry.ErrorMessage)
-				message := fmt.Sprintf("模型请求将在 %s 后重试（%d/%d）。", time.Duration(retry.DelayMS)*time.Millisecond, retry.Attempt, retry.MaxAttempts)
+				message := fmt.Sprintf("Model request will retry after %s (%d/%d).", time.Duration(retry.DelayMS)*time.Millisecond, retry.Attempt, retry.MaxAttempts)
 				if detail != "" {
-					message += detail + "。"
+					message += " " + detail
 				}
 				progress("pi_model_retry", message, map[string]any{
 					"attempt": retry.Attempt, "maxAttempts": retry.MaxAttempts, "delayMs": retry.DelayMS, "reasonCode": code,
@@ -642,14 +642,14 @@ func (r *piRun) run(ctx context.Context, message string) (*RunResult, error) {
 				target = strings.TrimSpace(fo.ChannelID)
 			}
 			if target != "" && fo.Model != "" && !strings.EqualFold(target, fo.Model) {
-				target = fmt.Sprintf("%s（%s）", target, fo.Model)
+				target = fmt.Sprintf("%s (%s)", target, fo.Model)
 			} else if target == "" {
 				target = fo.Model
 			}
 			if target == "" {
 				target = fmt.Sprintf("#%d", fo.Channel)
 			}
-			msg := fmt.Sprintf("🔀 当前模型通道请求异常，已自动切换至备用模型通道 %s。", target)
+			msg := fmt.Sprintf("🔀 Current model channel request failed; automatically switched to fallback model channel %s.", target)
 			progress("pi_model_failover", msg, map[string]any{
 				"model":       fo.Model,
 				"channel":     fo.Channel,
@@ -716,7 +716,7 @@ func (r *piRun) run(ctx context.Context, message string) (*RunResult, error) {
 		maxAttempts := OutputTruncationContinueMaxAttemptsFromConfig(&r.cfg.MultiAgent.Runtime)
 		confirmed := out.Response
 		out, runErr = continueAfterOutputTruncation(ctx, maxAttempts, out, func(segmentCtx context.Context, attempt int, history, instruction string) (*RunResult, error) {
-			// 续写段的 delta 只有本段增量；先记下已拼接正文，前端才不会把前半段盖掉。
+			// The continuation segment delta contains only this segment's increment; record the stitched text first so the frontend does not overwrite the earlier half.
 			streamPrefix = confirmed
 			seg, err := runSegment(segmentCtx, instruction, json.RawMessage(history), true)
 			if seg != nil {
@@ -724,7 +724,7 @@ func (r *piRun) run(ctx context.Context, message string) (*RunResult, error) {
 			}
 			return seg, err
 		}, func(attempt, maxAttempts int) {
-			progress("agent_output_truncated_continue", fmt.Sprintf("模型输出达到长度上限，正在第 %d/%d 次自动续写…", attempt, maxAttempts), map[string]any{
+			progress("agent_output_truncated_continue", fmt.Sprintf("Model output reached the length limit; automatically continuing (%d/%d)...", attempt, maxAttempts), map[string]any{
 				"attempt":          attempt,
 				"maxAttempts":      maxAttempts,
 				"completionReason": ReasonModelOutputTruncated,

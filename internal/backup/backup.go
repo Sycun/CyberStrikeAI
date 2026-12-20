@@ -172,7 +172,7 @@ func exportArchive(ctx context.Context, cfg *config.Config, configPath string, d
 			return ctx.Err()
 		}
 		if len(manifest.Entries) >= maxFiles {
-			return errors.New("备份文件数量过多")
+			return errors.New("too many backup files")
 		}
 		f, e := os.Open(path)
 		if e != nil {
@@ -181,7 +181,7 @@ func exportArchive(ctx context.Context, cfg *config.Config, configPath string, d
 		defer f.Close()
 		st, e := f.Stat()
 		if e != nil || !st.Mode().IsRegular() {
-			return errors.New("备份文件不是普通文件")
+			return errors.New("backup file is not a regular file")
 		}
 		if e = tw.WriteHeader(&tar.Header{Name: name, Mode: 0600, Size: st.Size(), ModTime: st.ModTime(), Typeflag: tar.TypeReg}); e != nil {
 			return e
@@ -189,7 +189,7 @@ func exportArchive(ctx context.Context, cfg *config.Config, configPath string, d
 		hash := sha256.New()
 		n, e := io.Copy(tw, io.TeeReader(f, hash))
 		if e != nil || n != st.Size() {
-			return errors.New("备份文件在读取期间改变")
+			return errors.New("backup file changed while being read")
 		}
 		manifest.Entries = append(manifest.Entries, Entry{name, n, hex.EncodeToString(hash.Sum(nil))})
 		return nil
@@ -299,7 +299,7 @@ func exportArchive(ctx context.Context, cfg *config.Config, configPath string, d
 	}
 	data, e := json.Marshal(manifest)
 	if len(data) > 32<<20 {
-		return manifest, errors.New("备份清单超过 32 MiB")
+		return manifest, errors.New("backup manifest exceeds 32 MiB")
 	}
 	if e != nil {
 		return manifest, e
@@ -315,6 +315,7 @@ func exportArchive(ctx context.Context, cfg *config.Config, configPath string, d
 	}
 	return manifest, gz.Close()
 }
+
 // StageEncrypted decrypts an encrypted backup archive with passphrase and validates its contents into dir.
 func StageEncrypted(ctx context.Context, input io.Reader, dir, passphrase string) (Manifest, error) {
 	dec, err := NewDecryptingReader(input, passphrase)
@@ -355,17 +356,17 @@ func Stage(ctx context.Context, input io.Reader, dir string) (Manifest, error) {
 		}
 		name := filepath.ToSlash(h.Name)
 		if h.Typeflag != tar.TypeReg || !fs.ValidPath(name) || strings.Contains(name, "\\") || h.Size < 0 || h.Size > maxArchiveBytes || len(found) >= maxFiles {
-			return manifest, errors.New("备份含不允许的路径或文件类型")
+			return manifest, errors.New("backup contains a disallowed path or file type")
 		}
 		if name == "data/secret.key" {
-			return manifest, errors.New("备份不允许包含明文 secret.key")
+			return manifest, errors.New("backup must not contain a plaintext secret.key")
 		}
 		if _, ok := found[name]; ok {
-			return manifest, errors.New("备份包含重复条目")
+			return manifest, errors.New("backup contains duplicate entries")
 		}
 		total += h.Size
 		if total > maxArchiveBytes {
-			return manifest, errors.New("备份解压后超过 50 GiB")
+			return manifest, errors.New("backup exceeds 50 GiB after decompression")
 		}
 		if name == "manifest.json" {
 			if h.Size > 32<<20 {
@@ -392,18 +393,18 @@ func Stage(ctx context.Context, input io.Reader, dir string) (Manifest, error) {
 		n, e := io.Copy(f, io.TeeReader(tr, hash))
 		closeErr := f.Close()
 		if e != nil || closeErr != nil || n != h.Size {
-			return manifest, errors.New("备份条目不完整")
+			return manifest, errors.New("backup entry is incomplete")
 		}
 		found[name] = Entry{name, n, hex.EncodeToString(hash.Sum(nil))}
 	}
 	if manifest.Format != 1 || manifest.Roots["data"] == "" || manifest.MainDatabase == "" || len(manifest.Entries) != len(found)-1 {
-		return manifest, errors.New("备份清单不匹配")
+		return manifest, errors.New("backup manifest mismatch")
 	}
 	seen := map[string]bool{}
 	for _, entry := range manifest.Entries {
 		actual, ok := found[entry.Name]
 		if !ok || seen[entry.Name] || actual != entry {
-			return manifest, errors.New("备份内容校验失败")
+			return manifest, errors.New("backup content verification failed")
 		}
 		seen[entry.Name] = true
 	}
@@ -445,11 +446,11 @@ func RestoreWithPassphrase(ctx context.Context, cfg *config.Config, configPath, 
 		return e
 	}
 	if manifest.ExternalSecretKey && strings.TrimSpace(os.Getenv("CSAI_SECRET_KEY")) == "" {
-		return errors.New("备份使用外部 CSAI_SECRET_KEY，恢复前必须提供原密钥")
+		return errors.New("backup uses an external CSAI_SECRET_KEY; the original key must be provided before restoring")
 	}
 	if manifest.ExternalSecretKey && manifest.SecretKeyFingerprint != "" {
 		if secretKeyFingerprint(os.Getenv("CSAI_SECRET_KEY")) != manifest.SecretKeyFingerprint {
-			return errors.New("外部凭据加密密钥与备份不一致")
+			return errors.New("external credential encryption key does not match the backup")
 		}
 	} else if !manifest.ExternalSecretKey && manifest.SecretKeyExcluded && manifest.SecretKeyFingerprint != "" {
 		candidate := strings.TrimSpace(os.Getenv("CSAI_SECRET_KEY"))
@@ -459,10 +460,10 @@ func RestoreWithPassphrase(ctx context.Context, cfg *config.Config, configPath, 
 			}
 		}
 		if strings.TrimSpace(candidate) == "" {
-			return errors.New("备份不包含 data/secret.key；恢复前请先将原 secret.key 放回目标 data 目录，或通过环境变量 CSAI_SECRET_KEY 提供原密钥")
+			return errors.New("backup does not contain data/secret.key; before restoring, put the original secret.key back in the target data directory or provide the original key via the CSAI_SECRET_KEY environment variable")
 		}
 		if secretKeyFingerprint(candidate) != manifest.SecretKeyFingerprint {
-			return errors.New("目标凭据加密密钥与备份不一致（请核对 CSAI_SECRET_KEY 或 data/secret.key）")
+			return errors.New("target credential encryption key does not match the backup (check CSAI_SECRET_KEY or data/secret.key)")
 		}
 	}
 	rawConfig, e := os.ReadFile(filepath.Join(temp, "configuration", "config.yaml"))
@@ -505,7 +506,7 @@ func RestoreWithPassphrase(ctx context.Context, cfg *config.Config, configPath, 
 		}
 	}
 	if !hasDB {
-		return errors.New("备份缺少主数据库条目")
+		return errors.New("backup is missing the main database entry")
 	}
 	db, e := sql.Open("sqlite3", filepath.Join(temp, filepath.FromSlash(dbEntry)))
 	if e != nil {
@@ -515,7 +516,7 @@ func RestoreWithPassphrase(ctx context.Context, cfg *config.Config, configPath, 
 	e = db.QueryRow("PRAGMA integrity_check").Scan(&integrity)
 	if e != nil || integrity != "ok" {
 		db.Close()
-		return errors.New("恢复数据库完整性检查失败")
+		return errors.New("restored database integrity check failed")
 	}
 	// Recovery is inert: no task may resume merely because a backup was restored.
 	for _, q := range []string{`UPDATE deep_assessments SET status='paused',payload=json_set(payload,'$.status','paused','$.auto_resume',json('false')) WHERE status IN ('running','waiting_retry','waiting_progress','recovering','pausing','cancelling')`, `UPDATE batch_task_queues SET status=CASE WHEN status IN ('running','pending') THEN 'paused' ELSE status END,schedule_enabled=0`, `UPDATE agent_async_runs SET status='interrupted' WHERE status IN ('accepted','running')`} {
@@ -571,12 +572,12 @@ func RestoreWithPassphrase(ctx context.Context, cfg *config.Config, configPath, 
 				}
 			}
 			if len(parts) != 2 || targetRoot == "" {
-				return errors.New("备份存储区在目标实例未配置（独立知识库需配置 knowledge_db_path）")
+				return errors.New("backup storage area is not configured on the target instance (an independent knowledge base requires knowledge_db_path)")
 			}
 			dest = filepath.Join(targetRoot, filepath.FromSlash(parts[1]))
 		}
 		if seenDestinations[dest] {
-			return errors.New("备份目标路径发生冲突")
+			return errors.New("backup destination path conflict")
 		}
 		seenDestinations[dest] = true
 		destinations[entry.Name] = dest

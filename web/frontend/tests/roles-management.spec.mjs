@@ -15,7 +15,7 @@ const INITIAL_ROLES = [
         enabled: true
     },
     {
-        name: '默认',
+        name: 'Default',
         description: '默认角色',
         user_prompt: '',
         icon: '🔵',
@@ -50,8 +50,8 @@ test('supports editing default role, full editing with tools/workflow, creating,
         }
     }));
     mockApi.respond('GET', '/api/workflows', () => ({ json: { workflows: MOCK_WORKFLOWS } }));
-    mockApi.respond('PUT', `/api/roles/${encodeURIComponent('默认')}`, ({ body }) => {
-        roles = roles.map(r => (r.name === '默认' ? { ...body } : r));
+    mockApi.respond('PUT', `/api/roles/${encodeURIComponent('Default')}`, ({ body }) => {
+        roles = roles.map(r => (r.name === 'Default' ? { ...body } : r));
         return { json: { message: '角色已更新', role: body } };
     });
     mockApi.respond('PUT', `/api/roles/${encodeURIComponent('Web应用扫描')}`, ({ body }) => {
@@ -70,14 +70,14 @@ test('supports editing default role, full editing with tools/workflow, creating,
     await page.goto('/static/app/#/roles-management');
     const main = await ready(page);
 
-    // 默认角色排第一，有编辑按钮但没有删除按钮
+    // The default role is sorted first and has an edit button but no delete button.
     const rows = main.locator('tbody tr');
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText('默认');
     await expect(rows.nth(0).getByRole('button', { name: '编辑' })).toBeVisible();
     await expect(rows.nth(0).getByRole('button', { name: /删除/ })).toHaveCount(0);
 
-    // 1. 编辑默认角色：名称禁用、提示使用全部工具
+    // 1. Edit the default role: the name is disabled and the UI indicates that all tools are used.
     await rows.nth(0).getByRole('button', { name: '编辑' }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible();
@@ -87,15 +87,15 @@ test('supports editing default role, full editing with tools/workflow, creating,
     await drawer.getByRole('button', { name: '保存' }).click();
     await expect(drawer).toBeHidden();
 
-    const defaultUpdate = mockApi.writes().find(w => w.method === 'PUT' && w.path === `/api/roles/${encodeURIComponent('默认')}`);
+    const defaultUpdate = mockApi.writes().find(w => w.method === 'PUT' && w.path === `/api/roles/${encodeURIComponent('Default')}`);
     expect(defaultUpdate?.body).toMatchObject({
-        name: '默认',
+        name: 'Default',
         description: '更新后的默认角色说明',
         tools: [],
         enabled: true
     });
 
-    // 2. 编辑普通角色：解码后的图标可见、保留 workflow_version、可勾选外部工具
+    // 2. Edit a normal role: the decoded icon is visible, workflow_version is preserved, and external tools can be selected.
     await rows.nth(1).getByRole('button', { name: '编辑' }).click();
     await expect(drawer).toBeVisible();
     await expect(drawer.locator('#cs-role-icon-input')).toHaveValue('🌐');
@@ -113,7 +113,7 @@ test('supports editing default role, full editing with tools/workflow, creating,
         tools: ['nmap_scan', 'asm::query_asset']
     });
 
-    // 3. 新建角色
+    // 3. Create a role.
     await main.getByRole('button', { name: '新建角色' }).click();
     await expect(drawer).toBeVisible();
     await drawer.locator('#cs-role-name-input').fill('API测试角色');
@@ -135,7 +135,7 @@ test('supports editing default role, full editing with tools/workflow, creating,
     });
     await expect(rows).toHaveCount(3);
 
-    // 4. 删除普通角色
+    // 4. Delete a normal role.
     const apiRow = main.locator('tbody tr', { hasText: 'API测试角色' });
     await apiRow.getByRole('button', { name: '删除 API测试角色' }).click();
     await page.getByRole('button', { name: '确定' }).click();

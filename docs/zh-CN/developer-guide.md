@@ -190,7 +190,7 @@ description: 对漏洞线索进行验证、定级和修复建议整理
 tools:
   - nmap
   - nuclei
-bind_role: 综合漏洞扫描
+bind_role: Comprehensive Vulnerability Scanning
 max_iterations: 200
 ---
 ```

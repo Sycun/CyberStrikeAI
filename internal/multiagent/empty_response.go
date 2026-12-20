@@ -9,7 +9,7 @@ import (
 
 const defaultEmptyResponseContinueMaxAttempts = 5
 
-// IsEmptyResponseResult 判断 Run 是否以「未捕获助手正文」占位结束（非真实用户可见回复）。
+// IsEmptyResponseResult reports whether the run ended with a "no assistant text captured" placeholder (not a real user-visible reply).
 func IsEmptyResponseResult(result *RunResult) bool {
 	if result == nil {
 		return false
@@ -22,11 +22,12 @@ func isEmptyResponseText(s string) bool {
 	if s == "" {
 		return false
 	}
+	// Match the English placeholder and keep the legacy Chinese placeholder for historical records.
 	return strings.Contains(s, "no assistant text was captured") ||
-		strings.Contains(s, "未捕获到助手文本输出")
+		strings.Contains(s, "\u672a\u6355\u83b7\u5230\u52a9\u624b\u6587\u672c\u8f93\u51fa")
 }
 
-// HasResumeTrace 轨迹非空，续跑才有上下文可恢复。
+// HasResumeTrace reports whether the trace is non-empty so a resume has context to recover.
 func HasResumeTrace(result *RunResult) bool {
 	if result == nil {
 		return false
@@ -35,7 +36,7 @@ func HasResumeTrace(result *RunResult) bool {
 	return s != "" && s != "[]" && s != "null"
 }
 
-// EmptyResponseContinueMaxAttemptsFromConfig 无助手正文时 Handler 层退避续跑上限；0=默认 5。
+// EmptyResponseContinueMaxAttemptsFromConfig returns the handler-level backoff resume cap when no assistant text is produced; 0 means the default of 5.
 func EmptyResponseContinueMaxAttemptsFromConfig(mw *config.AgentTuningConfig) int {
 	if mw != nil && mw.EmptyResponseContinueMaxAttempts > 0 {
 		return mw.EmptyResponseContinueMaxAttempts
@@ -43,7 +44,7 @@ func EmptyResponseContinueMaxAttemptsFromConfig(mw *config.AgentTuningConfig) in
 	return defaultEmptyResponseContinueMaxAttempts
 }
 
-// EmptyResponseContinueBackoff 与 run_retry 相同指数退避（2s, 4s, 8s… capped）。
+// EmptyResponseContinueBackoff uses the same exponential backoff as run_retry (2s, 4s, 8s... capped).
 func EmptyResponseContinueBackoff(attempt int, mw *config.AgentTuningConfig) time.Duration {
 	maxBackoff := defaultRunRetryMaxBackoff
 	if mw != nil && mw.RunRetryMaxBackoffSec > 0 {
@@ -52,8 +53,8 @@ func EmptyResponseContinueBackoff(attempt int, mw *config.AgentTuningConfig) tim
 	return transientRetryBackoff(attempt, maxBackoff)
 }
 
-// FormatEmptyResponseContinueUserMessage 系统自动续跑时注入的 user 轮次（不写入 messages 表气泡）。
+// FormatEmptyResponseContinueUserMessage is the user turn injected during automatic resume (not written to the messages table bubble).
 func FormatEmptyResponseContinueUserMessage() string {
-	return strings.TrimSpace(`【系统自动续跑 / Auto resume】
-上一轮 Agent 会话未产出可见助手正文（可能流式中断或仅完成工具调用）。请基于已有轨迹与工具结果继续推进，并给出阶段性总结；勿重复已完成步骤。`)
+	return strings.TrimSpace(`[Auto resume]
+The previous Agent session produced no visible assistant text (the stream may have been interrupted or only tool calls completed). Continue from the existing trace and tool results, and provide a progress summary; do not repeat completed steps.`)
 }

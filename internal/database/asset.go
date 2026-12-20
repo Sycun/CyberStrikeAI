@@ -137,8 +137,9 @@ func normalizeAsset(a *Asset) {
 		}
 	}
 	a.Tags = tags
-	// URL 型 Host 是常见输入。缺失的结构化字段在服务端同样补齐，确保
-	// API、MCP 与 Web 端产生一致的去重键，而不依赖某个客户端正确解析。
+	// URL-form Host is a common input. Missing structured fields are also filled in
+	// on the server so API, MCP, and Web produce consistent deduplication keys
+	// without relying on a particular client parsing them correctly.
 	if strings.Contains(a.Host, "://") {
 		if parsed, err := url.Parse(a.Host); err == nil && parsed.Hostname() != "" && parsed.User == nil {
 			hostname := strings.Trim(strings.ToLower(parsed.Hostname()), "[]")
@@ -200,55 +201,55 @@ func assetValidationErrorf(format string, args ...interface{}) error {
 
 func validateAsset(a *Asset) error {
 	if a == nil {
-		return assetValidationErrorf("资产不能为空")
+		return assetValidationErrorf("asset must not be empty")
 	}
 	if a.Host == "" && a.IP == "" && a.Domain == "" {
-		return assetValidationErrorf("资产目标不能为空")
+		return assetValidationErrorf("asset target must not be empty")
 	}
 	if a.Port < 0 || a.Port > 65535 {
-		return assetValidationErrorf("端口必须在 0-65535 之间")
+		return assetValidationErrorf("port must be between 0-65535")
 	}
 	if a.IP != "" && net.ParseIP(strings.Trim(a.IP, "[]")) == nil {
-		return assetValidationErrorf("IP 地址格式无效")
+		return assetValidationErrorf("invalid IP address format")
 	}
 	if a.Domain != "" {
 		ascii, err := idna.Lookup.ToASCII(strings.TrimSuffix(a.Domain, "."))
 		if err != nil || !validAssetDomain(ascii) {
-			return assetValidationErrorf("域名格式无效")
+			return assetValidationErrorf("invalid domain format")
 		}
 		a.Domain = strings.ToLower(ascii)
 	}
 	if a.Protocol != "" && !assetProtocolPattern.MatchString(a.Protocol) {
-		return assetValidationErrorf("协议格式无效")
+		return assetValidationErrorf("invalid protocol format")
 	}
 	if a.Status != "active" && a.Status != "inactive" {
-		return assetValidationErrorf("资产状态必须为 active 或 inactive")
+		return assetValidationErrorf("asset status must be active or inactive")
 	}
 	for name, value := range map[string]string{
-		"Host": a.Host, "域名": a.Domain, "协议": a.Protocol, "页面标题": a.Title,
-		"服务指纹": a.Server, "国家/地区": a.Country, "省份/州": a.Province, "城市": a.City,
-		"负责人": a.ResponsiblePerson, "部门": a.Department, "业务系统": a.BusinessSystem,
+		"Host": a.Host, "domain": a.Domain, "protocol": a.Protocol, "title": a.Title,
+		"server": a.Server, "country/region": a.Country, "province/state": a.Province, "city": a.City,
+		"responsible person": a.ResponsiblePerson, "department": a.Department, "business system": a.BusinessSystem,
 	} {
 		limit := 255
-		if name == "Host" || name == "页面标题" {
+		if name == "Host" || name == "title" {
 			limit = 500
 		}
 		if utf8.RuneCountInString(value) > limit {
-			return assetValidationErrorf("%s不能超过 %d 个字符", name, limit)
+			return assetValidationErrorf("%s must not exceed %d characters", name, limit)
 		}
 	}
 	if !oneOfAssetValue(a.Environment, "", "production", "staging", "testing", "development", "other") {
-		return assetValidationErrorf("环境必须为 production、staging、testing、development 或 other")
+		return assetValidationErrorf("environment must be production, staging, testing, development, or other")
 	}
 	if !oneOfAssetValue(a.Criticality, "", "critical", "high", "medium", "low") {
-		return assetValidationErrorf("重要性必须为 critical、high、medium 或 low")
+		return assetValidationErrorf("criticality must be critical, high, medium, or low")
 	}
 	if len(a.Tags) > 30 {
-		return assetValidationErrorf("标签不能超过 30 个")
+		return assetValidationErrorf("tags must not exceed 30")
 	}
 	for _, tag := range a.Tags {
 		if utf8.RuneCountInString(tag) > 64 {
-			return assetValidationErrorf("单个标签不能超过 64 个字符")
+			return assetValidationErrorf("a single tag must not exceed 64 characters")
 		}
 	}
 	return nil
@@ -440,7 +441,7 @@ func (db *DB) upsertAssets(assets []*Asset, ownerUserID string, global bool, opt
 			return result, fmt.Errorf("asset is outside the current project")
 		}
 		if err := validateAsset(asset); err != nil {
-			return result, fmt.Errorf("第 %d 个资产无效: %w", result.Created+result.Updated+result.Skipped+1, err)
+			return result, fmt.Errorf("asset #%d is invalid: %w", result.Created+result.Updated+result.Skipped+1, err)
 		}
 		key := assetDedupKey(asset)
 		if key == "|0|" {
@@ -458,7 +459,7 @@ func (db *DB) upsertAssets(assets []*Asset, ownerUserID string, global bool, opt
 		if err == sql.ErrNoRows {
 			if !opts.automated {
 				if err := clearAssetSuppressionTx(tx, asset.ProjectID, key); err != nil {
-					return result, fmt.Errorf("清理资产抑制标记失败: %w", err)
+					return result, fmt.Errorf("failed to clear asset suppression flag: %w", err)
 				}
 			}
 			asset.ID = uuid.NewString()
@@ -473,11 +474,11 @@ func (db *DB) upsertAssets(assets []*Asset, ownerUserID string, global bool, opt
 				asset.ResponsiblePerson, asset.Department, asset.BusinessSystem, asset.Environment, asset.Criticality,
 				now, now, now, now, nullIfEmpty(ownerUserID))
 			if err != nil {
-				return result, fmt.Errorf("创建资产失败: %w", err)
+				return result, fmt.Errorf("failed to create asset: %w", err)
 			}
 			if ownerUserID != "" {
 				if _, err := tx.Exec(`INSERT OR IGNORE INTO rbac_resource_assignments (id,user_id,resource_type,resource_id,created_at) SELECT ?,id,?,?,? FROM rbac_users WHERE id=?`, uuid.NewString(), "asset", asset.ID, now, ownerUserID); err != nil {
-					return result, fmt.Errorf("授权新资产失败: %w", err)
+					return result, fmt.Errorf("failed to grant new asset: %w", err)
 				}
 			}
 			result.Created++
@@ -485,7 +486,7 @@ func (db *DB) upsertAssets(assets []*Asset, ownerUserID string, global bool, opt
 			continue
 		}
 		if err != nil {
-			return result, fmt.Errorf("检查资产去重键失败: %w", err)
+			return result, fmt.Errorf("failed to check asset deduplication key: %w", err)
 		}
 		asset.ID = existingID
 		if !global && strings.TrimSpace(existingOwner.String) != strings.TrimSpace(ownerUserID) {
@@ -507,7 +508,7 @@ func (db *DB) upsertAssets(assets []*Asset, ownerUserID string, global bool, opt
 		}
 		if !opts.automated {
 			if err := clearAssetSuppressionTx(tx, asset.ProjectID, key); err != nil {
-				return result, fmt.Errorf("清理资产抑制标记失败: %w", err)
+				return result, fmt.Errorf("failed to clear asset suppression flag: %w", err)
 			}
 		}
 		if opts.automated {
@@ -536,7 +537,7 @@ func (db *DB) upsertAssets(assets []*Asset, ownerUserID string, global bool, opt
 					asset.Province, asset.Province, asset.City, asset.City, string(tagsJSON), string(tagsJSON),
 					existingID)
 				if err != nil {
-					return result, fmt.Errorf("更新资产失败: %w", err)
+					return result, fmt.Errorf("failed to update asset: %w", err)
 				}
 				if adoptProject {
 					result.Updated++
@@ -544,7 +545,7 @@ func (db *DB) upsertAssets(assets []*Asset, ownerUserID string, global bool, opt
 			}
 			if ownerUserID != "" && (!existingOwner.Valid || strings.TrimSpace(existingOwner.String) == ownerUserID) {
 				if _, err := tx.Exec(`INSERT OR IGNORE INTO rbac_resource_assignments (id,user_id,resource_type,resource_id,created_at) SELECT ?,id,?,?,? FROM rbac_users WHERE id=?`, uuid.NewString(), "asset", existingID, now, ownerUserID); err != nil {
-					return result, fmt.Errorf("授权资产失败: %w", err)
+					return result, fmt.Errorf("failed to grant asset: %w", err)
 				}
 			}
 			result.AppliedIDs = append(result.AppliedIDs, existingID)
@@ -574,11 +575,11 @@ func (db *DB) upsertAssets(assets []*Asset, ownerUserID string, global bool, opt
 			asset.Environment, asset.Environment, asset.Criticality, asset.Criticality, string(tagsJSON), string(tagsJSON),
 			now, now, existingID)
 		if err != nil {
-			return result, fmt.Errorf("更新资产失败: %w", err)
+			return result, fmt.Errorf("failed to update asset: %w", err)
 		}
 		if ownerUserID != "" && (!existingOwner.Valid || strings.TrimSpace(existingOwner.String) == ownerUserID) {
 			if _, err := tx.Exec(`INSERT OR IGNORE INTO rbac_resource_assignments (id,user_id,resource_type,resource_id,created_at) SELECT ?,id,?,?,? FROM rbac_users WHERE id=?`, uuid.NewString(), "asset", existingID, now, ownerUserID); err != nil {
-				return result, fmt.Errorf("授权资产失败: %w", err)
+				return result, fmt.Errorf("failed to grant asset: %w", err)
 			}
 		}
 		result.Updated++
@@ -848,7 +849,7 @@ func (db *DB) CompleteAssetScan(id, conversationID string, access RBACListAccess
 	id = strings.TrimSpace(id)
 	conversationID = strings.TrimSpace(conversationID)
 	if conversationID == "" {
-		return fmt.Errorf("扫描对话不能为空")
+		return fmt.Errorf("scan conversation must not be empty")
 	}
 	where, args := appendAssetAccess(" WHERE id = ?", []interface{}{id}, access, "assets")
 	now := time.Now().UTC()
@@ -910,19 +911,19 @@ func (db *DB) RefreshAssetRiskCache(assetID string) error {
 		if err == sql.ErrNoRows {
 			return nil
 		}
-		return fmt.Errorf("刷新资产漏洞数量失败: %w", err)
+		return fmt.Errorf("failed to refresh asset vulnerability count: %w", err)
 	}
 	var score int
 	if err := db.QueryRow("SELECT "+assetRiskScoreQueryExpr+" FROM assets WHERE assets.id=?", assetID).Scan(&score); err != nil {
-		return fmt.Errorf("刷新资产风险分数失败: %w", err)
+		return fmt.Errorf("failed to refresh asset risk score: %w", err)
 	}
 	var lastScan interface{}
 	if err := db.QueryRow("SELECT "+assetEffectiveLastScanExpr+" FROM assets WHERE assets.id=?", assetID).Scan(&lastScan); err != nil {
-		return fmt.Errorf("刷新资产扫描状态失败: %w", err)
+		return fmt.Errorf("failed to refresh asset scan status: %w", err)
 	}
 	level := assetRiskLevelFromScore(score, lastScan != nil)
 	if _, err := db.Exec(`UPDATE assets SET vulnerability_count=?, risk_score=?, risk_level=? WHERE id=?`, count, score, level, assetID); err != nil {
-		return fmt.Errorf("更新资产风险缓存失败: %w", err)
+		return fmt.Errorf("failed to update asset risk cache: %w", err)
 	}
 	return nil
 }
@@ -930,7 +931,7 @@ func (db *DB) RefreshAssetRiskCache(assetID string) error {
 func (db *DB) RefreshAllAssetRiskCache() error {
 	rows, err := db.Query(`SELECT id FROM assets`)
 	if err != nil {
-		return fmt.Errorf("查询资产列表失败: %w", err)
+		return fmt.Errorf("failed to query asset list: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -974,7 +975,7 @@ func (db *DB) AssetIDsForVulnerabilityConversations(conversationIDs []string) ([
 		WHERE assets.last_scan_conversation_id IN (`+placeholders+`)
 		OR assets.last_scan_task_id IN (SELECT bt.id FROM batch_tasks bt WHERE bt.conversation_id IN (`+placeholders+`))`, args...)
 	if err != nil {
-		return nil, fmt.Errorf("查询受影响资产失败: %w", err)
+		return nil, fmt.Errorf("failed to query affected assets: %w", err)
 	}
 	defer rows.Close()
 	assetIDs := []string{}
@@ -1003,7 +1004,7 @@ func (db *DB) RefreshAssetRiskCacheForConversations(conversationIDs ...string) e
 
 func (db *DB) refreshAssetRiskCacheForConversationsBestEffort(conversationIDs ...string) {
 	if err := db.RefreshAssetRiskCacheForConversations(conversationIDs...); err != nil && db.logger != nil {
-		db.logger.Warn("刷新资产风险缓存失败", zap.Error(err))
+		db.logger.Warn("failed to refresh asset risk cache", zap.Error(err))
 	}
 }
 
@@ -1142,7 +1143,7 @@ func (db *DB) ListAssetsForOperation(limit int, filter AssetListFilter, access R
 		return nil, 0, err
 	}
 	if total > limit {
-		return nil, total, fmt.Errorf("匹配资产超过 %d 条，请缩小筛选范围", limit)
+		return nil, total, fmt.Errorf("more than %d assets matched; narrow the filter", limit)
 	}
 	rows, err := db.Query("SELECT "+assetSelectColumns+" FROM assets LEFT JOIN projects p ON p.id=assets.project_id"+where+" ORDER BY "+assetOrderBy(filter.SortBy, filter.SortOrder), args...)
 	if err != nil {
@@ -1180,7 +1181,7 @@ func (db *DB) ListAssetIDs(limit int, filter AssetListFilter, access RBACListAcc
 		return nil, 0, err
 	}
 	if total > limit {
-		return nil, total, fmt.Errorf("匹配资产超过 %d 条，请缩小筛选范围", limit)
+		return nil, total, fmt.Errorf("more than %d assets matched; narrow the filter", limit)
 	}
 	rows, err := db.Query("SELECT assets.id FROM assets"+where+" ORDER BY assets.id", args...)
 	if err != nil {
@@ -1269,7 +1270,7 @@ func (db *DB) UpdateAsset(id string, a *Asset, access RBACListAccess) error {
 	}
 	key := assetDedupKey(a)
 	if key == "|0|" {
-		return fmt.Errorf("资产目标不能为空")
+		return fmt.Errorf("asset target must not be empty")
 	}
 	tx, err := db.Begin()
 	if err != nil {
@@ -1352,7 +1353,7 @@ func normalizeBulkTags(tags []string) ([]string, error) {
 			continue
 		}
 		if utf8.RuneCountInString(tag) > 64 {
-			return nil, assetValidationErrorf("单个标签不能超过 64 个字符")
+			return nil, assetValidationErrorf("a single tag must not exceed 64 characters")
 		}
 		if _, exists := seen[tag]; exists {
 			continue
@@ -1367,26 +1368,26 @@ func normalizeBulkTags(tags []string) ([]string, error) {
 func (db *DB) UpdateAssetsBulk(ids []string, patch AssetBulkPatch, access RBACListAccess) (int, error) {
 	unique := normalizeAssetIDs(ids)
 	if len(unique) == 0 {
-		return 0, fmt.Errorf("资产列表不能为空")
+		return 0, fmt.Errorf("asset list must not be empty")
 	}
 	if patch.Status != nil {
 		value := strings.ToLower(strings.TrimSpace(*patch.Status))
 		if value != "active" && value != "inactive" {
-			return 0, assetValidationErrorf("资产状态必须为 active 或 inactive")
+			return 0, assetValidationErrorf("asset status must be active or inactive")
 		}
 		patch.Status = &value
 	}
 	if patch.Environment != nil {
 		value := strings.ToLower(strings.TrimSpace(*patch.Environment))
 		if !oneOfAssetValue(value, "", "production", "staging", "testing", "development", "other") {
-			return 0, assetValidationErrorf("环境值无效")
+			return 0, assetValidationErrorf("invalid environment value")
 		}
 		patch.Environment = &value
 	}
 	if patch.Criticality != nil {
 		value := strings.ToLower(strings.TrimSpace(*patch.Criticality))
 		if !oneOfAssetValue(value, "", "critical", "high", "medium", "low") {
-			return 0, assetValidationErrorf("重要性值无效")
+			return 0, assetValidationErrorf("invalid criticality value")
 		}
 		patch.Criticality = &value
 	}
@@ -1414,7 +1415,7 @@ func (db *DB) UpdateAssetsBulk(ids []string, patch AssetBulkPatch, access RBACLi
 		return 0, err
 	}
 	if accessible != len(unique) {
-		return 0, fmt.Errorf("部分资产不存在或无权更新")
+		return 0, fmt.Errorf("some assets do not exist or cannot be updated")
 	}
 
 	for _, id := range unique {
@@ -1441,7 +1442,7 @@ func (db *DB) UpdateAssetsBulk(ids []string, patch AssetBulkPatch, access RBACLi
 			merged = append(merged, tag)
 		}
 		if len(merged) > 30 {
-			return 0, assetValidationErrorf("批量修改后标签不能超过 30 个")
+			return 0, assetValidationErrorf("tags must not exceed 30 after bulk update")
 		}
 		tagsJSON, _ := json.Marshal(merged)
 		_, err := tx.Exec(`UPDATE assets SET
@@ -1504,7 +1505,7 @@ func assetBindingsTx(tx *sql.Tx, placeholders string, ids []interface{}, access 
 func (db *DB) DeleteAssets(ids []string, access RBACListAccess) (int, error) {
 	unique := normalizeAssetIDs(ids)
 	if len(unique) == 0 {
-		return 0, fmt.Errorf("资产列表不能为空")
+		return 0, fmt.Errorf("asset list must not be empty")
 	}
 	tx, err := db.Begin()
 	if err != nil {
@@ -1521,7 +1522,7 @@ func (db *DB) DeleteAssets(ids []string, access RBACListAccess) (int, error) {
 		return 0, err
 	}
 	if len(bindings) != len(unique) {
-		return 0, fmt.Errorf("部分资产不存在或无权删除")
+		return 0, fmt.Errorf("some assets do not exist or cannot be deleted")
 	}
 	now := time.Now().UTC()
 	for _, b := range bindings {
@@ -1536,7 +1537,7 @@ func (db *DB) DeleteAssets(ids []string, access RBACListAccess) (int, error) {
 	}
 	deleted, err := result.RowsAffected()
 	if err != nil || int(deleted) != len(unique) {
-		return 0, fmt.Errorf("批量删除资产失败")
+		return 0, fmt.Errorf("failed to batch delete assets")
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, err
@@ -1548,7 +1549,7 @@ func (db *DB) DeleteAssets(ids []string, access RBACListAccess) (int, error) {
 // Separate access scopes preserve permission-specific RBAC boundaries.
 func (db *DB) MergeAssets(primary *Asset, duplicateIDs []string, writeAccess, deleteAccess RBACListAccess) (int, error) {
 	if primary == nil || strings.TrimSpace(primary.ID) == "" {
-		return 0, fmt.Errorf("主资产不能为空")
+		return 0, fmt.Errorf("primary asset must not be empty")
 	}
 	normalizeAsset(primary)
 	if err := validateAsset(primary); err != nil {
@@ -1563,7 +1564,7 @@ func (db *DB) MergeAssets(primary *Asset, duplicateIDs []string, writeAccess, de
 	}
 	duplicates = filtered
 	if len(duplicates) == 0 {
-		return 0, fmt.Errorf("重复资产列表不能为空")
+		return 0, fmt.Errorf("duplicate asset list must not be empty")
 	}
 	key := assetDedupKey(primary)
 	tagsJSON, _ := json.Marshal(primary.Tags)
@@ -1576,10 +1577,10 @@ func (db *DB) MergeAssets(primary *Asset, duplicateIDs []string, writeAccess, de
 	primaryQuery, primaryArgs := appendAssetAccess("SELECT COALESCE(project_id,''), dedup_key FROM assets WHERE id=?", []interface{}{primary.ID}, writeAccess, "assets")
 	var projectID, oldKey string
 	if err := tx.QueryRow(primaryQuery, primaryArgs...).Scan(&projectID, &oldKey); err != nil {
-		return 0, fmt.Errorf("主资产不存在或无权更新")
+		return 0, fmt.Errorf("primary asset does not exist or cannot be updated")
 	}
 	if projectID != primary.ProjectID {
-		return 0, fmt.Errorf("主资产的项目归属已变更")
+		return 0, fmt.Errorf("primary asset project ownership has changed")
 	}
 	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(duplicates)), ",")
 	deleteArgs := make([]interface{}, len(duplicates))
@@ -1591,13 +1592,13 @@ func (db *DB) MergeAssets(primary *Asset, duplicateIDs []string, writeAccess, de
 		return 0, err
 	}
 	if len(bindings) != len(duplicates) {
-		return 0, fmt.Errorf("部分重复资产不存在或无权删除")
+		return 0, fmt.Errorf("some duplicate assets do not exist or cannot be deleted")
 	}
 	// Combining metadata can also replace the primary's original identity.
 	now := time.Now().UTC()
 	for _, b := range append(bindings, assetBinding{projectID: projectID, dedupKey: oldKey}) {
 		if b.projectID != projectID {
-			return 0, fmt.Errorf("只能合并同一项目或均未归属项目的资产")
+			return 0, fmt.Errorf("only assets in the same project or all unassigned assets can be merged")
 		}
 		if b.dedupKey != key {
 			if err := suppressRemovedAssetKeyTx(tx, projectID, b.dedupKey, "merged", now); err != nil {
@@ -1612,7 +1613,7 @@ func (db *DB) MergeAssets(primary *Asset, duplicateIDs []string, writeAccess, de
 	if result, err := tx.Exec(deleteQuery, scopedDeleteArgs...); err != nil {
 		return 0, err
 	} else if deleted, _ := result.RowsAffected(); int(deleted) != len(duplicates) {
-		return 0, fmt.Errorf("删除重复资产失败")
+		return 0, fmt.Errorf("failed to delete duplicate assets")
 	}
 	updateQuery, updateScopeArgs := appendAssetAccess(`UPDATE assets SET dedup_key=?,project_id=?,host=?,ip=?,port=?,domain=?,protocol=?,title=?,server=?,country=?,province=?,city=?,
 		responsible_person=?,department=?,business_system=?,environment=?,criticality=?,source=?,source_query=?,status=?,tags_json=?,updated_at=? WHERE id=?`,
@@ -1624,7 +1625,7 @@ func (db *DB) MergeAssets(primary *Asset, duplicateIDs []string, writeAccess, de
 		return 0, err
 	}
 	if updated, _ := result.RowsAffected(); updated != 1 {
-		return 0, fmt.Errorf("更新主资产失败")
+		return 0, fmt.Errorf("failed to update primary asset")
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, err
@@ -1638,7 +1639,7 @@ func (db *DB) MergeAssets(primary *Asset, duplicateIDs []string, writeAccess, de
 func (db *DB) UpdateAssetsProject(ids []string, projectID string, access RBACListAccess) (int, error) {
 	unique := normalizeAssetIDs(ids)
 	if len(unique) == 0 {
-		return 0, fmt.Errorf("资产列表不能为空")
+		return 0, fmt.Errorf("asset list must not be empty")
 	}
 
 	tx, err := db.Begin()
@@ -1657,7 +1658,7 @@ func (db *DB) UpdateAssetsProject(ids []string, projectID string, access RBACLis
 		return 0, err
 	}
 	if len(bindings) != len(unique) {
-		return 0, fmt.Errorf("部分资产不存在或无权更新")
+		return 0, fmt.Errorf("some assets do not exist or cannot be updated")
 	}
 	targetProj := strings.TrimSpace(projectID)
 	now := time.Now().UTC()
@@ -1673,7 +1674,7 @@ func (db *DB) UpdateAssetsProject(ids []string, projectID string, access RBACLis
 		return 0, err
 	}
 	if int(updated) != len(unique) {
-		return 0, fmt.Errorf("批量更新资产失败")
+		return 0, fmt.Errorf("failed to batch update assets")
 	}
 	for _, b := range bindings {
 		if b.projectID != "" && b.projectID != targetProj {
@@ -1781,7 +1782,7 @@ func (db *DB) GetAssetStats(access RBACListAccess, requestedDays ...int) (map[st
 	}
 	observation := map[string]interface{}{
 		"total": observedTotal, "observed": observed,
-		"meaning": "已有观察证据的资产。成功原始回执支持的测评观察，或带成功工具回执的已确认项目事实，同一资产只计一次。这不是扫描覆盖。",
+		"meaning": "Assets with existing observation evidence: assessment observations supported by a successful raw receipt, or confirmed project facts with a successful tool receipt; each asset is counted once. This is not scan coverage.",
 	}
 	if observedTotal > 0 {
 		observation["rate"] = int(float64(observed) / float64(observedTotal) * 100)

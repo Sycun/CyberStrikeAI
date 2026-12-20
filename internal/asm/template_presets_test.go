@@ -51,7 +51,7 @@ func TestApplyTemplatePresetProducesFixedProviderNativeOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if arl.Name != "CyberStrikeAI · 全量扫描" || arl.Options["port_scan_type"] != "all" || arl.Options["nuclei_scan"] != true ||
+	if arl.Name != "CyberStrikeAI · Full Scan" || arl.Options["port_scan_type"] != "all" || arl.Options["nuclei_scan"] != true ||
 		arl.Options["poc_selection"] != "all" || arl.Options["brute_selection"] != "all" {
 		t.Fatalf("unexpected ARL preset: %#v", arl)
 	}

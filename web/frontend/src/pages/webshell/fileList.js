@@ -1,6 +1,6 @@
 /**
- * WebShell 文件浏览辅助：解析 `ls -la` / Windows `dir` 输出并处理路径拼接。
- * 解析规则与旧版 web/static/js/webshell.js 的 parseWebshellListItems 保持一致。
+ * WebShell file browsing helpers: parse `ls -la` / Windows `dir` output and handle path joining.
+ * Parsing rules match parseWebshellListItems in legacy web/static/js/webshell.js.
  */
 
 const MONTH_INDEX = {
@@ -54,16 +54,17 @@ function parseWindowsEntry(line) {
     };
 }
 
+// Also skip localized Chinese Windows dir headers and summary lines (encoded as \u escapes).
 const SKIP_LINE = [
-    /^(total|总计)\s+\d+$/i,
-    /^(驱动器|卷的序列号是|volume in drive|volume serial number is|directory of)/i,
-    /^[A-Za-z]:\\.*\s+的目录$/i,
-    /^\d+\s+(个文件|file\(s\))\s+[\d,]+\s+(字节|bytes?)$/i,
-    /^\d+\s+(个目录|dir\(s\))\s+[\d,]+\s+(可用字节|bytes free)$/i,
+    /^(total|\u603b\u8ba1)\s+\d+$/i,
+    /^(\u9a71\u52a8\u5668|\u5377\u7684\u5e8f\u5217\u53f7\u662f|volume in drive|volume serial number is|directory of)/i,
+    /^[A-Za-z]:\\.*\s+\u7684\u76ee\u5f55$/i,
+    /^\d+\s+(\u4e2a\u6587\u4ef6|file\(s\))\s+[\d,]+\s+(\u5b57\u8282|bytes?)$/i,
+    /^\d+\s+(\u4e2a\u76ee\u5f55|dir\(s\))\s+[\d,]+\s+(\u53ef\u7528\u5b57\u8282|bytes free)$/i,
     /^[^>\n]*>\s*dir(?:\s|$)/i
 ];
 
-/** 把目录列表原始输出解析为文件项数组。 */
+/** Parse raw directory listing output into an array of file entries. */
 export function parseListing(rawOutput) {
     const lines = String(rawOutput || '').split(/\n/).filter(line => line.trim());
     const items = [];
@@ -114,13 +115,13 @@ export function parseListing(rawOutput) {
     return items;
 }
 
-/** 归一化路径：去掉重复斜杠与尾部斜杠，空路径回落为 "."。 */
+/** Normalize a path: collapse duplicate slashes, trim trailing slashes, and fall back to "." when empty. */
 export function normalizePath(input) {
     let value = String(input ?? '').trim();
     if (!value) return '.';
     value = value.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
     if (value.length > 1) value = value.replace(/\/+$/, '');
-    // Windows 盘符根（C: / C:/）保留尾斜杠，避免退化成相对盘符
+    // Windows drive roots (C: / C:/) keep the trailing slash to avoid degenerating into a relative drive
     if (/^[A-Za-z]:$/.test(value)) return `${value}/`;
     return value || '.';
 }
@@ -145,7 +146,7 @@ export function parentPath(input) {
     return /^[A-Za-z]:$/.test(head) ? `${head}/` : head;
 }
 
-/** 面包屑分段：返回 [{label, path}]，首段为根。 */
+/** Breadcrumb segments: return [{label, path}] with the root as the first segment. */
 export function pathSegments(input) {
     const dir = normalizePath(input);
     const drive = /^[A-Za-z]:/.test(dir);

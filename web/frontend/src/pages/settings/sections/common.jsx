@@ -1,4 +1,4 @@
-/** 系统设置各分区的共用小件：权限提示、加载骨架、只读键值行。 */
+/** Shared helpers for settings sections: permission hint, loading skeleton, read-only key-value rows. */
 import { Banner, Skeleton, Typography } from '@douyinfe/semi-ui';
 import { useT } from '../../../lib/i18n';
 
@@ -14,7 +14,7 @@ export function PermissionBanner({ permission, label }) {
             description={t(
                 'settings.permissionMissing',
                 { permission },
-                `当前账号缺少 ${permission} 权限，无法${label || '访问该分区'}。`
+                "Missing permission: {{permission}}."
             )}
         />
     );

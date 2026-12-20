@@ -1,4 +1,4 @@
-/* ASM 扫描页面布局样式：与任务管理 / 仪表盘保持统一的间距节奏，颜色仅用 Semi 变量。 */
+/* ASM scan page layout styles: keep spacing consistent with task management and the dashboard; use only Semi variables for colors. */
 
 .asm-scan-page {
     display: flex;

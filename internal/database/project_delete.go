@@ -8,8 +8,8 @@ import (
 )
 
 var (
-	ErrProjectBusy      = errors.New("项目仍有运行中的任务，请先停止任务再删除项目")
-	ErrProjectForbidden = errors.New("无权永久删除该项目或其关联的其他用户数据")
+	ErrProjectBusy      = errors.New("project still has running tasks; stop them before deleting the project")
+	ErrProjectForbidden = errors.New("no permission to permanently delete this project or its associated data belonging to other users")
 )
 
 // ProjectDeleteAccess describes the caller's RBAC identity when cascading
@@ -175,11 +175,11 @@ func (db *DB) DeleteProjectRecordsWithOptions(id string, opts ProjectDeleteOptio
 	}
 	var busy string
 	if err := tx.QueryRow(`SELECT CASE
-		WHEN EXISTS(SELECT 1 FROM deep_assessments WHERE project_id=?1 AND status IN ('running','pausing','cancelling','recovering','waiting_retry','waiting_progress')) THEN '深度测评'
-		WHEN EXISTS(SELECT 1 FROM batch_task_queues WHERE project_id=?1 AND status='running') THEN '批量任务'
-		WHEN EXISTS(SELECT 1 FROM asm_tasks WHERE id IN (SELECT id FROM project_delete_scope WHERE kind='asm_task') AND status IN ('running','submitted','queued')) THEN 'ASM 任务'
-		WHEN EXISTS(SELECT 1 FROM workflow_runs WHERE id IN (SELECT id FROM project_delete_scope WHERE kind='workflow_run') AND status IN ('running','awaiting_hitl')) THEN '工作流'
-		WHEN ?2 = 0 AND EXISTS(SELECT 1 FROM c2_listeners WHERE project_id=?1 AND status='running') THEN 'C2 监听器'
+		WHEN EXISTS(SELECT 1 FROM deep_assessments WHERE project_id=?1 AND status IN ('running','pausing','cancelling','recovering','waiting_retry','waiting_progress')) THEN 'Deep assessment'
+		WHEN EXISTS(SELECT 1 FROM batch_task_queues WHERE project_id=?1 AND status='running') THEN 'Batch task'
+		WHEN EXISTS(SELECT 1 FROM asm_tasks WHERE id IN (SELECT id FROM project_delete_scope WHERE kind='asm_task') AND status IN ('running','submitted','queued')) THEN 'ASM task'
+		WHEN EXISTS(SELECT 1 FROM workflow_runs WHERE id IN (SELECT id FROM project_delete_scope WHERE kind='workflow_run') AND status IN ('running','awaiting_hitl')) THEN 'Workflow'
+		WHEN ?2 = 0 AND EXISTS(SELECT 1 FROM c2_listeners WHERE project_id=?1 AND status='running') THEN 'C2 listener'
 		ELSE '' END`, id, boolToInt(opts.C2RuntimeAttached)).Scan(&busy); err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ func (db *DB) DeleteProjectRecordsWithOptions(id string, opts ProjectDeleteOptio
 		}
 		for _, assessmentID := range assessments {
 			if opts.AssessmentBusy(assessmentID) {
-				return nil, fmt.Errorf("%w（深度测评）", ErrProjectBusy)
+				return nil, fmt.Errorf("%w (deep assessment)", ErrProjectBusy)
 			}
 		}
 	}
@@ -204,7 +204,7 @@ func (db *DB) DeleteProjectRecordsWithOptions(id string, opts ProjectDeleteOptio
 		}
 		for _, listenerID := range listeners {
 			if opts.C2ListenerBusy(listenerID) {
-				return nil, fmt.Errorf("%w（C2 监听器）", ErrProjectBusy)
+				return nil, fmt.Errorf("%w (C2 listener)", ErrProjectBusy)
 			}
 		}
 	}
@@ -214,14 +214,14 @@ func (db *DB) DeleteProjectRecordsWithOptions(id string, opts ProjectDeleteOptio
 	}
 	for _, chat := range chats {
 		if opts.ChatBusy != nil && opts.ChatBusy(chat) {
-			return nil, fmt.Errorf("%w（会话）", ErrProjectBusy)
+			return nil, fmt.Errorf("%w (conversation)", ErrProjectBusy)
 		}
 	}
 	if err := db.queueProjectFiles(tx, id, chats, uploadDates); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(purgeProjectRecords); err != nil {
-		return nil, fmt.Errorf("删除项目关联记录失败: %w", err)
+		return nil, fmt.Errorf("failed to delete project-related records: %w", err)
 	}
 	return chats, tx.Commit()
 }

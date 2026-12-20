@@ -26,12 +26,12 @@ function cacheRate(summary) {
 }
 
 const BREAKDOWN_COLUMNS = [
-    ['events', 'settingsDisplay.events', '记录数'],
-    ['modelCalls', 'dashboard.usageCalls', '模型调用'],
-    ['promptTokens', 'dashboard.usageInput', '输入令牌'],
-    ['completionTokens', 'dashboard.usageOutput', '输出令牌'],
-    ['totalTokens', 'dashboard.usageTotal', '总令牌数'],
-    ['cachedTokens', 'dashboard.usageCacheRead', '缓存读取']
+    ['events', 'settingsDisplay.events', 'Records'],
+    ['modelCalls', 'dashboard.usageCalls', 'Model calls'],
+    ['promptTokens', 'dashboard.usageInput', 'Input tokens'],
+    ['completionTokens', 'dashboard.usageOutput', 'Output tokens'],
+    ['totalTokens', 'dashboard.usageTotal', 'Total tokens'],
+    ['cachedTokens', 'dashboard.usageCacheRead', 'Cache read']
 ];
 
 function breakdownColumns(t, firstTitle) {
@@ -70,7 +70,7 @@ export default function TokenUsageSection() {
         return (result?.conversations || []).map(conversation => ({
             value: conversation.id,
             label: [
-                conversation.title || t('chat.untitled', null, '未命名对话'),
+                conversation.title || t('chat.untitled', null, "Untitled conversation"),
                 formatDateTime(conversation.updatedAt || conversation.createdAt)
             ].join(' · ')
         }));
@@ -93,36 +93,36 @@ export default function TokenUsageSection() {
 
     const summary = data?.summary || {};
     const metrics = useMemo(() => ([
-        { id: 'total', label: t('tokenUsageUI.usageTotal', null, '总 Token'), value: formatNumber(count(summary.totalTokens)) },
-        { id: 'input', label: t('tokenUsageUI.usageInput', null, '输入 Token'), value: formatNumber(count(summary.promptTokens)) },
-        { id: 'output', label: t('tokenUsageUI.usageOutput', null, '输出 Token'), value: formatNumber(count(summary.completionTokens)) },
-        { id: 'cache', label: t('tokenUsageUI.usageCacheRead', null, '缓存读取'), value: formatNumber(count(summary.cachedTokens)) },
-        { id: 'cacheWrite', label: t('tokenUsageUI.usageCacheWrite', null, '缓存写入'), value: formatNumber(count(summary.cacheWriteTokens)) },
-        { id: 'reasoning', label: t('tokenUsageUI.usageReasoning', null, '推理 Token'), value: formatNumber(count(summary.reasoningTokens)) },
-        { id: 'calls', label: t('tokenUsageUI.usageCalls', null, '模型调用'), value: formatNumber(count(summary.modelCalls)) },
+        { id: 'total', label: t('tokenUsageUI.usageTotal', null, "Total tokens"), value: formatNumber(count(summary.totalTokens)) },
+        { id: 'input', label: t('tokenUsageUI.usageInput', null, "Input tokens"), value: formatNumber(count(summary.promptTokens)) },
+        { id: 'output', label: t('tokenUsageUI.usageOutput', null, "Output tokens"), value: formatNumber(count(summary.completionTokens)) },
+        { id: 'cache', label: t('tokenUsageUI.usageCacheRead', null, "Cache reads"), value: formatNumber(count(summary.cachedTokens)) },
+        { id: 'cacheWrite', label: t('tokenUsageUI.usageCacheWrite', null, "Cache writes"), value: formatNumber(count(summary.cacheWriteTokens)) },
+        { id: 'reasoning', label: t('tokenUsageUI.usageReasoning', null, "Reasoning tokens"), value: formatNumber(count(summary.reasoningTokens)) },
+        { id: 'calls', label: t('tokenUsageUI.usageCalls', null, "Model calls"), value: formatNumber(count(summary.modelCalls)) },
         {
             id: 'rate',
-            label: t('tokenUsageUI.usageCacheRate', null, '缓存命中率'),
+            label: t('tokenUsageUI.usageCacheRate', null, "Cache hit rate"),
             value: cacheRate(summary),
-            detail: t('tokenUsageUI.cacheNote', null, '缓存读取是输入的一部分，不重复计入总量')
+            detail: t('tokenUsageUI.cacheNote', null, "Cache reads are part of input, not added to the total again. Cache writes are listed separately.")
         }
     ]), [summary, t]);
 
     if (!canReadOverall && !canReadConversation) {
-        return <PermissionBanner permission="dashboard:read" label={t('settings.nav.tokenUsage', null, '读取 Token 用量')} />;
+        return <PermissionBanner permission="dashboard:read" label={t('settings.nav.tokenUsage', null, "Token usage")} />;
     }
 
     const byDay = Array.isArray(data?.byDay) ? data.byDay : [];
     const byModel = Array.isArray(data?.byModel) ? data.byModel : [];
     const recent = Array.isArray(data?.recent) ? data.recent : [];
     const today = data?.today || {};
-    const pickerLabel = t('tokenUsageUI.selectConversation', null, '搜索并选择会话');
+    const pickerLabel = t('tokenUsageUI.selectConversation', null, "Search and select a conversation");
 
     return (
         <>
             {canQueryUsage && <ErrorBanner error={usage.error} onRetry={usage.reload} />}
             <SectionCard
-                title={t('settings.nav.tokenUsage', null, 'Token 用量')}
+                title={t('settings.nav.tokenUsage', null, "Token usage")}
             >
                 <div className="settings-token-filters">
                     {canReadConversation && (
@@ -147,37 +147,37 @@ export default function TokenUsageSection() {
                             />
                         </>
                     )}
-                    <span id={filtersId + '-days'} hidden>{t('settings.usageDays', null, '时间范围')}</span>
+                    <span id={filtersId + '-days'} hidden>{t('settings.usageDays', null, "Date range")}</span>
                     <Select
                         aria-labelledby={filtersId + '-days'}
                         value={days}
                         onChange={value => (conversationId ? setConversationDays : setOverallDays)(Number(value))}
                         style={{ width: 120 }}
                         optionList={[7, 30, 90, 365].map(value => ({
-                            value, label: t('tokenUsageUI.periodDays', { count: value }, `${value} 天`)
+                            value, label: t('tokenUsageUI.periodDays', { count: value }, "{{count}} days")
                         }))}
                     />
-                    <span id={filtersId + '-limit'} hidden>{t('tokenUsageUI.recentTitle', null, '最近记录')}</span>
+                    <span id={filtersId + '-limit'} hidden>{t('tokenUsageUI.recentTitle', null, "Recent records")}</span>
                     <Select
                         aria-labelledby={filtersId + '-limit'}
                         value={limit}
                         onChange={value => setLimit(Number(value))}
                         style={{ width: 130 }}
                         optionList={[20, 50, 100, 200].map(value => ({
-                            value, label: t('tokenUsageUI.recentLimit', { count: value }, `最近 ${value} 条`)
+                            value, label: t('tokenUsageUI.recentLimit', { count: value }, "Latest {{count}} records")
                         }))}
                     />
                     {canReadOverall && !conversationId && (
                         <Input
                             value={projectInput}
                             onChange={value => setProjectInput(value)}
-                            placeholder={t('settingsDisplay.projectIdOptional', null, '项目 ID（可选）')}
+                            placeholder={t('settingsDisplay.projectIdOptional', null, "Project ID (optional)")}
                             style={{ width: 180 }}
                             showClear
                         />
                     )}
                     <Button icon={<IconRefresh />} onClick={usage.reload} loading={usage.loading} disabled={!canQueryUsage}>
-                        {t('common.refresh', null, '刷新')}
+                        {t('common.refresh', null, "Refresh")}
                     </Button>
                 </div>
                 {canReadConversation && <ErrorBanner error={picker.error} onRetry={picker.reload} />}
@@ -187,13 +187,13 @@ export default function TokenUsageSection() {
                         <StatGrid metrics={metrics} columns={4} />
                         <Space spacing={8} wrap>
                             <Tag size="small" color="blue">
-                                {t('tokenUsageUI.todayTotal', { total: formatNumber(count(today.totalTokens)) }, `今日 ${formatNumber(count(today.totalTokens))} tokens`)}
+                                {t('tokenUsageUI.todayTotal', { total: formatNumber(count(today.totalTokens)) }, "Tokens today: {{total}}")}
                             </Tag>
                             <Tag size="small" color="grey">
-                                {t('tokenUsageUI.todayCalls', { calls: formatNumber(count(today.modelCalls)) }, `今日 ${formatNumber(count(today.modelCalls))} 次模型调用`)}
+                                {t('tokenUsageUI.todayCalls', { calls: formatNumber(count(today.modelCalls)) }, "Model calls today: {{calls}}")}
                             </Tag>
                             <Tag size="small" color="green">
-                                {t('tokenUsageUI.todayCache', { rate: cacheRate(today) }, `今日缓存命中 ${cacheRate(today)}`)}
+                                {t('tokenUsageUI.todayCache', { rate: cacheRate(today) }, "Cache hit rate today: {{rate}}")}
                             </Tag>
                         </Space>
                     </>
@@ -202,47 +202,47 @@ export default function TokenUsageSection() {
 
             {data && (
                 <>
-                    <SectionCard title={t('tokenUsageUI.trendTitle', null, '每日用量')}>
+                    <SectionCard title={t('tokenUsageUI.trendTitle', null, "Daily usage")}>
                         <DataTable
-                            columns={breakdownColumns(t, t('tokenUsageUI.colDay', null, '日期'))}
+                            columns={breakdownColumns(t, t('tokenUsageUI.colDay', null, "Date"))}
                             dataSource={byDay}
                             rowKey="key"
                             loading={usage.loading}
                             pagination={false}
-                            emptyText={t('tokenUsageUI.noDailyData', null, '暂无每日用量记录')}
+                            emptyText={t('tokenUsageUI.noDailyData', null, "No daily usage records")}
                         />
                     </SectionCard>
 
-                    <SectionCard title={t('tokenUsageUI.modelTitle', null, '按模型')}>
+                    <SectionCard title={t('tokenUsageUI.modelTitle', null, "By model")}>
                         <DataTable
-                            columns={breakdownColumns(t, t('tokenUsageUI.colModel', null, '模型'))}
+                            columns={breakdownColumns(t, t('tokenUsageUI.colModel', null, "Model"))}
                             dataSource={byModel}
                             rowKey="key"
                             loading={usage.loading}
                             pagination={false}
-                            emptyText={t('common.noData', null, '暂无数据')}
+                            emptyText={t('common.noData', null, "No data")}
                         />
                     </SectionCard>
 
-                    <SectionCard title={t('tokenUsageUI.recentTitle', null, '最近记录')}>
+                    <SectionCard title={t('tokenUsageUI.recentTitle', null, "Recent records")}>
                         <DataTable
                             columns={[
                                 {
-                                    title: t('tokenUsageUI.colTime', null, '时间'),
+                                    title: t('tokenUsageUI.colTime', null, "Time"),
                                     dataIndex: 'createdAt',
                                     width: 180,
                                     render: value => formatDateTime(value)
                                 },
-                                { title: t('tokenUsageUI.colModel', null, '模型'), dataIndex: 'model', render: value => value || '—' },
-                                { title: t('settingsDisplay.usageSource', null, '用量来源'), dataIndex: 'source', render: value => value || '—' },
-                                { title: t('settingsDisplay.orchestration', null, '协作方式'), dataIndex: 'orchestration', render: value => value || '—' },
+                                { title: t('tokenUsageUI.colModel', null, "Model"), dataIndex: 'model', render: value => value || '—' },
+                                { title: t('settingsDisplay.usageSource', null, "Usage source"), dataIndex: 'source', render: value => value || '—' },
+                                { title: t('settingsDisplay.orchestration', null, "Orchestration"), dataIndex: 'orchestration', render: value => value || '—' },
                                 {
-                                    title: t('settingsDisplay.tokensBreakdown', null, '输入 / 输出 / 总令牌数'),
+                                    title: t('settingsDisplay.tokensBreakdown', null, "Input / output / total tokens"),
                                     align: 'right',
                                     render: (_, row) => `${formatNumber(count(row.promptTokens))} / ${formatNumber(count(row.completionTokens))} / ${formatNumber(count(row.totalTokens))}`
                                 },
                                 {
-                                    title: t('settingsDisplay.conversation', null, '对话'),
+                                    title: t('settingsDisplay.conversation', null, "Conversation"),
                                     dataIndex: 'conversationId',
                                     width: 200,
                                     render: value => <Text type="tertiary">{truncate(value || '—', 18)}</Text>
@@ -252,7 +252,7 @@ export default function TokenUsageSection() {
                             rowKey="id"
                             loading={usage.loading}
                             pagination={{ pageSize: 10, showSizeChanger: false }}
-                            emptyText={t('common.noData', null, '暂无数据')}
+                            emptyText={t('common.noData', null, "No data")}
                         />
                     </SectionCard>
                 </>

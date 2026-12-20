@@ -1,4 +1,4 @@
-/** 单轮输出：执行过程与事件在前，助手最终正文在末尾独立展示。 */
+/** Single-turn output: execution process and events first, with the assistant's final text displayed separately at the end. */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Collapse, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import { MarkdownView, JsonViewer } from '../../components/ui';
@@ -156,12 +156,12 @@ function ToolBlock({ block, index, total }) {
     const argsText = useMemo(() => (open ? prettyJson(effectiveArgs) : ''), [open, effectiveArgs]);
     const resultText = open ? effectiveResult : '';
 
-    const name = block.toolName || t('chat.unknownTool', null, '未知工具');
+    const name = block.toolName || t('chat.unknownTool', null, "Unknown tool");
     const header = (
         <span className="chat-tool-head">
             <span className="chat-tool-name">
                 {block.agentName ? `${block.agentName} · ` : ''}
-                {t('chat.callTool', { name, index, total }, `调用工具: ${name} (${index}/${total})`)}
+                {t('chat.callTool', { name, index, total }, "Call tool: {{name}} ({{index}}/{{total}})")}
             </span>
             <Tag size="small" color={meta.color} shape="circle">{t(meta.key)}</Tag>
         </span>

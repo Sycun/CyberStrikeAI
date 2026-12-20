@@ -130,7 +130,7 @@ knowledge:
   enabled: true
   base_path: knowledge_base
   embedding:
-    model: text-embedding-v4
+    model: <embedding-model> # 从默认 AI 通道模型目录选择，或填写自定义端点模型
   retrieval:
     top_k: 5
     similarity_threshold: 0.4
@@ -164,7 +164,7 @@ knowledge:
 
 1. 创建项目，记录授权范围。
 2. 新建对话，绑定项目。
-3. 选择最小角色，例如“信息收集”或“Web 应用扫描”。
+3. 选择最小角色，例如 “Information Gathering” 或 “Web Application Scanning”。
 4. 明确目标、时间窗口、禁止动作。
 5. 先执行只读信息收集。
 6. 发现线索后写入项目事实。

@@ -39,7 +39,7 @@ export function createTranslator(current, english, chinese) {
 }
 
 // Outside React these functions read the most recently activated locale at call time.
-let active = { lang: 'zh-CN', t: createTranslator() };
+let active = { lang: 'en-US', t: createTranslator() };
 export function activateLocale(locale) {
     active = locale;
 }

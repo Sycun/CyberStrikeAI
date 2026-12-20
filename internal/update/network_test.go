@@ -156,19 +156,19 @@ func TestGitNetworkCmdRetriesOnGnuTLSHandshakeFailureWithHTTP11AndEnvProxy(t *te
 
 func TestPersistentGnuTLSAndLocalhostProxyErrorsProduceActionableDiagnostics(t *testing.T) {
 	errGnuTLS := formatRemoteAccessError(
-		"无法访问更新源仓库",
+		"failed to access update source repository",
 		"https://github.com/Sycun/CyberStrikeAI.git",
 		"",
 		&Error{Message: "git ls-remote: fatal: unable to access 'https://github.com/Sycun/CyberStrikeAI.git/': GnuTLS, handshake failed: The TLS connection was non-properly terminated."},
 	)
-	for _, want := range []string{"TLS 握手被中断", "更新代理", "镜像加速源"} {
+	for _, want := range []string{"TLS handshake", "interrupted", "Update Proxy", "mirror source"} {
 		if !strings.Contains(errGnuTLS, want) {
 			t.Errorf("direct GitHub GnuTLS message missing %q: %s", want, errGnuTLS)
 		}
 	}
 
 	errLocalProxy := formatRemoteAccessError(
-		"无法访问更新源仓库",
+		"failed to access update source repository",
 		"https://github.com/Sycun/CyberStrikeAI.git",
 		"http://alice:s3cr3t@127.0.0.1:7890",
 		&Error{Message: "git ls-remote: fatal: unable to access 'https://github.com/Sycun/CyberStrikeAI.git/': Failed to connect to 127.0.0.1 port 7890: Connection refused (http://alice:s3cr3t@127.0.0.1:7890)"},
@@ -176,7 +176,7 @@ func TestPersistentGnuTLSAndLocalhostProxyErrorsProduceActionableDiagnostics(t *
 	if strings.Contains(errLocalProxy, "s3cr3t") || strings.Contains(errLocalProxy, "alice") {
 		t.Fatalf("diagnostic leaked proxy credentials: %s", errLocalProxy)
 	}
-	for _, want := range []string{"http://********@127.0.0.1:7890", "虚拟机或 WSL", "允许局域网连接"} {
+	for _, want := range []string{"http://********@127.0.0.1:7890", "VM or WSL", "allow LAN connections"} {
 		if !strings.Contains(errLocalProxy, want) {
 			t.Errorf("localhost proxy diagnostic missing %q: %s", want, errLocalProxy)
 		}

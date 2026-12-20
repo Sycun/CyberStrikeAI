@@ -134,8 +134,8 @@ func TestReadableProjectHidesUnreadableFactSources(t *testing.T) {
 		return w.Body.String()
 	}
 	request(http.MethodPut, "/projects/"+project.ID+"/facts/"+visibleFact.ID, `{"confidence":"confirmed","summary":"visible source"}`, http.StatusBadRequest)
-	confirmed := request(http.MethodPut, "/projects/"+project.ID+"/facts/"+visibleFact.ID, `{"confidence":"confirmed","confirmation_note":"人工核对来源回执后确认","summary":"visible source"}`, http.StatusOK)
-	if !strings.Contains(confirmed, `"confidence":"confirmed"`) || !strings.Contains(confirmed, "人工核对来源回执后确认") || !strings.Contains(confirmed, readable.ID) || strings.Contains(confirmed, secret.ID) {
+	confirmed := request(http.MethodPut, "/projects/"+project.ID+"/facts/"+visibleFact.ID, `{"confidence":"confirmed","confirmation_note":"Confirmed after manually checking the source receipt","summary":"visible source"}`, http.StatusOK)
+	if !strings.Contains(confirmed, `"confidence":"confirmed"`) || !strings.Contains(confirmed, "Confirmed after manually checking the source receipt") || !strings.Contains(confirmed, readable.ID) || strings.Contains(confirmed, secret.ID) {
 		t.Fatalf("review response: %s", confirmed)
 	}
 	for _, path := range []string{
@@ -171,7 +171,7 @@ func TestReadableProjectHidesUnreadableFactSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	report := request(http.MethodGet, "/deep-assessments/"+task.ID+"/report", "", http.StatusOK)
-	if strings.Count(report, "复测：修复已验证") != 1 || !strings.Contains(report, "尚无复测记录") || !strings.Contains(report, "证据待核对") || !strings.Contains(report, "其余内容仍导出") || !strings.Contains(report, "已标记修复") {
+	if strings.Count(report, "Retest: Fix verified") != 1 || !strings.Contains(report, "No retest recorded") || !strings.Contains(report, "Evidence pending review") || !strings.Contains(report, "The rest of the report is included.") || !strings.Contains(report, "Marked as fixed") {
 		t.Fatalf("report conclusions: %s", report)
 	}
 	if strings.Contains(report, secret.ID) || strings.Contains(report, secretExecution) {

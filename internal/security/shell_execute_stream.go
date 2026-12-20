@@ -10,7 +10,7 @@ import (
 	"sync"
 )
 
-// ConfigureShellCmdForAgentExecute 与 exec 工具一致：非交互 stdin、pager/TERM 环境、独立进程组。
+// ConfigureShellCmdForAgentExecute matches the exec tool: non-interactive stdin, pager/TERM environment, and a separate process group.
 func ConfigureShellCmdForAgentExecute(cmd *exec.Cmd) {
 	if cmd == nil {
 		return
@@ -20,27 +20,27 @@ func ConfigureShellCmdForAgentExecute(cmd *exec.Cmd) {
 	_ = prepareShellCmdSession(cmd)
 }
 
-// TerminateShellCmdTree 尽力终止 shell 及其子进程组（与 exec/execute 超时取消一致）。
+// TerminateShellCmdTree best-effort terminates the shell and its child process group (consistent with exec/execute timeout and cancellation).
 func TerminateShellCmdTree(cmd *exec.Cmd) {
 	terminateCmdTree(cmd)
 }
 
-// TerminateShellCmdSession 使用 Start 时缓存的进程组 ID 终止（shell 已退出时仍有效）。
+// TerminateShellCmdSession terminates using the process group ID cached at Start (still valid after the shell has exited).
 func TerminateShellCmdSession(session *ShellSession) {
 	TerminateShellSession(session)
 }
 
-// StreamingShell 为 native agent execute 工具提供流式 shell，行为与 exec 对齐：
-// 并发读取 stdout/stderr（定长块，非按行），避免官方 local.ExecuteStreaming 先排空 stdout
-// 导致 stderr 错误（如 sudo 密码提示）长时间不可见、UI 一直显示「执行中」。
+// StreamingShell provides a streaming shell for the native agent execute tool, aligned with exec behavior:
+// it reads stdout/stderr concurrently (fixed-size chunks, not line-based), avoiding the official local.ExecuteStreaming
+// draining stdout first, which leaves stderr errors (such as sudo password prompts) invisible for a long time while the UI keeps showing "executing".
 type StreamingShell struct{}
 
-// NewStreamingShell 创建 execute 流式 shell 实现。
+// NewStreamingShell creates the execute streaming shell implementation.
 func NewStreamingShell() *StreamingShell {
 	return &StreamingShell{}
 }
 
-// ExecuteStreaming 实现 the native streaming shell contract。
+// ExecuteStreaming implements the native streaming shell contract.
 func (s *StreamingShell) ExecuteStreaming(ctx context.Context, input *ShellExecuteRequest) (*ShellStream, error) {
 	if input == nil || input.Command == "" {
 		return nil, fmt.Errorf("command is required")

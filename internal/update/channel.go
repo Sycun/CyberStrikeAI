@@ -147,11 +147,11 @@ func ListStableTags(ctx context.Context, opts Options) (string, []string, error)
 	}
 	repo := opts.repoURL()
 	if !ValidRemoteURL(repo) {
-		return "", nil, fmt.Errorf("配置的更新源仓库地址不合法")
+		return "", nil, fmt.Errorf("invalid configured update source repository URL")
 	}
 	proxy := strings.TrimSpace(opts.Proxy)
 	if proxy != "" && !ValidProxyURL(proxy) {
-		return "", nil, fmt.Errorf("配置的更新代理地址不合法（只允许 http/https/socks5/socks5h://host:port）")
+		return "", nil, fmt.Errorf("invalid configured update proxy URL (only http/https/socks5/socks5h://host:port is allowed)")
 	}
 	tags, err := queryStableTags(ctx, root, repo, proxy)
 	if err != nil {
@@ -166,7 +166,7 @@ func ListStableTags(ctx context.Context, opts Options) (string, []string, error)
 func queryStableTags(ctx context.Context, root, source, proxy string) ([]string, error) {
 	out, err := gitNetworkCmd(ctx, root, proxy, source, "ls-remote", "--tags", source)
 	if err != nil {
-		return nil, fmt.Errorf("%s", formatRemoteAccessError("无法读取更新源版本标签", source, proxy, err))
+		return nil, fmt.Errorf("%s", formatRemoteAccessError("failed to read update source version tags", source, proxy, err))
 	}
 	return parseStableTagsFromLsRemote(out), nil
 }
@@ -179,7 +179,7 @@ func resolveLatestStableTag(ctx context.Context, root, source, proxy string) (st
 	if len(tags) == 0 {
 		return "", &Error{
 			Reason:  "no_stable_tags",
-			Message: fmt.Sprintf("更新源仓库 %s 尚未发布正式版标签（vX.Y.Z）；如需跟随分支最新开发提交，请在「更新源」将更新通道切换为「Beta 版」", source),
+			Message: fmt.Sprintf("update source repository %s has not published a stable release tag (vX.Y.Z) yet; to follow the latest development commits on a branch, switch the update channel to \"Beta\" under Update Source", source),
 		}
 	}
 	return tags[0], nil

@@ -1,4 +1,4 @@
-/* 系统设置页私有布局样式：只用 Semi 变量，不重复定义配色。 */
+/* Settings page private layout styles: use Semi variables only, do not redefine colors. */
 
 .settings-page { display: flex; flex-direction: column; min-width: 0; }
 

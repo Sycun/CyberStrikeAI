@@ -11,27 +11,27 @@ import (
 	"go.uber.org/zap"
 )
 
-// minSweepInterval 是后台清理的下限，避免把 interval_minutes 配成极小值后持续遍历磁盘。
+// minSweepInterval is the floor for background cleanup, preventing continuous disk walks when interval_minutes is set very low.
 const minSweepInterval = 5 * time.Minute
 
-// sweepCheckInterval 是后台循环的唤醒粒度。
-// 不能按 interval 直接睡一整段：那样把 interval_minutes 从 60 改成 5 后，
-// 必须等当前这段 60 分钟睡眠结束才生效。短粒度唤醒 + 到期判断把延迟限制在一个粒度内。
+// sweepCheckInterval is the wake-up granularity of the background loop.
+// It cannot simply sleep for the whole interval: if interval_minutes changes from 60 to 5,
+// that would only take effect after the current 60-minute sleep ends. Short wake-ups plus a due check bound the delay to one interval.
 const sweepCheckInterval = time.Minute
 
-// Service 驱动后台自动清理。
+// Service drives automatic background cleanup.
 type Service struct {
 	cleaner *Cleaner
 	cfg     *config.Config
 	logger  *zap.Logger
 }
 
-// NewService 创建后台清理服务。
+// NewService creates the background cleanup service.
 func NewService(cleaner *Cleaner, cfg *config.Config, logger *zap.Logger) *Service {
 	return &Service{cleaner: cleaner, cfg: cfg, logger: logger}
 }
 
-// AutoCleanEnabled 返回后台自动清理是否开启（默认关闭）。
+// AutoCleanEnabled reports whether automatic background cleanup is enabled (off by default).
 func (s *Service) AutoCleanEnabled() bool {
 	if s == nil || s.cfg == nil {
 		return false
@@ -39,7 +39,7 @@ func (s *Service) AutoCleanEnabled() bool {
 	return s.cfg.Storage.AutoCleanEffective()
 }
 
-// Interval 返回清理间隔；每轮重新读取，因此改配置无需重启。
+// Interval returns the cleanup interval; it is re-read each round, so config changes need no restart.
 func (s *Service) Interval() time.Duration {
 	if s == nil || s.cfg == nil {
 		return minSweepInterval
@@ -51,7 +51,7 @@ func (s *Service) Interval() time.Duration {
 	return d
 }
 
-// PurgeExpired 执行一轮自动清理；未开启自动清理时直接返回。
+// PurgeExpired runs one automatic cleanup round; it returns immediately when auto cleanup is off.
 func (s *Service) PurgeExpired() {
 	_, release, e := maintenance.Lease(context.Background())
 	if e != nil {
@@ -63,24 +63,24 @@ func (s *Service) PurgeExpired() {
 	}
 	if _, err := s.cleaner.Clean(CleanRequest{Trigger: "schedule"}); err != nil {
 		if s.logger != nil {
-			// 并发冲突不是故障：说明已有一轮在跑，跳过即可。
+			// A concurrency conflict is not a failure: another round is running, so just skip.
 			if errors.Is(err, ErrCleanupInProgress) {
-				s.logger.Debug("已有存储清理在执行，跳过本轮")
+				s.logger.Debug("storage cleanup already in progress, skipping this round")
 				return
 			}
-			s.logger.Warn("运行空间自动清理失败", zap.Error(err))
+			s.logger.Warn("automatic runtime storage cleanup failed", zap.Error(err))
 		}
 	}
 }
 
-// StartRetentionLoop 按配置间隔周期性清理运行空间垃圾。
-// 以 sweepCheckInterval 粒度唤醒、到期才执行，因此 interval_minutes 的改动最多一个粒度后生效。
+// StartRetentionLoop periodically cleans runtime storage garbage at the configured interval.
+// It wakes at sweepCheckInterval granularity and runs only when due, so changes to interval_minutes take effect within one tick.
 func StartRetentionLoop(s *Service, logger *zap.Logger) {
 	if s == nil || s.cleaner == nil {
 		return
 	}
-	// 启动后先跑一轮，避免「配置好了但要等一个间隔才见效」；
-	// 放在 goroutine 里，全量目录遍历不阻塞启动流程。
+	// Run one round right after startup so a configured cleanup does not have to wait a full interval;
+	// this runs in a goroutine so the full directory walk does not block startup.
 	go func() {
 		s.PurgeExpired()
 		last := time.Now()

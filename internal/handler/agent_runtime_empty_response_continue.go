@@ -12,7 +12,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// rebindAgentRunningTask 中断并继续 / 空正文续跑：重建 cancel 链与超时 ctx，保持任务 running。
+// rebindAgentRunningTask handles interrupt-and-continue / empty-response continuation: rebuilds the cancel chain and timeout context while keeping the task running.
 func (h *AgentHandler) rebindAgentRunningTask(parent context.Context, conversationID string, timeoutCancel context.CancelFunc) (context.Context, context.CancelCauseFunc, context.Context, context.CancelFunc) {
 	if timeoutCancel != nil {
 		timeoutCancel()
@@ -24,7 +24,7 @@ func (h *AgentHandler) rebindAgentRunningTask(parent context.Context, conversati
 	return baseCtx, cancelWithCause, taskCtx, newTimeoutCancel
 }
 
-// tryContinueOnAgentEmptyResponse Run 成功但 Response 为 emptyHint 时退避续跑；true 表示已准备下一段 Run。
+// tryContinueOnAgentEmptyResponse backs off and continues when Run succeeds but Response is emptyHint; true means the next Run segment is ready.
 func (h *AgentHandler) tryContinueOnAgentEmptyResponse(
 	taskCtx context.Context,
 	mw *config.AgentTuningConfig,
@@ -51,7 +51,7 @@ func (h *AgentHandler) tryContinueOnAgentEmptyResponse(
 	h.persistAgentAgentTraceForResume(conversationID, result)
 
 	backoff := multiagent.EmptyResponseContinueBackoff(*attempt-1, mw)
-	waitMsg := fmt.Sprintf("会话已结束但未捕获到助手正文，%d 秒后第 %d/%d 次自动续跑…",
+	waitMsg := fmt.Sprintf("The turn ended without an assistant response; auto-continuing in %d seconds (attempt %d/%d)...",
 		int(backoff.Seconds()), *attempt, maxAttempts)
 	if progressCallback != nil {
 		progressCallback("agent_empty_response_continue", waitMsg, map[string]interface{}{
@@ -70,7 +70,7 @@ func (h *AgentHandler) tryContinueOnAgentEmptyResponse(
 
 	h.applyAgentTraceResumeSegment(conversationID, result, curHistory, curFinalMessage, "")
 	if progressCallback != nil {
-		progressCallback("agent_empty_response_continue", "已恢复上下文，正在续跑…", map[string]interface{}{
+		progressCallback("agent_empty_response_continue", "Context restored; continuing...", map[string]interface{}{
 			"conversationId":   conversationID,
 			"source":           "pi",
 			"attempt":          *attempt,

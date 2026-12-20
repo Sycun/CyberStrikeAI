@@ -117,7 +117,7 @@ func TestDeepAssessmentAcceptanceMatrix(t *testing.T) {
 	}
 	client(router, "PUT", "acceptance/1", `{"revision":2,"fact_ids":["fact:observed"]}`, 200)
 	body = client(router, "GET", "report", "", 200)
-	for _, expected := range []string{"验收证据矩阵", "已有证据 1 项，缺证据 1 项，待人工复核 1 项", "Compare inventory sources", "tab=acceptance&criterion=2", "node_id=fact%3Aobserved", "receipt_id=inventory-receipt"} {
+	for _, expected := range []string{"Evidence matrix", "1 with evidence, 1 missing evidence, 1 awaiting manual review", "Compare inventory sources", "tab=acceptance&criterion=2", "node_id=fact%3Aobserved", "receipt_id=inventory-receipt"} {
 		if !strings.Contains(body, expected) {
 			t.Fatal("report missing", expected)
 		}
@@ -160,7 +160,7 @@ func TestReportKeepsLegacyRetestExecutionReference(t *testing.T) {
 	req := httptest.NewRequest("GET", "/api/deep-assessments/task/report", nil)
 	r.ServeHTTP(w, req)
 	body := w.Body.String()
-	if w.Code != 200 || !strings.Contains(body, "证据不可用") || !strings.Contains(body, "已标记修复") || !strings.Contains(body, "尚无复测记录") || strings.Contains(body, "修复已验证") {
+	if w.Code != 200 || !strings.Contains(body, "Evidence unavailable") || !strings.Contains(body, "Marked as fixed") || !strings.Contains(body, "No retest recorded") || strings.Contains(body, "Fix verified") {
 		t.Fatalf("manual fixed was treated as a verified retest: %d %s", w.Code, body)
 	}
 }
@@ -224,7 +224,7 @@ func TestDeepAssessmentAutoLinkAndAgentAcceptanceTool(t *testing.T) {
 	store2 := h2.deepAssessments.Store
 	if err := store2.Change(multi.ID, "", "multi", "", func(current *deepassessment.Task) error {
 		current.AcceptanceMode = deepassessment.AcceptanceModePerItem
-		current.Criteria = "验证 paybillqr 接口未授权访问\n核查 9080 端口管理后台暴露"
+		current.Criteria = "Verify unauthorized access to the paybillqr interface\nCheck exposure of the admin console on port 9080"
 		current.Steps = []deepassessment.Step{{ID: "s1", Title: "check paybillqr", Status: "running"}}
 		return nil
 	}); err != nil {
@@ -239,7 +239,7 @@ func TestDeepAssessmentAutoLinkAndAgentAcceptanceTool(t *testing.T) {
 	}
 	if err := store2.AddFact(multi.ID, &deepassessment.Fact{
 		ID: "fact:paybill", StepID: "s1", Confidence: "observed",
-		Summary: "paybillqr 接口在未登录态返回账单详情", Body: "GET /paybillqr.do?busicode=123 -> 200", Evidence: []string{"c-pay"},
+		Summary: "The paybillqr interface returns billing details when unauthenticated", Body: "GET /paybillqr.do?busicode=123 -> 200", Evidence: []string{"c-pay"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +296,7 @@ func TestDeepAssessmentAutoLinkHeuristicCannotClearGate(t *testing.T) {
 	store := h.deepAssessments.Store
 	if err := store.Change(task.ID, "", "heuristic", "", func(current *deepassessment.Task) error {
 		current.AcceptanceMode = deepassessment.AcceptanceModePerItem
-		current.Criteria = "验证 paybillqr 接口未授权访问\n核查 9080 端口管理后台暴露"
+		current.Criteria = "Verify unauthorized access to the paybillqr interface\nCheck exposure of the admin console on port 9080"
 		current.Steps = []deepassessment.Step{{ID: "s1", Status: "running"}}
 		return nil
 	}); err != nil {
@@ -318,8 +318,8 @@ func TestDeepAssessmentAutoLinkHeuristicCannotClearGate(t *testing.T) {
 		}
 	}
 	for _, fact := range []*deepassessment.Fact{
-		{ID: "fact:generic-authz", StepID: "s1", Confidence: "observed", Summary: "管理接口存在未授权访问", Body: "GET /admin -> 200", Evidence: []string{"c-generic"}},
-		{ID: "fact:admin-page", StepID: "s1", Confidence: "observed", Summary: "管理后台页面可直接访问", Body: "GET /admin/login -> 200", Evidence: []string{"c-admin"}},
+		{ID: "fact:generic-authz", StepID: "s1", Confidence: "observed", Summary: "The admin interface has unauthorized access", Body: "GET /admin -> 200", Evidence: []string{"c-generic"}},
+		{ID: "fact:admin-page", StepID: "s1", Confidence: "observed", Summary: "The admin console page can be accessed directly", Body: "GET /admin/login -> 200", Evidence: []string{"c-admin"}},
 	} {
 		if err := store.AddFact(task.ID, fact); err != nil {
 			t.Fatal(err)
@@ -372,7 +372,7 @@ func TestDeepAssessmentAutoLinkPerItemSingleCriterionDoesNotBulkBind(t *testing.
 	store := h.deepAssessments.Store
 	if err := store.Change(task.ID, "", "single", "", func(current *deepassessment.Task) error {
 		current.AcceptanceMode = deepassessment.AcceptanceModePerItem
-		current.Criteria = "验证 paybillqr 接口未授权访问"
+		current.Criteria = "Verify unauthorized access to the paybillqr interface"
 		current.Steps = []deepassessment.Step{{ID: "s1", Title: "probe host", Instruction: "issue a request", Status: "completed", Evidence: []string{"c-host"}}}
 		return nil
 	}); err != nil {

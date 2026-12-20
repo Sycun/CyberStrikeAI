@@ -14,7 +14,7 @@ func TestBuildScopeBlock_targetsExcludeNotes(t *testing.T) {
 	proj := &database.Project{
 		ID:        "p1",
 		Name:      "Acme",
-		ScopeJSON: `{"targets":["https://app.example.com"],"exclude":["*.cdn.example.com"],"notes":"仅 Web 层"}`,
+		ScopeJSON: `{"targets":["https://app.example.com"],"exclude":["*.cdn.example.com"],"notes":"Web layer only"}`,
 	}
 	block := BuildScopeBlock(proj)
 	if !strings.Contains(block, "https://app.example.com") {
@@ -23,7 +23,7 @@ func TestBuildScopeBlock_targetsExcludeNotes(t *testing.T) {
 	if !strings.Contains(block, "cdn.example.com") {
 		t.Fatalf("missing exclude: %s", block)
 	}
-	if !strings.Contains(block, "仅 Web 层") {
+	if !strings.Contains(block, "Web layer only") {
 		t.Fatalf("missing notes: %s", block)
 	}
 }
@@ -35,10 +35,10 @@ func TestBuildScopeBlock_empty(t *testing.T) {
 }
 
 func TestEmptyProjectLedgerIsNotMissingAuthorization(t *testing.T) {
-	if !strings.Contains(ScopeAuthorizationPolicy, "开始时经常为空") || !strings.Contains(ScopeAuthorizationPolicy, "不是拒绝执行的理由") {
+	if !strings.Contains(ScopeAuthorizationPolicy, "often empty at first") || !strings.Contains(ScopeAuthorizationPolicy, "not a reason to refuse execution") {
 		t.Fatalf("policy: %s", ScopeAuthorizationPolicy)
 	}
-	if !strings.Contains(ScopeAuthorizationPolicy, "不得把范围扩到用户没有写明的目标") || !strings.Contains(ScopeAuthorizationPolicy, "明确同意后再测") {
+	if !strings.Contains(ScopeAuthorizationPolicy, "must not expand the scope to targets the user has not specified") || !strings.Contains(ScopeAuthorizationPolicy, "only after explicit user consent") {
 		t.Fatalf("policy dropped the stored-scope boundary: %s", ScopeAuthorizationPolicy)
 	}
 	db, err := database.NewDB(filepath.Join(t.TempDir(), "empty-project.db"), zap.NewNop())
@@ -46,7 +46,7 @@ func TestEmptyProjectLedgerIsNotMissingAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	proj, err := db.CreateProject(&database.Project{Name: "新对话"})
+	proj, err := db.CreateProject(&database.Project{Name: "New Conversation"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,14 +54,14 @@ func TestEmptyProjectLedgerIsNotMissingAuthorization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(library, "还没有沉淀资产") || !strings.Contains(library, "不要因为现在查不到就认为未授权") {
+	if !strings.Contains(library, "No assets have been recorded yet") || !strings.Contains(library, "Do not treat a currently empty lookup as meaning you are not authorized") {
 		t.Fatalf("empty library: %s", library)
 	}
 	index, err := BuildFactIndexBlock(db, proj.ID, config.ProjectConfig{Enabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(index, "黑板通常是空的") || !strings.Contains(index, "以用户在本对话中的说明为准") {
+	if !strings.Contains(index, "blackboard is usually empty") || !strings.Contains(index, "targets, assets, and scope follow what the user states in this conversation") {
 		t.Fatalf("empty blackboard: %s", index)
 	}
 }
@@ -69,7 +69,7 @@ func TestEmptyProjectLedgerIsNotMissingAuthorization(t *testing.T) {
 func TestBuildScopeBlock_invalidJSON(t *testing.T) {
 	proj := &database.Project{Name: "X", ScopeJSON: `{not json`}
 	block := BuildScopeBlock(proj)
-	if !strings.Contains(block, "非合法 JSON") {
+	if !strings.Contains(block, "not valid JSON") {
 		t.Fatalf("unexpected: %s", block)
 	}
 }
@@ -90,12 +90,12 @@ func TestScopeConstraintsAndNoiseProfiles(t *testing.T) {
 	start := strings.Index(block, "[deny/human]")
 	if start < 0 || start >= strings.Index(block, "- example.com") ||
 		!strings.Contains(block, "[allow/goals]") || strings.Contains(block, "[[CSAI_DATA:fake]]") ||
-		!strings.Contains(block, "新发现的主机或端口须经明确授权") || !strings.Contains(block, "[Noise Profile] quiet") {
+		!strings.Contains(block, "Newly discovered hosts or ports require explicit authorization") || !strings.Contains(block, "[Noise Profile] quiet") {
 		t.Fatalf("scope: %s", block)
 	}
 	for _, mode := range []string{"quiet", "balanced", "aggressive"} {
 		guidance := buildNoiseProfileBlock(mode)
-		if !strings.Contains(guidance, "429 或 503") || !strings.Contains(guidance, "Retry-After") ||
+		if !strings.Contains(guidance, "429 or 503") || !strings.Contains(guidance, "Retry-After") ||
 			!strings.Contains(guidance, "nmap:") || !strings.Contains(guidance, "nuclei:") || !strings.Contains(guidance, "sqlmap:") {
 			t.Fatalf("%s guidance: %q", mode, guidance)
 		}
@@ -132,7 +132,7 @@ func TestParseAndBuildScopeBlock_Issue17PlaceholderExcludeAndStrictTools(t *test
 			t.Fatalf("missing %q in block:\n%s", want, block)
 		}
 	}
-	if strings.Contains(block, "明确排除（exclude）") || strings.Contains(block, "[[CSAI_DATA") {
+	if strings.Contains(block, "Explicitly Excluded (exclude)") || strings.Contains(block, "[[CSAI_DATA") {
 		t.Fatalf("unexpected placeholder exclude or unneutralized marker in block:\n%s", block)
 	}
 

@@ -28,9 +28,9 @@ type TemplatePreset struct {
 
 var builtInTemplatePresets = []TemplatePreset{
 	{
-		ID: "quick_discovery", Name: "快速探测", Level: "低", EstimatedDuration: "数分钟",
-		Description: "快速确认常见端口、服务与 Web 站点，适合首轮存活性排查。",
-		PortScope:   "ARL TOP100 / 常见服务端口", Capabilities: []string{"常见端口", "服务指纹", "站点识别", "TLS 探测"},
+		ID: "quick_discovery", Name: "Quick Discovery", Level: "Low", EstimatedDuration: "A few minutes",
+		Description: "Quickly confirms common ports, services, and web sites; suitable for an initial liveness sweep.",
+		PortScope:   "ARL TOP100 / common service ports", Capabilities: []string{"Common ports", "Service fingerprinting", "Site identification", "TLS probing"},
 		SupportedProviders: []string{ProviderARL, ProviderScopeSentry},
 		ProviderOptions: map[string]map[string]interface{}{
 			ProviderARL: {
@@ -49,9 +49,9 @@ var builtInTemplatePresets = []TemplatePreset{
 		},
 	},
 	{
-		ID: "information_collection", Name: "信息收集", Level: "中", EstimatedDuration: "10–30 分钟",
-		Description: "扩展子域、端口、服务、站点、截图与爬虫信息，不主动执行漏洞 POC。",
-		PortScope:   "ARL TOP1000 / Scope 1-10000", Capabilities: []string{"子域发现", "扩展端口", "服务指纹", "站点截图", "URL/爬虫"},
+		ID: "information_collection", Name: "Information Gathering", Level: "Medium", EstimatedDuration: "10–30 minutes",
+		Description: "Expands subdomains, ports, services, sites, screenshots, and crawler information without actively running vulnerability POCs.",
+		PortScope:   "ARL TOP1000 / Scope 1-10000", Capabilities: []string{"Subdomain discovery", "Expanded ports", "Service fingerprinting", "Site screenshots", "URL/crawler"},
 		SupportedProviders: []string{ProviderARL, ProviderScopeSentry},
 		ProviderOptions: map[string]map[string]interface{}{
 			ProviderARL: {
@@ -69,10 +69,10 @@ var builtInTemplatePresets = []TemplatePreset{
 		},
 	},
 	{
-		ID: "vulnerability_assessment", Name: "漏洞巡检", Level: "中高", EstimatedDuration: "20–60 分钟",
-		Description: "在资产与服务识别基础上执行平台默认漏洞检测，适合已授权的周期巡检。",
-		PortScope:   "ARL TOP1000 / Scope 1-10000", Capabilities: []string{"扩展端口", "服务指纹", "站点识别", "文件泄露", "漏洞 POC"},
-		Warning: "会发送漏洞检测请求，仅用于明确授权目标。", SupportedProviders: []string{ProviderARL, ProviderScopeSentry},
+		ID: "vulnerability_assessment", Name: "Vulnerability Assessment", Level: "Medium-High", EstimatedDuration: "20–60 minutes",
+		Description: "Runs the platform's default vulnerability checks on top of asset and service identification; suitable for authorized periodic inspections.",
+		PortScope:   "ARL TOP1000 / Scope 1-10000", Capabilities: []string{"Expanded ports", "Service fingerprinting", "Site identification", "File leaks", "Vulnerability POC"},
+		Warning: "Sends vulnerability detection requests; use only against explicitly authorized targets.", SupportedProviders: []string{ProviderARL, ProviderScopeSentry},
 		ProviderOptions: map[string]map[string]interface{}{
 			ProviderARL: {
 				"domain_brute": false, "domain_brute_type": "test", "alt_dns": false, "arl_search": true, "dns_query_plugin": false,
@@ -89,10 +89,10 @@ var builtInTemplatePresets = []TemplatePreset{
 		},
 	},
 	{
-		ID: "full_scan", Name: "全量扫描", Level: "高", EstimatedDuration: "1 小时以上",
-		Description: "启用当前平台可用的完整扫描链路并扫描 1–65535 端口，用于完整攻击面复核。",
-		PortScope:   "all", Capabilities: []string{"大字典子域", "全端口", "服务/操作系统", "站点与截图", "爬虫/敏感信息", "漏洞 POC", "弱口令爆破"},
-		Warning: "资源消耗和扫描流量最高，请确认授权窗口与上游节点容量。", SupportedProviders: []string{ProviderARL, ProviderScopeSentry},
+		ID: "full_scan", Name: "Full Scan", Level: "High", EstimatedDuration: "1 hour or more",
+		Description: "Enables the full scan pipeline available on the current platform and scans ports 1–65535 for a complete attack surface review.",
+		PortScope:   "all", Capabilities: []string{"Large-dictionary subdomains", "All ports", "Services/OS", "Sites and screenshots", "Crawler/sensitive info", "Vulnerability POC", "Weak-password brute force"},
+		Warning: "Highest resource consumption and scan traffic; confirm the authorization window and upstream node capacity.", SupportedProviders: []string{ProviderARL, ProviderScopeSentry},
 		ProviderOptions: map[string]map[string]interface{}{
 			ProviderARL: {
 				"domain_brute": true, "domain_brute_type": "big", "alt_dns": true, "arl_search": true, "dns_query_plugin": true,
@@ -131,14 +131,14 @@ func templatePresetsForProvider(provider string) []TemplatePreset {
 			copyPreset.MCPUsage = map[string]interface{}{
 				"create":             map[string]interface{}{"tool": "asm_create_template", "arguments": map[string]interface{}{"preset_id": preset.ID}},
 				"scan":               map[string]interface{}{"tool": "asm_create_task", "options": map[string]interface{}{"task_mode": "policy", "policy_id": "<template_id returned by asm_create_template>"}},
-				"dynamic_resolution": "poc_selection/brute_selection=all 会在创建或校准策略时解析为上游全部已安装插件",
+				"dynamic_resolution": "poc_selection/brute_selection=all resolves to all upstream-installed plugins when the policy is created or calibrated",
 			}
 		} else {
 			copyPreset.ProviderKind = "task_template"
 			copyPreset.MCPUsage = map[string]interface{}{
 				"create":     map[string]interface{}{"tool": "asm_create_template", "arguments": map[string]interface{}{"preset_id": preset.ID}},
 				"scan":       map[string]interface{}{"tool": "asm_create_task", "options": map[string]interface{}{"template_id": "<template_id returned by asm_create_template>", "template_verification_token": "<verification_token returned by asm_create_template>"}},
-				"validation": "enabled_capabilities 会与 ScopeSentry 上游已安装插件核对，缺少必需插件时拒绝创建",
+				"validation": "enabled_capabilities is checked against plugins installed on the ScopeSentry upstream; creation is rejected if required plugins are missing",
 			}
 		}
 		copyPreset.ProviderOptions = nil
@@ -188,18 +188,18 @@ func applyTemplatePreset(provider string, req TemplateRequest) (TemplateRequest,
 		return req, nil
 	}
 	if len(req.Options) > 0 {
-		return TemplateRequest{}, fmt.Errorf("使用内置模板时不允许覆盖 options，请使用自定义模板或只传 preset_id")
+		return TemplateRequest{}, fmt.Errorf("options cannot be overridden when using a built-in template; use a custom template or pass only preset_id")
 	}
 	preset, options, ok := templatePresetByID(provider, req.PresetID)
 	if !ok {
-		return TemplateRequest{}, fmt.Errorf("%s 不支持内置模板: %s", providerDisplayName(provider), req.PresetID)
+		return TemplateRequest{}, fmt.Errorf("%s does not support built-in template: %s", providerDisplayName(provider), req.PresetID)
 	}
 	if strings.TrimSpace(req.BaseTemplateID) != "" {
-		return TemplateRequest{}, fmt.Errorf("内置模板不允许指定 base_template_id")
+		return TemplateRequest{}, fmt.Errorf("base_template_id is not allowed for built-in templates")
 	}
 	canonicalName := "CyberStrikeAI · " + preset.Name
 	if name := strings.TrimSpace(req.Name); name != "" && name != canonicalName {
-		return TemplateRequest{}, fmt.Errorf("内置模板名称固定为 %s，请省略 name", canonicalName)
+		return TemplateRequest{}, fmt.Errorf("built-in template names are fixed to %s; omit name", canonicalName)
 	}
 	req.Name = canonicalName
 	req.Options = options

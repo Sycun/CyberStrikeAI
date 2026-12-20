@@ -64,7 +64,7 @@ func TestUpdateConfigEditsOneAIChannel(t *testing.T) {
 	update(`{"ai_channel":{"channel_id":"missing","model":"unused"}}`, http.StatusBadRequest)
 	update(`{"ai_channel":{"create":true,"channel_id":"backup","model":"  "}}`, http.StatusBadRequest)
 	update(`{"ai_channel":{"create":true,"channel_id":"backup","model":"backup-model","api_key":"********"}}`, http.StatusBadRequest)
-	update(`{"ai_channel":{"create":true,"channel_id":"backup","name":"备用模型","model":"backup-model","context_window":32768}}`, http.StatusOK)
+	update(`{"ai_channel":{"create":true,"channel_id":"backup","name":"Backup model","model":"backup-model","context_window":32768}}`, http.StatusOK)
 	update(`{"ai_channel":{"create":true,"channel_id":"backup","model":"duplicate"}}`, http.StatusBadRequest)
 	update(`{"ai_channel":{"create":true,"channel_id":"Back_up","model":"invalid-id"}}`, http.StatusBadRequest)
 
@@ -84,7 +84,7 @@ func TestUpdateConfigEditsOneAIChannel(t *testing.T) {
 		t.Fatal("editing the other channel overwrote primary")
 	}
 	backup := saved.AI.Channels["backup"]
-	if len(saved.AI.Channels) != 3 || backup.Model != "backup-model" || backup.Name != "备用模型" ||
+	if len(saved.AI.Channels) != 3 || backup.Model != "backup-model" || backup.Name != "Backup model" ||
 		backup.ContextWindow != 32768 || backup.APIKey != "" || len(backup.Headers) != 0 {
 		t.Fatal("reloaded channel did not retain its own settings")
 	}

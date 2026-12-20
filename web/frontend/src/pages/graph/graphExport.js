@@ -100,8 +100,8 @@ export function sanitizeFilename(name, fallback = 'relationship-graph') {
 }
 
 /**
- * 构建独立完整的 SVG 字符串（不依赖外部 CSS 变量或 foreignObject，避免 Canvas 污染），
- * 同时支持暗色/亮色主题、多行节点卡片、有向边箭头及关系文字。
+ * Build a standalone complete SVG string (no external CSS variables or foreignObject to avoid tainting Canvas),
+ * supporting dark/light themes, multi-line node cards, directed edge arrows, and relationship labels.
  */
 export function buildGraphSvg({ nodes = [], edges = [], dark = false, label = 'Relationship Graph', padding = 32 }) {
     const palette = dark

@@ -55,5 +55,5 @@ fi
 printf '%s\n' "$EXTRACTED"
 
 if [ -n "$PREV_TAG" ] && [ "$PREV_TAG" != "$TAG" ]; then
-    printf '\n**完整变更对比**: https://github.com/%s/compare/%s...%s\n' "$REPO" "$PREV_TAG" "$TAG"
+    printf '\n**Full changelog comparison**: https://github.com/%s/compare/%s...%s\n' "$REPO" "$PREV_TAG" "$TAG"
 fi

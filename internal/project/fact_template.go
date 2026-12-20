@@ -7,7 +7,7 @@ import (
 	"cyberstrike-ai/internal/projectprompt"
 )
 
-// 事实 category 常量（写入 upsert_project_fact 的 category 字段）。
+// Fact category constants (written to the category field of upsert_project_fact).
 const (
 	FactCategoryTarget   = "target"
 	FactCategoryAuth     = "auth"
@@ -20,7 +20,7 @@ const (
 	FactCategoryNote     = "note"
 )
 
-// RequiresAttackChainBody 判断该事实是否应携带可复现的攻击链 / exploit 详情（写在 body，非仅 summary）。
+// RequiresAttackChainBody reports whether the fact should carry a reproducible attack chain / exploit details (in body, not only summary).
 func RequiresAttackChainBody(category, factKey string) bool {
 	c := strings.ToLower(strings.TrimSpace(category))
 	switch c {
@@ -36,7 +36,7 @@ func RequiresAttackChainBody(category, factKey string) bool {
 	return false
 }
 
-// IsSparseFactBody 攻击链类事实 body 过短或缺少关键段落时返回 true（软校验，不阻断写入）。
+// IsSparseFactBody returns true when an attack-chain fact body is too short or lacks key sections (soft validation; does not block writes).
 func IsSparseFactBody(category, factKey, body string) bool {
 	if !RequiresAttackChainBody(category, factKey) {
 		return false
@@ -46,17 +46,20 @@ func IsSparseFactBody(category, factKey, body string) bool {
 		return true
 	}
 	lower := strings.ToLower(body)
-	// 至少应包含可复现线索：步骤/请求/命令/代码块 之一
-	hasSteps := strings.Contains(lower, "攻击链") || strings.Contains(lower, "## 攻击") ||
+	// It should include at least one reproducible clue: steps/request/command/code block.
+	// Legacy Chinese markers are kept for facts written before the English-first migration.
+	hasSteps := strings.Contains(lower, "attack chain") || strings.Contains(lower, "## attack") ||
+		strings.Contains(lower, "\u653b\u51fb\u94fe") || strings.Contains(lower, "## \u653b\u51fb") ||
 		strings.Contains(lower, "## exploit") || strings.Contains(lower, "## poc")
 	hasHTTP := strings.Contains(lower, "```http") || strings.Contains(lower, "```bash") ||
 		strings.Contains(lower, "curl ") || strings.Contains(lower, "get ") || strings.Contains(lower, "post ")
-	hasReq := strings.Contains(lower, "请求") || strings.Contains(lower, "响应") || strings.Contains(lower, "payload")
-	// 无攻击链/POC/请求等结构线索，视为仅结论性描述（不论长短）
+	hasReq := strings.Contains(lower, "request") || strings.Contains(lower, "response") || strings.Contains(lower, "payload") ||
+		strings.Contains(lower, "\u8bf7\u6c42") || strings.Contains(lower, "\u54cd\u5e94")
+	// Without structural clues such as an attack chain/POC/request, treat it as conclusion-only (regardless of length).
 	return !(hasSteps || hasHTTP || hasReq)
 }
 
-// FactBodyTemplate 按 category 返回建议的 body Markdown 骨架（供 Agent 填入真实内容）。
+// FactBodyTemplate returns the suggested body Markdown skeleton by category (for the agent to fill in real content).
 func FactBodyTemplate(category, factKey string) string {
 	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(factKey)), "artifact/") {
 		return artifactFactBodyTemplate
@@ -70,69 +73,69 @@ func FactBodyTemplate(category, factKey string) string {
 	return envFactBodyTemplate
 }
 
-const attackChainFactBodyTemplate = `## 结论（可验证，一句话）
-<勿仅写「存在漏洞」；写明类型 + 位置 + 触发条件>
+const attackChainFactBodyTemplate = `## Conclusion (verifiable, one sentence)
+<Do not write only "a vulnerability exists"; state type + location + trigger conditions>
 
-## 目标与入口
-- 目标: <URL / IP:Port / 主机名>
-- 入口: <路径 / 接口 / 参数>
-- 前置条件: <匿名 / 角色 / Cookie / 其他依赖>
+## Target and Entry Point
+- Target: <URL / IP:Port / hostname>
+- Entry point: <path / endpoint / parameter>
+- Preconditions: <anonymous / role / Cookie / other dependencies>
 
-## 攻击链（逐步可复现）
-1. <侦察/发现>
-2. <利用/触发>
-3. <影响证明（读文件、RCE 回显、越权数据等）>
+## Attack Chain (step-by-step reproducible)
+1. <reconnaissance/discovery>
+2. <exploitation/trigger>
+3. <impact proof (file read, RCE output, unauthorized data access, etc.)>
 
 ## Exploit / POC
-### 请求
+### Request
 ` + "```http\n<METHOD> <path> HTTP/1.1\nHost: ...\n...\n\n<body>\n```" + `
 
-### 响应 / 现象
-<关键响应片段、状态码、差异点>
+### Response / Observed Behavior
+<key response snippets, status codes, differences>
 
-### 命令 / 脚本（如有）
+### Commands / Scripts (if any)
 ` + "```bash\n<command>\n```" + `
 
-## 关键证据
-- <工具输出摘要 / 截图路径 / 会话或消息 ID>
+## Key Evidence
+- <tool output summary / screenshot path / conversation or message ID>
 
-## 关联
-- related_vulnerability_id: <可选，对应 record_vulnerability 的 id>
-- links（upsert 参数）: [{ "from": "<fact_key>", "type": "discovered_on|..." }]（from → 当前 fact）
-- 依赖事实（body 可读镜像）: <fact_key，如 auth/session_cookie>
+## Related
+- related_vulnerability_id: <optional, corresponds to the id from record_vulnerability>
+- links (upsert parameter): [{ "from": "<fact_key>", "type": "discovered_on|..." }] (from → current fact)
+- Depends on (human-readable mirror in body): <fact_key, e.g. auth/session_cookie>
 
-## 备注与不确定性
-<待验证假设、环境差异、绕过尝试记录>`
+## Notes and Uncertainties
+<pending hypotheses, environment differences, bypass attempt records>`
 
-const envFactBodyTemplate = `## 摘要
-<该事实的核心认知>
+const envFactBodyTemplate = `## Summary
+<core knowledge of this fact>
 
-## 细节
-<端口/版本/路径/凭据特征/业务规则等>
+## Details
+<ports/versions/paths/credential characteristics/business rules, etc.>
 
-## 来源与证据
-<命令输出、响应片段、发现时间>
+## Source and Evidence
+<command output, response snippets, discovery time>
 
-## 关联
-- 相关 fact_key: <可选>`
+## Related
+- Related fact_key: <optional>`
 
-// FactRecordingGuidanceBlock 写入系统提示：要求事实沉淀攻击链上下文而非仅结论。
+// FactRecordingGuidanceBlock is added to the system prompt: facts must capture attack-chain context, not only conclusions.
 func FactRecordingGuidanceBlock() string {
 	return projectprompt.FactRecordingGuidanceBlock()
 }
 
-// SparseBodyWarning 攻击链类事实 body 不足时的工具返回提示（不阻断保存）。
+// SparseBodyWarning is the tool response hint when an attack-chain fact body is insufficient (does not block saving).
 func SparseBodyWarning(category, factKey string) string {
 	if !IsSparseFactBody(category, factKey, "") {
 		return ""
 	}
 	return fmt.Sprintf(
-		"\n\n⚠ 提示：category=%q / fact_key=%q 属于攻击链类事实，但 body 为空或过简。请补充完整攻击链与 POC（参考模板），便于后续审计复现。\n建议 body 骨架：\n%s",
+		"\n\n⚠ Note: category=%q / fact_key=%q is an attack-chain fact, but its body is empty or too brief. Please add the complete attack chain and POC (see template) for future audit reproduction.\nSuggested body skeleton:\n%s",
 		category, factKey, FactBodyTemplate(category, factKey),
 	)
 }
 
-// SparseBodyWarningIfNeeded 根据实际 body 判断是否追加警告。
+// SparseBodyWarningIfNeeded decides whether to append the warning based on the actual body.
 func SparseBodyWarningIfNeeded(category, factKey, body string) string {
 	if !IsSparseFactBody(category, factKey, body) {
 		return ""
@@ -140,31 +143,31 @@ func SparseBodyWarningIfNeeded(category, factKey, body string) string {
 	return SparseBodyWarning(category, factKey)
 }
 
-const artifactFactBodyTemplate = `## 成果与验证状态
-<用途、适用目标/入口；已验证成功 / 失败 / 未验证>
+const artifactFactBodyTemplate = `## Outcome and Verification Status
+<Purpose, applicable target/entry point; verified success / failure / unverified>
 
-## 文件与调用
-- 项目工作目录相对路径: artifacts/<文件名>
-- 依赖与版本: <依赖文件、安装/运行环境>
-- 调用方式与可变参数: <命令、输入输出；认证引用 auth/*>
+## Files and Invocation
+- Project working directory relative path: artifacts/<filename>
+- Dependencies and versions: <dependency files, installation/runtime environment>
+- Invocation and variable parameters: <command, input/output; reference credentials via auth/*>
 
-## 验证证据
-<验证时间、原始命令/输出、适用条件；不要从文件存在推断成功>
+## Verification Evidence
+<verification time, raw command/output, applicable conditions; do not infer success from file existence>
 
-## 关联
-<来源会话、依赖 fact_key、related_vulnerability_id>`
+## Related
+<source conversation, dependent fact_key, related_vulnerability_id>`
 
-const testResultFactBodyTemplate = `## 已测条件
-<目标、入口、参数、身份/认证、版本、测试时间>
+const testResultFactBodyTemplate = `## Tested Conditions
+<Target, entry point, parameters, identity/authentication, version, test time>
 
-## 方法与证据
-<请求/命令、响应差异、工具输出；错误/超时须单独标明>
+## Method and Evidence
+<request/command, response differences, tool output; errors/timeouts must be noted separately>
 
-## 结论与边界
-<成功 / 在已测条件下未发现 / 受阻 / 待验证；不扩展到未测试入口>
+## Conclusion and Boundaries
+<success / not found under tested conditions / blocked / pending verification; do not extend to untested entry points>
 
-## 复测触发条件
-<目标/入口/身份/版本变化、原证据不足或用户要求复测>
+## Retest Triggers
+<Target/entry point/identity/version changes, insufficient original evidence, or user requests retest>
 
-## 关联
-<来源会话、脚本 artifact/*、相关事实/漏洞 ID>`
+## Related
+<source conversation, script artifact/*, related fact/vulnerability IDs>`

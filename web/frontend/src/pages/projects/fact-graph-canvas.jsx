@@ -249,11 +249,11 @@ export default function FactGraphCanvas({ nodes, edges, selectedId, onSelect, ch
                         edges: exportEdges,
                         filename,
                         format,
-                        label: ariaLabel || t('graph.relationshipDiagram', null, '关系图'),
-                        errorMessage: t('graph.exportFailed', null, 'PNG 导出失败')
+                        label: ariaLabel || t('graph.relationshipDiagram', null, "Relationship diagram"),
+                        errorMessage: t('graph.exportFailed', null, "Failed to export PNG")
                     });
                 } catch (error) {
-                    toastError(error, t('graph.exportFailed', null, 'PNG 导出失败'));
+                    toastError(error, t('graph.exportFailed', null, "Failed to export PNG"));
                 }
             };
             chartRef.current = {

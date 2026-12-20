@@ -24,7 +24,7 @@ const (
 	governmentDomainPattern    = `(?i)(?:^|[^\p{L}\p{M}\p{N}_.-])(?P<match>(?:(?:[\p{L}\p{M}\p{N}_*-]+\.)+gov(?:\.[\p{L}\p{M}\p{N}_*-]+)*|gov(?:\.[\p{L}\p{M}\p{N}_*-]+)+|\.gov(?:\.[\p{L}\p{M}\p{N}_*-]+)*)\.?)(?:$|[^\p{L}\p{M}\p{N}_.-])`
 	educationDomainPattern     = `(?i)(?:^|[^\p{L}\p{M}\p{N}_.-])(?P<match>(?:(?:[\p{L}\p{M}\p{N}_*-]+\.)+edu(?:\.[\p{L}\p{M}\p{N}_*-]+)*|edu(?:\.[\p{L}\p{M}\p{N}_*-]+)+|\.edu(?:\.[\p{L}\p{M}\p{N}_*-]+)*)\.?)(?:$|[^\p{L}\p{M}\p{N}_.-])`
 	destructiveHTTPPathPattern = `(?i)https?://[^\s"'<>?#]+(?P<match>/(?:delete|del|remove|unlink|erase|destroy))(?:[/?#&"'\s]|$)`
-	defaultMessage             = "识别到 {match}，工具调用已被安全规则「{rule}」拦截，请检查目标与授权范围后再试。"
+	defaultMessage             = "Detected {match}; the tool call was blocked by security rule \"{rule}\". Check the target and authorization scope before retrying."
 )
 
 type Config struct {
@@ -67,24 +67,24 @@ func DefaultConfig() Config {
 		Rules: []Rule{
 			{
 				ID:      "government-domains",
-				Name:    "政府网站保护",
+				Name:    "Government website protection",
 				Enabled: true,
 				Pattern: governmentDomainPattern,
-				Message: "识别到 {match}，禁止攻击政府网站。请检查目标与授权范围，并更换为已获授权的非政府目标。",
+				Message: "Detected {match}; attacking government websites is prohibited. Check the target and authorization scope, and switch to an authorized non-government target.",
 			},
 			{
 				ID:      "education-domains",
-				Name:    "教育与高校网站保护",
+				Name:    "Education and university website protection",
 				Enabled: true,
 				Pattern: educationDomainPattern,
-				Message: "识别到 {match}，默认拦截教育网及高校站点测试。如已获书面授权，可在「工具守卫」设置中调整规则。",
+				Message: "Detected {match}; testing education networks and university sites is blocked by default. If you have written authorization, adjust the rule in Tool Guard settings.",
 			},
 			{
 				ID:      "destructive-http-paths",
-				Name:    "删除类接口路径保护",
+				Name:    "Destructive API path protection",
 				Enabled: true,
 				Pattern: destructiveHTTPPathPattern,
-				Message: "识别到疑似删除类接口路径 {match}，已拦截该请求以防误删目标业务数据（可在「工具守卫」设置中按需放行）。",
+				Message: "Detected a likely destructive API path {match}; the request was blocked to prevent accidental deletion of target business data (you can allow it as needed in Tool Guard settings).",
 			},
 		},
 	}

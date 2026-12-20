@@ -1,10 +1,10 @@
 /**
- * 基础配置：整份可编辑配置的 YAML 编辑区。
+ * Basic configuration: YAML editor for the full editable config.
  *
- * 读取 GET /config（密钥已脱敏为 ********），保存走两步：
- *   PUT  /config       写入 config.yaml（后端按出现的字段增量更新）
- *   POST /config/apply 重新加载并重启相关服务
- * 选择 YAML 而不是逐项表单：GET /config 暴露 18 个段落，逐项表单必然漏字段。
+ * Reads GET /config (secrets are masked as ********); saving takes two steps:
+ *   PUT  /config       writes config.yaml (backend incrementally updates fields present in the payload)
+ *   POST /config/apply reloads and restarts related services
+ * YAML is used instead of a field-by-field form: GET /config exposes 18 sections, so a per-field form would inevitably miss fields.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -24,7 +24,7 @@ import { Hint, LoadingBlock, PermissionBanner } from './common';
 
 const { Paragraph } = Typography;
 
-/** UpdateConfigRequest 接受的顶层段落（internal/handler/config.go）。 */
+/** Top-level sections accepted by UpdateConfigRequest (internal/handler/config.go). */
 const WRITABLE_SECTIONS = [
     'proxy', 'agent_runtime', 'ai', 'openai', 'vision', 'fofa', 'zoomeye', 'quake', 'shodan',
     'mcp', 'tools', 'agent', 'hitl', 'knowledge', 'robots', 'multi_agent', 'c2', 'storage'
@@ -107,17 +107,17 @@ export default function BasicSection({ active = true }) {
         const visionOn = visionState.ready;
         const knowledgeOn = Boolean(data.knowledge?.enabled);
         return [
-            { label: t('settings.defaultChannel', null, '默认 AI 通道'), value: defaultId ? modelChannelName(defaultId, channels[defaultId]) : '—' },
+            { label: t('settings.defaultChannel', null, "Default AI channel"), value: defaultId ? modelChannelName(defaultId, channels[defaultId]) : '—' },
             {
-                label: t('settingsBasic.aiChannelSavedList', null, '已保存通道'),
-                value: `${formatNumber(channelNames.length)}${channelNames.length ? `（${channelNames.slice(0, 4).join('、')}）` : ''}`
+                label: t('settingsBasic.aiChannelSavedList', null, "Saved channels"),
+                value: `${formatNumber(channelNames.length)}${channelNames.length ? ` (${channelNames.slice(0, 4).join(', ')})` : ''}`
             },
             {
-                label: t('settings.toolsEnabled', null, '已启用工具'),
+                label: t('settings.toolsEnabled', null, "Enabled tools"),
                 value: `${formatNumber(enabledTools)} / ${formatNumber(tools.length)}`
             },
             {
-                label: t('settings.visionLabel', null, '视觉模型'),
+                label: t('settings.visionLabel', null, "Vision model"),
                 value: (
                     <span className="settings-overview-inline">
                         <span>{data.vision?.enabled ? (visionState.model || t('settings.editor.on')) : t('settings.editor.off')}</span>
@@ -134,7 +134,7 @@ export default function BasicSection({ active = true }) {
                 )
             },
             {
-                label: t('settings.knowledge.title', null, '知识库设置'),
+                label: t('settings.knowledge.title', null, "Knowledge base"),
                 value: (
                     <span className="settings-overview-inline">
                         <span>{knowledgeOn ? t('settings.editor.on') : t('settings.editor.off')}</span>
@@ -240,7 +240,7 @@ export default function BasicSection({ active = true }) {
         } catch (error) {
             setPhase('idle');
             setSaveError(error);
-            toastError(error, t('settings.apply.applyFailed', null, '保存配置失败'));
+            toastError(error, t('settings.apply.applyFailed', null, "Failed to apply configuration"));
             return;
         }
 
@@ -255,19 +255,19 @@ export default function BasicSection({ active = true }) {
 
         if (applyError) {
             setSaveError(applyError);
-            setNotice(t('settings.apply.appliedWithError', null, '配置已写入 config.yaml，但应用失败；部分改动需要重启后才能生效。'));
-            toastWarning(t('settings.apply.appliedWithError', null, '配置已写入，但应用失败'));
+            setNotice(t('settings.apply.appliedWithError', null, "Configuration saved but could not be applied. Some changes require a restart."));
+            toastWarning(t('settings.apply.appliedWithError', null, "Configuration saved but could not be applied. Some changes require a restart."));
         } else {
-            toastSuccess(t('settings.apply.applySuccess', null, '配置已成功应用'));
+            toastSuccess(t('settings.apply.applySuccess', null, "Configuration applied successfully!"));
         }
         if (ignored.length) {
-            toastWarning(t('settings.apply.ignoredSections', { list: ignored.join(', ') }, `已忽略后端不接收的字段：${ignored.join(', ')}`));
+            toastWarning(t('settings.apply.ignoredSections', { list: ignored.join(', ') }, "Ignored unsupported fields: {{list}}"));
         }
         await config.reload();
     };
 
     if (!canRead) {
-        return <PermissionBanner permission="config:read" label={t('settings.nav.basic', null, '读取基础配置')} />;
+        return <PermissionBanner permission="config:read" label={t('settings.nav.basic', null, "Basic")} />;
     }
     if (config.loading && !config.data) return <LoadingBlock rows={8} />;
 
@@ -276,19 +276,19 @@ export default function BasicSection({ active = true }) {
             <ErrorBanner error={config.error} onRetry={reload} />
             {config.data && (
                 <>
-                    <SectionCard title={t('settings.overviewTitle', null, '当前配置概览')}>
+                    <SectionCard title={t('settings.overviewTitle', null, "Configuration overview")}>
                         <KeyValueList items={summary} columns={3} />
                     </SectionCard>
 
                     <SectionCard
-                        title={t('settings.rawTitle', null, '原始 YAML 配置')}
-                        description={t('settingsDisplay.rawYamlHelp', null, '查看或批量修改服务端高级配置。保存会写入支持的改动并尝试应用。')}
+                        title={t('settings.rawTitle', null, "YAML configuration")}
+                        description={t('settingsDisplay.rawYamlHelp', null, "Generated from the current server configuration for viewing or bulk editing advanced options. Format and validate checks syntax; Save and apply writes supported changes and attempts to apply them.")}
                         extra={(
                             <Space>
                                 <Tag color={dirty ? 'amber' : 'green'} size="small">
-                                    {dirty ? t('settings.unsaved', null, '有未保存修改') : t('settings.savedState', null, '已与服务端同步')}
+                                    {dirty ? t('settings.unsaved', null, "Unsaved changes") : t('settings.savedState', null, "Synced with server")}
                                 </Tag>
-                                <CopyButton text={text} label={t('common.copy', null, '复制')} />
+                                <CopyButton text={text} label={t('common.copy', null, "Copy")} />
                             </Space>
                         )}
                     >
@@ -310,27 +310,27 @@ export default function BasicSection({ active = true }) {
                                     onClick={save}
                                 >
                                     {phase === 'applying'
-                                        ? t('settings.applying', null, '正在应用…')
-                                        : t('settings.saveAndApply', null, '保存并应用')}
+                                        ? t('settings.applying', null, "Applying…")
+                                        : t('settings.saveAndApply', null, "Save and apply")}
                                 </Button>
                                 <Button onClick={formatEditor} disabled={busy}>
-                                    {t('settings.formatAndValidate', null, '格式化并校验')}
+                                    {t('settings.formatAndValidate', null, "Format and validate")}
                                 </Button>
                                 <Button
                                     onClick={() => { setText(baseline); setParseError(null); setNotice(''); }}
                                     disabled={!dirty || busy}
                                 >
-                                    {t('toolGuard.reset', null, '撤销修改')}
+                                    {t('toolGuard.reset', null, "Discard changes")}
                                 </Button>
                                 <Button icon={<IconRefresh />} onClick={reload} loading={config.loading} disabled={busy}>
-                                    {t('common.refresh', null, '刷新')}
+                                    {t('common.refresh', null, "Refresh")}
                                 </Button>
                             </Space>
-                            <Hint>{t('settings.lineCount', { count: text.split('\n').length }, `${text.split('\n').length} 行`)}</Hint>
+                            <Hint>{t('settings.lineCount', { count: text.split('\n').length }, "Lines: {{count}}")}</Hint>
                         </div>
                         {!canWrite && (
                             <Paragraph type="tertiary" size="small" className="settings-hint">
-                                {t('settings.readOnlyHint', null, '当前账号没有 config:write 权限，只能查看配置，无法保存。')}
+                                {t('settings.readOnlyHint', null, "Read only. Saving requires config:write.")}
                             </Paragraph>
                         )}
                         <TextArea
@@ -344,10 +344,10 @@ export default function BasicSection({ active = true }) {
                         />
                     </SectionCard>
 
-                    <SectionCard title={t('settings.jsonTitle', null, '只读参考')}>
+                    <SectionCard title={t('settings.jsonTitle', null, "Read-only reference")}>
                         <Collapse>
                             <Collapse.Panel
-                                header={t('settings.jsonPanel', null, 'GET /config 原始响应（JSON，便于核对字段名）')}
+                                header={t('settings.jsonPanel', null, "GET /config response (JSON)")}
                                 itemKey="json"
                             >
                                 <JsonViewer value={config.data} collapsed title="GET /config" />

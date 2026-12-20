@@ -22,36 +22,36 @@ const (
 	ContinuationDeliveryNextCheckpoint = "next_checkpoint"
 )
 
-const defaultRunningPrompt = `ASM 扫描结果已完成并已自动同步至统一资产库与漏洞库。
-平台：{{provider}}
-类型：{{task_type}}
-任务 ID：{{task_id}}
-任务名称：{{task_name}}
-目标：{{targets}}
-结果同步状态：{{sync_status}}
+const defaultRunningPrompt = `ASM scan results are complete and have been automatically synced to the unified asset library and vulnerability database.
+Platform: {{provider}}
+Type: {{task_type}}
+Task ID: {{task_id}}
+Task Name: {{task_name}}
+Targets: {{targets}}
+Result Sync Status: {{sync_status}}
 
-你收到本消息时该对话仍有任务在运行。请先完成正在进行的工作，随后结合已自动汇入的统一资产库/漏洞管理（query_assets / list_vulnerabilities）与 ASM MCP（asm_list_assets）继续深度验证，并将关键结论写入项目黑板（upsert_project_fact）。`
+When you receive this message, the conversation still has tasks running. Finish the work in progress first, then use the automatically merged unified asset library/vulnerability management (query_assets / list_vulnerabilities) and the ASM MCP (asm_list_assets) to continue in-depth verification, and write key findings to the project blackboard (upsert_project_fact).`
 
-const defaultIdlePrompt = `ASM 扫描结果已完成并已自动同步至统一资产库与漏洞库。
-平台：{{provider}}
-类型：{{task_type}}
-任务 ID：{{task_id}}
-任务名称：{{task_name}}
-目标：{{targets}}
-结果同步状态：{{sync_status}}
+const defaultIdlePrompt = `ASM scan results are complete and have been automatically synced to the unified asset library and vulnerability database.
+Platform: {{provider}}
+Type: {{task_type}}
+Task ID: {{task_id}}
+Task Name: {{task_name}}
+Targets: {{targets}}
+Result Sync Status: {{sync_status}}
 
-继续原任务。发现的站点/IP/服务与低危以上漏洞已自动沉淀至平台统一资产库与漏洞管理；请结合 query_assets、list_vulnerabilities 及 asm_list_assets 读取详细结果，开展重点验证并及时调用 upsert_project_fact 更新项目黑板。`
+Continue the original task. Discovered sites/IPs/services and vulnerabilities of low severity or above have been automatically persisted to the platform's unified asset library and vulnerability management; use query_assets, list_vulnerabilities, and asm_list_assets to read the detailed results, conduct focused verification, and call upsert_project_fact in a timely manner to update the project blackboard.`
 
-const defaultTaskCenterPrompt = `ASM 扫描结果已完成并已本地化及自动入库。
-平台：{{provider}}
-资源 ID：{{resource_id}}
-类型：{{task_type}}
-任务 ID：{{task_id}}
-任务名称：{{task_name}}
-目标：{{targets}}
-结果同步状态：{{sync_status}}
+const defaultTaskCenterPrompt = `ASM scan results are complete and have been localized and automatically ingested.
+Platform: {{provider}}
+Resource ID: {{resource_id}}
+Type: {{task_type}}
+Task ID: {{task_id}}
+Task Name: {{task_name}}
+Targets: {{targets}}
+Result Sync Status: {{sync_status}}
 
-这是由 ASM 扫描中心在扫描结果与截图全部本地化后启动的自动分析任务（站点/IP/服务与漏洞已自动同步至统一资产库和漏洞管理）。请使用上述资源 ID 与任务 ID，通过 asm_list_assets、query_assets、list_vulnerabilities 核查高价值攻击面与风险证据，完成复核并沉淀项目事实。`
+This is an automated analysis task started by the ASM Scan Center after all scan results and screenshots were localized (sites/IPs/services and vulnerabilities have been automatically synced to the unified asset library and vulnerability management). Use the resource ID and task ID above to inspect high-value attack surface and risk evidence via asm_list_assets, query_assets, and list_vulnerabilities, complete the review, and persist project facts.`
 
 type AgentContinuationSettings struct {
 	Behavior      string `json:"behavior"`
@@ -278,7 +278,7 @@ func (s *Service) attachAgentContinuation(conn *Connection, req TaskRequest, res
 	object["agent_continuation"] = metadata
 	if behavior == ContinuationNone {
 		metadata["wait_strategy"] = "manual_follow_up"
-		metadata["message"] = "该 ASM 资源已关闭自动续跑；任务仍在后台执行，稍后可由用户主动查看"
+		metadata["message"] = "Automatic continuation is disabled for this ASM resource; the task is still running in the background and can be checked later by the user"
 		return
 	}
 	taskIDs := continuationTaskIDs(result)
@@ -287,7 +287,7 @@ func (s *Service) attachAgentContinuation(conn *Connection, req TaskRequest, res
 	if len(taskIDs) == 0 || conversationID == "" || ownerUserID == "" {
 		metadata["status"] = "not_linked"
 		metadata["wait_strategy"] = "manual_follow_up"
-		metadata["message"] = "当前任务未关联 Agent 对话；结果仍会自动本地化，但不会自动续跑对话"
+		metadata["message"] = "The current task is not linked to an Agent conversation; results will still be localized automatically, but the conversation will not continue automatically"
 		return
 	}
 	rawTaskIDs, _ := json.Marshal(taskIDs)
@@ -299,17 +299,17 @@ func (s *Service) attachAgentContinuation(conn *Connection, req TaskRequest, res
 	if err := s.db.CreateASMAgentContinuation(item); err != nil {
 		metadata["status"] = "failed"
 		metadata["message"] = err.Error()
-		s.logger.Warn("保存 ASM Agent 联动失败", zap.Error(err))
+		s.logger.Warn("failed to save ASM Agent continuation", zap.Error(err))
 		return
 	}
 	metadata["id"] = item.ID
 	metadata["status"] = "waiting"
 	if behavior == ContinuationNotifyOnly {
 		metadata["wait_strategy"] = "record_only"
-		metadata["message"] = "系统会在后台跟踪并本地化结果，但当前资源设置为仅记录完成，不自动恢复对话"
+		metadata["message"] = "The system will track and localize results in the background, but this resource is set to record completion only and will not automatically resume the conversation"
 	} else {
 		metadata["wait_strategy"] = "system_managed"
-		metadata["message"] = "系统会在后台等待扫描及结果本地化完成，并按资源设置自动恢复当前对话"
+		metadata["message"] = "The system will wait in the background for the scan and result localization to complete, then automatically resume the current conversation according to the resource settings"
 	}
 }
 
@@ -318,16 +318,16 @@ func (s *Service) attachAgentContinuation(conn *Connection, req TaskRequest, res
 func (s *Service) AttachManualAgentContinuation(resourceID string, result interface{}, input ManualAgentContinuationInput) (interface{}, error) {
 	object := valueMap(result)
 	if object == nil {
-		return result, fmt.Errorf("ASM 任务响应无法关联 Agent")
+		return result, fmt.Errorf("ASM task response cannot be linked to an Agent")
 	}
 	taskIDs := continuationTaskIDs(result)
 	if len(taskIDs) == 0 {
-		return result, fmt.Errorf("ASM 任务未生成可持久化的本地任务 ID")
+		return result, fmt.Errorf("ASM task did not generate a persistable local task ID")
 	}
 	conversationID := strings.TrimSpace(input.ConversationID)
 	ownerUserID := strings.TrimSpace(input.OwnerUserID)
 	if conversationID == "" || ownerUserID == "" {
-		return result, fmt.Errorf("Agent 对话和所属用户不能为空")
+		return result, fmt.Errorf("Agent conversation and owner user ID must not be empty")
 	}
 	if _, err := s.db.GetASMResource(resourceID); err != nil {
 		return result, err
@@ -350,7 +350,7 @@ func (s *Service) AttachManualAgentContinuation(resourceID string, result interf
 		"id": item.ID, "status": item.Status, "behavior": item.Behavior,
 		"delivery_mode": item.DeliveryMode, "trigger_source": item.TriggerSource,
 		"conversation_id": conversationID, "wait_strategy": "system_managed",
-		"message": "扫描结果与截图本地化完成后，系统将自动启动所选项目中的 Agent 对话",
+		"message": "Once scan results and screenshots are localized, the system will automatically start the Agent conversation in the selected project",
 	}
 	return object, nil
 }
@@ -396,9 +396,9 @@ func (s *Service) MarkAgentTaskResultConsumed(conversationID, resourceID, taskID
 	view.SuppressedContinuationIDs = consumed.CompletedContinuationIDs
 	view.Consumed = len(consumed.MatchedContinuationIDs) > 0
 	if len(view.SuppressedContinuationIDs) > 0 {
-		view.Message = "Agent 已主动读取全部关联扫描结果，系统不会重复插入 ASM 完成通知"
+		view.Message = "The Agent has proactively read all linked scan results; the system will not insert a duplicate ASM completion notification"
 	} else if view.Consumed {
-		view.Message = "Agent 已主动读取该扫描结果；多任务联动仅保留尚未读取的任务"
+		view.Message = "The Agent has proactively read this scan result; multi-task continuations retain only unread tasks"
 	}
 	return view, nil
 }
@@ -409,7 +409,7 @@ func (s *Service) MarkAgentTaskResultConsumed(conversationID, resourceID, taskID
 // results.
 func (s *Service) PrepareAgentContinuationPrompt(item *database.ASMAgentContinuation) (string, bool, error) {
 	if item == nil {
-		return "", false, fmt.Errorf("ASM Agent 联动记录不能为空")
+		return "", false, fmt.Errorf("ASM Agent continuation record must not be empty")
 	}
 	consumed := continuationTaskSet(item.ConsumedTaskIDsJSON)
 	tasks := make([]*database.ASMTask, 0)
@@ -632,14 +632,14 @@ func (s *Service) reconcileAgentContinuations(ctx context.Context) {
 	_ = s.db.RecoverStaleASMAgentContinuations(time.Now().UTC().Add(-5 * time.Hour))
 	items, err := s.db.ListPendingASMAgentContinuations(50)
 	if err != nil {
-		s.logger.Warn("查询 ASM Agent 联动失败", zap.Error(err))
+		s.logger.Warn("failed to query ASM Agent continuations", zap.Error(err))
 		return
 	}
 	for _, item := range items {
 		ready, cancelled, tasks, syncStatus := s.continuationReady(item)
 		if cancelled {
 			now := time.Now().UTC()
-			item.Status, item.CompletedAt, item.LastError = "cancelled", &now, "ASM 任务未正常完成: "+syncStatus
+			item.Status, item.CompletedAt, item.LastError = "cancelled", &now, "ASM task did not complete successfully: "+syncStatus
 			_ = s.db.UpdateASMAgentContinuation(item)
 			continue
 		}
@@ -663,7 +663,7 @@ func (s *Service) reconcileAgentContinuations(ctx context.Context) {
 			if item.Behavior == ContinuationAuto && item.AgentStartedAt == nil {
 				persistedStart, persistedErr := s.db.GetPendingAssistantTurnStartedAt(item.ConversationID)
 				if persistedErr != nil {
-					s.logger.Warn("读取 ASM 续跑持久化起点失败", zap.String("continuation_id", item.ID), zap.Error(persistedErr))
+					s.logger.Warn("failed to read persisted ASM continuation start time", zap.String("continuation_id", item.ID), zap.Error(persistedErr))
 				} else if !persistedStart.IsZero() {
 					persistedStart = persistedStart.UTC()
 					item.AgentStartedAt = &persistedStart
@@ -682,13 +682,13 @@ func (s *Service) reconcileAgentContinuations(ctx context.Context) {
 
 func (s *Service) reconcileDeliveredAgentContinuations() {
 	if repaired, err := s.db.RepairMissingASMContinuationTurnTimings(500); err != nil {
-		s.logger.Warn("修复 ASM 续跑累计时间失败", zap.Error(err))
+		s.logger.Warn("failed to repair ASM continuation cumulative timing", zap.Error(err))
 	} else if repaired > 0 {
-		s.logger.Info("已修复 ASM 续跑累计时间", zap.Int("count", repaired))
+		s.logger.Info("repaired ASM continuation cumulative timing", zap.Int("count", repaired))
 	}
 	items, err := s.db.ListUserStoppedStartedASMAgentContinuations(200)
 	if err != nil {
-		s.logger.Warn("核验历史 ASM Agent 联动状态失败", zap.Error(err))
+		s.logger.Warn("failed to verify historical ASM Agent continuation state", zap.Error(err))
 		return
 	}
 	for _, item := range items {
@@ -703,7 +703,9 @@ func (s *Service) reconcileDeliveredAgentContinuations() {
 		var deliveredAt time.Time
 		for _, message := range messages {
 			content := strings.TrimSpace(message.Content)
-			if message.Role != "user" || !strings.HasPrefix(content, "ASM 扫描结果已完成。") {
+			// Support both the current English notification and notifications sent
+			// with the legacy Chinese prompt so historical continuations still heal.
+			if message.Role != "user" || (!strings.HasPrefix(content, "ASM scan results are complete") && !strings.HasPrefix(content, "ASM \u626b\u63cf\u7ed3\u679c\u5df2\u5b8c\u6210\u3002")) {
 				continue
 			}
 			matched := true
@@ -722,7 +724,7 @@ func (s *Service) reconcileDeliveredAgentContinuations() {
 			continue
 		}
 		if promoteErr := s.db.PromoteDeliveredASMAgentContinuation(item.ID, deliveredAt); promoteErr != nil {
-			s.logger.Warn("修复已送达 ASM Agent 联动状态失败", zap.String("continuation_id", item.ID), zap.Error(promoteErr))
+			s.logger.Warn("failed to repair delivered ASM Agent continuation state", zap.String("continuation_id", item.ID), zap.Error(promoteErr))
 		}
 	}
 }
@@ -786,7 +788,7 @@ func (s *Service) startAgentContinuation(item *database.ASMAgentContinuation, ta
 			}
 		}
 		if updateErr := s.db.UpdateASMAgentContinuation(item); updateErr != nil {
-			s.logger.Warn("更新 ASM Agent 联动执行状态失败", zap.String("continuation_id", item.ID), zap.Error(updateErr))
+			s.logger.Warn("failed to update ASM Agent continuation execution state", zap.String("continuation_id", item.ID), zap.Error(updateErr))
 		}
 	}()
 }

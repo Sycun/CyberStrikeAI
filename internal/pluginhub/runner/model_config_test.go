@@ -78,7 +78,7 @@ func TestPluginModelDataDirMergeAndSentinelModelsArray(t *testing.T) {
 					TargetDir: "data",
 					Merge:     true,
 					Defaults: map[string]any{
-						"/providers/zg-endpoint/name":           "CSAI 模型网关",
+						"/providers/zg-endpoint/name":           "CSAI Model Gateway",
 						"/providers/zg-endpoint/models/0/input": []any{"text", "image"},
 					},
 				},
@@ -127,7 +127,7 @@ func TestPluginModelDataDirMergeAndSentinelModelsArray(t *testing.T) {
 	}
 	zg := doc1.Providers["zg-endpoint"]
 	if zg.BaseURL != "http://127.0.0.1:41900/v1" || zg.APIKey != "csai_p_gen1" || zg.API != "openai-completions" ||
-		zg.Name != "CSAI 模型网关" || len(zg.Models) != 1 || zg.Models[0].ID != "csai-managed" || len(zg.Models[0].Input) != 2 {
+		zg.Name != "CSAI Model Gateway" || len(zg.Models) != 1 || zg.Models[0].ID != "csai-managed" || len(zg.Models[0].Input) != 2 {
 		t.Fatalf("unexpected gen1 zg-endpoint: %+v", zg)
 	}
 
@@ -135,7 +135,7 @@ func TestPluginModelDataDirMergeAndSentinelModelsArray(t *testing.T) {
 	userEdited := `{
   "providers": {
     "zg-endpoint": {
-      "name": "我的主模型",
+      "name": "My Primary Model",
       "baseUrl": "http://127.0.0.1:41900/v1",
       "apiKey": "csai_p_gen1",
       "api": "openai-completions",
@@ -177,7 +177,7 @@ func TestPluginModelDataDirMergeAndSentinelModelsArray(t *testing.T) {
 		t.Fatal("merge dropped user-added provider zg-model-1")
 	}
 	zg2 := doc2["providers"]["zg-endpoint"].(map[string]any)
-	if zg2["name"] != "我的主模型" {
+	if zg2["name"] != "My Primary Model" {
 		t.Fatalf("merge overwrote user-customized name: %v", zg2["name"])
 	}
 	if zg2["apiKey"] != "csai_p_gen2" || zg2["api"] != "anthropic-messages" || zg2["baseUrl"] != "http://127.0.0.1:41902" {

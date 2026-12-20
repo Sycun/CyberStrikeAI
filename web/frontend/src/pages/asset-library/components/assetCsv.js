@@ -1,5 +1,5 @@
 /**
- * 资产 CSV/JSON 导入解析与 CSV 导出。
+ * Asset CSV/JSON import parsing and CSV export.
  */
 import {
     IMPORT_COLUMNS, IMPORT_HEADER_ALIASES, MAX_IMPORT_ROWS,
@@ -33,7 +33,7 @@ export function columnForHeader(value) {
         .some(alias => normalizeHeader(alias) === normalized)) || '';
 }
 
-/** RFC4180 风格 CSV 解析（支持引号、转义引号、CRLF/BOM）。 */
+/** RFC 4180-style CSV parser (supports quotes, escaped quotes, CRLF, and BOM). */
 export function parseCsv(text) {
     const source = String(text ?? '').replace(/^\uFEFF/, '');
     const rows = [];
@@ -95,7 +95,7 @@ function resolveProject(value, projects) {
         return {
             projectId: '',
             projectName: '',
-            error: translate('assets.importProjectNotFound', { project: raw }, `项目不存在或无权访问：${raw}`)
+            error: translate('assets.importProjectNotFound', { project: raw }, "Project does not exist or is not accessible: {{project}}")
         };
     }
     return { projectId: project.id, projectName: project.name, error: '' };
@@ -104,7 +104,7 @@ function resolveProject(value, projects) {
 function buildRecord(values, rowNumber, { projects, projectId, source }) {
     const fail = message => ({ rowNumber, values, asset: null, error: message });
     const target = values.target || values.host || values.domain || values.ip || '';
-    if (!target) return fail(translate('assets.importTargetRequired', null, '缺少目标地址'));
+    if (!target) return fail(translate('assets.importTargetRequired', null, "Target address is missing"));
     let parsed;
     try {
         parsed = parseAssetTarget(target);
@@ -114,34 +114,34 @@ function buildRecord(values, rowNumber, { projects, projectId, source }) {
     const rawPort = String(values.port ?? '').trim();
     const port = rawPort === '' ? Number(parsed.port || 0) : Number(rawPort);
     if (!Number.isInteger(port) || port < 0 || port > 65535) {
-        return fail(translate('assets.portRangeInvalid', null, '端口必须在 0–65535 之间'));
+        return fail(translate('assets.portRangeInvalid', null, "Port must be between 0 and 65535"));
     }
     const ip = String(values.ip || parsed.ip || '').trim().toLowerCase();
-    if (ip && !isIPv4(ip) && !isIPv6(ip)) return fail(translate('assets.ipInvalid', null, 'IP 地址格式无效'));
+    if (ip && !isIPv4(ip) && !isIPv6(ip)) return fail(translate('assets.ipInvalid', null, "Invalid IP address"));
     const rawDomain = String(values.domain || parsed.domain || '').trim();
     const domain = rawDomain ? normalizeDomain(rawDomain) : '';
-    if (rawDomain && !domain) return fail(translate('assets.domainInvalid', null, '域名格式无效'));
+    if (rawDomain && !domain) return fail(translate('assets.domainInvalid', null, "Invalid domain"));
     const protocol = String(values.protocol || parsed.protocol || '').trim().toLowerCase();
     if (protocol && !/^[a-z][a-z0-9+.-]{0,31}$/.test(protocol)) {
-        return fail(translate('assets.protocolInvalid', null, '协议格式无效'));
+        return fail(translate('assets.protocolInvalid', null, "Invalid protocol"));
     }
     const status = localizedEnum(values.status, ['active', 'inactive'], statusLabel, 'active');
-    if (!status) return fail(translate('assets.importStatusInvalid', null, '状态仅支持 active 或 inactive'));
+    if (!status) return fail(translate('assets.importStatusInvalid', null, "Status must be active or inactive"));
     const environment = localizedEnum(
         values.environment, ['production', 'staging', 'testing', 'development', 'other'], environmentLabel, ''
     );
-    if (environment === null) return fail(translate('assets.environmentInvalid', null, '环境值无效'));
+    if (environment === null) return fail(translate('assets.environmentInvalid', null, "Invalid environment value"));
     const criticality = localizedEnum(values.criticality, ['critical', 'high', 'medium', 'low'], criticalityLabel, '');
-    if (criticality === null) return fail(translate('assets.criticalityInvalid', null, '重要性值无效'));
+    if (criticality === null) return fail(translate('assets.criticalityInvalid', null, "Invalid criticality value"));
     const project = resolveProject(values.project || projectId, projects);
     if (project.error) return fail(project.error);
     if (projectId !== undefined && project.projectId !== projectId) {
-        return fail(translate('assets.projectScopeMismatch', null, '该行的项目与当前资产范围不一致'));
+        return fail(translate('assets.projectScopeMismatch', null, "The row's project does not match the current asset scope"));
     }
     const tags = splitTags(values.tags);
-    if (tags.length > 30) return fail(translate('assets.tagsTooMany', null, '标签最多 30 个'));
+    if (tags.length > 30) return fail(translate('assets.tagsTooMany', null, "At most 30 tags are allowed"));
     if (tags.some(tag => Array.from(tag).length > 64)) {
-        return fail(translate('assets.tagTooLong', null, '单个标签最多 64 个字符'));
+        return fail(translate('assets.tagTooLong', null, "Each tag can be at most 64 characters"));
     }
     const asset = {
         host: String(values.host || parsed.host || '').trim(),
@@ -167,7 +167,7 @@ function buildRecord(values, rowNumber, { projects, projectId, source }) {
     const oversized = Object.keys(FIELD_LIMITS)
         .find(key => Array.from(String(asset[key] || '')).length > FIELD_LIMITS[key]);
     if (oversized) {
-        return fail(translate('assets.importFieldTooLong', { field: oversized }, `字段 ${oversized} 内容过长`));
+        return fail(translate('assets.importFieldTooLong', { field: oversized }, "Field {{field}} is too long"));
     }
     const invalid = validateAssetPayload(asset);
     if (invalid) return fail(invalid);
@@ -182,7 +182,7 @@ function markDuplicates(records) {
         if (seen.has(key)) {
             return {
                 ...record,
-                error: translate('assets.duplicateFileRow', { row: seen.get(key) }, `与第 ${seen.get(key)} 行重复`)
+                error: translate('assets.duplicateFileRow', { row: seen.get(key) }, "Duplicates row {{row}}")
             };
         }
         seen.set(key, record.rowNumber);
@@ -190,17 +190,17 @@ function markDuplicates(records) {
     });
 }
 
-/** CSV 文本 → 导入行（含逐行校验）。 */
+/** CSV text → import rows (with per-row validation). */
 export function recordsFromCsv(text, options = {}) {
     const matrix = parseCsv(text);
-    if (matrix.length < 2) throw new Error(translate('assets.fileHasNoData', null, '文件中没有可导入的数据'));
+    if (matrix.length < 2) throw new Error(translate('assets.fileHasNoData', null, "The file has no rows to import"));
     const headers = matrix[0].map(columnForHeader);
     if (!headers.some(Boolean)) {
-        throw new Error(translate('assets.importHeaderInvalid', null, '未识别到模板字段，请检查表头'));
+        throw new Error(translate('assets.importHeaderInvalid', null, "No template columns recognized; check the header row"));
     }
     const dataRows = matrix.slice(1);
     if (dataRows.length > MAX_IMPORT_ROWS) {
-        throw new Error(translate('assets.tooManyRows', { count: MAX_IMPORT_ROWS }, `数据不能超过 ${MAX_IMPORT_ROWS} 行`));
+        throw new Error(translate('assets.tooManyRows', { count: MAX_IMPORT_ROWS }, "Data must not exceed {{count}} rows"));
     }
     const records = dataRows.map((row, index) => {
         const values = {};
@@ -212,19 +212,19 @@ export function recordsFromCsv(text, options = {}) {
     return markDuplicates(records);
 }
 
-/** JSON 文本 → 导入行；支持 {assets:[...]}、数组与单个对象。 */
+/** JSON text → import rows; supports {assets:[...]}, arrays, and a single object. */
 export function recordsFromJson(text, options = {}) {
     let parsed;
     try {
         parsed = JSON.parse(String(text ?? ''));
     } catch (error) {
-        throw new Error(translate('assets.jsonParseFailed', { message: error.message }, `JSON 解析失败：${error.message}`));
+        throw new Error(translate('assets.jsonParseFailed', { message: error.message }, "Failed to parse JSON: {{message}}"));
     }
     const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.assets) ? parsed.assets : [parsed]);
     const items = list.filter(item => item && typeof item === 'object');
-    if (!items.length) throw new Error(translate('assets.fileHasNoData', null, '文件中没有可导入的数据'));
+    if (!items.length) throw new Error(translate('assets.fileHasNoData', null, "The file has no rows to import"));
     if (items.length > MAX_IMPORT_ROWS) {
-        throw new Error(translate('assets.tooManyRows', { count: MAX_IMPORT_ROWS }, `数据不能超过 ${MAX_IMPORT_ROWS} 行`));
+        throw new Error(translate('assets.tooManyRows', { count: MAX_IMPORT_ROWS }, "Data must not exceed {{count}} rows"));
     }
     const records = items.map((item, index) => {
         const values = {

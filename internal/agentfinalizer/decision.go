@@ -208,8 +208,9 @@ func isEmptyCandidate(s string) bool {
 	if s == "" {
 		return true
 	}
+	// Match the English placeholder and keep the legacy Chinese placeholder for historical records.
 	return strings.Contains(s, "no assistant text was captured") ||
-		strings.Contains(s, "未捕获到助手文本输出")
+		strings.Contains(s, "\u672a\u6355\u83b7\u5230\u52a9\u624b\u6587\u672c\u8f93\u51fa")
 }
 
 func evidenceRefs(ids []string) []string {

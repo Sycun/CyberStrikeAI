@@ -115,7 +115,7 @@ func (s *Store) SaveCredential(taskID, credID string, revision int64, in Credent
 	switch in.AuthKind {
 	case "password", "cookie", "bearer", "header", "api_key", "other":
 	default:
-		return CredentialSummary{}, fmt.Errorf("无效的凭据类型 auth_kind")
+		return CredentialSummary{}, fmt.Errorf("invalid credential type auth_kind")
 	}
 	in.Username = strings.TrimSpace(in.Username)
 	in.TargetScope = strings.TrimSpace(in.TargetScope)
@@ -124,10 +124,10 @@ func (s *Store) SaveCredential(taskID, credID string, revision int64, in Credent
 		utf8.RuneCountInString(in.RoleTag) > 80 || utf8.RuneCountInString(in.Username) > 200 ||
 		utf8.RuneCountInString(in.TargetScope) > 240 || utf8.RuneCountInString(in.Notes) > 1000 ||
 		len(in.Secret) > 8192 {
-		return CredentialSummary{}, fmt.Errorf("请填写有效的凭据名称，且各字段不超过长度上限")
+		return CredentialSummary{}, fmt.Errorf("provide a valid credential label and keep all fields within their length limits")
 	}
 	if credID == "" && strings.TrimSpace(in.Secret) == "" {
-		return CredentialSummary{}, fmt.Errorf("新建测试凭据必须填写口令或令牌内容")
+		return CredentialSummary{}, fmt.Errorf("a new test credential requires a password or token secret")
 	}
 
 	key, err := s.DB.SecretKey()
@@ -267,7 +267,7 @@ func (s *Store) RevealCredentialForWorker(taskID, credID string) (*CredentialRev
 	}
 	plain, err := decryptCredentialSecret(key, taskID, c.ID, ct)
 	if err != nil {
-		return nil, fmt.Errorf("解密测试凭据失败: %w", err)
+		return nil, fmt.Errorf("failed to decrypt test credential: %w", err)
 	}
 	return &CredentialRevealed{CredentialSummary: c, Secret: plain}, nil
 }

@@ -45,7 +45,7 @@ func TestProjectScopeOutsideCSAIDataEnvelopeAndWorksWhenBlackboardDisabled(t *te
 		logger: zap.NewNop(),
 	}
 	block := hEnabled.projectBlackboardBlock(conv.ID)
-	scopeIdx := strings.Index(block, "## 项目测试范围（operator · project: ScopedProj")
+	scopeIdx := strings.Index(block, "## Project Testing Scope (operator · project: ScopedProj")
 	frameIdx := strings.Index(block, "field=project_blackboard]]")
 	if scopeIdx < 0 || frameIdx < 0 || scopeIdx >= frameIdx {
 		t.Fatalf("expected operator scope block outside/before CSAI_DATA frame:\n%s", block)
@@ -179,7 +179,7 @@ func TestProjectUpdateSyncsScopeTargetsAndTaskToolsInheritBoundProject(t *testin
 	if err != nil {
 		t.Fatalf("deepAssessmentRuntime.context: %v", err)
 	}
-	daScopeIdx := strings.Index(daCtxText, "## 项目测试范围（operator · project: ClientScope")
+	daScopeIdx := strings.Index(daCtxText, "## Project Testing Scope (operator · project: ClientScope")
 	daSituationIdx := strings.Index(daCtxText, "field=situation]]")
 	if daScopeIdx < 0 || daSituationIdx < 0 || daScopeIdx >= daSituationIdx || !strings.Contains(daCtxText, "location3.org") {
 		t.Fatalf("expected project scope block in deep assessment operator context before CSAI_DATA:\n%s", daCtxText)

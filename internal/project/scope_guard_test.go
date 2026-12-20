@@ -11,7 +11,7 @@ func TestTargetScopeGuardDefaultBlacklistAllowsOtherTargets(t *testing.T) {
 		"targets": ["https://app.example.com"],
 		"exclude": ["pay.example.com", "*.staging.example.com", "10.42.0.0/16"],
 		"constraints": [
-			{"kind": "deny", "text": "禁止触碰 192.168.99.88 和 sso.example.com", "origin": "human"}
+			{"kind": "deny", "text": "do not touch 192.168.99.88 or sso.example.com", "origin": "human"}
 		]
 	}`
 	g := BuildTargetScopeGuardFromScopeJSON(scopeJSON)
@@ -83,7 +83,7 @@ func TestTargetScopeGuardStrictTargetsModeAndFilenameSafety(t *testing.T) {
 		if v == nil || v.Kind != "outside_allowlist" {
 			t.Fatalf("expected outside_allowlist violation for %q, got %+v", blocked, v)
 		}
-		if !strings.Contains(v.Error(), "白名单") {
+		if !strings.Contains(v.Error(), "allowlist") {
 			t.Fatalf("unexpected error message: %q", v.Error())
 		}
 	}

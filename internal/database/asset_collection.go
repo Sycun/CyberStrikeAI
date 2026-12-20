@@ -23,7 +23,7 @@ type AssetCollection struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-const observationEvidenceMeaning = "已有观察证据：成功原始回执支持的测评观察，或带成功工具回执的已确认项目事实。同一资产只计一次。这不是扫描覆盖，也不表示没有漏洞。"
+const observationEvidenceMeaning = "Existing observation evidence: assessment observations supported by a successful raw receipt, or confirmed project facts with a successful tool receipt. Each asset is counted once. This is not scan coverage and does not imply there are no vulnerabilities."
 
 // An asset counts once when either evidence path is present.
 func observationAssetPredicate(assetIDExpr, projectClause string) string {
@@ -94,10 +94,10 @@ func (db *DB) CreateAssetCollection(projectID, name, source, sourceQuery, owner 
 	projectID = strings.TrimSpace(projectID)
 	name = strings.TrimSpace(name)
 	if projectID == "" {
-		return nil, fmt.Errorf("资产集合必须属于项目")
+		return nil, fmt.Errorf("asset collection must belong to a project")
 	}
 	if name == "" {
-		return nil, fmt.Errorf("资产集合名称不能为空")
+		return nil, fmt.Errorf("asset collection name must not be empty")
 	}
 	if utf8.RuneCountInString(name) > 120 {
 		name = string([]rune(name)[:120])
@@ -107,7 +107,7 @@ func (db *DB) CreateAssetCollection(projectID, name, source, sourceQuery, owner 
 		return nil, err
 	}
 	if projectExists != 1 {
-		return nil, fmt.Errorf("项目不存在")
+		return nil, fmt.Errorf("project not found")
 	}
 	now := time.Now().UTC()
 	id := uuid.NewString()

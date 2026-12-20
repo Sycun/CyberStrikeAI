@@ -11,11 +11,15 @@ knowledge:
   enabled: true
   base_path: knowledge_base
   embedding:
-    provider: openai
-    model: text-embedding-v4
+    model: <embedding-model> # Choose from the selected AI channel's model catalogue or a custom endpoint
+    # channel_id: "" # Optional: reuse a configured ai.channels entry; empty follows the default AI channel
+    # base_url: "" # Optional: custom OpenAI-compatible endpoint Base URL
+    # api_key: "" # Optional: custom endpoint API key (otherwise reuses the channel key)
 database:
   knowledge_db_path: data/knowledge.db
 ```
+
+The embedding connection follows the default AI channel unless `embedding.channel_id` selects another configured channel. Fill `base_url`/`api_key` only for a separate OpenAI-compatible endpoint.
 
 Keep the knowledge DB separate when you want portable reusable indexes.
 

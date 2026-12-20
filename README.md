@@ -14,6 +14,12 @@
 CyberStrikeAI is an open-source cybersecurity agent workbench built with **Go + Pi** (Go backend + React / Semi Design frontend). It unifies interactive security chat, goal-driven **Deep Assessments**, and list-driven **Batch Tasks**, enabling security agents to orchestrate tools and record structured execution evidence.
 
 > This repository ([Sycun/CyberStrikeAI](https://github.com/Sycun/CyberStrikeAI)) is forked from the original open-source [AIPentest/CyberStrikeAI](https://github.com/AIPentest/CyberStrikeAI) repository with its full commit history, copyright notices, and [Apache-2.0 License](LICENSE) preserved. Following the upstream project's transition to closed source, this repository is independently maintained and developed as an open-source branch by **[Sycun](https://github.com/Sycun)**, former core maintainer of the official project.
+>
+> **[radicalrad/CyberStrikeAI](https://github.com/radicalrad/CyberStrikeAI)** is a community fork of [Sycun/CyberStrikeAI](https://github.com/Sycun/CyberStrikeAI) that extends the upstream project with:
+> - **English-first translation** of the application source, prompts, documentation, UI, and agent skills, while preserving the existing localization catalogs and upstream commit history.
+> - **Expanded skills library** with additional security skills imported and adapted from multiple repositories.
+> - **OpenCode Go support** for model channels, including OpenCode Go endpoint handling and automatic `x-opencode-session` request headers (set `provider: opencode-go` and use the `https://opencode.ai/inference/go` base URL).
+> - **Security review and dependency hardening**: the codebase and bundled artifacts were checked for malicious or suspicious content, dependency vulnerabilities were updated, and the result was verified with `govulncheck`, `npm audit`, secret scanning, plugin archive verification, and the test suites.
 
 [Key highlights](#highlights) · [Preview](#screenshots) · [Quick start](#quick-start) · [Execution modes](#delegation) · [Capabilities](#capabilities) · [Architecture](#architecture) · [Documentation](#documentation) · [Feedback](#contributing)
 
@@ -51,7 +57,7 @@ CyberStrikeAI is an open-source cybersecurity agent workbench built with **Go + 
 
 | Dependency | Requirement | Purpose |
 | --- | --- | --- |
-| Go | 1.26.11+ ([go.mod](go.mod)) | Build the backend server and runtime builder |
+| Go | 1.26.12+ ([go.mod](go.mod)) | Build the backend server and runtime builder |
 | Node.js and npm | Node.js 22.19+ | Build and run the Pi worker (and optional frontend rebuilds) |
 | Python | 3.10+, with `venv` support | Launcher and Python tool dependencies |
 | Git | Available on `PATH` | Clone source and run Web one-click updates |
@@ -63,7 +69,7 @@ You also need a model channel that supports tool calling, plus the local securit
 Run the following commands in Bash on macOS or Linux:
 
 ```bash
-git clone --branch main https://github.com/Sycun/CyberStrikeAI.git
+git clone --branch main https://github.com/radicalrad/CyberStrikeAI.git
 cd CyberStrikeAI
 cp config.example.yaml config.yaml
 ```
@@ -84,7 +90,7 @@ Without `--http`, `run.sh` starts with HTTPS + HTTP/2 and generates a reusable l
 CyberStrikeAI ships a multi-stage `Dockerfile` and `docker-compose.yml` so you can deploy without installing Go, Node.js, or Python on the host:
 
 ```bash
-git clone --branch main https://github.com/Sycun/CyberStrikeAI.git
+git clone --branch main https://github.com/radicalrad/CyberStrikeAI.git
 cd CyberStrikeAI
 cp .env.example .env
 

@@ -45,7 +45,7 @@ func TestDeepAssessmentCoverageEndpointAndReportRespectAssessmentScope(t *testin
 		}
 	}
 	w = request(task.OwnerID, "assessments:read", "/report")
-	for _, expected := range []string{"## 覆盖账本与待补缺口", "Assessment fixture", "缺少有效原始回执或观察事实", "\n````\n检查范围"} {
+	for _, expected := range []string{"## Coverage ledger and gaps", "Assessment fixture", "No valid original receipt or observed fact", "\n````\nScope:"} {
 		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), expected) {
 			t.Fatalf("report status=%d missing=%q body=%s", w.Code, expected, w.Body.String())
 		}

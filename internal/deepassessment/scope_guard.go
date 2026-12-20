@@ -20,7 +20,7 @@ func (v *ExclusionViolation) Error() string {
 	if v == nil {
 		return ""
 	}
-	return fmt.Sprintf("目标范围硬门禁拦截：%q 命中本次测评排除范围 (%s)", v.Matched, v.Rule)
+	return fmt.Sprintf("Target scope hard gate blocked: %q matched an exclusion for this assessment (%s)", v.Matched, v.Rule)
 }
 
 // BuildExclusionGuard compiles all out-of-scope rules from task objective/scope exclusions,

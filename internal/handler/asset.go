@@ -95,7 +95,7 @@ func (h *AssetHandler) Import(c *gin.Context) {
 		return
 	}
 	if len(req.Assets) == 0 || len(req.Assets) > maxAssetImportBatch {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "assets 数量必须在 1-100000 之间"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "assets count must be between 1 and 100000"})
 		return
 	}
 	owner := ""
@@ -107,7 +107,7 @@ func (h *AssetHandler) Import(c *gin.Context) {
 	if req.Collection != nil && strings.TrimSpace(req.Collection.ProjectID) != "" {
 		projectID := strings.TrimSpace(req.Collection.ProjectID)
 		if session, ok := security.CurrentSession(c); ok && !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("project:read"), "project", projectID) {
-			c.JSON(http.StatusForbidden, gin.H{"error": "无权把资产归入该项目集合"})
+			c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to add assets to this project collection"})
 			return
 		}
 	}
@@ -117,7 +117,7 @@ func (h *AssetHandler) Import(c *gin.Context) {
 		}
 		if strings.TrimSpace(asset.ProjectID) != "" {
 			if session, ok := security.CurrentSession(c); ok && !h.db.UserCanAccessResource(session.UserID, session.Scope, "project", strings.TrimSpace(asset.ProjectID)) {
-				c.JSON(http.StatusForbidden, gin.H{"error": "无权绑定该项目"})
+				c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to bind this project"})
 				return
 			}
 		}
@@ -135,7 +135,7 @@ func (h *AssetHandler) Import(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
-		h.logger.Error("导入资产失败", zap.Error(err))
+		h.logger.Error("failed to import assets", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -146,11 +146,11 @@ func (h *AssetHandler) Import(c *gin.Context) {
 			name = strings.TrimSpace(req.SourceQuery)
 		}
 		if name == "" {
-			name = "导入资产"
+			name = "Imported assets"
 		}
 		collection, err := h.db.CreateAssetCollection(projectID, name, req.Source, req.SourceQuery, owner, result.AppliedIDs)
 		if err != nil {
-			h.logger.Error("保存资产集合失败", zap.Error(err))
+			h.logger.Error("failed to save asset collection", zap.Error(err))
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "created": result.Created, "updated": result.Updated, "skipped": result.Skipped})
 			return
 		}
@@ -162,16 +162,16 @@ func (h *AssetHandler) Import(c *gin.Context) {
 func (h *AssetHandler) ListCollections(c *gin.Context) {
 	projectID := strings.TrimSpace(c.Query("project_id"))
 	if projectID == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "需要 project_id"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "project_id is required"})
 		return
 	}
 	if session, ok := security.CurrentSession(c); ok && !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("project:read"), "project", projectID) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "无权访问项目"})
+		c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to access this project"})
 		return
 	}
 	list, err := h.db.ListAssetCollections(projectID)
 	if err != nil {
-		h.logger.Error("加载资产集合失败", zap.Error(err))
+		h.logger.Error("failed to load asset collections", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -192,11 +192,11 @@ func (h *AssetHandler) ListCollections(c *gin.Context) {
 func (h *AssetHandler) GetCollection(c *gin.Context) {
 	item, err := h.db.GetAssetCollection(c.Param("id"))
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "资产集合不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "Asset collection not found"})
 		return
 	}
 	if session, ok := security.CurrentSession(c); ok && !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("project:read"), "project", item.ProjectID) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "无权访问项目"})
+		c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to access this project"})
 		return
 	}
 	session, _ := security.CurrentSession(c)
@@ -208,13 +208,13 @@ func (h *AssetHandler) GetCollection(c *gin.Context) {
 	}
 	item.MemberCount = total
 	item.Observed = observed
-	c.JSON(http.StatusOK, gin.H{"collection": item, "meaning": "observed 统计该集合中已有观察证据的资产，扫描覆盖另行计算。"})
+	c.JSON(http.StatusOK, gin.H{"collection": item, "meaning": "observed counts assets in this collection with observation evidence; scan coverage is calculated separately."})
 }
 
 func (h *AssetHandler) Facts(c *gin.Context) {
 	asset, err := h.db.GetAsset(c.Param("id"), assetAccessForPermission(c, "asset:read"))
 	if err != nil || asset == nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "资产不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "Asset not found"})
 		return
 	}
 	session, _ := security.CurrentSession(c)
@@ -271,7 +271,7 @@ func (h *AssetHandler) List(c *gin.Context) {
 	}
 	assets, total, err := h.db.ListAssets(pageSize, (page-1)*pageSize, filter, assetAccess(c))
 	if err != nil {
-		h.logger.Error("加载资产失败", zap.Error(err))
+		h.logger.Error("failed to load assets", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -370,7 +370,7 @@ func (h *AssetHandler) Selection(c *gin.Context) {
 type assetQueryError struct{ field, value string }
 
 func (e *assetQueryError) Error() string {
-	return e.field + " 参数无效: " + e.value
+	return e.field + " has an invalid value: " + e.value
 }
 
 func parseAssetQueryTime(field, value string) (*time.Time, error) {
@@ -391,7 +391,7 @@ func (h *AssetHandler) Stats(c *gin.Context) {
 	if raw := strings.TrimSpace(c.Query("days")); raw != "" {
 		parsed, err := strconv.Atoi(raw)
 		if err != nil || (parsed != 7 && parsed != 30 && parsed != 90) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "days 仅支持 7、30 或 90"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "days only supports 7, 30, or 90"})
 			return
 		}
 		days = parsed
@@ -414,7 +414,7 @@ func (h *AssetHandler) Stats(c *gin.Context) {
 			}
 			stats["observation"] = map[string]interface{}{
 				"total": total, "observed": observed, "rate": rate,
-				"meaning": "只统计当前账号能读取的项目事实。已确认且有成功回执才计入；扫描覆盖另行计算。",
+				"meaning": "Counts only project facts readable by the current account. Only confirmed facts with successful receipts are included; scan coverage is calculated separately.",
 			}
 		}
 	}
@@ -429,7 +429,7 @@ func (h *AssetHandler) RecordScans(c *gin.Context) {
 		return
 	}
 	if len(req.Scans) == 0 || len(req.Scans) > maxAssetOperationBatch {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "scans 数量必须在 1-10000 之间"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "scans count must be between 1 and 10000"})
 		return
 	}
 	access := assetAccess(c)
@@ -438,31 +438,31 @@ func (h *AssetHandler) RecordScans(c *gin.Context) {
 		queueID := strings.TrimSpace(scan.QueueID)
 		taskID := strings.TrimSpace(scan.TaskID)
 		if conversationID == "" && taskID == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "conversation_id 或 task_id 至少需要一个"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "at least one of conversation_id or task_id is required"})
 			return
 		}
 		if taskID != "" && (queueID == "" || !h.db.BatchTaskBelongsToQueue(taskID, queueID)) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "任务不属于指定队列"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Task does not belong to the specified queue"})
 			return
 		}
 		if _, err := h.db.GetAsset(strings.TrimSpace(scan.AssetID), access); err != nil {
-			c.JSON(http.StatusForbidden, gin.H{"error": "资产不存在或无权扫描"})
+			c.JSON(http.StatusForbidden, gin.H{"error": "Asset does not exist or you do not have permission to scan it"})
 			return
 		}
 		if session, ok := security.CurrentSession(c); ok {
 			if id := conversationID; id != "" && !h.db.UserCanAccessResource(session.UserID, session.Scope, "conversation", id) {
-				c.JSON(http.StatusForbidden, gin.H{"error": "无权关联该对话"})
+				c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to associate this conversation"})
 				return
 			}
 			if id := queueID; id != "" && !h.db.UserCanAccessResource(session.UserID, session.Scope, "batch_task", id) {
-				c.JSON(http.StatusForbidden, gin.H{"error": "无权关联该任务队列"})
+				c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to associate this task queue"})
 				return
 			}
 		}
 	}
 	for _, scan := range req.Scans {
 		if err := h.db.MarkAssetScanned(scan.AssetID, scan.ConversationID, scan.QueueID, scan.TaskID, access); err != nil {
-			h.logger.Error("记录资产扫描失败", zap.String("asset_id", scan.AssetID), zap.Error(err))
+			h.logger.Error("failed to record asset scan", zap.String("asset_id", scan.AssetID), zap.Error(err))
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
@@ -478,7 +478,7 @@ func (h *AssetHandler) Update(c *gin.Context) {
 	}
 	if asset.ProjectID != "" {
 		if session, ok := security.CurrentSession(c); ok && !h.db.UserCanAccessResource(session.UserID, session.Scope, "project", asset.ProjectID) {
-			c.JSON(http.StatusForbidden, gin.H{"error": "无权绑定该项目"})
+			c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to bind this project"})
 			return
 		}
 	}
@@ -488,7 +488,7 @@ func (h *AssetHandler) Update(c *gin.Context) {
 	}
 	updated, err := h.db.GetAsset(c.Param("id"), assetAccess(c))
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "资产不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "Asset not found"})
 		return
 	}
 	c.JSON(http.StatusOK, updated)
@@ -502,17 +502,17 @@ func (h *AssetHandler) UpdateProjectBinding(c *gin.Context) {
 		return
 	}
 	if len(req.AssetIDs) == 0 || len(req.AssetIDs) > maxAssetOperationBatch {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "asset_ids 数量必须在 1-10000 之间"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "asset_ids count must be between 1 and 10000"})
 		return
 	}
 	req.ProjectID = strings.TrimSpace(req.ProjectID)
 	if req.ProjectID != "" {
 		if _, err := h.db.GetProject(req.ProjectID); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "项目不存在"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Project not found"})
 			return
 		}
 		if session, ok := security.CurrentSession(c); ok && !h.db.UserCanAccessResource(session.UserID, session.Scope, "project", req.ProjectID) {
-			c.JSON(http.StatusForbidden, gin.H{"error": "无权绑定该项目"})
+			c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to bind this project"})
 			return
 		}
 	}
@@ -531,7 +531,7 @@ func (h *AssetHandler) BulkUpdate(c *gin.Context) {
 		return
 	}
 	if len(req.AssetIDs) == 0 || len(req.AssetIDs) > maxAssetOperationBatch {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "asset_ids 数量必须在 1-10000 之间"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "asset_ids count must be between 1 and 10000"})
 		return
 	}
 	updated, err := h.db.UpdateAssetsBulk(req.AssetIDs, database.AssetBulkPatch{
@@ -553,7 +553,7 @@ func (h *AssetHandler) BatchDelete(c *gin.Context) {
 		return
 	}
 	if len(req.AssetIDs) == 0 || len(req.AssetIDs) > maxAssetOperationBatch {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "asset_ids 数量必须在 1-10000 之间"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "asset_ids count must be between 1 and 10000"})
 		return
 	}
 	deleted, err := h.db.DeleteAssets(req.AssetIDs, assetAccess(c))
@@ -595,7 +595,7 @@ func (h *AssetHandler) Merge(c *gin.Context) {
 		return
 	}
 	if len(req.AssetIDs) < 2 || len(req.AssetIDs) > 100 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "合并资产数量必须在 2-100 之间"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "The number of assets to merge must be between 2 and 100"})
 		return
 	}
 	writeAccess := assetAccessForPermission(c, "asset:write")
@@ -606,7 +606,7 @@ func (h *AssetHandler) Merge(c *gin.Context) {
 	}
 	primary, err := h.db.GetAsset(primaryID, writeAccess)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "主资产不存在或无权访问"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Primary asset does not exist or is not accessible"})
 		return
 	}
 	others := make([]*database.Asset, 0, len(req.AssetIDs)-1)
@@ -622,21 +622,21 @@ func (h *AssetHandler) Merge(c *gin.Context) {
 		seen[id] = struct{}{}
 		item, err := h.db.GetAsset(id, writeAccess)
 		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "部分资产不存在或无权访问"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Some assets do not exist or are not accessible"})
 			return
 		}
 		if item.ProjectID != primary.ProjectID {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "只能合并同一项目或均未归属项目的资产"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Only assets in the same project or all unassigned assets can be merged"})
 			return
 		}
 		if !shareAssetIdentity(primary, item) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "所选资产没有共同域名、IP 或 Host，不能判定为重复资产"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "The selected assets do not share a domain, IP, or Host and cannot be identified as duplicates"})
 			return
 		}
 		others = append(others, item)
 	}
 	if len(others) == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "至少需要两个不同资产"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "At least two distinct assets are required"})
 		return
 	}
 	mergeText := func(dst *string, src string) {
@@ -672,7 +672,7 @@ func (h *AssetHandler) Merge(c *gin.Context) {
 		primary.Tags = append(primary.Tags, tag)
 	}
 	if len(primary.Tags) > 30 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "合并后标签超过 30 个"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Merged asset exceeds 30 tags"})
 		return
 	}
 	ids := make([]string, 0, len(others))
@@ -690,7 +690,7 @@ func (h *AssetHandler) Merge(c *gin.Context) {
 
 func (h *AssetHandler) Delete(c *gin.Context) {
 	if err := h.db.DeleteAsset(c.Param("id"), assetAccess(c)); err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "资产不存在或无权删除"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "Asset does not exist or you do not have permission to delete it"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true})

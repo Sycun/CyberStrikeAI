@@ -11,30 +11,30 @@ const { Text } = Typography;
 
 function buildAssetTypeOptions(t) {
     return [
-        { value: 'site', label: t('asmScan.ecosystem.assetSite', null, '站点 / Web 资产 (site)') },
-        { value: 'service', label: t('asmScan.ecosystem.assetService', null, '端口服务 (service)') },
-        { value: 'ip', label: t('asmScan.ecosystem.assetIp', null, 'IP 主机与端口详情 (ip)') },
-        { value: 'domain', label: t('asmScan.ecosystem.assetDomain', null, '子域名记录 (domain)') }
+        { value: 'site', label: t('asmScan.ecosystem.assetSite', null, "Sites / web assets (site)") },
+        { value: 'service', label: t('asmScan.ecosystem.assetService', null, "Port services (service)") },
+        { value: 'ip', label: t('asmScan.ecosystem.assetIp', null, "IP host and port details (ip)") },
+        { value: 'domain', label: t('asmScan.ecosystem.assetDomain', null, "Subdomain records (domain)") }
     ];
 }
 
 function buildVulnTypeOptions(t) {
     return [
-        { value: 'vulnerability', label: t('asmScan.ecosystem.vulnVulnerability', null, '漏洞发现 (vulnerability)') },
-        { value: 'nuclei_result', label: t('asmScan.ecosystem.vulnNuclei', null, 'Nuclei POC 命中 (nuclei_result)') },
-        { value: 'takeover', label: t('asmScan.ecosystem.vulnTakeover', null, '子域名接管风险 (takeover)') },
-        { value: 'fileleak', label: t('asmScan.ecosystem.vulnFileleak', null, '敏感文件泄露 (fileleak)') },
-        { value: 'sensitive', label: t('asmScan.ecosystem.vulnSensitive', null, '敏感信息暴露 (sensitive)') }
+        { value: 'vulnerability', label: t('asmScan.ecosystem.vulnVulnerability', null, "Vulnerability finding (vulnerability)") },
+        { value: 'nuclei_result', label: t('asmScan.ecosystem.vulnNuclei', null, "Nuclei POC hit (nuclei_result)") },
+        { value: 'takeover', label: t('asmScan.ecosystem.vulnTakeover', null, "Subdomain takeover risk (takeover)") },
+        { value: 'fileleak', label: t('asmScan.ecosystem.vulnFileleak', null, "Sensitive file leak (fileleak)") },
+        { value: 'sensitive', label: t('asmScan.ecosystem.vulnSensitive', null, "Sensitive information exposure (sensitive)") }
     ];
 }
 
 function buildSeverityOptions(t) {
     return [
-        { value: 'info', label: t('asmScan.ecosystem.sevAll', null, '全部等级（含信息提示 Info）') },
-        { value: 'low', label: t('asmScan.ecosystem.sevLow', null, '低危及以上 (Low+)') },
-        { value: 'medium', label: t('asmScan.ecosystem.sevMedium', null, '中危及以上 (Medium+)') },
-        { value: 'high', label: t('asmScan.ecosystem.sevHigh', null, '高危及以上 (High+)') },
-        { value: 'critical', label: t('asmScan.ecosystem.sevCritical', null, '仅严重 (Critical)') }
+        { value: 'info', label: t('asmScan.ecosystem.sevAll', null, "All severities (including Info)") },
+        { value: 'low', label: t('asmScan.ecosystem.sevLow', null, "Low and above (Low+)") },
+        { value: 'medium', label: t('asmScan.ecosystem.sevMedium', null, "Medium and above (Medium+)") },
+        { value: 'high', label: t('asmScan.ecosystem.sevHigh', null, "High and above (High+)") },
+        { value: 'critical', label: t('asmScan.ecosystem.sevCritical', null, "Critical only") }
     ];
 }
 
@@ -71,10 +71,10 @@ export function ImportAssetsDrawer({ visible, task, projects, itemKeys = [], onC
                 item_keys: itemKeys
             });
             setLastResult(payload);
-            toastSuccess(t('asmScan.ecosystem.assetsImported', { created: payload.created || 0, updated: payload.updated || 0 }, '导入完成：新增 {{created}} 条，更新 {{updated}} 条'));
+            toastSuccess(t('asmScan.ecosystem.assetsImported', { created: payload.created || 0, updated: payload.updated || 0 }, "Import complete: {{created}} created, {{updated}} updated"));
             onSuccess?.(payload);
         } catch (err) {
-            toastError(err, t('asmScan.ecosystem.importAssetsFailed', null, '导入统一资产库失败'));
+            toastError(err, t('asmScan.ecosystem.importAssetsFailed', null, "Failed to import into asset library"));
         } finally {
             setSubmitting(false);
         }
@@ -82,13 +82,13 @@ export function ImportAssetsDrawer({ visible, task, projects, itemKeys = [], onC
 
     return (
         <Drawer
-            title={t('asmScan.ecosystem.importAssetsTitle', null, '导入统一资产库')}
+            title={t('asmScan.ecosystem.importAssetsTitle', null, "Import into unified asset library")}
             visible={visible}
             onCancel={onCancel}
             width={560}
             confirmLoading={submitting}
             onOk={handleSubmit}
-            okText={t('asmScan.ecosystem.importAssetsOk', null, '开始导入资产库')}
+            okText={t('asmScan.ecosystem.importAssetsOk', null, "Start importing into asset library")}
         >
             {task && (
                 <div className="asm-form-stack">
@@ -96,22 +96,22 @@ export function ImportAssetsDrawer({ visible, task, projects, itemKeys = [], onC
                         type="info"
                         bordered
                         closeIcon={null}
-                        description={t('asmScan.ecosystem.importAssetsBanner', null, '将 ASM 任务已本地化的站点、IP、子域名与端口服务自动按 目标+端口+协议 去重合并至平台统一「资产库」，可直接用于后续批量扫描与深度测评。')}
+                        description={t('asmScan.ecosystem.importAssetsBanner', null, "Automatically deduplicate and merge localized sites, IPs, subdomains and port services from the ASM task by target+port+protocol into the unified platform \"asset library\", ready for batch scanning and deep assessments.")}
                     />
                     <KeyValueList
                         columns={1}
                         items={[
-                            { label: t('asmScan.common.sourceTask', null, '来源任务'), value: `${task.name || t('tasks.unnamedTask', null, '未命名任务')} (${task.id})` },
-                            { label: t('asmScan.common.platform', null, 'ASM 平台'), value: `${providerMeta(task.provider).label} · ${task.resource_name || ''}` },
-                            { label: t('asmScan.common.scanTarget', null, '扫描目标'), value: task.target || '—' },
-                            itemKeys.length > 0 ? { label: t('asmScan.common.selectionScope', null, '勾选范围'), value: t('asmScan.common.importSelected', { count: itemKeys.length }, '仅导入当前勾选的 {{count}} 条记录') } : null
+                            { label: t('asmScan.common.sourceTask', null, "Source task"), value: `${task.name || t('tasks.unnamedTask', null, "Unnamed task")} (${task.id})` },
+                            { label: t('asmScan.common.platform', null, "ASM platform"), value: `${providerMeta(task.provider).label} · ${task.resource_name || ''}` },
+                            { label: t('asmScan.common.scanTarget', null, "Scan target"), value: task.target || '—' },
+                            itemKeys.length > 0 ? { label: t('asmScan.common.selectionScope', null, "Selection scope"), value: t('asmScan.common.importSelected', { count: itemKeys.length }, "Import only the {{count}} currently selected records") } : null
                         ]}
                     />
 
                     <div className="asm-form-field">
-                        <Text strong>{t('asmScan.ecosystem.projectOptional', null, '归属项目（可选）')}</Text>
+                        <Text strong>{t('asmScan.ecosystem.projectOptional', null, "Owner project (optional)")}</Text>
                         <Select
-                            placeholder={t('asmScan.ecosystem.projectPlaceholderGlobal', null, '不绑定项目（写入全局/个人资产库）')}
+                            placeholder={t('asmScan.ecosystem.projectPlaceholderGlobal', null, "No project (write to global/personal asset library)")}
                             optionList={projectOptions}
                             value={projectId}
                             onChange={val => setProjectId(val || '')}
@@ -124,21 +124,21 @@ export function ImportAssetsDrawer({ visible, task, projects, itemKeys = [], onC
                     {projectId && (
                         <div className="asm-subcard">
                             <div className="asm-switch-item">
-                                <Text strong>{t('asmScan.ecosystem.createCollectionLabel', null, '同时创建项目资产集合（供深度测评直接选用）')}</Text>
+                                <Text strong>{t('asmScan.ecosystem.createCollectionLabel', null, "Also create a project asset collection (directly selectable in deep assessments)")}</Text>
                                 <Switch checked={createCollection} onChange={setCreateCollection} />
                             </div>
                             {createCollection && (
                                 <Input
                                     value={collectionName}
                                     onChange={setCollectionName}
-                                    placeholder={t('asmScan.ecosystem.collectionNamePlaceholder', null, '输入资产集合名称')}
+                                    placeholder={t('asmScan.ecosystem.collectionNamePlaceholder', null, "Enter asset collection name")}
                                 />
                             )}
                         </div>
                     )}
 
                     <div className="asm-form-field">
-                        <Text strong>{t('asmScan.ecosystem.assetTypesLabel', null, '导入数据类型')}</Text>
+                        <Text strong>{t('asmScan.ecosystem.assetTypesLabel', null, "Data types to import")}</Text>
                         <Checkbox.Group
                             value={assetTypes}
                             onChange={vals => setAssetTypes(vals)}
@@ -150,10 +150,10 @@ export function ImportAssetsDrawer({ visible, task, projects, itemKeys = [], onC
                     {lastResult && (
                         <div className="asm-subcard">
                             <Space wrap>
-                                <Tag color="green">{t('asmScan.ecosystem.createdTag', { count: lastResult.created || 0 }, '新增 {{count}}')}</Tag>
-                                <Tag color="blue">{t('asmScan.ecosystem.updatedTag', { count: lastResult.updated || 0 }, '更新 {{count}}')}</Tag>
-                                <Tag color="grey">{t('asmScan.ecosystem.skippedTag', { count: lastResult.skipped || 0 }, '跳过 {{count}}')}</Tag>
-                                {lastResult.collection?.name && <Tag color="purple">{t('asmScan.ecosystem.collectionTag', { name: lastResult.collection.name }, '集合：{{name}}')}</Tag>}
+                                <Tag color="green">{t('asmScan.ecosystem.createdTag', { count: lastResult.created || 0 }, "Created {{count}}")}</Tag>
+                                <Tag color="blue">{t('asmScan.ecosystem.updatedTag', { count: lastResult.updated || 0 }, "Updated {{count}}")}</Tag>
+                                <Tag color="grey">{t('asmScan.ecosystem.skippedTag', { count: lastResult.skipped || 0 }, "Skipped {{count}}")}</Tag>
+                                {lastResult.collection?.name && <Tag color="purple">{t('asmScan.ecosystem.collectionTag', { name: lastResult.collection.name }, "Collection: {{name}}")}</Tag>}
                             </Space>
                             <Space>
                                 <Button
@@ -161,7 +161,7 @@ export function ImportAssetsDrawer({ visible, task, projects, itemKeys = [], onC
                                     icon={<IconExternalOpen />}
                                     onClick={() => navigate(projectId ? `/asset-library?project_id=${encodeURIComponent(projectId)}` : '/asset-library')}
                                 >
-                                    {t('asmScan.ecosystem.goAssetLibrary', null, '前往资产库查看')}
+                                    {t('asmScan.ecosystem.goAssetLibrary', null, "View in asset library")}
                                 </Button>
                                 {projectId && (
                                     <Button
@@ -170,7 +170,7 @@ export function ImportAssetsDrawer({ visible, task, projects, itemKeys = [], onC
                                         icon={<IconExternalOpen />}
                                         onClick={() => navigate(`/deep-assessments?project_id=${encodeURIComponent(projectId)}`)}
                                     >
-                                        {t('asmScan.ecosystem.goAssessments', null, '前往深度测评')}
+                                        {t('asmScan.ecosystem.goAssessments', null, "Go to deep assessments")}
                                     </Button>
                                 )}
                             </Space>
@@ -227,10 +227,10 @@ export function ImportVulnerabilitiesDrawer({ visible, task, projects, itemKeys 
                 item_keys: itemKeys
             });
             setLastResult(payload);
-            toastSuccess(t('asmScan.ecosystem.vulnsImported', { created: payload.created || 0, skipped: payload.skipped_duplicate || 0 }, '漏洞导入完成：新建 {{created}} 条，去重跳过 {{skipped}} 条'));
+            toastSuccess(t('asmScan.ecosystem.vulnsImported', { created: payload.created || 0, skipped: payload.skipped_duplicate || 0 }, "Vulnerability import complete: {{created}} created, {{skipped}} duplicates skipped"));
             onSuccess?.(payload);
         } catch (err) {
-            toastError(err, t('asmScan.ecosystem.importVulnsFailed', null, '导入漏洞管理失败'));
+            toastError(err, t('asmScan.ecosystem.importVulnsFailed', null, "Failed to import into vulnerability management"));
         } finally {
             setSubmitting(false);
         }
@@ -238,13 +238,13 @@ export function ImportVulnerabilitiesDrawer({ visible, task, projects, itemKeys 
 
     return (
         <Drawer
-            title={t('asmScan.ecosystem.importVulnsDrawerTitle', null, '导入漏洞管理（支持复测与深度测评）')}
+            title={t('asmScan.ecosystem.importVulnsDrawerTitle', null, "Import into vulnerability management (supports retest and deep assessment)")}
             visible={visible}
             onCancel={onCancel}
             width={560}
             confirmLoading={submitting}
             onOk={handleSubmit}
-            okText={t('asmScan.ecosystem.importVulnsOk', null, '开始导入漏洞管理')}
+            okText={t('asmScan.ecosystem.importVulnsOk', null, "Start importing into vulnerability management")}
         >
             {task && (
                 <div className="asm-form-stack">
@@ -252,21 +252,21 @@ export function ImportVulnerabilitiesDrawer({ visible, task, projects, itemKeys 
                         type="info"
                         bordered
                         closeIcon={null}
-                        description={t('asmScan.ecosystem.importVulnsBanner', null, '将 ASM 检出的漏洞、Nuclei 命中与子域接管风险按漏洞指纹去重导入「漏洞管理」，导入后可直接发起 Agent 一键复测或纳入项目安全复盘。')}
+                        description={t('asmScan.ecosystem.importVulnsBanner', null, "Deduplicate ASM findings, Nuclei hits and subdomain takeover risks by vulnerability fingerprint into \"vulnerability management\"; after import you can trigger one-click Agent retests or include them in project security reviews.")}
                     />
                     <KeyValueList
                         columns={1}
                         items={[
-                            { label: t('asmScan.common.sourceTask', null, '来源任务'), value: `${task.name || t('tasks.unnamedTask', null, '未命名任务')} (${task.id})` },
-                            { label: t('asmScan.common.platform', null, 'ASM 平台'), value: `${providerMeta(task.provider).label} · ${task.resource_name || ''}` },
-                            itemKeys.length > 0 ? { label: t('asmScan.common.selectionScope', null, '勾选范围'), value: t('asmScan.common.importSelected', { count: itemKeys.length }, '仅导入当前勾选的 {{count}} 条记录') } : null
+                            { label: t('asmScan.common.sourceTask', null, "Source task"), value: `${task.name || t('tasks.unnamedTask', null, "Unnamed task")} (${task.id})` },
+                            { label: t('asmScan.common.platform', null, "ASM platform"), value: `${providerMeta(task.provider).label} · ${task.resource_name || ''}` },
+                            itemKeys.length > 0 ? { label: t('asmScan.common.selectionScope', null, "Selection scope"), value: t('asmScan.common.importSelected', { count: itemKeys.length }, "Import only the {{count}} currently selected records") } : null
                         ]}
                     />
 
                     <div className="asm-form-field">
-                        <Text strong>{t('asmScan.ecosystem.projectOptional', null, '归属项目（可选）')}</Text>
+                        <Text strong>{t('asmScan.ecosystem.projectOptional', null, "Owner project (optional)")}</Text>
                         <Select
-                            placeholder={t('c2.listeners.projectNone', null, '不绑定项目')}
+                            placeholder={t('c2.listeners.projectNone', null, "No project")}
                             optionList={projectOptions}
                             value={projectId}
                             onChange={val => setProjectId(val || '')}
@@ -277,7 +277,7 @@ export function ImportVulnerabilitiesDrawer({ visible, task, projects, itemKeys 
                     </div>
 
                     <div className="asm-form-field">
-                        <Text strong>{t('asmScan.ecosystem.minSeverityLabel', null, '最低严重等级筛选')}</Text>
+                        <Text strong>{t('asmScan.ecosystem.minSeverityLabel', null, "Minimum severity filter")}</Text>
                         <Select
                             optionList={buildSeverityOptions(t)}
                             value={minSeverity}
@@ -287,12 +287,12 @@ export function ImportVulnerabilitiesDrawer({ visible, task, projects, itemKeys 
                     </div>
 
                     <div className="asm-switch-item">
-                        <Text strong>{t('asmScan.ecosystem.includeExposuresLabel', null, '同时包含敏感文件泄露与敏感信息暴露 (fileleak / sensitive)')}</Text>
+                        <Text strong>{t('asmScan.ecosystem.includeExposuresLabel', null, "Also include sensitive file leaks and sensitive information exposure (fileleak / sensitive)")}</Text>
                         <Switch checked={includeExposures} onChange={toggleExposures} />
                     </div>
 
                     <div className="asm-form-field">
-                        <Text strong>{t('asmScan.ecosystem.resultTypesLabel', null, '风险结果来源类别')}</Text>
+                        <Text strong>{t('asmScan.ecosystem.resultTypesLabel', null, "Risk result source categories")}</Text>
                         <Checkbox.Group
                             value={resultTypes}
                             onChange={vals => setResultTypes(vals)}
@@ -304,9 +304,9 @@ export function ImportVulnerabilitiesDrawer({ visible, task, projects, itemKeys 
                     {lastResult && (
                         <div className="asm-subcard">
                             <Space wrap>
-                                <Tag color="red">{t('asmScan.ecosystem.newVulnTag', { count: lastResult.created || 0 }, '新建漏洞 {{count}}')}</Tag>
-                                <Tag color="grey">{t('asmScan.ecosystem.dupSkippedTag', { count: lastResult.skipped_duplicate || 0 }, '重复跳过 {{count}}')}</Tag>
-                                <Tag color="amber">{t('asmScan.ecosystem.severitySkippedTag', { count: lastResult.skipped_severity || 0 }, '低等级过滤 {{count}}')}</Tag>
+                                <Tag color="red">{t('asmScan.ecosystem.newVulnTag', { count: lastResult.created || 0 }, "New vulnerabilities {{count}}")}</Tag>
+                                <Tag color="grey">{t('asmScan.ecosystem.dupSkippedTag', { count: lastResult.skipped_duplicate || 0 }, "Duplicates skipped {{count}}")}</Tag>
+                                <Tag color="amber">{t('asmScan.ecosystem.severitySkippedTag', { count: lastResult.skipped_severity || 0 }, "Low severity filtered {{count}}")}</Tag>
                             </Space>
                             <Space>
                                 <Button
@@ -314,7 +314,7 @@ export function ImportVulnerabilitiesDrawer({ visible, task, projects, itemKeys 
                                     icon={<IconExternalOpen />}
                                     onClick={() => navigate(projectId ? `/vulnerabilities?project_id=${encodeURIComponent(projectId)}` : '/vulnerabilities')}
                                 >
-                                    {t('asmScan.ecosystem.goVulnsRetest', null, '前往漏洞管理复测')}
+                                    {t('asmScan.ecosystem.goVulnsRetest', null, "Go to vulnerability retest")}
                                 </Button>
                             </Space>
                         </div>

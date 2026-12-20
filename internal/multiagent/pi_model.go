@@ -3,6 +3,7 @@ package multiagent
 import (
 	"cyberstrike-ai/internal/agentruntime"
 	"cyberstrike-ai/internal/config"
+	"cyberstrike-ai/internal/openai"
 	"cyberstrike-ai/internal/reasoning"
 	"maps"
 	"strings"
@@ -31,7 +32,7 @@ func piModelConfig(oa config.OpenAIConfig, intent *reasoning.ClientIntent, conve
 			api = "openai-responses"
 		}
 	}
-	base := strings.TrimRight(strings.TrimSpace(oa.BaseURL), "/")
+	base := strings.TrimRight(oa.EffectiveAPIBaseURL(api), "/")
 	if base == "" {
 		if provider == "openrouter" {
 			base = "https://openrouter.ai/api/v1"
@@ -53,12 +54,9 @@ func piModelConfig(oa config.OpenAIConfig, intent *reasoning.ClientIntent, conve
 		thinkingLevelMap = map[string]any{"off": rc.OffEffort}
 	}
 
-	headers := map[string]string{}
-	for key, value := range oa.Headers {
-		if strings.Contains(value, "%session_id%") && conversationID == "" {
-			continue
-		}
-		headers[key] = strings.ReplaceAll(value, "%session_id%", conversationID)
+	headers := openai.ResolveModelHeaders(&oa, conversationID)
+	if len(headers) == 0 {
+		headers = nil
 	}
 	budget := oa.EffectiveMaxTotalTokens()
 	window := oa.EffectiveContextWindow()
@@ -150,9 +148,9 @@ func SamePhysicalAIChannel(a, b config.OpenAIConfig) bool {
 }
 
 type ResolvedFailoverChannel struct {
-	ID      string
-	Name    string
-	OpenAI  config.OpenAIConfig
+	ID     string
+	Name   string
+	OpenAI config.OpenAIConfig
 }
 
 // ResolveFailoverChannels resolves configured model_failover_channels against cfg.AI,

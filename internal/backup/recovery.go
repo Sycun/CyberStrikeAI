@@ -61,7 +61,7 @@ func destinationRoot(cfg *config.Config, configPath, dest string) (string, strin
 		}
 	}
 	if longest == "" {
-		return "", "", errors.New("恢复路径超出目标存储区")
+		return "", "", errors.New("restore path is outside the target storage area")
 	}
 	return longest, relative, nil
 }
@@ -88,7 +88,7 @@ func RecoverInterrupted(cfg *config.Config, configPath string) error {
 		}
 		oldRelative, e := filepath.Rel(rootPath, m.Old)
 		if e != nil || !strings.HasPrefix(oldRelative, ".restore-previous-") || !strings.Contains(oldRelative, string(filepath.Separator)) || strings.Contains(oldRelative, ".."+string(filepath.Separator)) {
-			return errors.New("恢复日志路径校验失败")
+			return errors.New("restore journal path validation failed")
 		}
 		root, e := os.OpenRoot(rootPath)
 		if e != nil {

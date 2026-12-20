@@ -305,7 +305,7 @@ test.describe('chat composer projects', () => {
 
 const CHAT_ROLES = {
     roles: [
-        { name: '默认', description: '不额外携带提示词', icon: '🔵', enabled: true },
+        { name: 'Default', description: '不额外携带提示词', icon: '🔵', enabled: true },
         { name: '渗透测试', description: '全面深入的漏洞检测', icon: '🎯', enabled: true },
         { name: '后渗透测试', description: '权限维持与横向移动', icon: '🕵️', enabled: true },
         { name: 'CTF', description: '解题和漏洞利用', icon: '🏆', enabled: true },

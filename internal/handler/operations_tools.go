@@ -47,7 +47,7 @@ func (h *OperationsHandler) registerEvidenceTools() {
 		return
 	}
 	text := map[string]interface{}{"type": "string"}
-	server.RegisterTool(mcp.Tool{Name: builtin.ToolReadHTTPEvidence, Description: "读取已保存的 HTTP 请求与响应证据，按会话权限校验；优先复用 evidence_id，避免无必要重放。", InputSchema: map[string]interface{}{"type": "object", "properties": map[string]interface{}{"evidence_id": text}, "required": []string{"evidence_id"}}}, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
+	server.RegisterTool(mcp.Tool{Name: builtin.ToolReadHTTPEvidence, Description: "Read saved HTTP request and response evidence, verifying conversation permissions; prefer reusing evidence_id to avoid unnecessary replay.", InputSchema: map[string]interface{}{"type": "object", "properties": map[string]interface{}{"evidence_id": text}, "required": []string{"evidence_id"}}}, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		id, _ := args["evidence_id"].(string)
 		r, e := h.toolEvidence(ctx, id, true)
 		if e != nil {
@@ -57,7 +57,7 @@ func (h *OperationsHandler) registerEvidenceTools() {
 		data, _ := json.Marshal(map[string]interface{}{"record": r, "request_text": string(r.Payload.Request), "response_text": string(r.Payload.Response)})
 		return &mcp.ToolResult{Content: []mcp.Content{{Type: "text", Text: string(data)}}}, nil
 	})
-	server.RegisterTool(mcp.Tool{Name: builtin.ToolBindHTTPEvidence, Description: "将 HTTP evidence_id 关联到同项目/同对话的漏洞。role 为 baseline/proof/verification/supporting；公开网页资料只允许 supporting。先实际验证，再 record_vulnerability，再绑定原始证据。", InputSchema: map[string]interface{}{"type": "object", "properties": map[string]interface{}{"evidence_id": text, "vulnerability_id": text, "role": map[string]interface{}{"type": "string", "enum": []string{"baseline", "proof", "verification", "supporting"}}, "note": text}, "required": []string{"evidence_id", "vulnerability_id", "role"}}}, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
+	server.RegisterTool(mcp.Tool{Name: builtin.ToolBindHTTPEvidence, Description: "Link an HTTP evidence_id to a vulnerability in the same project/conversation. role is baseline/proof/verification/supporting; public web page material may only use supporting. First verify the finding, then call record_vulnerability, then bind the original evidence.", InputSchema: map[string]interface{}{"type": "object", "properties": map[string]interface{}{"evidence_id": text, "vulnerability_id": text, "role": map[string]interface{}{"type": "string", "enum": []string{"baseline", "proof", "verification", "supporting"}}, "note": text}, "required": []string{"evidence_id", "vulnerability_id", "role"}}}, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		id, _ := args["evidence_id"].(string)
 		vid, _ := args["vulnerability_id"].(string)
 		role, _ := args["role"].(string)

@@ -35,7 +35,7 @@ func TestAssessmentQuestionReadsCurrentTaskWithoutChangingIt(t *testing.T) {
 			t.Error(err)
 		}
 		requests <- body
-		deepAssessmentReply(w, "", "", nil, "任务仍在运行")
+		deepAssessmentReply(w, "", "", nil, "The task is still running")
 	}))
 	defer provider.Close()
 	h.config.AI.Channels = map[string]config.AIChannelConfig{
@@ -63,7 +63,7 @@ func TestAssessmentQuestionReadsCurrentTaskWithoutChangingIt(t *testing.T) {
 		r.ServeHTTP(response, req)
 		return response
 	}
-	input := `{"question":"当前进展？","history":[{"question":"之前呢","answer":"fixture previous turn"}]}`
+	input := `{"question":"What is the current progress?","history":[{"question":"What about earlier?","answer":"fixture previous turn"}]}`
 	for _, canReadAssets := range []bool{true, false} {
 		permissions["asset:read"] = canReadAssets
 		before, err := h.deepAssessments.Store.Get(task.ID)
@@ -71,7 +71,7 @@ func TestAssessmentQuestionReadsCurrentTaskWithoutChangingIt(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := ask(input)
-		if got.Code != 200 || !strings.Contains(got.Body.String(), "任务仍在运行") {
+		if got.Code != 200 || !strings.Contains(got.Body.String(), "The task is still running") {
 			t.Fatal(got.Code, got.Body.String())
 		}
 		payload := <-requests

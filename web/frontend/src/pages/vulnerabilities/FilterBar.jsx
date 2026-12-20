@@ -1,4 +1,4 @@
-/** 漏洞筛选栏：关键词 + 级别/状态/项目/来源/任务标签/深度测评，选项来自 filter-options。 */
+/** Vulnerability filter bar: keyword + severity/status/project/source/task tags/deep assessment; options come from filter-options. */
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Input, Select } from '@douyinfe/semi-ui';
 import { IconRefresh, IconSearch } from '@douyinfe/semi-icons';
@@ -16,14 +16,14 @@ export default function FilterBar({ t, filters, options, projectOptions, hasGrou
     const debounced = useDebounced(keyword, 380);
     const lastEmitted = useRef(filters.q);
 
-    // 输入停顿后再写回 URL，避免每次按键都触发请求。
+    // Write back to the URL after typing pauses to avoid firing a request on every keystroke.
     useEffect(() => {
         if (debounced === lastEmitted.current) return;
         lastEmitted.current = debounced;
         onChange('q', debounced);
     }, [debounced, onChange]);
 
-    // 外部重置/深链接改变 q 时回填输入框。
+    // Refill the input when an external reset or deep link changes q.
     useEffect(() => {
         if (filters.q === lastEmitted.current) return;
         lastEmitted.current = filters.q;
@@ -41,51 +41,51 @@ export default function FilterBar({ t, filters, options, projectOptions, hasGrou
                 prefix={<IconSearch />}
                 value={keyword}
                 showClear
-                placeholder={t('vulnerabilityPage.searchKeyword', null, '搜索标题、描述、类型、目标…')}
-                aria-label={t('vulnerabilityPage.searchKeyword', null, '搜索标题、描述、类型、目标…')}
+                placeholder={t('vulnerabilityPage.searchKeyword', null, "Search title, description, type, target…")}
+                aria-label={t('vulnerabilityPage.searchKeyword', null, "Search title, description, type, target…")}
                 onChange={value => setKeyword(value)}
             />
             <Select
                 className="vulnerability-filter-select"
                 value={filters.severity}
-                placeholder={t('vulnerabilityPage.severity', null, '严重程度')}
-                optionList={withEmpty(t('vulnerabilityPage.allSeverities', null, '全部级别'), severityOptions(t))}
+                placeholder={t('vulnerabilityPage.severity', null, "Severity")}
+                optionList={withEmpty(t('vulnerabilityPage.allSeverities', null, "All severities"), severityOptions(t))}
                 onChange={value => onChange('severity', value || '')}
             />
             <Select
                 className="vulnerability-filter-select"
                 value={filters.status}
-                placeholder={t('vulnerabilityPage.status', null, '状态')}
-                optionList={withEmpty(t('dashboard.allStatuses', null, '全部状态'), statusOptions(t))}
+                placeholder={t('vulnerabilityPage.status', null, "Status")}
+                optionList={withEmpty(t('dashboard.allStatuses', null, "All statuses"), statusOptions(t))}
                 onChange={value => onChange('status', value || '')}
             />
-            <span id={archiveLabel} hidden>{t('vulnerabilityPage.archiveStatus', null, '归档状态')}</span>
+            <span id={archiveLabel} hidden>{t('vulnerabilityPage.archiveStatus', null, "Archive status")}</span>
             <Select
                 className="vulnerability-filter-select"
                 value={filters.archived}
                 aria-labelledby={archiveLabel}
                 optionList={[
-                    { value: '', label: t('vulnerabilityPage.unarchived', null, '未归档') },
-                    { value: 'true', label: t('projects.statusArchived', null, '已归档') },
-                    { value: 'all', label: t('vulnerabilityPage.allArchiveStates', null, '全部归档状态') }
+                    { value: '', label: t('vulnerabilityPage.unarchived', null, "Unarchived") },
+                    { value: 'true', label: t('projects.statusArchived', null, "Archived") },
+                    { value: 'all', label: t('vulnerabilityPage.allArchiveStates', null, "All archive states") }
                 ]}
                 onChange={value => onChange('archived', value || '')}
             />
             <Select
                 className="vulnerability-filter-select vulnerability-filter-select--wide"
                 value={filters.project_id}
-                placeholder={t('vulnerabilityPage.detailProject', null, '所属项目')}
+                placeholder={t('vulnerabilityPage.detailProject', null, "Project")}
                 filter
-                optionList={withEmpty(t('vulnerabilityPage.allProjects', null, '全部项目'), projectOptions)}
+                optionList={withEmpty(t('vulnerabilityPage.allProjects', null, "All projects"), projectOptions)}
                 onChange={value => onChange('project_id', value || '')}
             />
             <Select
                 className="vulnerability-filter-select"
                 value={filters.conversation_tag}
-                placeholder={t('vulnerabilityPage.conversationTag', null, '来源（对话标签）')}
+                placeholder={t('vulnerabilityPage.conversationTag', null, "Conversation tag")}
                 filter
                 optionList={withEmpty(
-                    t('vulnerabilityPage.allSources', null, '全部来源'),
+                    t('vulnerabilityPage.allSources', null, "All sources"),
                     conversationTags.map(tag => ({ value: tag, label: tag }))
                 )}
                 onChange={value => onChange('conversation_tag', value || '')}
@@ -93,10 +93,10 @@ export default function FilterBar({ t, filters, options, projectOptions, hasGrou
             <Select
                 className="vulnerability-filter-select"
                 value={filters.task_tag}
-                placeholder={t('vulnerabilityPage.taskTag', null, '任务标签')}
+                placeholder={t('vulnerabilityPage.taskTag', null, "Task tag")}
                 filter
                 optionList={withEmpty(
-                    t('vulnerabilityPage.allTaskTags', null, '全部任务标签'),
+                    t('vulnerabilityPage.allTaskTags', null, "All task tags"),
                     taskTags.map(tag => ({ value: tag, label: tag }))
                 )}
                 onChange={value => onChange('task_tag', value || '')}
@@ -104,10 +104,10 @@ export default function FilterBar({ t, filters, options, projectOptions, hasGrou
             <Select
                 className="vulnerability-filter-select"
                 value={filters.assessment_id}
-                placeholder={t('vulnerabilityPage.assessmentTask', null, '深度测评')}
+                placeholder={t('vulnerabilityPage.assessmentTask', null, "Deep assessment")}
                 filter
                 optionList={withEmpty(
-                    t('vulnerabilityPage.allAssessments', null, '全部测评'),
+                    t('vulnerabilityPage.allAssessments', null, "All assessments"),
                     assessmentIds.map(id => ({ value: id, label: shortId(id, 12) }))
                 )}
                 onChange={value => onChange('assessment_id', value || '')}
@@ -130,7 +130,7 @@ export default function FilterBar({ t, filters, options, projectOptions, hasGrou
                     disabled={!hasActiveFilters(filters) && !filters.sort && !hasGroupFilters}
                     onClick={onReset}
                 >
-                    {t('vulnerabilityPage.clearAll', null, '重置全部')}
+                    {t('vulnerabilityPage.clearAll', null, "Reset all")}
                 </Button>
             </div>
         </div>

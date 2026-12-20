@@ -47,7 +47,7 @@ func TestStableChannelRefusesUntaggedRepositoryWithoutSilentBetaPull(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(snap.CheckError, "尚未发布正式版标签") || !strings.Contains(snap.CheckError, "Beta 版") {
+	if !strings.Contains(snap.CheckError, "has not published a stable release tag") || !strings.Contains(snap.CheckError, "Beta") {
 		t.Fatalf("expected untagged repo diagnostic in stable channel, got: %q", snap.CheckError)
 	}
 	if _, err := Apply(context.Background(), stableOpts, nil); asReason(err) != "check_failed" {

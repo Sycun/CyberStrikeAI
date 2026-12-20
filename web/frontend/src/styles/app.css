@@ -131,7 +131,7 @@ body[theme-mode="dark"] .semi-button-primary.semi-button-solid:not(.semi-button-
 .cs-page-header-extra { flex-wrap: wrap; }
 .cs-section-card { background: var(--semi-color-bg-1); margin-bottom: var(--cs-gap); border: 1px solid var(--semi-color-border); border-radius: var(--cs-radius); box-shadow: 0 2px 6px rgba(18, 32, 58, .025); min-width: 0; }
 .cs-section-card .semi-card-header { padding: 18px 20px 4px; }
-/* Semi 先渲染操作区，换行时将标题留在操作区上方。 */
+/* Semi renders the action area first; wrap so the title stays above the actions. */
 .cs-section-card .semi-card-header-wrapper { align-items: center; flex-wrap: wrap-reverse; gap: 8px 12px; }
 .cs-section-card .semi-card-header-wrapper-spacing { width: auto; margin-inline: 0; overflow-wrap: anywhere; }
 .cs-section-card .semi-card-header-wrapper-extra { max-width: 100%; }
@@ -342,7 +342,7 @@ body[theme-mode="dark"] :is(.cs-severity-tag, .cs-stat-card)[data-severity="crit
     .cs-sider, .cs-stat-card, .cs-nav { transition: none; }
 }
 
-/* ---------- 全局细胶囊滚动条（避开折叠导航浮层，保留子菜单精确居中） ---------- */
+/* ---------- Global slim pill scrollbar (avoids the collapsed nav overlay and keeps submenu centering exact) ---------- */
 :root {
     --cs-scroll-thumb: rgba(25, 36, 56, .18);
     --cs-scroll-thumb-hover: rgba(25, 36, 56, .34);

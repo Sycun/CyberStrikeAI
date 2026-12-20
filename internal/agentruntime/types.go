@@ -12,25 +12,25 @@ const ProtocolVersion = 1
 const PiSDKVersion = "1.10.0"
 
 type Model struct {
-	ChannelID       string            `json:"channelId,omitempty"`
-	ChannelName     string            `json:"channelName,omitempty"`
-	Provider        string            `json:"provider"`
-	API             string            `json:"api,omitempty"`
-	ID              string            `json:"id"`
-	BaseURL         string            `json:"baseUrl"`
-	APIKey          string            `json:"apiKey"`
-	Headers         map[string]string `json:"headers,omitempty"`
-	ContextWindow   int               `json:"contextWindow"`
-	MaxTokens       int               `json:"maxTokens"`
-	Temperature     *float64          `json:"temperature,omitempty"`
+	ChannelID        string            `json:"channelId,omitempty"`
+	ChannelName      string            `json:"channelName,omitempty"`
+	Provider         string            `json:"provider"`
+	API              string            `json:"api,omitempty"`
+	ID               string            `json:"id"`
+	BaseURL          string            `json:"baseUrl"`
+	APIKey           string            `json:"apiKey"`
+	Headers          map[string]string `json:"headers,omitempty"`
+	ContextWindow    int               `json:"contextWindow"`
+	MaxTokens        int               `json:"maxTokens"`
+	Temperature      *float64          `json:"temperature,omitempty"`
 	ImageInput       *bool             `json:"imageInput,omitempty"`
 	Reasoning        *bool             `json:"reasoning,omitempty"`
 	Thinking         string            `json:"thinking,omitempty"`
 	ThinkingLevelMap map[string]any    `json:"thinkingLevelMap,omitempty"`
 	ExtraFields      map[string]any    `json:"extraFields,omitempty"`
-	Compat          map[string]any    `json:"compat,omitempty"`
-	InputBudget     int               `json:"inputBudget,omitempty"`
-	CompactToolJSON bool              `json:"compactToolJSON,omitempty"`
+	Compat           map[string]any    `json:"compat,omitempty"`
+	InputBudget      int               `json:"inputBudget,omitempty"`
+	CompactToolJSON  bool              `json:"compactToolJSON,omitempty"`
 }
 
 type Tool struct {

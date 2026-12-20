@@ -39,11 +39,15 @@ func TestStitchOutputSegmentsJoinsOverlapAndWhitespace(t *testing.T) {
 	if got := stitchOutputSegments("First,", "First,"); got != "First," {
 		t.Fatalf("duplicate: %q", got)
 	}
-	if got := stitchOutputSegments("段落结束\n\n", "\n\n下一段"); got != "段落结束\n\n下一段" {
+	if got := stitchOutputSegments("End of paragraph\n\n", "\n\nNext paragraph"); got != "End of paragraph\n\nNext paragraph" {
 		t.Fatalf("blank lines: %q", got)
 	}
-	if got := stitchOutputSegments("这里是已经写完的前半段内容", "前半段内容以及后续"); got != "这里是已经写完的前半段内容以及后续" {
+	if got := stitchOutputSegments("This is the completed first half of the content", "first half of the content and what follows"); got != "This is the completed first half of the content and what follows" {
 		t.Fatalf("rune overlap: %q", got)
+	}
+	// Keep a multibyte case to verify overlap stitching operates on runes, not bytes.
+	if got := stitchOutputSegments("这里是已经写完的前半段内容", "前半段内容以及后续"); got != "这里是已经写完的前半段内容以及后续" {
+		t.Fatalf("multibyte rune overlap: %q", got)
 	}
 	if got := stitchOutputSegments("Hello ", " world"); got != "Hello world" {
 		t.Fatalf("space: %q", got)
@@ -150,7 +154,7 @@ func TestContinueAfterOutputTruncationExhaustedKeepsPartial(t *testing.T) {
 	initial := &RunResult{
 		RuntimeStatus:           "blocked",
 		RuntimeCompletionReason: ReasonModelOutputTruncated,
-		Response:                "这里是已经写完的前半段内容",
+		Response:                "This is the completed first half of the content",
 		MCPExecutionIDs:         []string{"exec-1"},
 		LastAgentTraceInput:     `[{"role":"user","content":"write"}]`,
 	}
@@ -161,9 +165,9 @@ func TestContinueAfterOutputTruncationExhaustedKeepsPartial(t *testing.T) {
 			RuntimeStatus:           "blocked",
 			RuntimeCompletionReason: ReasonModelOutputTruncated,
 			Status:                  "output_truncated",
-			Response:                "前半段内容以及后续",
+			Response:                "first half of the content and what follows",
 			MCPExecutionIDs:         []string{"exec-2"},
-			LastAgentTraceInput:     `[{"role":"assistant","content":"前半段内容以及后续"}]`,
+			LastAgentTraceInput:     `[{"role":"assistant","content":"first half of the content and what follows"}]`,
 		}, nil
 	}, nil)
 	if err != nil {
@@ -175,13 +179,13 @@ func TestContinueAfterOutputTruncationExhaustedKeepsPartial(t *testing.T) {
 	if out.RuntimeStatus != "blocked" || out.RuntimeCompletionReason != ReasonModelOutputTruncated {
 		t.Fatalf("status: %+v", out)
 	}
-	if out.Response != "这里是已经写完的前半段内容以及后续" {
+	if out.Response != "This is the completed first half of the content and what follows" {
 		t.Fatalf("response = %q", out.Response)
 	}
 	if strings.Join(out.MCPExecutionIDs, ",") != "exec-1,exec-2" {
 		t.Fatalf("ids: %#v", out.MCPExecutionIDs)
 	}
-	if !strings.Contains(out.LastAgentTraceInput, "这里是已经写完的前半段内容") {
+	if !strings.Contains(out.LastAgentTraceInput, "This is the completed first half of the content") {
 		t.Fatalf("degraded trace lost the first fragment: %s", out.LastAgentTraceInput)
 	}
 }
@@ -192,13 +196,13 @@ func TestContinueAfterOutputTruncationStopsWhenContextCanceled(t *testing.T) {
 	initial := &RunResult{
 		RuntimeStatus:           "blocked",
 		RuntimeCompletionReason: ReasonModelOutputTruncated,
-		Response:                "部分内容",
-		LastAgentTraceInput:     `[{"role":"assistant","content":"部分内容"}]`,
+		Response:                "Partial content",
+		LastAgentTraceInput:     `[{"role":"assistant","content":"Partial content"}]`,
 	}
 	calls := 0
 	out, err := continueAfterOutputTruncation(ctx, 2, initial, func(context.Context, int, string, string) (*RunResult, error) {
 		calls++
-		return &RunResult{Response: "不应出现"}, nil
+		return &RunResult{Response: "should not appear"}, nil
 	}, nil)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v", err)
@@ -206,7 +210,7 @@ func TestContinueAfterOutputTruncationStopsWhenContextCanceled(t *testing.T) {
 	if calls != 0 {
 		t.Fatalf("continuation started after cancel: %d", calls)
 	}
-	if out.Response != "部分内容" {
+	if out.Response != "Partial content" {
 		t.Fatalf("partial text lost: %q", out.Response)
 	}
 }
@@ -244,18 +248,18 @@ func TestContinueAfterOutputTruncationAbortsInFlightSegment(t *testing.T) {
 
 func TestShouldContinueTruncatedOutputSkipsUnfinishedPlanAndHITL(t *testing.T) {
 	cases := []*RunResult{
-		{RuntimeStatus: "blocked", RuntimeCompletionReason: ReasonUnfinishedPlan, Response: "计划还在"},
-		{RuntimeStatus: "awaiting_hitl", RuntimeCompletionReason: "awaiting_hitl", Response: "等待审批"},
-		{RuntimeStatus: "cancelled", RuntimeCompletionReason: "cancelled", Response: "已取消"},
-		{RuntimeStatus: "failed", RuntimeCompletionReason: "failed", Response: "失败"},
-		{RuntimeStatus: "completed", RuntimeCompletionReason: "verified", Response: "完成"},
+		{RuntimeStatus: "blocked", RuntimeCompletionReason: ReasonUnfinishedPlan, Response: "plan still active"},
+		{RuntimeStatus: "awaiting_hitl", RuntimeCompletionReason: "awaiting_hitl", Response: "awaiting approval"},
+		{RuntimeStatus: "cancelled", RuntimeCompletionReason: "cancelled", Response: "cancelled"},
+		{RuntimeStatus: "failed", RuntimeCompletionReason: "failed", Response: "failed"},
+		{RuntimeStatus: "completed", RuntimeCompletionReason: "verified", Response: "done"},
 	}
 	for _, result := range cases {
 		if shouldContinueTruncatedOutput(result, 0, 2) {
 			t.Fatalf("continued for %+v", result)
 		}
 	}
-	truncated := &RunResult{RuntimeStatus: "blocked", RuntimeCompletionReason: ReasonModelOutputTruncated, Response: "半段"}
+	truncated := &RunResult{RuntimeStatus: "blocked", RuntimeCompletionReason: ReasonModelOutputTruncated, Response: "partial"}
 	if !shouldContinueTruncatedOutput(truncated, 0, 2) {
 		t.Fatal("truncated output should continue")
 	}

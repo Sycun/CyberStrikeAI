@@ -21,8 +21,8 @@ type RunResult struct {
 	UnfinishedPlanSteps     []PlanStep
 	Response                string
 	MCPExecutionIDs         []string
-	LastAgentTraceInput     string // 已序列化的消息带（JSON）：原生循环或 Agent 均写入，供续跑/攻击链等恢复上下文
-	LastAgentTraceOutput    string // 本轮助手侧对外展示文本（摘要或最终回复）
+	LastAgentTraceInput     string // serialized message list (JSON): written by both the native loop and Agent, used to restore context for resume, attack chain, and similar flows
+	LastAgentTraceOutput    string // assistant-facing display text for this turn (summary or final reply)
 	Finalized               bool
 	Status                  string
 	CompletionReason        string

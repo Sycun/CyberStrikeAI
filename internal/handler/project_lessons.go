@@ -15,12 +15,12 @@ func (h *ProjectHandler) ListLessons(c *gin.Context) {
 	projectID := c.Param("id")
 	proj, err := h.db.GetProject(projectID)
 	if errors.Is(err, database.ErrProjectNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "项目不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "project not found"})
 		return
 	}
 	if err != nil {
-		h.logger.Error("读取项目失败", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "读取项目失败"})
+		h.logger.Error("failed to read project", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to read project"})
 		return
 	}
 	var access database.RBACListAccess
@@ -29,8 +29,8 @@ func (h *ProjectHandler) ListLessons(c *gin.Context) {
 	}
 	items, err := h.db.ListProjectLessonsForReview(projectID, access)
 	if err != nil {
-		h.logger.Error("读取项目经验失败", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "读取项目经验失败"})
+		h.logger.Error("failed to read project lessons", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to read project lessons"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"lessons_mode": proj.LessonsMode, "items": items})
@@ -44,8 +44,8 @@ func (h *ProjectHandler) ExtractLessons(c *gin.Context) {
 	case errors.Is(err, database.ErrProjectLessonsOff):
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	case err != nil:
-		h.logger.Error("提炼项目经验失败", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "提炼项目经验失败"})
+		h.logger.Error("failed to extract project lessons", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to extract project lessons"})
 	default:
 		c.Status(http.StatusNoContent)
 	}

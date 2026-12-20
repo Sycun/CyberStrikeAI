@@ -62,7 +62,7 @@ export default function KnowledgeRetrievalLogsPage() {
     return (
         <div>
             <PageHeader
-                title={t('nav.knowledgeRetrievalLogs', null, '检索历史')}
+                title={t('nav.knowledgeRetrievalLogs', null, "Retrieval history")}
                 description={t('retrievalLogs.description')}
                 extra={<Button icon={<IconRefresh />} onClick={() => logs.reload()} loading={logs.loading}>{t('common.refresh')}</Button>}
             />

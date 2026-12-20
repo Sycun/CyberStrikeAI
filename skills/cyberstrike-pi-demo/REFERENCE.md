@@ -1,14 +1,14 @@
-# API / 参考（示例）
+# API / Reference (Example)
 
 ## HTTP `/api/skills/{id}`
 
-- `resource_path`：包内相对路径，例如 `FORMS.md`、`scripts/payloads.txt`。
-- `depth=summary`：仅摘要与目录，适合首轮检索。
+- `resource_path`: relative path inside the package, e.g. `FORMS.md`, `scripts/payloads.txt`.
+- `depth=summary`: summary and directory listing only, suitable for first-round retrieval.
 
-## 多代理运行时
+## Multi-Agent Runtime
 
-- 使用 Pi **`skill`** 工具按技能包渐进加载；可选开启 `multi_agent.skills.filesystem_tools` 访问包内文件。
+- Use the Pi **`skill`** tool for progressive loading by skill package; optionally enable `multi_agent.skills.filesystem_tools` to access files in the package.
 
-## 链接
+## Links
 
-- [Agent Skills 概览](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)
+- [Agent Skills Overview](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)

@@ -202,15 +202,15 @@ func (g CoverageGap) FormatGap() string {
 	switch g.Kind {
 	case "missing_risk_class":
 		if g.GoalID != "" {
-			return fmt.Sprintf("goal=%s risk_area=%s: 必测风险类别尚无覆盖记录", g.GoalID, g.RiskArea)
+			return fmt.Sprintf("goal=%s risk_area=%s: no coverage record for required risk category", g.GoalID, g.RiskArea)
 		}
-		return fmt.Sprintf("risk_area=%s: 必测风险类别尚无覆盖记录", g.RiskArea)
+		return fmt.Sprintf("risk_area=%s: no coverage record for required risk category", g.RiskArea)
 	case "missing_evidence":
-		return fmt.Sprintf("surface=%s risk_area=%s: no_issue_found 缺少本任务成功原始回执或 observed 事实证据", g.Surface, g.RiskArea)
+		return fmt.Sprintf("surface=%s risk_area=%s: no_issue_found lacks a successful original receipt or observed fact evidence for this task", g.Surface, g.RiskArea)
 	case "missing_reason":
-		return fmt.Sprintf("surface=%s risk_area=%s: ruled_out/not_applicable 缺少原因说明", g.Surface, g.RiskArea)
+		return fmt.Sprintf("surface=%s risk_area=%s: ruled_out/not_applicable is missing a reason", g.Surface, g.RiskArea)
 	case coverageNeedsFollowUp:
-		return fmt.Sprintf("surface=%s risk_area=%s: 标记为 needs_follow_up 待跟进", g.Surface, g.RiskArea)
+		return fmt.Sprintf("surface=%s risk_area=%s: marked needs_follow_up for follow-up", g.Surface, g.RiskArea)
 	default:
 		return fmt.Sprintf("surface=%s risk_area=%s: %s", g.Surface, g.RiskArea, g.Kind)
 	}
@@ -228,18 +228,18 @@ func (l CoverageLedger) SummaryBlock(maxGaps int) string {
 		}
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "覆盖账本记录 %d 条", len(l.Records))
+	fmt.Fprintf(&b, "Coverage ledger records: %d", len(l.Records))
 	if len(parts) > 0 {
-		b.WriteString("（" + strings.Join(parts, ", ") + "）")
+		b.WriteString(" (" + strings.Join(parts, ", ") + ")")
 	}
-	fmt.Fprintf(&b, "；待补缺口 %d 项。\n", len(l.Gaps))
+	fmt.Fprintf(&b, "; open gaps: %d.\n", len(l.Gaps))
 	if maxGaps > 0 && len(l.Gaps) > 0 {
 		limit := min(maxGaps, len(l.Gaps))
 		for i := 0; i < limit; i++ {
 			b.WriteString("- " + l.Gaps[i].FormatGap() + "\n")
 		}
 		if extra := len(l.Gaps) - limit; extra > 0 {
-			fmt.Fprintf(&b, "- 其余 %d 项缺口可通过 assessment_coverage_ledger 查看。\n", extra)
+			fmt.Fprintf(&b, "- View the remaining %d gaps via assessment_coverage_ledger.\n", extra)
 		}
 	}
 	return strings.TrimSpace(b.String())

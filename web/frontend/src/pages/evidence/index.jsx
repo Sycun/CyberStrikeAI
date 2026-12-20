@@ -84,19 +84,19 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
     );
 
     const roleLabel = value => ({
-        baseline: t('evidence.roleBaseline', null, '基线'),
-        proof: t('evidence.roleProof', null, '证明'),
-        verification: t('evidence.roleVerification', null, '复测'),
-        supporting: t('evidence.roleSupporting', null, '辅助')
+        baseline: t('evidence.roleBaseline', null, "Baseline"),
+        proof: t('evidence.roleProof', null, "Proof"),
+        verification: t('evidence.roleVerification', null, "Verification"),
+        supporting: t('evidence.roleSupporting', null, "Supporting")
     }[value] || value);
 
     const captureModeLabel = value => ({
-        direct_http: t('evidence.captureDirect', null, '直连抓包'),
-        tool_stdout_bridge: t('evidence.captureStdoutBridge', null, '工具输出解析'),
-        external_import: t('evidence.captureExternalImport', null, '外部插件导入'),
-        web_fetch: t('evidence.captureWebFetch', null, '公开网页抓取'),
-        pi_provider_hook: t('evidence.capturePiHook', null, 'Pi 原生回调'),
-        go_http_transport: t('evidence.captureGoTransport', null, 'Go HTTP 传输')
+        direct_http: t('evidence.captureDirect', null, "Direct capture"),
+        tool_stdout_bridge: t('evidence.captureStdoutBridge', null, "Parsed tool output"),
+        external_import: t('evidence.captureExternalImport', null, "External import"),
+        web_fetch: t('evidence.captureWebFetch', null, "Public web content"),
+        pi_provider_hook: t('evidence.capturePiHook', null, "Pi callback"),
+        go_http_transport: t('evidence.captureGoTransport', null, "Go HTTP transport")
     }[value] || value || '-');
 
     const open = async id => {
@@ -167,7 +167,7 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
 
     const columns = [
         {
-            title: t('evidence.colSource', null, '来源 / 采集方式'),
+            title: t('evidence.colSource', null, "Source"),
             dataIndex: 'source',
             width: 210,
             render: (v, r) => (
@@ -180,14 +180,14 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
                     )}
                     {r.truncated && (
                         <Tag size="small" color="amber">
-                            {t('evidence.tagTruncated', null, '已截断')}
+                            {t('evidence.tagTruncated', null, "Truncated")}
                         </Tag>
                     )}
                 </Space>
             )
         },
         {
-            title: t('evidence.colTarget', null, '目标'),
+            title: t('evidence.colTarget', null, "Target"),
             dataIndex: 'url',
             render: (v, r) => (
                 <Space wrap spacing={6}>
@@ -202,16 +202,16 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
                 </Space>
             )
         },
-        { title: t('evidence.colStatus', null, '状态'), dataIndex: 'status', width: 80 },
-        { title: t('evidence.colDuration', null, '耗时 ms'), dataIndex: 'duration_ms', width: 100 },
-        { title: t('evidence.colTime', null, '时间'), dataIndex: 'created_at', width: 180, render: v => formatDateTime(v) }
+        { title: t('evidence.colStatus', null, "Status"), dataIndex: 'status', width: 80 },
+        { title: t('evidence.colDuration', null, "Duration (ms)"), dataIndex: 'duration_ms', width: 100 },
+        { title: t('evidence.colTime', null, "Timestamp"), dataIndex: 'created_at', width: 180, render: v => formatDateTime(v) }
     ];
 
     const reviewCategoryLabel = value => ({
-        tool_execution: t('evidence.catTool', null, '工具执行'),
-        hitl_approval: t('evidence.catHitl', null, 'HITL 审批'),
-        http_evidence: t('evidence.catHttp', null, 'HTTP 证据'),
-        vulnerability: t('evidence.catVuln', null, '漏洞发现')
+        tool_execution: t('evidence.catTool', null, "Tool activity"),
+        hitl_approval: t('evidence.catHitl', null, "Human review"),
+        http_evidence: t('evidence.catHttp', null, "HTTP evidence"),
+        vulnerability: t('evidence.catVuln', null, "Finding")
     }[value] || value);
 
     const reviewCategoryColor = {
@@ -223,13 +223,13 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
 
     const reviewColumns = [
         {
-            title: t('evidence.colCategory', null, '类别'),
+            title: t('evidence.colCategory', null, "Category"),
             dataIndex: 'category',
             width: 110,
             render: v => <Tag size="small" color={reviewCategoryColor[v] || 'grey'}>{reviewCategoryLabel(v)}</Tag>
         },
         {
-            title: t('evidence.colEvent', null, '事件'),
+            title: t('evidence.colEvent', null, "Event"),
             dataIndex: 'title',
             render: (v, r) => (
                 r.category === 'http_evidence' && r.detail?.evidence_id ? (
@@ -241,9 +241,9 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
                 )
             )
         },
-        { title: t('evidence.colStatus', null, '状态'), dataIndex: 'status', width: 120 },
-        { title: t('evidence.colSummary', null, '摘要'), dataIndex: 'summary', width: 220 },
-        { title: t('evidence.colTime', null, '时间'), dataIndex: 'timestamp', width: 180, render: v => v ? formatDateTime(v) : '-' }
+        { title: t('evidence.colStatus', null, "Status"), dataIndex: 'status', width: 120 },
+        { title: t('evidence.colSummary', null, "Summary"), dataIndex: 'summary', width: 220 },
+        { title: t('evidence.colTime', null, "Timestamp"), dataIndex: 'timestamp', width: 180, render: v => v ? formatDateTime(v) : '-' }
     ];
 
     const roleOptions = [
@@ -257,20 +257,20 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
         <Space wrap style={{ marginBottom: 16 }}>
             {!vulnerabilityId && (
                 <Select
-                    aria-label={t('evidence.kindLabel', null, '记录类型')}
+                    aria-label={t('evidence.kindLabel', null, "Record kind")}
                     value={kind}
                     onChange={v => { setKind(v); setOffset(0); }}
                     optionList={[
-                        { value: 'http', label: t('evidence.kindHttp', null, 'HTTP 证据') },
-                        { value: 'llm', label: t('evidence.kindLlm', null, '模型诊断') },
-                        ...(conversationId ? [{ value: 'review', label: t('evidence.kindReview', null, '会话复盘时间线') }] : [])
+                        { value: 'http', label: t('evidence.kindHttp', null, "HTTP Evidence") },
+                        { value: 'llm', label: t('evidence.kindLlm', null, "Model Diagnostics") },
+                        ...(conversationId ? [{ value: 'review', label: t('evidence.kindReview', null, "Conversation timeline") }] : [])
                     ]}
                 />
             )}
-            <Button onClick={() => resource.reload()}>{t('common.refresh', null, '刷新')}</Button>
+            <Button onClick={() => resource.reload()}>{t('common.refresh', null, "Refresh")}</Button>
             {hasPermission('agent:execute') && (
                 <Button onClick={() => setDraft({ url: '', method: 'GET', headers: '{}', body: '', timeout_seconds: 30, insecure: false, conversation_id: conversationId })}>
-                    {t('evidence.newRequest', null, '新建 HTTP 请求')}
+                    {t('evidence.newRequest', null, "New HTTP Request")}
                 </Button>
             )}
         </Space>
@@ -302,13 +302,13 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
             <>
                 <Table size="small" scroll={{ x: 820 }} loading={resource.loading} pagination={false} dataSource={resource.data?.items || []} rowKey="id" columns={columns} />
                 <Space style={{ marginTop: 12 }}>
-                    <Button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 30))}>{t('common.previousPage', null, '上一页')}</Button>
-                    <Button disabled={!resource.data?.has_more} onClick={() => setOffset(resource.data.next_offset)}>{t('common.nextPage', null, '下一页')}</Button>
+                    <Button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 30))}>{t('common.previousPage', null, "Previous page")}</Button>
+                    <Button disabled={!resource.data?.has_more} onClick={() => setOffset(resource.data.next_offset)}>{t('common.nextPage', null, "Next page")}</Button>
                 </Space>
             </>
         )}
 
-        <SideSheet visible={!!selected} title={t('evidence.detailTitle', null, '记录详情')} width="min(850px, 100vw)" onCancel={() => setSelected(null)}>
+        <SideSheet visible={!!selected} title={t('evidence.detailTitle', null, "Record Detail")} width="min(850px, 100vw)" onCancel={() => setSelected(null)}>
             {selected && <>
                 <Typography.Paragraph style={{ overflowWrap: 'anywhere' }}>
                     {selected.record.id} · {selected.record.source}
@@ -316,68 +316,68 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
                     {selected.record.url}<br />
                     SHA-256：{selected.record.sha256}
                     {selected.record.provenance?.transforms?.length > 0 && (
-                        <><br />{t('evidence.transformsLabel', null, '采集与脱敏标记')}：{selected.record.provenance.transforms.join(', ')}</>
+                        <><br />{t('evidence.transformsLabel', null, "Collection and redaction")}：{selected.record.provenance.transforms.join(', ')}</>
                     )}
                     {selected.record.provenance?.note && (
-                        <><br />{t('evidence.provenanceNote', null, '来源备注')}：{selected.record.provenance.note}</>
+                        <><br />{t('evidence.provenanceNote', null, "Source notes")}：{selected.record.provenance.note}</>
                     )}
                 </Typography.Paragraph>
                 {selected.record.provenance?.capture_mode === 'tool_stdout_bridge' && (
-                    <Banner type="info" closeIcon={null} description={t('evidence.stdoutBridgeHint', null, '此记录由工具标准输出解析入库，不等同于完整原始网卡抓包；核验关键细节时请结合工具回执或使用直连重发复核。')} />
+                    <Banner type="info" closeIcon={null} description={t('evidence.stdoutBridgeHint', null, "This record comes from tool output. It may omit details from the original network traffic.")} />
                 )}
                 {selected.record.provenance?.capture_mode === 'external_import' && (
-                    <Banner type="info" closeIcon={null} description={t('evidence.externalImportHint', null, '此记录由外部插件/操作员手动导入（未由平台主动发包）；如用于漏洞证明建议结合重发器或实测回执复核。')} />
+                    <Banner type="info" closeIcon={null} description={t('evidence.externalImportHint', null, "An external source supplied this record. Verify its origin before treating it as evidence.")} />
                 )}
                 {selected.record.truncated && (
-                    <Banner type="warning" closeIcon={null} description={t('evidence.truncatedHint', null, '正文达到保存上限；此记录包含截断标记，不能当作完整数据包。')} />
+                    <Banner type="warning" closeIcon={null} description={t('evidence.truncatedHint', null, "Payload reached max body limit and is marked truncated.")} />
                 )}
                 {selected.record.source === 'pi_native_provider' && (
-                    <Banner type="info" closeIcon={null} description={t('evidence.piNativeHint', null, '使用 Pi 原生回调：请求 payload、响应状态、provider 流事件及最终会话结果。事件不是逐字节 SSE。')} />
+                    <Banner type="info" closeIcon={null} description={t('evidence.piNativeHint', null, "Captured via Pi native callbacks: request payload, status, provider stream events, and final session message.")} />
                 )}
                 <Space wrap>
-                    <Button onClick={() => downloadFile(`/evidence/${selected.record.id}/export`)}>{t('evidence.exportRedacted', null, '导出脱敏记录')}</Button>
+                    <Button onClick={() => downloadFile(`/evidence/${selected.record.id}/export`)}>{t('evidence.exportRedacted', null, "Export redacted JSON")}</Button>
                     {selected.record.kind === 'http' && hasPermission('agent:execute') && (
-                        <Button onClick={startReplay}>{t('evidence.editAndReplay', null, '编辑并重发')}</Button>
+                        <Button onClick={startReplay}>{t('evidence.editAndReplay', null, "Edit & Replay")}</Button>
                     )}
                 </Space>
                 <Tabs>
-                    <Tabs.TabPane itemKey="request" tab={t('evidence.tabRequest', null, '请求')}>
+                    <Tabs.TabPane itemKey="request" tab={t('evidence.tabRequest', null, "Request")}>
                         <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                             {JSON.stringify(selected.record.payload?.request_headers, null, 2)}{'\n\n'}{selected.request_text}
                         </pre>
                     </Tabs.TabPane>
-                    <Tabs.TabPane itemKey="response" tab={t('evidence.tabResponse', null, '响应')}>
+                    <Tabs.TabPane itemKey="response" tab={t('evidence.tabResponse', null, "Response")}>
                         <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                             {JSON.stringify(selected.record.payload?.response_headers, null, 2)}{'\n\n'}{selected.response_text}
                         </pre>
                     </Tabs.TabPane>
                 </Tabs>
                 {selected.record.kind === 'http' && hasPermission('vulnerability:write') && (
-                    <SectionCard title={t('evidence.bindTitle', null, '关联漏洞证据')}>
+                    <SectionCard title={t('evidence.bindTitle', null, "Link Vulnerability Evidence")}>
                         <div className="evidence-form">
                             <label>
-                                {t('evidence.vulnLabel', null, '目标漏洞')}
+                                {t('evidence.vulnLabel', null, "Target vulnerability")}
                                 {vulnOptions.length > 0 ? (
                                     <Select
                                         filter
                                         allowCreate
                                         showClear
-                                        placeholder={t('evidence.vulnSelectPlaceholder', null, '选择同项目/同对话漏洞，或直接输入漏洞 ID')}
+                                        placeholder={t('evidence.vulnSelectPlaceholder', null, "Select finding in scope or type vulnerability ID")}
                                         value={vuln || undefined}
                                         onChange={v => setVuln(v || '')}
                                         optionList={vulnOptions}
                                     />
                                 ) : (
-                                    <Input value={vuln} onChange={setVuln} placeholder={t('evidence.vulnInputPlaceholder', null, '输入漏洞 ID')} />
+                                    <Input value={vuln} onChange={setVuln} placeholder={t('evidence.vulnInputPlaceholder', null, "Enter vulnerability ID")} />
                                 )}
                             </label>
                             <label>
-                                {t('evidence.roleLabel', null, '证据用途')}
-                                <Select aria-label={t('evidence.roleLabel', null, '证据用途')} value={role} onChange={setRole} optionList={roleOptions} />
+                                {t('evidence.roleLabel', null, "Evidence role")}
+                                <Select aria-label={t('evidence.roleLabel', null, "Evidence role")} value={role} onChange={setRole} optionList={roleOptions} />
                             </label>
                             <label>
-                                {t('evidence.noteLabel', null, '备注（可选）')}
-                                <Input value={note} onChange={setNote} placeholder={t('evidence.notePlaceholder', null, '例如：登录越权复现响应包 / 修复后复测验证')} />
+                                {t('evidence.noteLabel', null, "Note (optional)")}
+                                <Input value={note} onChange={setNote} placeholder={t('evidence.notePlaceholder', null, "e.g., Auth bypass PoC packet / post-fix retest")} />
                             </label>
                             <Button
                                 theme="solid"
@@ -385,14 +385,14 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
                                 onClick={async () => {
                                     try {
                                         await api.post(`/evidence/${selected.record.id}/bind`, { vulnerability_id: vuln, role, note });
-                                        toastSuccess(t('evidence.bindSuccess', null, '证据已关联'));
+                                        toastSuccess(t('evidence.bindSuccess', null, "Evidence linked"));
                                         resource.reload();
                                     } catch (e) {
                                         setError(e);
                                     }
                                 }}
                             >
-                                {t('evidence.bindAction', null, '关联')}
+                                {t('evidence.bindAction', null, "Link")}
                             </Button>
                         </div>
                     </SectionCard>
@@ -400,15 +400,15 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
             </>}
         </SideSheet>
 
-        <SideSheet visible={!!draft} title={t('evidence.repeaterTitle', null, 'HTTP 请求重发器')} width="min(850px, 100vw)" onCancel={() => !busy && setDraft(null)}>
+        <SideSheet visible={!!draft} title={t('evidence.repeaterTitle', null, "HTTP Repeater")} width="min(850px, 100vw)" onCancel={() => !busy && setDraft(null)}>
             {draft && <>
-                <Banner type="info" closeIcon={null} description={t('evidence.repeaterHint', null, '仅发送一次，不自动跟随重定向，使用当前全局测试代理设置。已脱敏的认证信息需要重新填写；请核对目标及写入类请求的影响。')} />
+                <Banner type="info" closeIcon={null} description={t('evidence.repeaterHint', null, "Sends once without following redirects using current global test proxy settings. Re-enter redacted credentials if needed.")} />
                 <div className="evidence-form">
                     <label>
-                        {t('evidence.projectLabel', null, '归属项目')}
+                        {t('evidence.projectLabel', null, "Project")}
                         <Select
-                            aria-label={t('evidence.projectLabel', null, '归属项目')}
-                            placeholder={t('evidence.noProject', null, '未关联项目')}
+                            aria-label={t('evidence.projectLabel', null, "Project")}
+                            placeholder={t('evidence.noProject', null, "Unassigned")}
                             showClear
                             disabled={!!draft.replay_of || !!draft.conversation_id}
                             value={draft.project_id || undefined}
@@ -417,7 +417,7 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
                         />
                     </label>
                     <label>
-                        {t('evidence.methodLabel', null, '方法')}
+                        {t('evidence.methodLabel', null, "Method")}
                         <Select value={draft.method} onChange={v => setDraft({ ...draft, method: v })} optionList={['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].map(v => ({ value: v, label: v }))} />
                     </label>
                     <label>
@@ -426,24 +426,24 @@ export function EvidencePanel({ vulnerabilityId = '', conversationId = '', asses
                     </label>
                     <Space wrap spacing={16}>
                         <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span>{t('evidence.timeoutLabel', null, '超时（秒）')}</span>
+                            <span>{t('evidence.timeoutLabel', null, "Timeout (s)")}</span>
                             <InputNumber min={1} max={120} value={draft.timeout_seconds ?? 30} onChange={v => setDraft({ ...draft, timeout_seconds: Number(v) || 30 })} style={{ width: 110 }} />
                         </label>
                         <Space>
-                            <Switch aria-label={t('evidence.insecureLabel', null, '允许自签名证书或旧版 TLS')} checked={!!draft.insecure} onChange={v => setDraft({ ...draft, insecure: v })} />
-                            <Typography.Text>{t('evidence.insecureLabel', null, '允许自签名证书或旧版 TLS')}</Typography.Text>
+                            <Switch aria-label={t('evidence.insecureLabel', null, "Allow self-signed certs / legacy TLS")} checked={!!draft.insecure} onChange={v => setDraft({ ...draft, insecure: v })} />
+                            <Typography.Text>{t('evidence.insecureLabel', null, "Allow self-signed certs / legacy TLS")}</Typography.Text>
                         </Space>
                     </Space>
                     <label>
-                        {t('evidence.headersLabel', null, '请求头 JSON')}
+                        {t('evidence.headersLabel', null, "Request headers JSON")}
                         <TextArea value={draft.headers} onChange={v => setDraft({ ...draft, headers: v })} rows={5} />
                     </label>
                     <label>
-                        {t('evidence.bodyLabel', null, '正文')}
+                        {t('evidence.bodyLabel', null, "Body")}
                         <TextArea value={draft.body} onChange={v => setDraft({ ...draft, body: v })} rows={8} />
                     </label>
                     <ErrorBanner error={error} />
-                    <Button theme="solid" loading={busy} disabled={!draft.url || busy} onClick={send}>{t('evidence.sendOnce', null, '发送一次')}</Button>
+                    <Button theme="solid" loading={busy} disabled={!draft.url || busy} onClick={send}>{t('evidence.sendOnce', null, "Send Once")}</Button>
                 </div>
             </>}
         </SideSheet>
@@ -455,8 +455,8 @@ export default function EvidencePage() {
     const [params] = useSearchParams();
     return <>
         <PageHeader
-            title={t('evidence.pageTitle', null, '证据与诊断')}
-            description={t('evidence.pageDesc', null, '追溯 HTTP 请求、漏洞证据及模型调用。记录来自统一执行层，按账号权限展示。')}
+            title={t('evidence.pageTitle', null, "Evidence & Diagnostics")}
+            description={t('evidence.pageDesc', null, "Trace HTTP packets, vulnerability proof, and model calls across the unified runtime.")}
         />
         <SectionCard>
             <EvidencePanel

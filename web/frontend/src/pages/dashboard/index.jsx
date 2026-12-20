@@ -185,7 +185,7 @@ export default function DashboardPage() {
         return [
             {
                 id: 'tasks',
-                label: t('dashboard.runningConversations', null, '运行中任务'),
+                label: t('dashboard.runningConversations', null, "Running conversations"),
                 value: displayCount(runningAgents),
                 detail: t('dashboard.cards.running', { count: displayCount(batchRunning) }),
                 icon: <IconCheckList />,
@@ -193,16 +193,16 @@ export default function DashboardPage() {
             },
             {
                 id: 'vulnerabilities',
-                label: t('dashboard.vulnTotal', null, '漏洞总数'),
+                label: t('dashboard.vulnTotal', null, "Total vulnerabilities"),
                 value: displayCount(data?.vulnStats?.total),
-                detail: t('dashboard.openHighCountLabel', { count: displayCount(pendingHigh) }, `待处理高危 ${displayCount(pendingHigh)}`),
+                detail: t('dashboard.openHighCountLabel', { count: displayCount(pendingHigh) }, "Open high {{count}}"),
                 tone: critical > 0 ? 'danger' : undefined,
                 icon: <IconShield />,
                 onClick: () => navigate('/vulnerabilities')
             },
             {
                 id: 'calls',
-                label: t('dashboard.toolCalls', null, '工具调用'),
+                label: t('dashboard.toolCalls', null, "Tool invocations"),
                 value: displayCount(summary?.totalCalls),
                 detail: t('dashboard.cards.tools', { count: displayCount(summary?.toolCount) }),
                 icon: <IconTerminal />,
@@ -210,7 +210,7 @@ export default function DashboardPage() {
             },
             {
                 id: 'rate',
-                label: t('dashboard.successRate', null, '执行成功率'),
+                label: t('dashboard.successRate', null, "Tool success rate"),
                 value: rate === null ? '—' : formatPercent(rate),
                 detail: effective === null ? t('dashboard.cards.resultsUnavailable') : effective === 0 ? t('dashboard.cards.noCalls') : t('dashboard.cards.failures', { count: displayCount(failedCalls) }),
                 tone: rate !== null && rate < 0.8 ? 'warning' : undefined,
@@ -219,7 +219,7 @@ export default function DashboardPage() {
             },
             {
                 id: 'tokens',
-                label: t('dashboard.tokenUsage', null, 'Token 用量（7 天）'),
+                label: t('dashboard.tokenUsage', null, "Token usage"),
                 value: tokenCount >= 1_000_000 ? compactNumber.format(tokenCount) : displayCount(tokenCount),
                 valueTitle: tokenCount >= 1_000_000 ? displayCount(tokenCount) : undefined,
                 detail: t('dashboard.cards.totalCalls', { count: displayCount(data?.tokenUsage?.summary?.modelCalls ?? data?.tokenUsage?.summary?.calls) }),
@@ -262,10 +262,10 @@ export default function DashboardPage() {
     return (
         <div className="dashboard-page" aria-busy={loading || capabilities.loading}>
             <PageHeader
-                title={t('dashboard.title', null, '仪表盘')}
+                title={t('dashboard.title', null, "Dashboard")}
                 description={t('dashboard.cards.updated', { time: lastUpdated })}
                 extra={<>
-                    <Button icon={<IconRefresh />} onClick={() => reload()} loading={loading || capabilities.loading}>{t('common.refresh', null, '刷新')}</Button>
+                    <Button icon={<IconRefresh />} onClick={() => reload()} loading={loading || capabilities.loading}>{t('common.refresh', null, "Refresh")}</Button>
                     <Button theme="solid" icon={<IconComment />} onClick={() => navigate('/chat')}>{t('dashboard.cards.chat')}</Button>
                 </>}
             />
@@ -313,7 +313,7 @@ export default function DashboardPage() {
                         loading={loading}
                     />
                     <SectionCard
-                        title={t('dashboard.recentVulns', null, '最近漏洞')}
+                        title={t('dashboard.recentVulns', null, "Recent vulnerabilities")}
                         extra={<Button theme="borderless" size="small" icon={<IconArrowRight />} iconPosition="right" onClick={() => navigate('/vulnerabilities')}>{t('dashboard.cards.viewAll')}</Button>}
                     >
                         <RecentVulnerabilities data={data?.vulnList} loading={loading} onOpen={id => navigate(`/vulnerabilities?id=${encodeURIComponent(id)}`)} />
@@ -321,13 +321,13 @@ export default function DashboardPage() {
                 </div>
                 <div className="dashboard-column">
                     <SectionCard
-                        title={t('dashboard.projects', null, '项目概览')}
+                        title={t('dashboard.projects', null, "Project overview")}
                         extra={<Button theme="borderless" size="small" icon={<IconArrowRight />} iconPosition="right" onClick={() => navigate('/projects')}>{t('dashboard.cards.allProjects')}</Button>}
                     >
                         <ProjectSummary summary={data?.projectSummary} loading={loading} onOpen={openProject} />
                     </SectionCard>
                     <SectionCard
-                        title={t('dashboard.toolsTop', null, '工具调用 Top')}
+                        title={t('dashboard.toolsTop', null, "Most used tools")}
                         extra={<Button theme="borderless" size="small" onClick={() => navigate('/mcp-monitor')}>{t('dashboard.cards.monitor')}</Button>}
                     >
                         <TopTools data={data?.monitorStats} loading={loading} />
@@ -335,7 +335,7 @@ export default function DashboardPage() {
                     <SectionCard
                         className="dashboard-capability-card"
                         bodyClassName="dashboard-capability-body"
-                        title={t('dashboard.capability', null, '能力与运行态')}
+                        title={t('dashboard.capability', null, "Services and status")}
                     >
                         <List
                             className="dashboard-capabilities"
@@ -353,7 +353,7 @@ export default function DashboardPage() {
                     </SectionCard>
                 </div>
             </div>
-            <SectionCard className="dashboard-facts-card" title={t('dashboard.recentFacts', null, '近期事实')}>
+            <SectionCard className="dashboard-facts-card" title={t('dashboard.recentFacts', null, "Recent facts")}>
                 <RecentFacts summary={data?.projectSummary} loading={loading} onOpen={openProject} />
             </SectionCard>
         </div>

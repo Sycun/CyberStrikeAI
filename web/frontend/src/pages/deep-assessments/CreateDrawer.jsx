@@ -1,4 +1,4 @@
-/** 新建深度测评表单：字段与 internal/handler/deep_assessment.go 的创建结构体一致。 */
+/** New deep assessment form: fields match the create struct in internal/handler/deep_assessment.go. */
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Banner, Button, Form, Spin, Tag, Typography } from '@douyinfe/semi-ui';
 import { IconPlus } from '@douyinfe/semi-icons';
@@ -19,7 +19,7 @@ const approvalOptions = t => [
     { value: 'review_edit', label: t('deepAssessments.form.review') }
 ];
 // Backend role-name sentinel used only for matching; the visible label comes from chat.defaultRole.
-const DEFAULT_ROLE = '默认';
+const DEFAULT_ROLE = 'Default';
 
 function assessmentRoleRecord(item) {
     if (typeof item === 'string') return { name: item.trim(), icon: '' };
@@ -78,7 +78,7 @@ function ProjectAssetScope({ projectId }) {
     const previewLabels = (Array.isArray(assets.data?.assets) ? assets.data.assets : [])
         .map(formatScopeAssetLabel)
         .filter(Boolean);
-    let message = t('common.loading', null, '加载中…');
+    let message = t('common.loading', null, "Loading…");
     if (!assets.loading && assets.error) {
         message = t('deepAssessments.form.unavailable');
     } else if (!assets.loading && total === 0) {
@@ -87,7 +87,7 @@ function ProjectAssetScope({ projectId }) {
         message = t('deepAssessments.form.assetCount', { count: total });
     }
     return (
-        <Form.Slot label={t('deepAssessments.assetScope', null, '资产范围')}>
+        <Form.Slot label={t('deepAssessments.assetScope', null, "Project assets")}>
             <Typography.Text type="tertiary" role="status">{message}</Typography.Text>
             {!assets.loading && !assets.error && previewLabels.length > 0 ? (
                 <div className="assessment-scope-preview">
@@ -112,7 +112,7 @@ function ProjectAssetScope({ projectId }) {
 
 export default function CreateAssessmentDrawer({ visible, initialProjectId = '', onCancel, onCreated }) {
     const { t, lang } = useI18n();
-    const title = t('deepAssessments.create', null, '新建测评');
+    const title = t('deepAssessments.create', null, "New assessment");
     const { hasPermission } = useAuth();
     const canCreateProject = hasPermission('project:read') && hasPermission('project:write');
     const formId = useId();
@@ -175,10 +175,10 @@ export default function CreateAssessmentDrawer({ visible, initialProjectId = '',
                 auto_resume: values.auto_resume !== false
             };
             const data = await api.post('/deep-assessments', body);
-            toastSuccess(t('deepAssessments.saved', null, '已创建测评'));
+            toastSuccess(t('deepAssessments.saved', null, "Saved"));
             onCreated?.(data?.task);
         } catch (err) {
-            toastError(err, t('deepAssessments.saveFailed', null, '创建失败'));
+            toastError(err, t('deepAssessments.saveFailed', null, "Could not create assessment"));
         } finally {
             setSaving(false);
         }
@@ -209,7 +209,7 @@ export default function CreateAssessmentDrawer({ visible, initialProjectId = '',
             footer={(
                 <div className="assessment-form-actions">
                     <Button theme="borderless" onClick={onCancel} disabled={busy}>
-                        {t('deepAssessments.close', null, '关闭')}
+                        {t('deepAssessments.close', null, "Close")}
                     </Button>
                     <Button
                         htmlType="submit"
@@ -219,7 +219,7 @@ export default function CreateAssessmentDrawer({ visible, initialProjectId = '',
                         loading={saving}
                         disabled={busy || (!options && !error)}
                     >
-                        {t('deepAssessments.save', null, '保存草稿')}
+                        {t('deepAssessments.save', null, "Save")}
                     </Button>
                 </div>
             )}
@@ -243,13 +243,13 @@ export default function CreateAssessmentDrawer({ visible, initialProjectId = '',
                 >
                     <Form.Input
                         field="name"
-                        label={t('deepAssessments.name', null, '测评名称')}
+                        label={t('deepAssessments.name', null, "Name")}
                         maxLength={200}
                         placeholder={t('deepAssessments.form.nameHint')}
                     />
                     <Form.TextArea
                         field="objective"
-                        label={t('deepAssessments.objective', null, '目标')}
+                        label={t('deepAssessments.objective', null, "Objective")}
                         rows={3}
                         maxLength={16000}
                         placeholder={t('deepAssessments.form.objectiveHint')}
@@ -257,14 +257,14 @@ export default function CreateAssessmentDrawer({ visible, initialProjectId = '',
                     />
                     <Form.TextArea
                         field="scope"
-                        label={t('deepAssessments.scopeOptional', null, '补充限制与排除项（选填）')}
+                        label={t('deepAssessments.scopeOptional', null, "Additional restrictions and exclusions (optional)")}
                         rows={2}
                         maxLength={16000}
                         placeholder={t('deepAssessments.form.scopeHint')}
                     />
                     <Form.TextArea
                         field="criteria"
-                        label={t('deepAssessments.criteriaOptional', null, '验收条件（选填）')}
+                        label={t('deepAssessments.criteriaOptional', null, "Acceptance criteria (optional)")}
                         rows={3}
                         maxLength={8000}
                         placeholder={t('deepAssessments.form.criteriaHint')}
@@ -273,14 +273,14 @@ export default function CreateAssessmentDrawer({ visible, initialProjectId = '',
                         <OutputLanguageField formApi={formApi} />
                         <Form.Select
                             field="model"
-                            label={t('deepAssessments.model', null, '模型渠道')}
+                            label={t('deepAssessments.model', null, "Model channel")}
                             optionList={[{ value: '', label: t('common.default') }, ...models]}
                             renderSelectedItem={selectedModelChannelName}
                             style={{ width: '100%' }}
                         />
                         <Form.Select
                             field="role"
-                            label={t('deepAssessments.role', null, '角色')}
+                            label={t('deepAssessments.role', null, "Role")}
                             optionList={roles}
                             renderSelectedItem={option => (
                                 <span className="assessment-role-option">
@@ -293,7 +293,7 @@ export default function CreateAssessmentDrawer({ visible, initialProjectId = '',
                         <div className="assessment-project-field">
                             <Form.Select
                                 field="project_id"
-                                label={t('deepAssessments.project', null, '关联项目')}
+                                label={t('deepAssessments.project', null, "Project")}
                                 optionList={[{ value: '', label: t('deepAssessments.none') }, ...projects]}
                                 style={{ width: '100%' }}
                                 onChange={changeProject}
@@ -306,14 +306,14 @@ export default function CreateAssessmentDrawer({ visible, initialProjectId = '',
                                     disabled={saving}
                                     onClick={() => setProjectFormOpen(true)}
                                 >
-                                    {t('projects.newProject', null, '新建项目')}
+                                    {t('projects.newProject', null, "New project")}
                                 </Button>
                             )}
                         </div>
                         {projectId && <ProjectAssetScope key={projectId} projectId={projectId} />}
                         <Form.InputNumber
                             field="concurrency"
-                            label={t('deepAssessments.concurrency', null, '并行步骤（1–16）')}
+                            label={t('deepAssessments.concurrency', null, "Parallel steps")}
                             min={1}
                             max={16}
                             style={{ width: '100%' }}
@@ -336,7 +336,7 @@ export default function CreateAssessmentDrawer({ visible, initialProjectId = '',
                         />
                         <Form.Select
                             field="noise_profile"
-                            label={t('deepAssessments.noiseProfile', null, '任务速率/噪音档位')}
+                            label={t('deepAssessments.noiseProfile', null, "Task rate profile")}
                             optionList={rateOptions(t)}
                             style={{ width: '100%' }}
                         />
@@ -386,7 +386,7 @@ export default function CreateAssessmentDrawer({ visible, initialProjectId = '',
                     ) : null}
                     <Form.Switch
                         field="auto_resume"
-                        label={t('deepAssessments.autoResume', null, '服务重启后自动恢复结果明确的步骤')}
+                        label={t('deepAssessments.autoResume', null, "Automatically resume unambiguous work after a server restart")}
                     />
                     <Banner
                         type="info"

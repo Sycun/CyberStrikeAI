@@ -298,7 +298,7 @@ Evaluates an expression and outputs `matched` (`true` / `false`).
 
 - The **first outgoing edge** defaults to the **“yes”** branch (`matched == true`)
 - The **second outgoing edge** defaults to the **“no”** branch (`matched == false`)
-- Edge labels such as `是` / `否` (or `yes` / `no`, `true` / `false`) help identify branches
+- Edge labels such as `yes` / `no` (also `是` / `否`, or `true` / `false`) help identify branches
 - A third or later edge needs a custom **edge condition**
 
 Edge condition examples (select an edge, configure in the right panel):

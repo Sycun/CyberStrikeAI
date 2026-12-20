@@ -261,15 +261,15 @@ func (h *UpdateHandler) Check(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	targetDesc := fmt.Sprintf("分支 %s", snap.TargetBranch)
+	targetDesc := fmt.Sprintf("branch %s", snap.TargetBranch)
 	if snap.Channel == update.ChannelStable {
 		if snap.TargetTag != "" {
-			targetDesc = fmt.Sprintf("正式版标签 %s", snap.TargetTag)
+			targetDesc = fmt.Sprintf("stable tag %s", snap.TargetTag)
 		} else {
-			targetDesc = "正式版通道"
+			targetDesc = "stable channel"
 		}
 	}
-	h.record(c, "update.check", resultOf(snap.CheckError), fmt.Sprintf("检查更新：%s（%s）", snap.Repo, targetDesc), map[string]interface{}{
+	h.record(c, "update.check", resultOf(snap.CheckError), fmt.Sprintf("Check for updates: %s (%s)", snap.Repo, targetDesc), map[string]interface{}{
 		"channel": snap.Channel, "target_tag": snap.TargetTag, "target_branch": snap.TargetBranch,
 		"commit": snap.Commit, "remote_commit": snap.RemoteCommit, "behind": snap.Behind, "ahead": snap.Ahead, "error": snap.CheckError,
 	})
@@ -283,7 +283,7 @@ func (h *UpdateHandler) Branches(c *gin.Context) {
 	if repoParam, hasRepo := c.GetQuery("repo"); hasRepo {
 		repoParam = strings.TrimSpace(repoParam)
 		if repoParam != "" && !update.ValidRemoteURL(repoParam) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "仓库地址不合法（只允许 https/http/ssh/git/file://、git@host:owner/repo.git 或本机绝对路径）"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid repository URL (only https/http/ssh/git/file://, git@host:owner/repo.git, or a local absolute path is allowed)"})
 			return
 		}
 		opts.Repo = repoParam
@@ -291,7 +291,7 @@ func (h *UpdateHandler) Branches(c *gin.Context) {
 	if proxyParam, hasProxy := c.GetQuery("proxy"); hasProxy {
 		resolved := h.resolveProxyInput(proxyParam)
 		if resolved != "" && !update.ValidProxyURL(resolved) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "更新代理地址不合法（只允许 http/https/socks5/socks5h://host:port）"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid update proxy URL (only http/https/socks5/socks5h://host:port is allowed)"})
 			return
 		}
 		opts.Proxy = resolved
@@ -321,7 +321,7 @@ func (h *UpdateHandler) SaveSource(c *gin.Context) {
 		Proxy   *string `json:"proxy"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Request body is not valid JSON"})
 		return
 	}
 	body.Repo = strings.TrimSpace(body.Repo)
@@ -336,23 +336,23 @@ func (h *UpdateHandler) SaveSource(c *gin.Context) {
 		proxy = h.resolveProxyInput(*body.Proxy)
 	}
 	if body.Repo != "" && !update.ValidRemoteURL(body.Repo) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "仓库地址不合法（只允许 https/http/ssh/git/file://、git@host:owner/repo.git 或本机绝对路径）"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid repository URL (only https/http/ssh/git/file://, git@host:owner/repo.git, or a local absolute path is allowed)"})
 		return
 	}
 	if channel != "" && !update.ValidChannel(channel) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "更新通道不合法（只允许 stable 或 beta）"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid update channel (only stable or beta is allowed)"})
 		return
 	}
 	if body.Branch != "" && !update.ValidName(body.Branch) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "目标分支名不合法"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid target branch name"})
 		return
 	}
 	if proxy != "" && !update.ValidProxyURL(proxy) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "更新代理地址不合法（只允许 http/https/socks5/socks5h://host:port）"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid update proxy URL (only http/https/socks5/socks5h://host:port is allowed)"})
 		return
 	}
 	if h.saveUpdateCfg == nil && h.saveSource == nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "本次启动没有接入配置保存，更新源改不了"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Configuration saving is unavailable in this boot; the update source cannot be changed"})
 		return
 	}
 	release, err := update.LockInstall(h.options())
@@ -362,7 +362,7 @@ func (h *UpdateHandler) SaveSource(c *gin.Context) {
 	}
 	defer release()
 	if busy := h.activeJob(); busy != nil {
-		c.JSON(http.StatusConflict, gin.H{"error": "更新进行中，不能切换更新源", "job": busy})
+		c.JSON(http.StatusConflict, gin.H{"error": "An update is in progress; the update source cannot be switched", "job": busy})
 		return
 	}
 	nextCfg := config.UpdateConfig{
@@ -377,30 +377,30 @@ func (h *UpdateHandler) SaveSource(c *gin.Context) {
 		err = h.saveSource(body.Repo)
 	}
 	if err != nil {
-		h.record(c, "update.source", "failure", "保存更新源失败: "+err.Error(), map[string]interface{}{"error": err.Error()})
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "保存失败：" + err.Error()})
+		h.record(c, "update.source", "failure", "Failed to save update source: "+err.Error(), map[string]interface{}{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Save failed: " + err.Error()})
 		return
 	}
 	redactedProxy := update.RedactProxyURL(proxy)
 	effectiveChannel := nextCfg.EffectiveChannel()
-	message := "更新源已保存"
+	message := "Update source saved"
 	if body.Repo != "" {
-		message += "：" + body.Repo
+		message += ": " + body.Repo
 	} else {
-		message += "（官方仓库）"
+		message += " (official repository)"
 	}
 	if effectiveChannel == update.ChannelBeta {
-		message += " / Beta 通道"
+		message += " / Beta channel"
 		if body.Branch != "" {
-			message += "（分支 " + body.Branch + "）"
+			message += " (branch " + body.Branch + ")"
 		} else {
-			message += "（默认分支）"
+			message += " (default branch)"
 		}
 	} else {
-		message += " / 正式版通道（稳定标签）"
+		message += " / stable channel (stable tags)"
 	}
 	if redactedProxy != "" {
-		message += " / 代理 " + redactedProxy
+		message += " / proxy " + redactedProxy
 	}
 	h.record(c, "update.source", "success", message, map[string]interface{}{
 		"repo":    body.Repo,
@@ -427,18 +427,18 @@ func (h *UpdateHandler) Adopt(c *gin.Context) {
 	}
 	if c.Request.ContentLength > 0 {
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Request body is not valid JSON"})
 			return
 		}
 	}
 	if body.Confirm && body.Restart && h.prepareRestart == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "本次启动没有提供重启钩子，接入完成后请由外部进程管理器重启服务"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "No restart hook is available in this boot; after adoption completes, restart the service via your external process manager"})
 		return
 	}
 	if !body.Confirm {
 		plan, err := update.Preview(c.Request.Context(), h.options())
 		if err != nil {
-			h.record(c, "update.adopt", "failure", "接入预览失败: "+err.Error(), map[string]interface{}{"error": errMessage(err)})
+			h.record(c, "update.adopt", "failure", "Adoption preview failed: "+err.Error(), map[string]interface{}{"error": errMessage(err)})
 			c.JSON(statusForError(err), errorBody(err))
 			return
 		}
@@ -447,10 +447,10 @@ func (h *UpdateHandler) Adopt(c *gin.Context) {
 	}
 	job, started := h.startJob("adopt", body.Restart, update.Adopt)
 	if !started {
-		c.JSON(http.StatusConflict, gin.H{"error": "已有一次更新在进行中", "job": job, "bootID": h.bootID})
+		c.JSON(http.StatusConflict, gin.H{"error": "An update is already in progress", "job": job, "bootID": h.bootID})
 		return
 	}
-	h.record(c, "update.adopt", "started", "开始把目录接入更新源", map[string]interface{}{"job": job.ID, "restart": body.Restart})
+	h.record(c, "update.adopt", "started", "Started adopting the directory into the update source", map[string]interface{}{"job": job.ID, "restart": body.Restart})
 	c.JSON(http.StatusAccepted, gin.H{"job_id": job.ID, "state": job.State, "bootID": h.bootID})
 }
 
@@ -470,12 +470,12 @@ func (h *UpdateHandler) Apply(c *gin.Context) {
 	}
 	if c.Request.ContentLength > 0 {
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "请求体不是合法 JSON"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Request body is not valid JSON"})
 			return
 		}
 	}
 	if body.Restart && h.prepareRestart == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "本次启动没有提供重启钩子，更新完成后请由外部进程管理器重启服务"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "No restart hook is available in this boot; after the update completes, restart the service via your external process manager"})
 		return
 	}
 
@@ -485,10 +485,10 @@ func (h *UpdateHandler) Apply(c *gin.Context) {
 		return update.Apply(ctx, opts, onStep)
 	})
 	if !started {
-		c.JSON(http.StatusConflict, gin.H{"error": "已有一次更新在进行中", "job": job, "bootID": h.bootID})
+		c.JSON(http.StatusConflict, gin.H{"error": "An update is already in progress", "job": job, "bootID": h.bootID})
 		return
 	}
-	h.record(c, "update.apply", "started", "开始一键更新源码并重编译", map[string]interface{}{
+	h.record(c, "update.apply", "started", "Started one-click source update and rebuild", map[string]interface{}{
 		"job": job.ID, "restart": body.Restart, "allow_downgrade": allowDowngrade,
 	})
 
@@ -518,29 +518,29 @@ func (h *UpdateHandler) Restart(c *gin.Context) {
 		}
 	}()
 	if busy := h.activeJob(); busy != nil {
-		c.JSON(http.StatusConflict, gin.H{"error": "更新进行中，等它结束再重启", "job": busy})
+		c.JSON(http.StatusConflict, gin.H{"error": "An update is in progress; wait for it to finish before restarting", "job": busy})
 		return
 	}
 	if h.prepareRestart == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "本次启动没有提供重启钩子，请由外部进程管理器重启服务"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "No restart hook is available in this boot; restart the service via your external process manager"})
 		return
 	}
 	if needsRestart, _ := h.restartPending(); !needsRestart {
-		c.JSON(http.StatusConflict, gin.H{"error": "磁盘上的二进制与当前进程一致，没有待生效的版本", "reason": "nothing_pending"})
+		c.JSON(http.StatusConflict, gin.H{"error": "The binary on disk matches the running process; there is no pending version", "reason": "nothing_pending"})
 		return
 	}
 	if !update.StampBinary(h.root, h.options()).Exists {
-		c.JSON(http.StatusConflict, gin.H{"error": "磁盘上的二进制不存在，无法重启", "reason": "no_binary"})
+		c.JSON(http.StatusConflict, gin.H{"error": "The binary on disk does not exist; cannot restart", "reason": "no_binary"})
 		return
 	}
 	activationID := uuid.NewString()
 	restart, err := h.prepareRestart(activationID)
 	if err != nil {
-		failure := &update.Error{Reason: "restart_unavailable", Message: "无法启动磁盘上的二进制：" + err.Error()}
+		failure := &update.Error{Reason: "restart_unavailable", Message: "Failed to start the binary on disk: " + err.Error()}
 		c.JSON(statusForError(failure), errorBody(failure))
 		return
 	}
-	h.record(c, "update.restart", "started", "重启安装以运行磁盘上的新二进制", nil)
+	h.record(c, "update.restart", "started", "Restarting the installation to run the new binary on disk", nil)
 	c.JSON(http.StatusAccepted, gin.H{"restarting": true, "activation_id": activationID, "bootID": h.bootID})
 	scheduled = true
 	time.AfterFunc(updateRestartDelay, func() { defer release(); restart() })
@@ -558,7 +558,7 @@ func (h *UpdateHandler) Job(c *gin.Context) {
 // that update, rather than resetting away work nobody asked it to touch.
 func (h *UpdateHandler) Rollback(c *gin.Context) {
 	if busy := h.activeJob(); busy != nil {
-		c.JSON(http.StatusConflict, gin.H{"error": "更新进行中，不能同时回滚", "job": busy})
+		c.JSON(http.StatusConflict, gin.H{"error": "An update is in progress; cannot roll back at the same time", "job": busy})
 		return
 	}
 	res, err := h.rollback(c.Request.Context(), c, h.options(), "")
@@ -584,11 +584,11 @@ func (h *UpdateHandler) StartRollback(c *gin.Context) {
 		Restart      bool   `json:"restart"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || (len(body.TargetCommit) != 40 && len(body.TargetCommit) != 64) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "请提供已确认的完整回滚提交"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Please provide the full confirmed rollback commit"})
 		return
 	}
 	if body.Restart && h.prepareRestart == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "当前启动方式不支持自动重启"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "This boot mode does not support automatic restart"})
 		return
 	}
 	auditContext := c.Copy()
@@ -600,7 +600,7 @@ func (h *UpdateHandler) StartRollback(c *gin.Context) {
 		return res, err
 	})
 	if !started {
-		c.JSON(http.StatusConflict, gin.H{"error": "已有更新或回滚在进行中", "job": job, "bootID": h.bootID})
+		c.JSON(http.StatusConflict, gin.H{"error": "An update or rollback is already in progress", "job": job, "bootID": h.bootID})
 		return
 	}
 	c.JSON(http.StatusAccepted, gin.H{"job_id": job.ID, "state": job.State, "bootID": h.bootID})
@@ -609,10 +609,10 @@ func (h *UpdateHandler) StartRollback(c *gin.Context) {
 func (h *UpdateHandler) rollback(ctx context.Context, c *gin.Context, opts update.Options, target string) (*update.Result, error) {
 	res, err := update.RollbackTo(ctx, opts, target)
 	if err != nil {
-		h.record(c, "update.rollback", "failure", "回滚失败: "+err.Error(), map[string]interface{}{"error": errMessage(err)})
+		h.record(c, "update.rollback", "failure", "Rollback failed: "+err.Error(), map[string]interface{}{"error": errMessage(err)})
 		return nil, err
 	}
-	h.record(c, "update.rollback", "success", fmt.Sprintf("已回滚到 %s", res.ToCommit), map[string]interface{}{
+	h.record(c, "update.rollback", "success", fmt.Sprintf("Rolled back to %s", res.ToCommit), map[string]interface{}{
 		"from": res.FromCommit, "to": res.ToCommit,
 	})
 	return res, nil
@@ -659,7 +659,7 @@ func (h *UpdateHandler) startJob(kind string, restart bool, run func(context.Con
 			job.Steps = append(job.Steps, s)
 			h.mu.Unlock()
 			if h.logger != nil {
-				h.logger.Info("更新进度", zap.String("phase", s.Phase), zap.String("message", s.Message))
+				h.logger.Info("Update progress", zap.String("phase", s.Phase), zap.String("message", s.Message))
 			}
 		}
 		res, err := run(ctx, opts, onStep)

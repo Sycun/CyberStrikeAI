@@ -1,4 +1,4 @@
-/** 合并重复资产：选择主资产，POST /assets/merge（后端要求两条资产共享域名/IP/Host）。 */
+/** Merge duplicate assets: choose the primary asset, then POST /assets/merge (the backend requires both assets to share a domain/IP/host). */
 import { useEffect, useMemo, useState } from 'react';
 import { Banner, Radio, RadioGroup, Space, Typography } from '@douyinfe/semi-ui';
 import { api, errorMessage } from '../../../lib/http';
@@ -32,11 +32,11 @@ export default function AssetMergeModal({ visible, assets, onClose, onDone }) {
                 asset_ids: list.map(item => item.id),
                 primary_id: primaryId || list[0].id
             });
-            toastSuccess(t('assets.mergeDone', { count: Number(result?.merged || list.length) }, `已合并 ${Number(result?.merged || list.length)} 个资产`));
+            toastSuccess(t('assets.mergeDone', { count: Number(result?.merged || list.length) }, "Merged {{count}} assets"));
             onDone?.();
             onClose?.();
         } catch (submitError) {
-            setError(errorMessage(submitError, t('assets.mergeFailed', null, '合并资产失败')));
+            setError(errorMessage(submitError, t('assets.mergeFailed', null, "Failed to merge assets")));
         } finally {
             setBusy(false);
         }
@@ -45,11 +45,11 @@ export default function AssetMergeModal({ visible, assets, onClose, onDone }) {
     return (
         <Drawer
             visible={visible}
-            title={t('assets.mergeDuplicates', null, '合并重复资产')}
+            title={t('assets.mergeDuplicates', null, "Merge duplicates")}
             width={560}
             onCancel={onClose}
             onOk={submit}
-            okText={t('assets.merge', null, '合并')}
+            okText={t('assets.merge', null, "Merge")}
             okButtonProps={{ disabled: list.length < 2 }}
             confirmLoading={busy}
         >
@@ -58,12 +58,12 @@ export default function AssetMergeModal({ visible, assets, onClose, onDone }) {
                     type="warning"
                     bordered
                     closeIcon={null}
-                    description={t('assets.mergeRequiresMultiple', null, '请至少选择两个重复资产')}
+                    description={t('assets.mergeRequiresMultiple', null, "Select at least two duplicate assets")}
                 />
             ) : (
                 <Space vertical align="start" spacing={8} style={{ width: '100%' }}>
                     <Text type="tertiary">
-                        {t('assets.mergeHint', null, '将保留一个主资产，其余资产的空字段与标签会合并进来，然后删除被合并记录。所选资产必须共享域名、IP 或 Host。')}
+                        {t('assets.mergeHint', null, "Keep one primary record, fill missing fields and combine tags, then remove the other records. Records must share a domain, IP or host.")}
                     </Text>
                     <RadioGroup value={primaryId} onChange={event => setPrimaryId(event.target.value)}>
                         <Space vertical align="start" spacing={4}>

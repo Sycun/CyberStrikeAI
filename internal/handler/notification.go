@@ -15,7 +15,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// NotificationHandler 聚合通知（Phase 2：服务端统一计算）
+// NotificationHandler aggregates notifications (Phase 2: unified server-side computation)
 type NotificationHandler struct {
 	db           *database.DB
 	agentHandler *AgentHandler
@@ -24,7 +24,7 @@ type NotificationHandler struct {
 
 const notificationReadMaxRows = 150
 
-// NotificationSummaryItem 通知项
+// NotificationSummaryItem is a notification item
 type NotificationSummaryItem struct {
 	ID         string `json:"id"`
 	Level      string `json:"level"` // p0/p1/p2
@@ -35,15 +35,15 @@ type NotificationSummaryItem struct {
 	Count      int    `json:"count,omitempty"`
 	Actionable bool   `json:"actionable"`
 	Read       bool   `json:"read"`
-	// 以下字段用于前端深链跳转（通知即入口）
+	// The following fields are used for frontend deep-link navigation (notifications act as entry points)
 	ConversationID  string `json:"conversationId,omitempty"`
 	VulnerabilityID string `json:"vulnerabilityId,omitempty"`
 	ExecutionID     string `json:"executionId,omitempty"`
 	InterruptID     string `json:"interruptId,omitempty"`
-	SessionID       string `json:"sessionId,omitempty"` // C2 会话（如新会话上线）
+	SessionID       string `json:"sessionId,omitempty"` // C2 session (e.g. a new session comes online)
 }
 
-// NotificationSummaryResponse 聚合响应
+// NotificationSummaryResponse is the aggregated response
 type NotificationSummaryResponse struct {
 	SinceMs     int64                     `json:"sinceMs"`
 	GeneratedAt string                    `json:"generatedAt"`
@@ -84,7 +84,7 @@ func unixSecToRFC3339(sec int64) string {
 
 func normalizedSinceSec(sinceMs int64) int64 {
 	sec := sinceMs / 1000
-	// SQLite 默认时间精度到秒；给 1s 回看窗口，避免“同秒内新增”被漏算。
+	// SQLite timestamps default to second precision; look back 1s to avoid missing additions within the same second.
 	if sec > 0 {
 		return sec - 1
 	}
@@ -99,7 +99,7 @@ func normalizeSinceMs(raw int64) int64 {
 	if raw > 0 {
 		return raw
 	}
-	// 默认仅看最近 24 小时，避免首次打开拉全量历史噪音。
+	// Default to only the last 24 hours to avoid pulling all historical noise on first open.
 	return time.Now().Add(-24 * time.Hour).UnixMilli()
 }
 
@@ -116,13 +116,16 @@ func levelBySeverity(sev string) string {
 
 func requestWantsEnglish(c *gin.Context) bool {
 	if c == nil {
-		return false
+		return true
 	}
 	lang := strings.ToLower(strings.TrimSpace(c.Query("lang")))
 	if lang == "" {
 		lang = strings.ToLower(strings.TrimSpace(c.GetHeader("Accept-Language")))
 	}
-	return strings.HasPrefix(lang, "en")
+	if lang == "" {
+		return true
+	}
+	return !strings.HasPrefix(lang, "zh")
 }
 
 func i18nText(english bool, zh string, en string) string {
@@ -257,7 +260,7 @@ func (h *NotificationHandler) loadPendingHITLItems(limit int, english bool, acce
 
 func (h *NotificationHandler) loadVulnerabilityItems(sinceMs int64, limit int, english bool, access database.RBACListAccess) ([]NotificationSummaryItem, map[string]int, error) {
 	sinceSec := normalizedSinceSec(sinceMs)
-	// 先用保守的 48h 字典序下界命中 idx_vulnerabilities_created_at 索引，再由 strftime 做跨时区精确过滤。
+	// Use a conservative 48h lexicographic lower bound first to hit idx_vulnerabilities_created_at, then apply exact cross-timezone filtering with strftime.
 	createdAtLowerBound := ""
 	if sinceSec > 48*3600 {
 		createdAtLowerBound = time.Unix(sinceSec-48*3600, 0).UTC().Format("2006-01-02")
@@ -340,7 +343,7 @@ func (h *NotificationHandler) loadVulnerabilityItems(sinceMs int64, limit int, e
 	return items, counts, nil
 }
 
-// loadC2SessionOnlineEvents 新会话上线（c2_events：session + critical，与 Manager.IngestCheckIn 一致）
+// loadC2SessionOnlineEvents handles new sessions coming online (c2_events: session + critical, matching Manager.IngestCheckIn)
 func (h *NotificationHandler) loadC2SessionOnlineEvents(sinceMs int64, limit int, english bool, access database.RBACListAccess) ([]NotificationSummaryItem, int, error) {
 	sinceSec := normalizedSinceSec(sinceMs)
 	events, err := h.db.ListC2EventsForAccess(database.ListC2EventsFilter{
@@ -621,7 +624,7 @@ func normalizeMarkableEventID(id string) (string, bool) {
 	if v == "" {
 		return "", false
 	}
-	// 仅允许“可读后隐藏”的信息类事件；Actionable 事件不参与 read 标记。
+	// Only informational events that are hidden after reading are allowed; Actionable events do not participate in read marking.
 	allowedPrefixes := []string{
 		"vuln:",
 		"exec_failed:",
@@ -637,7 +640,7 @@ func normalizeMarkableEventID(id string) (string, bool) {
 	return "", false
 }
 
-// MarkRead 按事件 ID 标记已读
+// MarkRead marks notifications as read by event ID
 func (h *NotificationHandler) MarkRead(c *gin.Context) {
 	if h.db == nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to prepare notification read table"})
@@ -692,12 +695,12 @@ func (h *NotificationHandler) MarkRead(c *gin.Context) {
 		return
 	}
 	if err := pruneNotificationReads(h.db, session.UserID, notificationReadMaxRows); err != nil {
-		h.logger.Warn("裁剪通知已读记录失败", zap.Error(err))
+		h.logger.Warn("Failed to prune notification read records", zap.Error(err))
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "marked": marked})
 }
 
-// GetSummary 返回通知聚合视图（用于头部铃铛）
+// GetSummary returns the notification aggregation view (for the header bell)
 func (h *NotificationHandler) GetSummary(c *gin.Context) {
 	if h.db == nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database unavailable"})
@@ -720,7 +723,7 @@ func (h *NotificationHandler) GetSummary(c *gin.Context) {
 		var err error
 		hitlItems, err = h.loadPendingHITLItems(limit, english, access)
 		if err != nil {
-			h.logger.Warn("加载 HITL 通知失败", zap.Error(err))
+			h.logger.Warn("Failed to load HITL notifications", zap.Error(err))
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to summarize hitl notifications"})
 			return
 		}
@@ -738,7 +741,7 @@ func (h *NotificationHandler) GetSummary(c *gin.Context) {
 		var err error
 		vulnItems, vulnCounts, err = h.loadVulnerabilityItems(sinceMs, limit, english, access)
 		if err != nil {
-			h.logger.Warn("加载漏洞通知失败", zap.Error(err))
+			h.logger.Warn("Failed to load vulnerability notifications", zap.Error(err))
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to summarize vulnerabilities"})
 			return
 		}
@@ -750,7 +753,7 @@ func (h *NotificationHandler) GetSummary(c *gin.Context) {
 		var err error
 		c2OnlineItems, c2OnlineCount, err = h.loadC2SessionOnlineEvents(sinceMs, limit, english, access)
 		if err != nil {
-			h.logger.Warn("加载 C2 会话上线通知失败", zap.Error(err))
+			h.logger.Warn("Failed to load C2 session online notifications", zap.Error(err))
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to summarize c2 session events"})
 			return
 		}
@@ -775,7 +778,7 @@ func (h *NotificationHandler) GetSummary(c *gin.Context) {
 	session, _ := security.CurrentSession(c)
 	items, err := h.applyReadStates(session.UserID, items)
 	if err != nil {
-		h.logger.Warn("加载通知已读状态失败", zap.Error(err))
+		h.logger.Warn("Failed to load notification read states", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load notification read states"})
 		return
 	}

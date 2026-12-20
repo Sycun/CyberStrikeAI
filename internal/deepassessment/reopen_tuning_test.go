@@ -37,7 +37,7 @@ func TestReopenCompletedTaskHotTuningAndNoYieldStopLoss(t *testing.T) {
 
 	// 2. Simulate a completed task with an existing step, then test ReopenTask.
 	if err := s.Change(task.ID, "", "completed", "Done phase 1", func(cur *Task) error {
-		cur.Steps = []Step{{ID: "s1", Title: "Initial recon", Instruction: "Check首页", DependsOn: []string{}, Status: "completed", Summary: "200 OK"}}
+		cur.Steps = []Step{{ID: "s1", Title: "Initial recon", Instruction: "Check homepage", DependsOn: []string{}, Status: "completed", Summary: "200 OK"}}
 		cur.Status = "completed"
 		return nil
 	}); err != nil {
@@ -52,12 +52,12 @@ func TestReopenCompletedTaskHotTuningAndNoYieldStopLoss(t *testing.T) {
 
 	// Reopen with appended criteria + injected step succeeds and preserves s1!
 	if err := e.ReopenTask(task.ID, "owner", completedTask.Revision, ReopenInput{
-		AppendCriteria: "验证后台管理接口未授权访问",
-		Guidance:       "新增发现 /admin-v2 子路径",
+		AppendCriteria: "Verify unauthorized access to admin endpoints",
+		Guidance:       "New finding: /admin-v2 subpath",
 		NewStep: &Step{
 			ID:          "s2",
-			Title:       "测试 /admin-v2 鉴权",
-			Instruction: "验证 /admin-v2 接口访问控制",
+			Title:       "Test /admin-v2 authentication",
+			Instruction: "Verify access control on /admin-v2",
 			Priority:    10,
 		},
 		AutoStart: false,

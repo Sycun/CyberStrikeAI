@@ -1,4 +1,4 @@
-/** 漏洞列表：服务端分页表格 + 行内操作 + 多选。 */
+/** Vulnerability list: server-paginated table + inline actions + multi-select. */
 import { Button, Dropdown, Select, Tag, Typography } from '@douyinfe/semi-ui';
 import { formatDateTime } from '../../lib/format';
 import { DataTable, SeverityTag, StatusTag } from '../../components/ui';
@@ -34,16 +34,16 @@ export default function VulnTable({
 }) {
     const columns = [
         {
-            title: t('vulnerabilityPage.tableTitle', null, '漏洞名称'),
+            title: t('vulnerabilityPage.tableTitle', null, "Finding"),
             dataIndex: 'title',
             ellipsis: true,
             render: (_, record) => {
                 const metaText = [
                     record.type || '—',
                     record.project_id && projectNames?.[record.project_id] ? projectNames[record.project_id] : '',
-                    record.case_id ? t('vulnerabilityPage.mergedRecord', null, '已归并') : '',
-                    record.assessment_id ? t('vulnerabilityPage.assessmentTask', null, '深度测评') : '',
-                    record.archived ? t('projects.statusArchived', null, '已归档') : ''
+                    record.case_id ? t('vulnerabilityPage.mergedRecord', null, "Merged") : '',
+                    record.assessment_id ? t('vulnerabilityPage.assessmentTask', null, "Deep assessment") : '',
+                    record.archived ? t('projects.statusArchived', null, "Archived") : ''
                 ].filter(Boolean).join(' · ');
                 return (
                     <div className="vulnerability-title-cell">
@@ -54,19 +54,19 @@ export default function VulnTable({
             }
         },
         {
-            title: t('vulnerabilityPage.tableSeverity', null, '严重度'),
+            title: t('vulnerabilityPage.tableSeverity', null, "Severity"),
             dataIndex: 'severity',
             width: 92,
             render: severity => <SeverityTag severity={severity} />
         },
         {
-            title: t('vulnerabilityPage.tableStatus', null, '状态'),
+            title: t('vulnerabilityPage.tableStatus', null, "Status"),
             dataIndex: 'status',
             width: 96,
             render: status => <StatusTag status={status} label={statusText(t, status)} />
         },
         {
-            title: t('vulnerabilityPage.detailTarget', null, '目标 / 宿主'),
+            title: t('vulnerabilityPage.detailTarget', null, "Target"),
             dataIndex: 'target',
             width: 210,
             ellipsis: true,
@@ -86,32 +86,32 @@ export default function VulnTable({
             }
         },
         {
-            title: t('vulnerabilityPage.tableSource', null, '来源'),
+            title: t('vulnerabilityPage.tableSource', null, "Source"),
             dataIndex: 'conversation_tag',
             width: 150,
             render: (_, record) => <SourceCell record={record} />
         },
         {
-            title: t('vulnerabilityPage.tableDate', null, '创建时间'),
+            title: t('vulnerabilityPage.tableDate', null, "Discovered"),
             dataIndex: 'created_at',
             width: 168,
             render: value => <span className="vulnerability-time">{formatDateTime(value)}</span>
         },
         {
-            title: t('vulnerabilityPage.tableActions', null, '操作'),
+            title: t('vulnerabilityPage.tableActions', null, "Actions"),
             dataIndex: 'id',
             width: canWrite ? 240 : 180,
             render: (_, record) => (
                 <div className="vulnerability-row-actions">
                     <Button size="small" theme="borderless" onClick={event => { event.stopPropagation(); onOpen(record.id); }}>
-                        {t('vulnerabilityPage.rowView', null, '详情')}
+                        {t('vulnerabilityPage.rowView', null, "Details")}
                     </Button>
                     <span onClick={event => event.stopPropagation()}>
                         <Dropdown trigger="click" clickToHide menu={[
                             { node: 'item', name: t('vulnerabilityDownload.markdown'), onClick: () => onDownload(record, 'md') },
                             { node: 'item', name: t('vulnerabilityDownload.word'), onClick: () => onDownload(record, 'docx') }
                         ]}>
-                            <Button size="small" theme="borderless">{t('vulnerabilityPage.tableDownload', null, '下载')}</Button>
+                            <Button size="small" theme="borderless">{t('vulnerabilityPage.tableDownload', null, "Download")}</Button>
                         </Dropdown>
                     </span>
                     {canWrite && (
@@ -120,7 +120,7 @@ export default function VulnTable({
                             theme="borderless"
                             onClick={event => { event.stopPropagation(); onEdit(record); }}
                         >
-                            {t('common.edit', null, '编辑')}
+                            {t('common.edit', null, "Edit")}
                         </Button>
                     )}
                     {canWrite && !record.project_archived && (
@@ -129,7 +129,7 @@ export default function VulnTable({
                             theme="borderless"
                             onClick={event => { event.stopPropagation(); onArchive(record); }}
                         >
-                            {record.archived ? t('projects.restore', null, '恢复') : t('projects.archiveProject', null, '归档')}
+                            {record.archived ? t('projects.restore', null, "Restore") : t('projects.archiveProject', null, "Archive")}
                         </Button>
                     )}
                     {canDelete && (
@@ -139,7 +139,7 @@ export default function VulnTable({
                             type="danger"
                             onClick={event => { event.stopPropagation(); onDelete(record); }}
                         >
-                            {t('common.delete', null, '删除')}
+                            {t('common.delete', null, "Delete")}
                         </Button>
                     )}
                 </div>
@@ -170,7 +170,7 @@ export default function VulnTable({
             rowKey="id"
             toolbar={tableToolbar}
             onRefresh={onRefresh}
-            emptyText={t('vulnerabilityPage.noRecords', null, '暂无漏洞记录')}
+            emptyText={t('vulnerabilityPage.noRecords', null, "No vulnerability records")}
             scroll={{ x: scrollX }}
             rowSelection={canDelete ? {
                 width: 48,

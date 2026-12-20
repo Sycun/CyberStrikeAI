@@ -1,4 +1,4 @@
-// Package mcp 外部 MCP 客户端 - 基于官方 go-sdk 实现，保证协议兼容性
+// Package mcp implements the external MCP client based on the official go-sdk to ensure protocol compatibility
 package mcp
 
 import (
@@ -23,7 +23,7 @@ const (
 	clientVersion = "1.0.0"
 )
 
-// sdkClient 基于官方 MCP Go SDK 的外部 MCP 客户端，实现 ExternalMCPClient 接口
+// sdkClient is an external MCP client based on the official MCP Go SDK and implements the ExternalMCPClient interface
 type sdkClient struct {
 	session *mcp.ClientSession
 	client  *mcp.Client
@@ -32,7 +32,7 @@ type sdkClient struct {
 	status  string // "disconnected", "connecting", "connected", "error"
 }
 
-// newSDKClientFromSession 用已连接成功的 session 构造（供 createSDKClient 内部使用）
+// newSDKClientFromSession constructs from an already-connected session (for internal use by createSDKClient)
 func newSDKClientFromSession(session *mcp.ClientSession, client *mcp.Client, logger *zap.Logger) *sdkClient {
 	return &sdkClient{
 		session: session,
@@ -42,7 +42,7 @@ func newSDKClientFromSession(session *mcp.ClientSession, client *mcp.Client, log
 	}
 }
 
-// lazySDKClient 延迟连接：Initialize() 时才调用官方 SDK 建立连接，对外实现 ExternalMCPClient
+// lazySDKClient connects lazily: it calls the official SDK to establish the connection only on Initialize(), implementing ExternalMCPClient
 type lazySDKClient struct {
 	serverCfg     config.ExternalMCPServerConfig
 	logger        *zap.Logger
@@ -158,7 +158,7 @@ func (c *lazySDKClient) ListTools(ctx context.Context) ([]Tool, error) {
 	inner := c.inner
 	c.mu.RUnlock()
 	if inner == nil {
-		return nil, fmt.Errorf("未连接")
+		return nil, fmt.Errorf("not connected")
 	}
 	return inner.ListTools(ctx)
 }
@@ -168,7 +168,7 @@ func (c *lazySDKClient) CallTool(ctx context.Context, name string, args map[stri
 	inner := c.inner
 	c.mu.RUnlock()
 	if inner == nil {
-		return nil, fmt.Errorf("未连接")
+		return nil, fmt.Errorf("not connected")
 	}
 	return inner.CallTool(ctx, name, args)
 }
@@ -190,7 +190,7 @@ func (c *lazySDKClient) Close() error {
 	return nil
 }
 
-// markDisconnected 在检测到传输层断连时关闭底层 session，避免 IsConnected 仍返回 true。
+// markDisconnected closes the underlying session when a transport-level disconnect is detected, preventing IsConnected from still returning true.
 func (c *lazySDKClient) markDisconnected() {
 	c.mu.Lock()
 	inner := c.inner
@@ -224,14 +224,14 @@ func (c *sdkClient) IsConnected() bool {
 }
 
 func (c *sdkClient) Initialize(ctx context.Context) error {
-	// sdkClient 由 createSDKClient 在 Connect 成功后才创建，因此 Initialize 时已经连接
-	// 此方法仅用于满足 ExternalMCPClient 接口，实际连接在 createSDKClient 中完成
+	// sdkClient is created by createSDKClient only after a successful Connect, so it is already connected by Initialize.
+	// This method exists only to satisfy the ExternalMCPClient interface; the actual connection is made in createSDKClient.
 	return nil
 }
 
 func (c *sdkClient) ListTools(ctx context.Context) ([]Tool, error) {
 	if c.session == nil {
-		return nil, fmt.Errorf("未连接")
+		return nil, fmt.Errorf("not connected")
 	}
 	res, err := c.session.ListTools(ctx, nil)
 	if err != nil {
@@ -245,7 +245,7 @@ func (c *sdkClient) ListTools(ctx context.Context) ([]Tool, error) {
 
 func (c *sdkClient) CallTool(ctx context.Context, name string, args map[string]interface{}) (*ToolResult, error) {
 	if c.session == nil {
-		return nil, fmt.Errorf("未连接")
+		return nil, fmt.Errorf("not connected")
 	}
 	params := &mcp.CallToolParams{
 		Name:      name,
@@ -268,7 +268,7 @@ func (c *sdkClient) Close() error {
 	return nil
 }
 
-// sdkToolsToOur 将 SDK 的 []*mcp.Tool 转为我们的 []Tool
+// sdkToolsToOur converts the SDK's []*mcp.Tool to our []Tool
 func sdkToolsToOur(tools []*mcp.Tool) []Tool {
 	if len(tools) == 0 {
 		return nil
@@ -280,7 +280,7 @@ func sdkToolsToOur(tools []*mcp.Tool) []Tool {
 		}
 		schema := make(map[string]interface{})
 		if t.InputSchema != nil {
-			// SDK InputSchema 可能为 *jsonschema.Schema 或 map，统一转为 map
+			// SDK InputSchema may be *jsonschema.Schema or a map; normalize it to a map
 			if m, ok := t.InputSchema.(map[string]interface{}); ok {
 				schema = m
 			} else {
@@ -317,7 +317,7 @@ func sdkToolsToOur(tools []*mcp.Tool) []Tool {
 	return out
 }
 
-// sdkCallToolResultToOurs 将 SDK 的 *mcp.CallToolResult 转为我们的 *ToolResult
+// sdkCallToolResultToOurs converts the SDK's *mcp.CallToolResult to our *ToolResult
 func sdkCallToolResultToOurs(res *mcp.CallToolResult) *ToolResult {
 	if res == nil {
 		return &ToolResult{Content: []Content{}}
@@ -357,8 +357,8 @@ func mustJSON(v interface{}) []byte {
 	return b
 }
 
-// createSDKClient 根据配置创建并连接外部 MCP 客户端（使用官方 SDK），返回实现 ExternalMCPClient 的 *sdkClient
-// 若连接失败返回 (nil, error)。ctx 用于连接超时与取消。
+// createSDKClient creates and connects an external MCP client according to config (using the official SDK), returning *sdkClient which implements ExternalMCPClient.
+// On connection failure it returns (nil, error). ctx controls connection timeout and cancellation.
 func createSDKClient(ctx context.Context, serverCfg config.ExternalMCPServerConfig, logger *zap.Logger) (ExternalMCPClient, error) {
 	timeout := time.Duration(serverCfg.Timeout) * time.Second
 	if timeout <= 0 {
@@ -367,10 +367,10 @@ func createSDKClient(ctx context.Context, serverCfg config.ExternalMCPServerConf
 
 	transport := serverCfg.GetTransportType()
 	if transport == "" {
-		return nil, fmt.Errorf("配置缺少 command 或 url，且未指定 type/transport")
+		return nil, fmt.Errorf("configuration is missing command or url, and no type/transport is specified")
 	}
 
-	// 构造 ClientOptions：KeepAlive 心跳
+	// Build ClientOptions: KeepAlive heartbeat
 	var clientOpts *mcp.ClientOptions
 	if serverCfg.KeepAlive > 0 {
 		clientOpts = &mcp.ClientOptions{
@@ -387,10 +387,10 @@ func createSDKClient(ctx context.Context, serverCfg config.ExternalMCPServerConf
 	switch transport {
 	case "stdio":
 		if serverCfg.Command == "" {
-			return nil, fmt.Errorf("stdio 模式需要配置 command")
+			return nil, fmt.Errorf("stdio mode requires a command to be configured")
 		}
-		// 必须用 exec.Command 而非 CommandContext：doConnect 返回后 ctx 会被 cancel，
-		// 若用 CommandContext(ctx) 会立刻杀掉子进程，导致 ListTools 等后续请求失败、显示 0 工具
+		// Must use exec.Command rather than CommandContext: after doConnect returns, ctx is cancelled;
+		// using CommandContext(ctx) would kill the child process immediately, causing subsequent requests such as ListTools to fail and show 0 tools
 		cmd := exec.Command(serverCfg.Command, serverCfg.Args...)
 		if len(serverCfg.Env) > 0 {
 			cmd.Env = append(cmd.Env, envMapToSlice(serverCfg.Env)...)
@@ -402,10 +402,10 @@ func createSDKClient(ctx context.Context, serverCfg config.ExternalMCPServerConf
 		t = ct
 	case "sse":
 		if serverCfg.URL == "" {
-			return nil, fmt.Errorf("sse 模式需要配置 url")
+			return nil, fmt.Errorf("sse mode requires a url to be configured")
 		}
-		// SSE 是长连接（GET 流持续打开），不能设置 http.Client.Timeout（会在超时后杀掉整个连接导致 EOF）。
-		// 超时由每次 ListTools/CallTool 的 context 单独控制。
+		// SSE is a long-lived connection (the GET stream stays open), so http.Client.Timeout cannot be set (it would kill the entire connection after the timeout and cause EOF).
+		// Timeouts are controlled individually by the context of each ListTools/CallTool call.
 		httpClient := httpClientForLongLived(serverCfg.Headers)
 		t = &mcp.SSEClientTransport{
 			Endpoint:   serverCfg.URL,
@@ -413,7 +413,7 @@ func createSDKClient(ctx context.Context, serverCfg config.ExternalMCPServerConf
 		}
 	case "http":
 		if serverCfg.URL == "" {
-			return nil, fmt.Errorf("http 模式需要配置 url")
+			return nil, fmt.Errorf("http mode requires a url to be configured")
 		}
 		httpClient := httpClientWithTimeoutAndHeaders(timeout, serverCfg.Headers)
 		st := &mcp.StreamableClientTransport{
@@ -425,7 +425,7 @@ func createSDKClient(ctx context.Context, serverCfg config.ExternalMCPServerConf
 		}
 		t = st
 	default:
-		return nil, fmt.Errorf("不支持的传输模式: %s（支持: stdio, sse, http）", transport)
+		return nil, fmt.Errorf("unsupported transport mode: %s (supported: stdio, sse, http)", transport)
 	}
 
 	protocol, err := sessionProtocolVersion(serverCfg.Protocol)
@@ -434,7 +434,7 @@ func createSDKClient(ctx context.Context, serverCfg config.ExternalMCPServerConf
 	}
 	session, err := client.Connect(ctx, t, &mcp.ClientSessionOptions{ProtocolVersion: protocol})
 	if err != nil {
-		return nil, fmt.Errorf("连接失败: %w", err)
+		return nil, fmt.Errorf("connection failed: %w", err)
 	}
 
 	return newSDKClientFromSession(session, client, logger), nil
@@ -463,7 +463,7 @@ func sessionProtocolVersion(configured string) (string, error) {
 		return defaultExternalMCPProtocol, nil
 	}
 	if !externalMCPProtocols[v] {
-		return "", fmt.Errorf("不支持的 MCP 协议版本: %s（支持: 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05）", v)
+		return "", fmt.Errorf("unsupported MCP protocol version: %s (supported: 2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05)", v)
 	}
 	return v, nil
 }
@@ -499,9 +499,9 @@ func httpClientWithTimeoutAndHeaders(timeout time.Duration, headers map[string]s
 	}
 }
 
-// httpClientForLongLived 创建不设超时的 HTTP 客户端，用于 SSE 等长连接传输。
-// SSE 的 GET 流会持续打开，http.Client.Timeout 会在超时后强制关闭连接导致 EOF。
-// 超时由调用方通过 context 控制。
+// httpClientForLongLived creates an HTTP client without an overall timeout, used for long-lived transports such as SSE.
+// The SSE GET stream stays open; http.Client.Timeout would forcibly close the connection after the timeout and cause EOF.
+// Timeouts are controlled by callers through context.
 func httpClientForLongLived(headers map[string]string) *http.Client {
 	transport := http.DefaultTransport
 	if len(headers) > 0 {
@@ -512,7 +512,7 @@ func httpClientForLongLived(headers map[string]string) *http.Client {
 	}
 	return &http.Client{
 		Transport: transport,
-		// 不设 Timeout，SSE 长连接的超时由 per-request context 控制
+		// No Timeout is set; SSE long-lived connection timeouts are controlled by the per-request context
 	}
 }
 

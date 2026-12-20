@@ -49,7 +49,7 @@ func (u HitlAuditModelUpdate) merge(cfg *config.Config) (*config.HitlConfig, err
 		case config.HitlAuditBackendTypeSafe, "jev", "type-safe", "typesafe-ai":
 			hitl.AuditBackend = config.HitlAuditBackendTypeSafe
 		default:
-			return nil, fmt.Errorf("不支持的审计后端: %s", strings.TrimSpace(*u.AuditBackend))
+			return nil, fmt.Errorf("Unsupported audit backend: %s", strings.TrimSpace(*u.AuditBackend))
 		}
 	}
 
@@ -63,7 +63,7 @@ func (u HitlAuditModelUpdate) merge(cfg *config.Config) (*config.HitlConfig, err
 		case "claude", "anthropic":
 			hitl.AuditModel.Provider = "claude"
 		default:
-			return nil, fmt.Errorf("不支持的审计模型提供商: %s", strings.TrimSpace(*u.Provider))
+			return nil, fmt.Errorf("Unsupported audit model provider: %s", strings.TrimSpace(*u.Provider))
 		}
 	}
 
@@ -72,7 +72,7 @@ func (u HitlAuditModelUpdate) merge(cfg *config.Config) (*config.HitlConfig, err
 		if raw != "" {
 			parsed, err := url.Parse(raw)
 			if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
-				return nil, fmt.Errorf("API 地址必须是包含 https:// 或 http:// 的完整 URL")
+				return nil, fmt.Errorf("API URL must be a complete URL including https:// or http://")
 			}
 		}
 		hitl.AuditModel.BaseURL = raw

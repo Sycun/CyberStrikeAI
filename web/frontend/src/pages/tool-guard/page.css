@@ -52,7 +52,7 @@
     .tool-guard-test-result dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 
-/* 窄屏将同一行的开关、摘要和操作换行排布，保持排序顺序。 */
+/* On narrow screens, wrap switches, summaries, and actions on the same row while preserving sort order. */
 @container (max-width: 760px) {
     .tool-guard-list .semi-table-thead, .tool-guard-list colgroup { display: none; }
     .tool-guard-list .semi-table-tbody > tr:not(.semi-table-row-expand) {

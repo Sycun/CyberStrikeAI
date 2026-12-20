@@ -9,7 +9,7 @@ import (
 	"cyberstrike-ai/internal/promptguard"
 )
 
-// AppendSystemPromptBlock 将附加块追加到 system prompt。
+// AppendSystemPromptBlock appends an extra block to the system prompt.
 func AppendSystemPromptBlock(base, block string) string {
 	base = strings.TrimSpace(base)
 	block = strings.TrimSpace(block)
@@ -23,12 +23,12 @@ func AppendSystemPromptBlock(base, block string) string {
 }
 
 const (
-	factIndexFooterGetDetail = "需要完整内容（攻击链、POC、请求响应等）时必须调用 get_project_fact(fact_key)，禁止凭摘要臆造细节。"
-	factIndexFooterWriteHint = "写入事实 links 时用 from（来源 fact_key → 当前 fact），如 finding 上 {from:target/*, type:discovered_on}；body 写可复现全流程（发现/利用类 fact_key 建议 finding|chain|exploit|poc/ 前缀）。"
-	factIndexFooterEmpty     = "需要写入请使用 upsert_project_fact；需要详情请调用 get_project_fact(fact_key)。"
+	factIndexFooterGetDetail = "For full content (attack chain, POC, request/response, etc.), call get_project_fact(fact_key); do not invent details from the summary."
+	factIndexFooterWriteHint = "When writing fact links use from (source fact_key → current fact), e.g. {from:target/*, type:discovered_on}; write the reproducible flow in body (finding/chain/exploit/poc prefixes)."
+	factIndexFooterEmpty     = "To write facts, use upsert_project_fact; for details, call get_project_fact(fact_key)."
 )
 
-// BuildFactIndexBlock 为 Agent 系统提示生成项目黑板索引（key + summary + 关系边 + 攻击路径，不含 body）。
+// BuildFactIndexBlock generates the project blackboard index for the agent system prompt (key + summary + relation edges + attack path, excluding bodies).
 func BuildFactIndexBlock(db *database.DB, projectID string, cfg config.ProjectConfig, conversationIDs ...string) (string, error) {
 	if db == nil || !cfg.Enabled {
 		return "", nil
@@ -60,9 +60,19 @@ func BuildFactIndexBlock(db *database.DB, projectID string, cfg config.ProjectCo
 	resume := buildResumeSection(db, projectID, facts)
 
 	maxRunes := cfg.FactIndexMaxRunesEffective()
-	header := fmt.Sprintf("## 项目黑板索引（project: %s, id: %s）\n", indexField(proj.Name), proj.ID)
+	header := fmt.Sprintf("## Project Blackboard Index (project: %s, id: %s)\n", indexField(proj.Name), proj.ID)
+	// English prompt text is longer than the legacy Chinese text; if the full
+	// resume guidance would crowd out facts under a tight index budget, keep the
+	// same records/vulnerabilities with the compact guidance instead of dropping
+	// the resume section entirely.
+	if len(facts) > 0 {
+		footerBase := factIndexFooterGetDetail + "\n" + factIndexFooterWriteHint
+		if len([]rune(resume)) > maxRunes-len([]rune(wrapFactIndexBlock(header+footerBase)))-800 {
+			resume = buildCompactResumeSection(db, projectID, facts)
+		}
+	}
 	if len(facts) == 0 {
-		content := header + "（暂无事实。对话或任务开始时黑板通常是空的，目标、资产和范围以用户在本对话中的说明为准；若项目设置已配置 operator scope_json 的 targets，同样属于本项目授权目标。）\n" + factIndexFooterEmpty
+		content := header + "(No facts yet. At the start of a conversation or task, the blackboard is usually empty; targets, assets, and scope follow what the user states in this conversation. If the project settings configure operator scope_json targets, those are also authorized targets for this project.)\n" + factIndexFooterEmpty
 		if len([]rune(wrapFactIndexBlock(content+"\n\n"+resume))) <= maxRunes {
 			return wrapFactIndexBlock(content + "\n\n" + resume), nil
 		}
@@ -112,7 +122,7 @@ func BuildFactIndexBlock(db *database.DB, projectID string, cfg config.ProjectCo
 			truncateIndexSummary(indexField(f.Summary), cfg.FactSummaryMaxRunesEffective()),
 			indexField(f.Confidence))
 		if database.IsContextCheckpointKey(f.FactKey) {
-			line += " [当前会话工作记录]"
+			line += " [current-session working record]"
 		}
 		line += FormatFactIndexLinksHint(f.FactKey, incomingByTarget[f.FactKey])
 		line += "\n"
@@ -156,7 +166,7 @@ func FilterCheckpointEdges(edges []*database.ProjectFactEdge, visibleFacts []*da
 	return out
 }
 
-// indexField 压平自由文本事实字段：换行能伪造索引行，宿主定界符能提前闭合索引块。
+// indexField flattens free-text fact fields: newlines can forge index rows, and host delimiters can close the index block early.
 func indexField(s string) string {
 	return factIndexSafeText(promptguard.Neutralize(strings.Join(strings.Fields(s), " ")))
 }
@@ -170,11 +180,11 @@ func truncateIndexSummary(s string, maxRunes int) string {
 }
 
 func factIndexOmissionNotice(count int) string {
-	return fmt.Sprintf("\n（另有 %d 条未列入索引，请使用 list_project_facts 或 search_project_facts 查询。）\n", count)
+	return fmt.Sprintf("\n(%d more entries omitted from the index; use list_project_facts or search_project_facts to query.)\n", count)
 }
 
 func minimalFactIndexBlock(maxRunes int) string {
-	block := wrapFactIndexBlock("## 项目黑板索引\n索引预算不足；使用 list_project_facts 或 search_project_facts 按需查询。")
+	block := wrapFactIndexBlock("## Project Blackboard Index\nIndex budget is insufficient; use list_project_facts or search_project_facts to query on demand.")
 	if len([]rune(block)) > maxRunes {
 		return ""
 	}

@@ -12,15 +12,15 @@ export const FINAL_TASK_STATUSES = new Set([
 ]);
 
 const TASK_STATUS_META = {
-    running: { key: 'tasks.statusRunning', fallback: '执行中', color: 'blue' },
-    cancelling: { key: 'tasks.statusCancelling', fallback: '取消中', color: 'amber' },
-    cleaning: { key: 'tasks.statusCleaning', fallback: '清理中', color: 'amber' },
-    cleanup_failed: { key: 'tasks.statusCleanupFailed', fallback: '清理异常（自动重试）', color: 'orange' },
-    cleanup_unconfirmed: { key: 'tasks.statusCleanupUnconfirmed', fallback: '远端停止状态待确认', color: 'amber' },
-    failed: { key: 'tasks.statusFailed', fallback: '执行失败', color: 'red' },
-    timeout: { key: 'tasks.statusTimeout', fallback: '执行超时', color: 'red' },
-    cancelled: { key: 'tasks.statusCancelled', fallback: '已取消', color: 'grey' },
-    completed: { key: 'tasks.statusCompleted', fallback: '已完成', color: 'green' }
+    running: { key: 'tasks.statusRunning', fallback: "Running", color: 'blue' },
+    cancelling: { key: 'tasks.statusCancelling', fallback: "Cancelling", color: 'amber' },
+    cleaning: { key: 'tasks.statusCleaning', fallback: "Cleaning up", color: 'amber' },
+    cleanup_failed: { key: 'tasks.statusCleanupFailed', fallback: "Cleanup failed (retrying)", color: 'orange' },
+    cleanup_unconfirmed: { key: 'tasks.statusCleanupUnconfirmed', fallback: "Remote cancellation unconfirmed", color: 'amber' },
+    failed: { key: 'tasks.statusFailed', fallback: "Failed", color: 'red' },
+    timeout: { key: 'tasks.statusTimeout', fallback: "Timeout", color: 'red' },
+    cancelled: { key: 'tasks.statusCancelled', fallback: "Cancelled", color: 'grey' },
+    completed: { key: 'tasks.statusCompleted', fallback: "Completed", color: 'green' }
 };
 
 function sortActiveTasks(tasks) {
@@ -48,7 +48,7 @@ function resolveTaskTitle(task, currentConversationId, currentConversationTitle,
     if (title) return title;
     const message = String(task?.message || '').trim();
     if (message) return message;
-    return t('tasks.unnamedTask', null, '未命名任务');
+    return t('tasks.unnamedTask', null, "Unnamed task");
 }
 
 export default function ActiveTasksBar({
@@ -69,7 +69,7 @@ export default function ActiveTasksBar({
         <div
             className="chat-active-tasks"
             role="region"
-            aria-label={t('dashboard.runningTasks', null, '运行中任务')}
+            aria-label={t('dashboard.runningTasks', null, "Running tasks")}
         >
             {sortedTasks.map((task, index) => {
                 const taskConvId = String(task?.conversationId || '').trim();
@@ -83,7 +83,7 @@ export default function ActiveTasksBar({
                 const formattedTime = formatTime(task?.startedAt, lang);
                 const timeLabel = formattedTime === '—' ? '' : formattedTime;
                 const viewHint = taskConvId
-                    ? `${t('tasks.viewConversation', null, '查看对话')}：${displayTitle}`
+                    ? `${t('tasks.viewConversation', null, "View conversation")}：${displayTitle}`
                     : displayTitle;
 
                 return (
@@ -129,8 +129,8 @@ export default function ActiveTasksBar({
                                     onClick={() => taskConvId && onStop?.(taskConvId)}
                                 >
                                     {isCancelling
-                                        ? t('tasks.cancelling', null, '取消中...')
-                                        : t('tasks.stopTask', null, '停止任务')}
+                                        ? t('tasks.cancelling', null, "Cancelling...")
+                                        : t('tasks.stopTask', null, "Stop task")}
                                 </Button>
                             )}
                         </div>

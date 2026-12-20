@@ -19,8 +19,8 @@ var gzipWriterPool = sync.Pool{
 	},
 }
 
-// gzipMiddleware 对可压缩的 JSON/文本/静态资源响应启用 Gzip 压缩，
-// 自动跳过 SSE、WebSocket、二进制压缩格式及客户端未声明 gzip 的请求。
+// gzipMiddleware enables Gzip compression for compressible JSON/text/static asset responses,
+// automatically skipping SSE, WebSocket, binary compressed formats, and requests where the client did not declare gzip.
 func gzipMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if !shouldTryGzipRequest(c.Request) {
@@ -186,8 +186,8 @@ func (w *gzipResponseWriter) close() {
 	}
 }
 
-// staticCacheControlMiddleware 为带内容哈希的 Vite 前端构建产物设置长期不可变缓存，
-// 对语言包设置适度缓存，对 index.html 等入口文件保持 no-cache。
+// staticCacheControlMiddleware sets long-lived immutable caching for content-hashed Vite frontend build artifacts,
+// moderate caching for language packs, and no-cache for entry files such as index.html.
 func staticCacheControlMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Request.URL.Path

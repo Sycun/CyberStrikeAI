@@ -1,4 +1,4 @@
-/** 试匹配只调用服务端的 dry run 接口，不执行工具。 */
+/** Test matching only calls the server dry-run endpoint and does not execute tools. */
 import { useState } from 'react';
 import { Banner, Button, Input, Radio, RadioGroup, TextArea, Typography } from '@douyinfe/semi-ui';
 import { api } from '../../lib/http';
@@ -31,7 +31,7 @@ function example(rule) {
     return mode === 'keyword' ? value : '';
 }
 
-// 侧栏关闭时只保留输入。下次打开必须用最新的规则重新验证。
+// When the drawer is closed, only the input is kept. Reopening must re-validate with the latest rules.
 export function TestDrawer({ visible, onCancel, config }) {
     const t = useT();
     const [draft, setDraft] = useState({});
@@ -50,7 +50,7 @@ export default function TestPanel({ config, rule, validation, disabled, draft, o
     const [outcome, setOutcome] = useState(null);
     const plain = format === 'plain';
     const json = argsText ?? JSON.stringify({ url: text }, null, 2);
-    // 试匹配返回时草稿可能已变化，结果必须对应当前输入。
+    // The draft may have changed by the time the test-match response returns; the result must correspond to the current input.
     const snapshot = JSON.stringify([rule, format, plain ? text : [toolName, json], validation]);
     const { result, error } = outcome?.snapshot === snapshot ? outcome : {};
     const match = result?.match;

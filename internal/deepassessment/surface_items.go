@@ -48,16 +48,16 @@ func (s *Store) SaveSurfaceItem(taskID, itemID string, revision int64, input Sur
 	switch input.Kind {
 	case "cloud_access_key", "credential", "api_token", "other":
 	default:
-		return SurfaceItem{}, fmt.Errorf("请选择有效的攻击面线索类型")
+		return SurfaceItem{}, fmt.Errorf("select a valid attack surface item type")
 	}
 	input.Summary = strings.TrimSpace(input.Summary)
 	input.Location = strings.TrimSpace(input.Location)
 	input.FactID = strings.TrimSpace(input.FactID)
 	if input.Summary == "" || utf8.RuneCountInString(input.Summary) > 120 || utf8.RuneCountInString(input.Location) > 240 {
-		return SurfaceItem{}, fmt.Errorf("请填写 120 字以内的脱敏摘要，发现位置最多 240 字")
+		return SurfaceItem{}, fmt.Errorf("provide a redacted summary of at most 120 characters; location may be up to 240 characters")
 	}
 	if itemID != "" && revision < 1 {
-		return SurfaceItem{}, fmt.Errorf("缺少线索版本，请刷新后重试")
+		return SurfaceItem{}, fmt.Errorf("missing item revision; refresh and retry")
 	}
 
 	tx, err := s.DB.Begin()
@@ -79,7 +79,7 @@ func (s *Store) SaveSurfaceItem(taskID, itemID string, revision int64, input Sur
 			return SurfaceItem{}, err
 		}
 		if !allowed {
-			return SurfaceItem{}, fmt.Errorf("关联事实必须属于本次测评")
+			return SurfaceItem{}, fmt.Errorf("the linked fact must belong to this assessment")
 		}
 	}
 

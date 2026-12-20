@@ -11,19 +11,19 @@ import (
 	"cyberstrike-ai/internal/multiagent"
 )
 
-// Client 调用独立 Vision ChatModel（单次 Generate）。
+// Client calls the dedicated Vision ChatModel (single Generate).
 type Client struct {
 	cfg     config.VisionConfig
 	mainOA  config.OpenAIConfig
 	runtime config.AgentRuntimeConfig
 }
 
-// NewClient 构造视觉客户端。
+// NewClient constructs a vision client.
 func NewClient(visionCfg config.VisionConfig, mainOpenAI config.OpenAIConfig, runtime config.AgentRuntimeConfig) *Client {
 	return &Client{cfg: visionCfg, mainOA: mainOpenAI, runtime: runtime}
 }
 
-// Analyze 将图片字节送入 VL 模型并返回文本描述。
+// Analyze sends image bytes to the VL model and returns a text description.
 func (c *Client) Analyze(ctx context.Context, img ImagePayload, question string) (string, error) {
 	if len(img.Bytes) == 0 {
 		return "", fmt.Errorf("empty image payload")
@@ -52,22 +52,22 @@ func (c *Client) Analyze(ctx context.Context, img ImagePayload, question string)
 func buildVisionPrompt(question string) string {
 	q := strings.TrimSpace(question)
 	if q == "" {
-		q = "请对图片做通用描述，侧重授权安全测试场景（可见文本、表单、按钮、验证码、错误信息、技术栈线索）。"
+		q = "Provide a general description of the image, focusing on authorized security testing contexts (visible text, forms, buttons, CAPTCHAs, error messages, and technology stack clues)."
 	}
 	extra := ""
 	if looksLikeCaptchaQuestion(q) {
-		extra = "\n若为验证码：仅输出你辨认出的字符序列，不要空格、标点、解释；看不清则明确说无法识别。"
+		extra = "\nIf this is a CAPTCHA: output only the character sequence you can identify, with no spaces, punctuation, or explanation; if it is illegible, state clearly that it cannot be recognized."
 	}
-	return `你是授权安全测试助手。请根据图片回答用户问题，只描述你能从图中确认的内容，不要编造。
-用户问题：` + q + extra
+	return `You are an authorized security testing assistant. Answer the user's question based on the image, describing only what you can confirm from the image and never fabricating details.
+User question: ` + q + extra
 }
 
 func looksLikeCaptchaQuestion(q string) bool {
 	s := strings.ToLower(q)
-	for _, kw := range []string{"验证码", "captcha", "verification code", "verify code", "vcode", "图形码"} {
+	for _, kw := range []string{"\u9a8c\u8bc1\u7801", "captcha", "verification code", "verify code", "vcode", "\u56fe\u5f62\u7801"} {
 		if strings.Contains(s, kw) {
 			return true
 		}
 	}
-	return strings.Contains(s, "只输出") && (strings.Contains(s, "字符") || strings.Contains(s, "character"))
+	return strings.Contains(s, "\u53ea\u8f93\u51fa") && (strings.Contains(s, "\u5b57\u7b26") || strings.Contains(s, "character"))
 }

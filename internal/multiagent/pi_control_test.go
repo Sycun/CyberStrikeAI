@@ -116,7 +116,7 @@ func TestRunNativeControlTimeWrapupBlocksReadOnlyToolsAndCompletes(t *testing.T)
 			piReply(w, "assessment_memory", "call-2", map[string]any{"query": "ninebot"}, "")
 		default:
 			for _, m := range body.Messages {
-				if m.Role == "tool" && strings.Contains(string(m.Content), "进入收尾窗口") && strings.Contains(string(m.Content), "submit_plan") {
+				if m.Role == "tool" && strings.Contains(string(m.Content), "wrap-up window") && strings.Contains(string(m.Content), "submit_plan") {
 					sawWrapupRejection.Store(true)
 				}
 			}

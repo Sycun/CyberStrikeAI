@@ -1,4 +1,4 @@
-/** 审核策略：全局默认配置、审计 Agent 策略、会话配置查询。 */
+/** Audit strategy: global defaults, Audit Agent strategy, and conversation configuration lookup. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     Button, Input, Radio, RadioGroup, Select, Space, Tag, TextArea, Typography
@@ -67,7 +67,7 @@ export default function StrategyPanel({ canWrite, initialConversationId = '', re
                 reviewer,
                 timeoutSeconds: Math.max(0, Number.parseInt(timeoutText, 10) || 0)
             });
-            toastSuccess(t('hitl.pageReviewerSaved', null, '默认审批配置已保存'));
+            toastSuccess(t('hitl.pageReviewerSaved', null, "Reviewer saved."));
             config.reload({ silent: true });
             if (payload) {
                 setMode(normalizeMode(payload.defaultMode));
@@ -85,7 +85,7 @@ export default function StrategyPanel({ canWrite, initialConversationId = '', re
         setSavingReviewer(true);
         try {
             await api.put('/hitl/default-reviewer', { reviewer });
-            toastSuccess(t('hitl.pageReviewerSaved', null, '默认审批方已保存'));
+            toastSuccess(t('hitl.pageReviewerSaved', null, "Reviewer saved."));
             reviewerRes.reload({ silent: true });
             config.reload({ silent: true });
         } catch (error) {
@@ -102,10 +102,10 @@ export default function StrategyPanel({ canWrite, initialConversationId = '', re
                 auditAgentPrompt: approvalPrompt,
                 auditAgentPromptReviewEdit: reviewPrompt
             });
-            toastSuccess(t('hitl.strategySaved', null, '审计策略已保存'));
+            toastSuccess(t('hitl.strategySaved', null, "Audit strategy saved."));
             strategy.reload({ silent: true });
         } catch (error) {
-            toastError(error, t('hitl.strategySaveFailed', null, '保存审计策略失败'));
+            toastError(error, t('hitl.strategySaveFailed', null, "Failed to save audit strategy"));
         } finally {
             setSavingStrategy(false);
         }
@@ -144,15 +144,15 @@ export default function StrategyPanel({ canWrite, initialConversationId = '', re
     return (
         <div className="hitl-strategy-panel">
             <SectionCard
-                title={t('hitl.strategyLabel', null, '审计策略')}
+                title={t('hitl.strategyLabel', null, "Audit strategy (prompt)")}
                 description={t('hitl.review.defaultsHint')}
                 extra={(
                     <Space spacing={8}>
                         <Button size="small" icon={<IconRefresh />} theme="borderless" onClick={() => config.reload()} loading={config.loading}>
-                            {t('common.refresh', null, '刷新')}
+                            {t('common.refresh', null, "Refresh")}
                         </Button>
                         <Button size="small" disabled={!canWrite} loading={savingConfig} onClick={saveConfig}>
-                            {t('common.save', null, '保存')}
+                            {t('common.save', null, "Save")}
                         </Button>
                     </Space>
                 )}
@@ -214,14 +214,14 @@ export default function StrategyPanel({ canWrite, initialConversationId = '', re
 
             <SectionCard
                 title={t('hitl.review.prompt')}
-                description={t('hitl.strategyHintApproval', null, '白名单内工具免审批；审批模式下审计 Agent 仅裁决通过/拒绝。')}
+                description={t('hitl.strategyHintApproval', null, "Whitelisted tools skip approval. In approval mode the Audit Agent only approves or rejects.")}
                 extra={(
                     <Space spacing={8}>
                         <Button size="small" theme="borderless" disabled={!canWrite} onClick={resetPrompts}>
-                            {t('hitl.strategyReset', null, '恢复默认')}
+                            {t('hitl.strategyReset', null, "Reset to default")}
                         </Button>
                         <Button size="small" disabled={!canWrite} loading={savingStrategy} onClick={saveStrategy}>
-                            {t('common.save', null, '保存')}
+                            {t('common.save', null, "Save")}
                         </Button>
                     </Space>
                 )}
@@ -230,7 +230,7 @@ export default function StrategyPanel({ canWrite, initialConversationId = '', re
                 <div className="hitl-prompt-grid">
                     <div className="hitl-prompt-field">
                         <div className="hitl-prompt-head">
-                            <Text strong>{t('hitl.strategyTabApproval', null, '审批模式')}</Text>
+                            <Text strong>{t('hitl.strategyTabApproval', null, "Approval mode")}</Text>
                             {strategy.data?.auditAgentPromptCustom && <Tag size="small" color="amber">{t('hitl.review.custom')}</Tag>}
                         </div>
                         <TextArea
@@ -244,7 +244,7 @@ export default function StrategyPanel({ canWrite, initialConversationId = '', re
                     </div>
                     <div className="hitl-prompt-field">
                         <div className="hitl-prompt-head">
-                            <Text strong>{t('hitl.strategyTabReviewEdit', null, '审查编辑模式')}</Text>
+                            <Text strong>{t('hitl.strategyTabReviewEdit', null, "Review & edit mode")}</Text>
                             {strategy.data?.auditAgentPromptReviewEditCustom && <Tag size="small" color="amber">{t('hitl.review.custom')}</Tag>}
                         </div>
                         <TextArea
@@ -258,7 +258,7 @@ export default function StrategyPanel({ canWrite, initialConversationId = '', re
                     </div>
                 </div>
                 <p className="hitl-strategy-hint">
-                    {t('hitl.strategyHintReviewEdit', null, '审查编辑模式下审计 Agent 可通过 editedArguments 收窄参数后放行；无法安全改参时应拒绝。')}
+                    {t('hitl.strategyHintReviewEdit', null, "In review & edit mode the Audit Agent may narrow parameters via editedArguments before approve; reject if parameters cannot be safely adjusted.")}
                 </p>
             </SectionCard>
 

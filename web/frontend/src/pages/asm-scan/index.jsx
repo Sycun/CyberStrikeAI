@@ -172,39 +172,39 @@ export default function ASMScanPage() {
         return [
             {
                 id: 'resources',
-                label: t('asmScan.page.metricResources', null, '已接入平台'),
+                label: t('asmScan.page.metricResources', null, "Connected platforms"),
                 value: resources.length,
                 detail: resources.length > 0
-                    ? t('asmScan.page.metricResourcesOnline', { count: connectedCount }, '{{count}} 个在线就绪')
-                    : t('asmScan.page.metricResourcesHint', null, '支持 ARL / 星环 / ScopeSentry'),
+                    ? t('asmScan.page.metricResourcesOnline', { count: connectedCount }, "{{count}} online and ready")
+                    : t('asmScan.page.metricResourcesHint', null, "Supports ARL / XingRin / ScopeSentry"),
                 tone: connectedCount > 0 ? 'success' : undefined,
                 pressed: activeTab === 'resources',
                 onClick: () => setTab('resources')
             },
             {
                 id: 'tasks',
-                label: t('asmScan.page.metricTasks', null, '扫描任务'),
+                label: t('asmScan.page.metricTasks', null, "Scan tasks"),
                 value: totalTasks,
                 detail: activeCount > 0
-                    ? t('asmScan.page.metricTasksRunning', { count: activeCount }, '{{count}} 个正在运行')
-                    : t('asmScan.page.metricTasksHint', null, '历史本地化任务记录'),
+                    ? t('asmScan.page.metricTasksRunning', { count: activeCount }, "{{count}} running")
+                    : t('asmScan.page.metricTasksHint', null, "Historical localized task records"),
                 tone: activeCount > 0 ? 'primary' : undefined,
                 pressed: activeTab === 'tasks',
                 onClick: () => setTab('tasks')
             },
             {
                 id: 'localized',
-                label: t('asmScan.page.metricLocalized', null, '本地化结果'),
+                label: t('asmScan.page.metricLocalized', null, "Localized results"),
                 value: localizedItems,
                 detail: (ingestedAssets > 0 || ingestedVulns > 0)
-                    ? t('asmScan.page.metricLocalizedIngested', { assets: ingestedAssets, vulns: ingestedVulns }, '已入库 {{assets}} 资产 · {{vulns}} 漏洞')
-                    : t('asmScan.page.metricLocalizedHint', null, '自动汇入资产库与漏洞库')
+                    ? t('asmScan.page.metricLocalizedIngested', { assets: ingestedAssets, vulns: ingestedVulns }, "{{assets}} assets · {{vulns}} vulnerabilities ingested")
+                    : t('asmScan.page.metricLocalizedHint', null, "Auto-ingested into asset and vulnerability libraries")
             },
             {
                 id: 'continuations',
-                label: t('asmScan.page.metricContinuations', null, 'Agent 续跑'),
+                label: t('asmScan.page.metricContinuations', null, "Agent continuations"),
                 value: autoContCount,
-                detail: t('asmScan.page.metricContinuationsHint', null, 'Pi Runtime 自动唤醒策略'),
+                detail: t('asmScan.page.metricContinuationsHint', null, "Pi Runtime auto wake-up policy"),
                 pressed: activeTab === 'continuations',
                 onClick: () => setTab('continuations')
             }
@@ -220,19 +220,19 @@ export default function ASMScanPage() {
     return (
         <div className="asm-scan-page">
             <PageHeader
-                title={t('nav.asmScan', null, 'ASM 扫描')}
-                description={t('asmScan.page.description', null, '纳管 ARL、星环与 ScopeSentry 测绘资源，结果自动本地化并汇入统一资产库与漏洞库。')}
+                title={t('nav.asmScan', null, "ASM Scanning")}
+                description={t('asmScan.page.description', null, "Manage ARL, XingRin and ScopeSentry mapping resources; results are localized automatically and ingested into the unified asset library and vulnerability library.")}
                 extra={(
                     <Space>
                         <Button icon={<IconRefresh />} theme="borderless" onClick={refreshAll} loading={resourcesRes.loading || tasksRes.loading}>
-                            {t('common.refresh', null, '刷新')}
+                            {t('common.refresh', null, "Refresh")}
                         </Button>
                         {canManage && (
                             <Button
                                 icon={<IconSetting />}
                                 onClick={() => (resources.length === 0 ? openAddResource() : setTab('resources'))}
                             >
-                                {resources.length === 0 ? t('asmScan.page.addResource', null, '新增资源') : t('asmScan.page.resourceConfig', null, '资源配置')}
+                                {resources.length === 0 ? t('asmScan.page.addResource', null, "Add resource") : t('asmScan.page.resourceConfig', null, "Resource settings")}
                             </Button>
                         )}
                         {canManage && (
@@ -242,7 +242,7 @@ export default function ASMScanPage() {
                                 icon={<IconPlus />}
                                 onClick={() => { setCreateResourceId(''); setCreatePrefill(null); setCreateOpen(true); }}
                             >
-                                {t('asmScan.page.newScan', null, '新建扫描')}
+                                {t('asmScan.page.newScan', null, "New scan")}
                             </Button>
                         )}
                     </Space>
@@ -257,9 +257,9 @@ export default function ASMScanPage() {
                 type="line"
                 className="asm-tabs"
                 tabList={[
-                    { itemKey: 'tasks', tab: t('asmScan.page.tabTasks', null, '扫描任务中心') },
-                    { itemKey: 'resources', tab: t('asmScan.page.tabResources', { count: resources.length }, '资源与模板 ({{count}})') },
-                    { itemKey: 'continuations', tab: t('asmScan.page.tabContinuations', null, 'Agent 异步联动记录') }
+                    { itemKey: 'tasks', tab: t('asmScan.page.tabTasks', null, "Scan task center") },
+                    { itemKey: 'resources', tab: t('asmScan.page.tabResources', { count: resources.length }, "Resources & templates ({{count}})") },
+                    { itemKey: 'continuations', tab: t('asmScan.page.tabContinuations', null, "Agent async linkage records") }
                 ]}
             />
 

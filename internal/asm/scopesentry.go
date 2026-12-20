@@ -86,13 +86,13 @@ func scopeSentryRequest(ctx context.Context, client *http.Client, conn *Connecti
 	if body != nil {
 		raw, err := json.Marshal(body)
 		if err != nil {
-			return nil, fmt.Errorf("编码 ScopeSentry 请求失败: %w", err)
+			return nil, fmt.Errorf("failed to encode ScopeSentry request: %w", err)
 		}
 		reader = bytes.NewReader(raw)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, endpoint, reader)
 	if err != nil {
-		return nil, fmt.Errorf("创建 ScopeSentry 请求失败: %w", err)
+		return nil, fmt.Errorf("failed to create ScopeSentry request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Accept-Language", "zh-CN")
@@ -105,15 +105,15 @@ func scopeSentryRequest(ctx context.Context, client *http.Client, conn *Connecti
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("请求 ScopeSentry 失败: %w", err)
+		return nil, fmt.Errorf("ScopeSentry request failed: %w", err)
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, scopeSentryMaxResponseBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("读取 ScopeSentry 响应失败: %w", err)
+		return nil, fmt.Errorf("failed to read ScopeSentry response: %w", err)
 	}
 	if len(raw) > scopeSentryMaxResponseBytes {
-		return nil, fmt.Errorf("ScopeSentry 响应超过 %d 字节限制", scopeSentryMaxResponseBytes)
+		return nil, fmt.Errorf("ScopeSentry response exceeds the %d-byte limit", scopeSentryMaxResponseBytes)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		detail := strings.TrimSpace(string(raw))
@@ -129,7 +129,7 @@ func scopeSentryRequest(ctx context.Context, client *http.Client, conn *Connecti
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if err := decoder.Decode(&payload); err != nil {
-		return nil, fmt.Errorf("解析 ScopeSentry 响应失败: %w", err)
+		return nil, fmt.Errorf("failed to decode ScopeSentry response: %w", err)
 	}
 	return payload, nil
 }
@@ -417,7 +417,7 @@ func scopeSentryTemplateCapabilitySummary(template map[string]interface{}, plugi
 func scopeSentryTemplateVerificationToken(template map[string]interface{}) (string, error) {
 	raw, err := json.Marshal(template)
 	if err != nil {
-		return "", fmt.Errorf("ScopeSentry 生成模板校验令牌失败: %w", err)
+		return "", fmt.Errorf("ScopeSentry failed to generate template verification token: %w", err)
 	}
 	digest := sha256.Sum256(raw)
 	return fmt.Sprintf("sha256:%x", digest[:]), nil
@@ -426,7 +426,7 @@ func scopeSentryTemplateVerificationToken(template map[string]interface{}) (stri
 func scopeSentryTemplateInspection(payload, plugins interface{}) (map[string]interface{}, string, error) {
 	template := scopeSentryMap(scopeSentryData(payload))
 	if template == nil {
-		return nil, "", fmt.Errorf("ScopeSentry 模板详情响应无效")
+		return nil, "", fmt.Errorf("invalid ScopeSentry template detail response")
 	}
 	token, err := scopeSentryTemplateVerificationToken(template)
 	if err != nil {
@@ -442,7 +442,7 @@ func scopeSentryValidateTemplateExpectations(options map[string]interface{}, sum
 	}
 	actualPortScope := strings.TrimSpace(fmt.Sprint(summary["port_scope"]))
 	if requiredPortScope != "" && requiredPortScope != actualPortScope {
-		return fmt.Errorf("ScopeSentry 模板端口范围不符合要求: 要求 %s，实际 %s（%s）", requiredPortScope, actualPortScope, strings.TrimSpace(fmt.Sprint(summary["port_expression"])))
+		return fmt.Errorf("ScopeSentry template port scope does not match requirements: required %s, actual %s (%s)", requiredPortScope, actualPortScope, strings.TrimSpace(fmt.Sprint(summary["port_expression"])))
 	}
 	required, err := taskOptionStringSlice("ScopeSentry", options, "required_capabilities", nil, len(scopeSentryRequiredCapabilities), 64)
 	if err != nil {
@@ -457,24 +457,24 @@ func scopeSentryValidateTemplateExpectations(options map[string]interface{}, sum
 	for _, capability := range required {
 		capability = strings.ToLower(strings.TrimSpace(capability))
 		if _, exists := known[capability]; !exists {
-			return fmt.Errorf("ScopeSentry 不支持的能力断言: %s", capability)
+			return fmt.Errorf("unsupported ScopeSentry capability assertion: %s", capability)
 		}
 		if !capabilities[capability] {
 			missing = append(missing, capability)
 		}
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("ScopeSentry 模板未开启用户要求的能力: %s", strings.Join(missing, ", "))
+		return fmt.Errorf("ScopeSentry template does not enable the capabilities requested by the user: %s", strings.Join(missing, ", "))
 	}
 	return nil
 }
 
 func (a *ScopeSentryAdapter) session(ctx context.Context, conn *Connection) (*http.Client, string, error) {
 	if conn.Resource.AuthType != "password" {
-		return nil, "", fmt.Errorf("ScopeSentry 当前仅支持用户名和密码认证")
+		return nil, "", fmt.Errorf("ScopeSentry currently only supports username and password authentication")
 	}
 	if strings.TrimSpace(conn.Resource.Username) == "" || conn.Secret == "" {
-		return nil, "", fmt.Errorf("ScopeSentry 用户名或密码为空")
+		return nil, "", fmt.Errorf("ScopeSentry username or password is empty")
 	}
 	client := scopeSentryHTTPClient(conn.Resource.VerifyTLS)
 	login, err := scopeSentryRequest(ctx, client, conn, "", http.MethodPost, "/api/user/login", nil, map[string]string{
@@ -490,7 +490,7 @@ func (a *ScopeSentryAdapter) session(ctx context.Context, conn *Connection) (*ht
 		token = strings.TrimSpace(fmt.Sprint(data["accessToken"]))
 	}
 	if token == "" || token == "<nil>" {
-		return nil, "", fmt.Errorf("ScopeSentry 登录响应未包含 access_token")
+		return nil, "", fmt.Errorf("ScopeSentry login response does not include access_token")
 	}
 	return client, token, nil
 }
@@ -548,18 +548,18 @@ func scopeSentryPorts(value string) (string, error) {
 		return "80,443,8080,8082", nil
 	}
 	if len(value) > 200 {
-		return "", fmt.Errorf("ScopeSentry ports 过长")
+		return "", fmt.Errorf("ScopeSentry ports is too long")
 	}
 	for _, part := range strings.Split(value, ",") {
 		bounds := strings.Split(strings.TrimSpace(part), "-")
 		if len(bounds) < 1 || len(bounds) > 2 {
-			return "", fmt.Errorf("ScopeSentry ports 格式无效")
+			return "", fmt.Errorf("invalid ScopeSentry ports format")
 		}
 		previous := 0
 		for _, bound := range bounds {
 			port, err := strconv.Atoi(bound)
 			if err != nil || port < 1 || port > 65535 || (previous > 0 && port < previous) {
-				return "", fmt.Errorf("ScopeSentry ports 包含无效端口")
+				return "", fmt.Errorf("ScopeSentry ports contains an invalid port")
 			}
 			previous = port
 		}
@@ -577,7 +577,7 @@ func scopeSentryLowLoadOptions(options map[string]interface{}) (string, int, boo
 		return "", 0, false, false, false, false, err
 	}
 	if !portScan && !siteIdentify {
-		return "", 0, false, false, false, false, fmt.Errorf("ScopeSentry 至少需要启用 port_scan 或 site_identify")
+		return "", 0, false, false, false, false, fmt.Errorf("ScopeSentry requires at least port_scan or site_identify to be enabled")
 	}
 	ports, err := scopeSentryPorts(strings.TrimSpace(fmt.Sprint(options["ports"])))
 	if options["ports"] == nil {
@@ -670,11 +670,11 @@ var scopeSentryTemplateOptions = taskOptionAllowed(
 func scopeSentryCloneTemplate(source map[string]interface{}) (map[string]interface{}, error) {
 	raw, err := json.Marshal(source)
 	if err != nil {
-		return nil, fmt.Errorf("ScopeSentry 复制基模板失败: %w", err)
+		return nil, fmt.Errorf("ScopeSentry failed to clone base template: %w", err)
 	}
 	var result map[string]interface{}
 	if err := json.Unmarshal(raw, &result); err != nil {
-		return nil, fmt.Errorf("ScopeSentry 复制基模板失败: %w", err)
+		return nil, fmt.Errorf("ScopeSentry failed to clone base template: %w", err)
 	}
 	return result, nil
 }
@@ -710,7 +710,7 @@ func scopeSentryCapabilitySet(options map[string]interface{}) (map[string]bool, 
 		return nil, false, err
 	}
 	if configured && len(values) == 0 {
-		return nil, false, fmt.Errorf("ScopeSentry enabled_capabilities 至少需要一项能力")
+		return nil, false, fmt.Errorf("ScopeSentry enabled_capabilities requires at least one capability")
 	}
 	known := make(map[string]struct{}, len(scopeSentryRequiredCapabilities))
 	for _, capability := range scopeSentryRequiredCapabilities {
@@ -720,15 +720,15 @@ func scopeSentryCapabilitySet(options map[string]interface{}) (map[string]bool, 
 	for _, value := range values {
 		capability := strings.ToLower(strings.TrimSpace(value))
 		if _, exists := known[capability]; !exists {
-			return nil, false, fmt.Errorf("ScopeSentry 不支持的模板能力: %s", capability)
+			return nil, false, fmt.Errorf("unsupported ScopeSentry template capability: %s", capability)
 		}
 		result[capability] = true
 	}
 	if configured && result["service_fingerprint"] && !result["port_scan"] {
-		return nil, false, fmt.Errorf("ScopeSentry service_fingerprint 需要同时启用 port_scan")
+		return nil, false, fmt.Errorf("ScopeSentry service_fingerprint requires port_scan to be enabled as well")
 	}
 	if configured && (result["site_capture"] || result["tls_probe"]) && !result["site_identify"] {
-		return nil, false, fmt.Errorf("ScopeSentry site_capture/tls_probe 需要同时启用 site_identify")
+		return nil, false, fmt.Errorf("ScopeSentry site_capture/tls_probe requires site_identify to be enabled as well")
 	}
 	return result, configured, nil
 }
@@ -830,7 +830,7 @@ func scopeSentryEnableInstalledPlugins(template map[string]interface{}, options 
 		parameterLists[mapping.Module] = moduleParameterLists
 	}
 	if len(missingCapabilities) > 0 {
-		return nil, fmt.Errorf("ScopeSentry 上游未安装请求能力对应的插件: %s", strings.Join(missingCapabilities, ", "))
+		return nil, fmt.Errorf("the ScopeSentry upstream has no installed plugins for the requested capabilities: %s", strings.Join(missingCapabilities, ", "))
 	}
 	template["Parameters"] = parameters
 	template["ParameterLists"] = parameterLists
@@ -876,7 +876,7 @@ func scopeSentryCustomizeTemplate(source map[string]interface{}, name string, op
 			return nil, portsErr
 		}
 		if !scopeSentrySelectionEnabled(result["PortScan"]) {
-			return nil, fmt.Errorf("ScopeSentry 设置 ports 前需要启用 port_scan")
+			return nil, fmt.Errorf("ScopeSentry requires port_scan to be enabled before setting ports")
 		}
 		scopeSentryUpdateModuleParameters(result, "PortScan", func(command string) string {
 			return scopeSentrySetParameter(command, "port", ports)
@@ -888,7 +888,7 @@ func scopeSentryCustomizeTemplate(source map[string]interface{}, name string, op
 			return nil, concurrencyErr
 		}
 		if !scopeSentrySelectionEnabled(result["PortScan"]) {
-			return nil, fmt.Errorf("ScopeSentry 设置 concurrency 前需要启用 port_scan")
+			return nil, fmt.Errorf("ScopeSentry requires port_scan to be enabled before setting concurrency")
 		}
 		scopeSentryUpdateModuleParameters(result, "PortScan", func(command string) string {
 			return scopeSentrySetParameter(command, "b", strconv.Itoa(concurrency))
@@ -908,7 +908,7 @@ func scopeSentryCustomizeTemplate(source map[string]interface{}, name string, op
 			}
 		}
 		if value && !siteEnabled {
-			return nil, fmt.Errorf("ScopeSentry 启用 %s 前需要启用 site_identify", field)
+			return nil, fmt.Errorf("ScopeSentry requires site_identify to be enabled before enabling %s", field)
 		}
 		if siteEnabled {
 			flag := map[string]string{"site_capture": "screenshot", "tls_probe": "tlsprobe"}[field]
@@ -924,7 +924,7 @@ func scopeSentryCustomizeTemplate(source map[string]interface{}, name string, op
 			return nil, pocErr
 		}
 		if len(pocIDs) > 0 && !scopeSentrySelectionEnabled(result["VulnerabilityScan"]) {
-			return nil, fmt.Errorf("ScopeSentry 选择 POC 前需要启用 vulnerability_scan")
+			return nil, fmt.Errorf("ScopeSentry requires vulnerability_scan to be enabled before selecting POCs")
 		}
 		selected := make([]interface{}, len(pocIDs))
 		for index, value := range pocIDs {
@@ -944,19 +944,19 @@ func scopeSentryCustomizeTemplate(source map[string]interface{}, name string, op
 			}
 		}
 		if len(missing) > 0 {
-			return nil, fmt.Errorf("ScopeSentry 基模板不包含请求的插件能力: %s", strings.Join(missing, ", "))
+			return nil, fmt.Errorf("the ScopeSentry base template does not include the requested plugin capabilities: %s", strings.Join(missing, ", "))
 		}
 	}
 	return result, nil
 }
 
 func (a *ScopeSentryAdapter) CreateTemplate(ctx context.Context, conn *Connection, req TemplateRequest) (interface{}, error) {
-	if err := rejectUnknownTaskOptions("ScopeSentry 模板", req.Options, scopeSentryTemplateOptions); err != nil {
+	if err := rejectUnknownTaskOptions("ScopeSentry Template", req.Options, scopeSentryTemplateOptions); err != nil {
 		return nil, err
 	}
 	name := strings.TrimSpace(req.Name)
 	if name == "" || len(name) > 150 || strings.ContainsAny(name, "\r\n") {
-		return nil, fmt.Errorf("ScopeSentry 模板名称必填、不能换行且不能超过 150 字符")
+		return nil, fmt.Errorf("ScopeSentry template name is required, must not contain line breaks, and must not exceed 150 characters")
 	}
 	client, token, err := a.session(ctx, conn)
 	if err != nil {
@@ -970,7 +970,7 @@ func (a *ScopeSentryAdapter) CreateTemplate(ctx context.Context, conn *Connectio
 	}
 	existingID, _ := scopeSentryTemplateByName(templates, name)
 	if existingID != "" && req.PresetID == "" {
-		return nil, fmt.Errorf("ScopeSentry 模板名称已存在: %s", name)
+		return nil, fmt.Errorf("ScopeSentry template name already exists: %s", name)
 	}
 	baseID := strings.TrimSpace(req.BaseTemplateID)
 	saveID := ""
@@ -980,7 +980,7 @@ func (a *ScopeSentryAdapter) CreateTemplate(ctx context.Context, conn *Connectio
 	} else if baseID == "" {
 		baseID, _ = scopeSentryTemplateByName(templates, "default")
 		if baseID == "" {
-			return nil, fmt.Errorf("ScopeSentry 未找到 default 基模板")
+			return nil, fmt.Errorf("ScopeSentry default base template not found")
 		}
 	} else {
 		baseID, err = scopeSentryValidateObjectID(baseID, "base_template_id", false)
@@ -994,7 +994,7 @@ func (a *ScopeSentryAdapter) CreateTemplate(ctx context.Context, conn *Connectio
 	}
 	source := scopeSentryMap(scopeSentryData(detail))
 	if source == nil {
-		return nil, fmt.Errorf("ScopeSentry 基模板详情无效")
+		return nil, fmt.Errorf("invalid ScopeSentry base template details")
 	}
 	baseline, err := scopeSentryCloneTemplate(source)
 	if err != nil {
@@ -1008,7 +1008,7 @@ func (a *ScopeSentryAdapter) CreateTemplate(ctx context.Context, conn *Connectio
 		"pageIndex": 1, "pageSize": 200, "search": "",
 	})
 	if pluginErr != nil {
-		return nil, fmt.Errorf("读取 ScopeSentry 已安装插件失败: %w", pluginErr)
+		return nil, fmt.Errorf("failed to read ScopeSentry installed plugins: %w", pluginErr)
 	}
 	var autoEnabled []map[string]interface{}
 	missingModules, missingErr := scopeSentryMissingCapabilityModules(source, req.Options, plugins)
@@ -1081,7 +1081,7 @@ func (a *ScopeSentryAdapter) CreateTemplate(ctx context.Context, conn *Connectio
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	return nil, fmt.Errorf("ScopeSentry 模板已保存但回查不到: %s", name)
+	return nil, fmt.Errorf("ScopeSentry template was saved but could not be found on lookup: %s", name)
 }
 
 func (a *ScopeSentryAdapter) ensureTemplate(ctx context.Context, client *http.Client, conn *Connection, token string, options map[string]interface{}) (string, error) {
@@ -1098,7 +1098,7 @@ func (a *ScopeSentryAdapter) ensureTemplate(ctx context.Context, client *http.Cl
 	existingID, _ := scopeSentryTemplateByName(templates, templateName)
 	defaultID, _ := scopeSentryTemplateByName(templates, "default")
 	if defaultID == "" {
-		return "", fmt.Errorf("ScopeSentry 未找到 default 扫描模板")
+		return "", fmt.Errorf("ScopeSentry default scan template not found")
 	}
 	detail, err := scopeSentryRequest(ctx, client, conn, token, http.MethodPost, "/api/task/template/detail", nil, map[string]string{"id": defaultID})
 	if err != nil {
@@ -1106,7 +1106,7 @@ func (a *ScopeSentryAdapter) ensureTemplate(ctx context.Context, client *http.Cl
 	}
 	source := scopeSentryMap(scopeSentryData(detail))
 	if source == nil {
-		return "", fmt.Errorf("ScopeSentry default 模板详情无效")
+		return "", fmt.Errorf("invalid ScopeSentry default template details")
 	}
 	profile := scopeSentryPruneTemplate(source, templateName, ports, concurrency, portScan, siteIdentify, siteCapture, tlsProbe)
 	_, err = scopeSentryRequest(ctx, client, conn, token, http.MethodPost, "/api/task/template/save", nil, map[string]interface{}{
@@ -1129,7 +1129,7 @@ func (a *ScopeSentryAdapter) ensureTemplate(ctx context.Context, client *http.Cl
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	return "", fmt.Errorf("ScopeSentry 专用低负载模板创建后不可见")
+	return "", fmt.Errorf("ScopeSentry dedicated low-load template is not visible after creation")
 }
 
 var scopeSentryTaskOptions = taskOptionAllowed(
@@ -1146,7 +1146,7 @@ func scopeSentryValidateObjectID(value, field string, optional bool) (string, er
 		return "", nil
 	}
 	if !scopeSentryTaskIDPattern.MatchString(value) {
-		return "", fmt.Errorf("ScopeSentry %s 格式无效", field)
+		return "", fmt.Errorf("invalid ScopeSentry %s format", field)
 	}
 	return strings.ToLower(value), nil
 }
@@ -1154,7 +1154,7 @@ func scopeSentryValidateObjectID(value, field string, optional bool) (string, er
 func scopeSentrySelectNodes(upstream interface{}, requested []string, allNodes bool) ([]string, error) {
 	available := scopeSentryOnlineNodes(upstream)
 	if len(available) == 0 {
-		return nil, fmt.Errorf("ScopeSentry 未返回在线扫描节点")
+		return nil, fmt.Errorf("ScopeSentry returned no online scan nodes")
 	}
 	if allNodes {
 		return available, nil
@@ -1168,7 +1168,7 @@ func scopeSentrySelectNodes(upstream interface{}, requested []string, allNodes b
 	}
 	for _, name := range requested {
 		if _, ok := lookup[name]; !ok {
-			return nil, fmt.Errorf("ScopeSentry 节点不在线: %s", name)
+			return nil, fmt.Errorf("ScopeSentry node is not online: %s", name)
 		}
 	}
 	return requested, nil
@@ -1181,26 +1181,26 @@ func scopeSentrySourceFilter(options map[string]interface{}) (map[string][]inter
 	}
 	object, ok := value.(map[string]interface{})
 	if !ok {
-		return nil, fmt.Errorf("ScopeSentry 任务选项 source_filter 必须是对象")
+		return nil, fmt.Errorf("ScopeSentry task option source_filter must be an object")
 	}
 	if len(object) > 50 {
-		return nil, fmt.Errorf("ScopeSentry source_filter 字段过多")
+		return nil, fmt.Errorf("ScopeSentry source_filter has too many fields")
 	}
 	result := make(map[string][]interface{}, len(object))
 	keyPattern := regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{0,99}$`)
 	for key, raw := range object {
 		if !keyPattern.MatchString(key) || strings.Contains(key, "..") {
-			return nil, fmt.Errorf("ScopeSentry source_filter 字段名无效: %s", key)
+			return nil, fmt.Errorf("invalid ScopeSentry source_filter field name: %s", key)
 		}
 		items, ok := raw.([]interface{})
 		if !ok || len(items) > 1000 {
-			return nil, fmt.Errorf("ScopeSentry source_filter.%s 必须是不超过 1000 项的数组", key)
+			return nil, fmt.Errorf("ScopeSentry source_filter.%s must be an array with at most 1000 items", key)
 		}
 		for _, item := range items {
 			switch item.(type) {
 			case string, bool, float64, json.Number:
 			default:
-				return nil, fmt.Errorf("ScopeSentry source_filter.%s 包含不支持的值类型", key)
+				return nil, fmt.Errorf("ScopeSentry source_filter.%s contains an unsupported value type", key)
 			}
 		}
 		result[key] = items
@@ -1218,7 +1218,7 @@ func (a *ScopeSentryAdapter) CreateTask(ctx context.Context, conn *Connection, r
 		return nil, err
 	}
 	if len(target) > 10000 || (targetSource == "general" && target == "") {
-		return nil, fmt.Errorf("ScopeSentry general 模式目标不能为空，且任务目标不能超过 10000 字符")
+		return nil, fmt.Errorf("ScopeSentry general mode target must not be empty, and the task target must not exceed 10000 characters")
 	}
 	client, token, err := a.session(ctx, conn)
 	if err != nil {
@@ -1232,7 +1232,7 @@ func (a *ScopeSentryAdapter) CreateTask(ctx context.Context, conn *Connection, r
 		"pageIndex": 1, "pageSize": 200, "search": "",
 	})
 	if err != nil {
-		return nil, fmt.Errorf("读取 ScopeSentry 已安装插件失败: %w", err)
+		return nil, fmt.Errorf("failed to read ScopeSentry installed plugins: %w", err)
 	}
 	allNodes, err := taskOptionBool("ScopeSentry", req.Options, "all_nodes", false)
 	if err != nil {
@@ -1258,7 +1258,7 @@ func (a *ScopeSentryAdapter) CreateTask(ctx context.Context, conn *Connection, r
 		}
 		for _, field := range []string{"port_scan", "site_identify", "ports", "concurrency", "site_capture", "tls_probe"} {
 			if _, exists := req.Options[field]; exists {
-				return nil, fmt.Errorf("ScopeSentry 选择 template_id 时不能使用低负载模板覆盖字段 %s，请在上游模板中配置", field)
+				return nil, fmt.Errorf("ScopeSentry cannot use low-load template override field %s when template_id is selected; configure it in the upstream template", field)
 			}
 		}
 		verificationToken, tokenErr := taskOptionString("ScopeSentry", req.Options, "template_verification_token", "", 100)
@@ -1266,7 +1266,7 @@ func (a *ScopeSentryAdapter) CreateTask(ctx context.Context, conn *Connection, r
 			return nil, tokenErr
 		}
 		if verificationToken == "" {
-			return nil, fmt.Errorf("ScopeSentry 使用 template_id 前必须先调用 asm_list_task_options(kind=template_detail,id=%s)，并传入返回的 template_verification_token", templateID)
+			return nil, fmt.Errorf("before using template_id, ScopeSentry requires calling asm_list_task_options(kind=template_detail,id=%s) and passing the returned template_verification_token", templateID)
 		}
 		detail, detailErr := scopeSentryRequest(ctx, client, conn, token, http.MethodPost, "/api/task/template/detail", nil, map[string]string{"id": templateID})
 		if detailErr != nil {
@@ -1278,7 +1278,7 @@ func (a *ScopeSentryAdapter) CreateTask(ctx context.Context, conn *Connection, r
 			return nil, detailErr
 		}
 		if verificationToken != actualToken {
-			return nil, fmt.Errorf("ScopeSentry 模板已在详情查询后发生变化，请重新调用 asm_list_task_options(kind=template_detail,id=%s) 确认实际配置", templateID)
+			return nil, fmt.Errorf("the ScopeSentry template changed after the detail query; call asm_list_task_options(kind=template_detail,id=%s) again to verify the actual configuration", templateID)
 		}
 		if err := scopeSentryValidateTemplateExpectations(req.Options, templateSummary); err != nil {
 			return nil, err
@@ -1302,7 +1302,7 @@ func (a *ScopeSentryAdapter) CreateTask(ctx context.Context, conn *Connection, r
 		name = "CyberStrikeAI ASM " + time.Now().Format("20060102-150405.000")
 	}
 	if len(name) > 150 {
-		return nil, fmt.Errorf("ScopeSentry 任务名称不能超过 150 字符")
+		return nil, fmt.Errorf("ScopeSentry task name must not exceed 150 characters")
 	}
 	ignore, err := taskOptionString("ScopeSentry", req.Options, "ignore", "", 10000)
 	if err != nil {
@@ -1323,7 +1323,7 @@ func (a *ScopeSentryAdapter) CreateTask(ctx context.Context, conn *Connection, r
 		}
 	}
 	if targetSource == "project" && len(projectIDs) == 0 {
-		return nil, fmt.Errorf("ScopeSentry project 目标来源需要 project_ids")
+		return nil, fmt.Errorf("ScopeSentry project target source requires project_ids")
 	}
 	sourceSearch, err := taskOptionString("ScopeSentry", req.Options, "source_search", "", 1000)
 	if err != nil {
@@ -1402,7 +1402,7 @@ func (a *ScopeSentryAdapter) CreateTask(ctx context.Context, conn *Connection, r
 			}
 			time.Sleep(200 * time.Millisecond)
 		}
-		return nil, fmt.Errorf("ScopeSentry 定时任务已提交但无法读取任务 ID")
+		return nil, fmt.Errorf("ScopeSentry scheduled task was submitted but its task ID could not be read")
 	}
 	for attempt := 0; attempt < 15; attempt++ {
 		listed, listErr := scopeSentryRequest(ctx, client, conn, token, http.MethodPost, "/api/task/", nil, map[string]interface{}{
@@ -1426,7 +1426,7 @@ func (a *ScopeSentryAdapter) CreateTask(ctx context.Context, conn *Connection, r
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	return nil, fmt.Errorf("ScopeSentry 任务已提交但无法读取任务 ID")
+	return nil, fmt.Errorf("ScopeSentry task was submitted but its task ID could not be read")
 }
 
 func (a *ScopeSentryAdapter) GetTaskProfile(ctx context.Context, conn *Connection) (interface{}, error) {
@@ -1438,7 +1438,7 @@ func (a *ScopeSentryAdapter) GetTaskProfile(ctx context.Context, conn *Connectio
 		"pageIndex": 1, "pageSize": 200, "search": "",
 	})
 	if err != nil {
-		return nil, fmt.Errorf("读取 ScopeSentry 已安装插件失败: %w", err)
+		return nil, fmt.Errorf("failed to read ScopeSentry installed plugins: %w", err)
 	}
 	availableCapabilities, unavailableCapabilities := scopeSentryAvailableCapabilities(plugins)
 	return map[string]interface{}{
@@ -1450,38 +1450,38 @@ func (a *ScopeSentryAdapter) GetTaskProfile(ctx context.Context, conn *Connectio
 		"manage_actions":                    []string{"resume", "restart", "delete"},
 		"result_types":                      providerResultTypes(ProviderScopeSentry),
 		"notes": []string{
-			"提供 template_id 时完整复用 ScopeSentry 上游模板，端口字典、文件字典、插件参数和 POC 均由该模板决定",
-			"Agent 和 ASM 任务中心可以克隆已有模板，通过受控字段选择能力、端口、并发、截图、TLS 和 POC，并立即用新模板下发任务",
-			"使用 template_id 前必须单独调用 template_detail，并在创建时传回 template_verification_token；模板列表或名称不能证明实际能力",
-			"用户要求全端口或指定能力时，必须分别传 required_port_scope 和 required_capabilities；模板不满足时会在上游创建前拒绝",
-			"未提供 template_id 时按受控端口、并发、截图与 TLS 配置指纹生成独立低负载模板，任务之间不会相互覆盖",
-			"不允许 Agent 直接传入任意插件命令行；模板创建仅能修改适配器已声明的结构化字段",
-			"模板、端口字典和 POC 列表仅返回选择所需的轻量摘要，避免大型上游响应挤占 Agent 上下文",
-			"定时任务会回查上游 ID 并记录到 ASM 任务中心；定时定义不支持 stop/resume/restart，仅支持显式 delete",
+			"When template_id is provided, the ScopeSentry upstream template is reused in full; port dictionaries, file dictionaries, plugin parameters, and POCs are all determined by that template",
+			"The Agent and ASM Task Center can clone existing templates, select capabilities, ports, concurrency, screenshots, TLS, and POCs through controlled fields, and immediately launch tasks with the new template",
+			"Before using template_id, you must call template_detail separately and pass back the returned template_verification_token on creation; a template list or name does not prove actual capabilities",
+			"When the user requires all ports or specific capabilities, pass required_port_scope and required_capabilities respectively; creation is rejected before reaching the upstream if the template does not satisfy them",
+			"When template_id is not provided, an independent low-load template is generated from the fingerprint of the controlled ports, concurrency, screenshot, and TLS settings so tasks do not overwrite each other",
+			"The Agent is not allowed to pass arbitrary plugin command lines directly; template creation can only modify structured fields declared by the adapter",
+			"Template, port dictionary, and POC lists return only lightweight summaries needed for selection so large upstream responses do not crowd the Agent context",
+			"Scheduled tasks look up the upstream ID and record it in the ASM Task Center; schedule definitions do not support stop/resume/restart and only support an explicit delete",
 		},
 		"template_create_options": map[string]interface{}{
-			"base_template_id":     map[string]interface{}{"type": "string", "dynamic_kind": "templates", "description": "要克隆的上游模板；留空使用 default"},
-			"enabled_capabilities": map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string", "enum": availableCapabilities}, "description": "新模板启用的能力；已安装但基模板未启用的插件会自动补齐"},
-			"ports":                map[string]interface{}{"type": "string", "description": "结构化端口表达式，例如 1-65535 或 80,443"},
-			"concurrency":          map[string]interface{}{"type": "integer", "minimum": 1, "maximum": 200, "description": "端口扫描并发"},
-			"site_capture":         map[string]interface{}{"type": "boolean", "description": "是否截图"},
-			"tls_probe":            map[string]interface{}{"type": "boolean", "description": "是否执行 TLS 探测"},
-			"poc_ids":              map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string"}, "dynamic_kind": "pocs", "description": "漏洞扫描选用的 POC"},
+			"base_template_id":     map[string]interface{}{"type": "string", "dynamic_kind": "templates", "description": "Upstream template to clone; leave empty to use default"},
+			"enabled_capabilities": map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string", "enum": availableCapabilities}, "description": "Capabilities enabled on the new template; installed plugins not enabled in the base template are added automatically"},
+			"ports":                map[string]interface{}{"type": "string", "description": "Structured port expression, for example 1-65535 or 80,443"},
+			"concurrency":          map[string]interface{}{"type": "integer", "minimum": 1, "maximum": 200, "description": "Port scan concurrency"},
+			"site_capture":         map[string]interface{}{"type": "boolean", "description": "Whether to capture screenshots"},
+			"tls_probe":            map[string]interface{}{"type": "boolean", "description": "Whether to perform TLS probing"},
+			"poc_ids":              map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string"}, "dynamic_kind": "pocs", "description": "POCs selected for vulnerability scanning"},
 		},
 		"create_options": map[string]interface{}{
-			"template_id":                 map[string]interface{}{"type": "string", "dynamic_kind": "templates", "description": "选择已在上游配置好的完整模板；选择后必须查询 template_detail"},
-			"template_verification_token": map[string]interface{}{"type": "string", "requires": "template_id", "dynamic_kind": "template_detail", "description": "template_detail 返回的校验令牌，用于证明已核对实际模板配置"},
-			"required_port_scope":         map[string]interface{}{"type": "string", "enum": []string{"all", "top1000", "top100", "custom"}, "requires": "template_id", "description": "用户要求的端口范围断言；要求全端口时必须传 all"},
-			"required_capabilities":       map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string", "enum": availableCapabilities}, "requires": "template_id", "description": "用户明确要求的已安装能力断言；MCP 在创建上游任务前逐项校验"},
+			"template_id":                 map[string]interface{}{"type": "string", "dynamic_kind": "templates", "description": "Select a complete template already configured upstream; after selecting it, template_detail must be queried"},
+			"template_verification_token": map[string]interface{}{"type": "string", "requires": "template_id", "dynamic_kind": "template_detail", "description": "Verification token returned by template_detail, proving the actual template configuration was checked"},
+			"required_port_scope":         map[string]interface{}{"type": "string", "enum": []string{"all", "top1000", "top100", "custom"}, "requires": "template_id", "description": "Port scope assertion requested by the user; pass all when all ports are required"},
+			"required_capabilities":       map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string", "enum": availableCapabilities}, "requires": "template_id", "description": "Assertion of installed capabilities explicitly required by the user; MCP validates each one before creating the upstream task"},
 			"node_names":                  map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string"}, "dynamic_kind": "nodes"},
 			"all_nodes":                   map[string]interface{}{"type": "boolean", "default": false},
-			"ignore":                      map[string]interface{}{"type": "string", "description": "排除目标，按上游格式分行"},
+			"ignore":                      map[string]interface{}{"type": "string", "description": "Excluded targets, one per line in upstream format"},
 			"duplicates":                  map[string]interface{}{"type": "string", "enum": []string{"None", "subdomain"}, "default": "None"},
 			"target_source":               map[string]interface{}{"type": "string", "enum": []string{"general", "project", "asset", "RootDomain", "subdomain"}, "default": "general"},
 			"project_ids":                 map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string"}, "dynamic_kind": "projects"},
-			"source_search":               map[string]interface{}{"type": "string", "description": "非 general/project 目标来源的上游查询表达式"},
+			"source_search":               map[string]interface{}{"type": "string", "description": "Upstream query expression for target sources other than general/project"},
 			"source_limit":                map[string]interface{}{"type": "integer", "minimum": 1, "maximum": 100000, "default": 1000},
-			"source_filter":               map[string]interface{}{"type": "object", "description": "非 general/project 目标来源的结构化过滤条件"},
+			"source_filter":               map[string]interface{}{"type": "object", "description": "Structured filter conditions for target sources other than general/project"},
 			"scheduled":                   map[string]interface{}{"type": "boolean", "default": false},
 			"cycle_type":                  map[string]interface{}{"type": "string", "enum": []string{"daily", "ndays", "nhours", "weekly", "monthly"}, "default": "daily", "requires": "scheduled"},
 			"hour":                        map[string]interface{}{"type": "integer", "minimum": 0, "maximum": 23, "default": 0, "requires": "scheduled"},
@@ -1538,7 +1538,7 @@ func (a *ScopeSentryAdapter) ListTaskOptions(ctx context.Context, conn *Connecti
 	case "projects":
 		method, endpoint = http.MethodGet, "/api/project/all"
 	default:
-		return nil, fmt.Errorf("ScopeSentry 不支持的动态选项类别: %s", filter.Kind)
+		return nil, fmt.Errorf("unsupported ScopeSentry dynamic option kind: %s", filter.Kind)
 	}
 	payload, err := scopeSentryRequest(ctx, client, conn, token, method, endpoint, query, body)
 	if err != nil {
@@ -1549,7 +1549,7 @@ func (a *ScopeSentryAdapter) ListTaskOptions(ctx context.Context, conn *Connecti
 			"pageIndex": 1, "pageSize": 200, "search": "",
 		})
 		if pluginErr != nil {
-			return nil, fmt.Errorf("读取 ScopeSentry 已安装插件失败: %w", pluginErr)
+			return nil, fmt.Errorf("failed to read ScopeSentry installed plugins: %w", pluginErr)
 		}
 		summary, verificationToken, inspectionErr := scopeSentryTemplateInspection(payload, plugins)
 		if inspectionErr != nil {
@@ -1569,7 +1569,7 @@ func (a *ScopeSentryAdapter) ListTaskOptions(ctx context.Context, conn *Connecti
 func normalizeScopeSentryTaskID(value string) (string, error) {
 	value = strings.TrimSpace(value)
 	if !scopeSentryTaskIDPattern.MatchString(value) {
-		return "", fmt.Errorf("ScopeSentry 任务 ID 格式无效")
+		return "", fmt.Errorf("invalid ScopeSentry task ID format")
 	}
 	return strings.ToLower(value), nil
 }
@@ -1600,7 +1600,7 @@ func (a *ScopeSentryAdapter) enrichTaskTemplateProfile(ctx context.Context, clie
 			return
 		}
 		profile = map[string]interface{}{
-			"kind": "template", "label": "ScopeSentry 模板", "id": templateID, "name": name,
+			"kind": "template", "label": "ScopeSentry Template", "id": templateID, "name": name,
 		}
 		cache[templateID] = profile
 	}
@@ -1673,7 +1673,7 @@ func (a *ScopeSentryAdapter) getImmediateTaskWithSession(ctx context.Context, cl
 	}
 	task := scopeSentryMap(scopeSentryData(payload))
 	if task == nil || !strings.EqualFold(strings.TrimSpace(fmt.Sprint(task["id"])), taskID) {
-		return nil, fmt.Errorf("ScopeSentry 即时任务详情响应无效")
+		return nil, fmt.Errorf("invalid ScopeSentry immediate task detail response")
 	}
 	status := task["status"]
 	name := strings.TrimSpace(fmt.Sprint(task["name"]))
@@ -1707,7 +1707,7 @@ func (a *ScopeSentryAdapter) getScheduledTaskWithSession(ctx context.Context, cl
 	}
 	task := scopeSentryMap(scopeSentryData(payload))
 	if task == nil || !strings.EqualFold(strings.TrimSpace(fmt.Sprint(task["id"])), taskID) {
-		return nil, fmt.Errorf("ScopeSentry 定时任务详情响应无效")
+		return nil, fmt.Errorf("invalid ScopeSentry scheduled task detail response")
 	}
 	task["status"] = "submitted"
 	task["stage"] = "scheduled"
@@ -1747,7 +1747,7 @@ func (a *ScopeSentryAdapter) getTaskWithSession(ctx context.Context, client *htt
 		}
 		return scheduled, nil
 	}
-	return nil, fmt.Errorf("ScopeSentry 既未找到即时任务也未找到定时任务: %w", immediateErr)
+	return nil, fmt.Errorf("ScopeSentry found neither an immediate task nor a scheduled task: %w", immediateErr)
 }
 
 func (a *ScopeSentryAdapter) GetTask(ctx context.Context, conn *Connection, taskID string) (interface{}, error) {
@@ -1774,7 +1774,7 @@ var scopeSentryAssetEndpoints = map[string]struct{ path, field, index string }{
 func scopeSentrySearchValue(value string) (string, error) {
 	value = strings.TrimSpace(value)
 	if len(value) > 500 {
-		return "", fmt.Errorf("ScopeSentry 资产查询内容过长")
+		return "", fmt.Errorf("ScopeSentry asset query content is too long")
 	}
 	value = strings.ReplaceAll(value, `\`, `\\`)
 	value = strings.ReplaceAll(value, `"`, `\"`)
@@ -1860,7 +1860,7 @@ func (a *ScopeSentryAdapter) ListAssets(ctx context.Context, conn *Connection, f
 	}
 	endpoint, ok := scopeSentryAssetEndpoints[assetType]
 	if !ok {
-		return nil, fmt.Errorf("ScopeSentry 结果类型不支持: %s", assetType)
+		return nil, fmt.Errorf("unsupported ScopeSentry result type: %s", assetType)
 	}
 	client, token, err := a.session(ctx, conn)
 	if err != nil {
@@ -1884,7 +1884,7 @@ func (a *ScopeSentryAdapter) ListAssets(ctx context.Context, conn *Connection, f
 		}
 		rawName := meaningfulString(scopeSentryMap(scopeSentryData(detail))["name"])
 		if rawName == "" {
-			return nil, fmt.Errorf("ScopeSentry 任务名称为空，拒绝无过滤拉取全量资产 (%s)", taskID)
+			return nil, fmt.Errorf("ScopeSentry task name is empty; refusing to fetch all assets without a filter (%s)", taskID)
 		}
 		exactTaskName = rawName
 		name, err := scopeSentrySearchValue(rawName)
@@ -1935,11 +1935,11 @@ func (a *ScopeSentryAdapter) ListAssets(ctx context.Context, conn *Connection, f
 
 func (a *ScopeSentryAdapter) GetAssetDetail(ctx context.Context, conn *Connection, filter AssetDetailFilter) (interface{}, error) {
 	if strings.ToLower(strings.TrimSpace(filter.Type)) != "vulnerability" {
-		return nil, fmt.Errorf("ScopeSentry 结果详情类型不支持: %s", filter.Type)
+		return nil, fmt.Errorf("unsupported ScopeSentry result detail type: %s", filter.Type)
 	}
 	hash := strings.TrimSpace(filter.Key)
 	if hash == "" || len(hash) > 256 {
-		return nil, fmt.Errorf("ScopeSentry 漏洞 hash 无效")
+		return nil, fmt.Errorf("invalid ScopeSentry vulnerability hash")
 	}
 	client, token, err := a.session(ctx, conn)
 	if err != nil {
@@ -1968,7 +1968,7 @@ func (a *ScopeSentryAdapter) StopTask(ctx context.Context, conn *Connection, tas
 		return nil, err
 	}
 	if strings.EqualFold(meaningfulString(pathValue(detail, "task_kind")), "scheduled") {
-		return nil, fmt.Errorf("ScopeSentry 定时任务是调度定义，不支持 stop；如需移除请显式使用 manage_task action=delete")
+		return nil, fmt.Errorf("ScopeSentry scheduled tasks are schedule definitions and do not support stop; to remove one, explicitly use manage_task action=delete")
 	}
 	payload, err := scopeSentryRequest(ctx, client, conn, token, http.MethodPost, "/api/task/stop", nil, map[string]interface{}{"ids": []string{taskID}})
 	if err != nil {
@@ -1995,7 +1995,7 @@ func (a *ScopeSentryAdapter) ManageTask(ctx context.Context, conn *Connection, r
 	var body interface{}
 	action := strings.ToLower(strings.TrimSpace(req.Action))
 	if scheduled && action != "delete" {
-		return nil, fmt.Errorf("ScopeSentry 定时任务不支持 %s，仅支持显式 delete", req.Action)
+		return nil, fmt.Errorf("ScopeSentry scheduled tasks do not support %s and only support an explicit delete", req.Action)
 	}
 	switch action {
 	case "resume":
@@ -2005,7 +2005,7 @@ func (a *ScopeSentryAdapter) ManageTask(ctx context.Context, conn *Connection, r
 	case "delete":
 		if scheduled {
 			if len(req.Options) > 0 {
-				return nil, fmt.Errorf("ScopeSentry 删除定时任务不支持额外选项")
+				return nil, fmt.Errorf("deleting a ScopeSentry scheduled task does not support extra options")
 			}
 			endpoint, body = "/api/task/scheduled/delete", map[string]interface{}{"ids": []string{taskID}}
 			break
@@ -2016,7 +2016,7 @@ func (a *ScopeSentryAdapter) ManageTask(ctx context.Context, conn *Connection, r
 		}
 		endpoint, body = "/api/task/delete", map[string]interface{}{"ids": []string{taskID}, "delA": deleteResults}
 	default:
-		return nil, fmt.Errorf("ScopeSentry 不支持的任务管理动作: %s", req.Action)
+		return nil, fmt.Errorf("unsupported ScopeSentry task management action: %s", req.Action)
 	}
 	payload, err := scopeSentryRequest(ctx, client, conn, token, http.MethodPost, endpoint, nil, body)
 	if err != nil {

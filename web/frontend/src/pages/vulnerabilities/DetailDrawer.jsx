@@ -1,4 +1,4 @@
-/** 漏洞详情抽屉：概览 / 复现与证据 / 关联 / 下载报告（GET /:id/context 提供上下文）。 */
+/** Vulnerability detail drawer: overview / reproduction and evidence / related / download report (GET /:id/context provides context). */
 import { useEffect, useState } from 'react';
 import { useT } from '../../lib/i18n';
 import { useNavigate } from 'react-router-dom';
@@ -102,7 +102,7 @@ export default function DetailDrawer({
         setFormat('docx');
     }, [vulnId]);
 
-    // 只接受与当前 id 匹配的载荷，避免切换记录时闪现上一条详情。
+    // Only accept payloads matching the current id to avoid briefly showing the previous record's details.
     const payload = context.data?.vulnerability?.id === vulnId ? context.data : null;
     const vuln = payload?.vulnerability || null;
     const history = Array.isArray(payload?.history) ? payload.history : [];
@@ -120,9 +120,9 @@ export default function DetailDrawer({
         setDownloading(true);
         try {
             const name = await downloadFile(`/vulnerabilities/${encodeURIComponent(vuln.id)}/download`, { query: { format } });
-            toastSuccess(`${t('vulnerabilityPage.downloadOkTitle', null, '下载成功')}${name ? ` · ${name}` : ''}`);
+            toastSuccess(`${t('vulnerabilityPage.downloadOkTitle', null, "Downloaded")}${name ? ` · ${name}` : ''}`);
         } catch (error) {
-            toastError(error, t('vulnerabilityPage.downloadFailed', null, '下载失败'));
+            toastError(error, t('vulnerabilityPage.downloadFailed', null, "Download failed"));
         } finally {
             setDownloading(false);
         }
@@ -130,41 +130,41 @@ export default function DetailDrawer({
 
     const overviewItems = vuln ? [
         {
-            label: t('vulnerabilityPage.detailVulnId', null, '漏洞ID'),
+            label: t('vulnerabilityPage.detailVulnId', null, "Vuln ID"),
             value: <span className="vulnerability-inline-code">{vuln.id}</span>
         },
         {
-            label: t('vulnerabilityPage.tableSeverity', null, '严重度'),
+            label: t('vulnerabilityPage.tableSeverity', null, "Severity"),
             value: <SeverityTag severity={vuln.severity} />
         },
         {
-            label: t('vulnerabilityPage.status', null, '状态'),
+            label: t('vulnerabilityPage.status', null, "Status"),
             value: <StatusTag status={vuln.status} label={statusText(t, vuln.status)} />
         },
-        vuln.type ? { label: t('vulnerabilityPage.detailType', null, '类型'), value: vuln.type } : null,
-        vuln.target ? { label: t('vulnerabilityPage.detailTarget', null, '目标'), value: <span className="vulnerability-inline-code">{vuln.target}</span> } : null,
+        vuln.type ? { label: t('vulnerabilityPage.detailType', null, "Type"), value: vuln.type } : null,
+        vuln.target ? { label: t('vulnerabilityPage.detailTarget', null, "Target"), value: <span className="vulnerability-inline-code">{vuln.target}</span> } : null,
         hostText(vuln) && hostText(vuln) !== vuln.target
-            ? { label: t('vulnerabilityPage.detailHost', null, '宿主'), value: <span className="vulnerability-inline-code">{hostText(vuln)}</span> }
+            ? { label: t('vulnerabilityPage.detailHost', null, "Host"), value: <span className="vulnerability-inline-code">{hostText(vuln)}</span> }
             : null,
         {
-            label: t('vulnerabilityPage.detailProject', null, '所属项目'),
-            value: projectName || t('vulnerabilityPage.projectUnbound', null, '未绑定项目')
+            label: t('vulnerabilityPage.detailProject', null, "Project"),
+            value: projectName || t('vulnerabilityPage.projectUnbound', null, "No project")
         },
-        vuln.conversation_tag ? { label: t('vulnerabilityPage.detailConversationTag', null, '对话标签'), value: vuln.conversation_tag } : null,
+        vuln.conversation_tag ? { label: t('vulnerabilityPage.detailConversationTag', null, "Conversation tag"), value: vuln.conversation_tag } : null,
         vuln.conversation_id ? {
-            label: t('vulnerabilityPage.detailConversationId', null, '会话ID'),
+            label: t('vulnerabilityPage.detailConversationId', null, "Conversation ID"),
             value: <span className="vulnerability-inline-code">{vuln.conversation_id}</span>
         } : null,
-        vuln.task_tag ? { label: t('vulnerabilityPage.detailTaskTag', null, '任务标签'), value: vuln.task_tag } : null,
-        vuln.task_id ? { label: t('vulnerabilityPage.detailTaskId', null, '任务ID'), value: <span className="vulnerability-inline-code">{vuln.task_id}</span> } : null,
-        vuln.task_queue_id ? { label: t('vulnerabilityPage.detailTaskQueueId', null, '任务队列ID'), value: <span className="vulnerability-inline-code">{vuln.task_queue_id}</span> } : null,
-        vuln.case_id ? { label: t('vulnerabilityPage.mergedRecord', null, '已归并'), value: vuln.case_title || shortId(vuln.case_id, 12) } : null,
+        vuln.task_tag ? { label: t('vulnerabilityPage.detailTaskTag', null, "Task tag"), value: vuln.task_tag } : null,
+        vuln.task_id ? { label: t('vulnerabilityPage.detailTaskId', null, "Task ID"), value: <span className="vulnerability-inline-code">{vuln.task_id}</span> } : null,
+        vuln.task_queue_id ? { label: t('vulnerabilityPage.detailTaskQueueId', null, "Task queue ID"), value: <span className="vulnerability-inline-code">{vuln.task_queue_id}</span> } : null,
+        vuln.case_id ? { label: t('vulnerabilityPage.mergedRecord', null, "Merged"), value: vuln.case_title || shortId(vuln.case_id, 12) } : null,
         vuln.assessment_id ? {
-            label: t('vulnerabilityPage.assessmentTask', null, '深度测评'),
+            label: t('vulnerabilityPage.assessmentTask', null, "Deep assessment"),
             value: vuln.assessment_name || shortId(vuln.assessment_id, 12)
         } : null,
-        { label: t('vulnerabilityMd.labelCreated', null, '创建时间'), value: formatDateTime(vuln.created_at) },
-        { label: t('vulnerabilityMd.labelUpdated', null, '更新时间'), value: formatDateTime(vuln.updated_at) }
+        { label: t('vulnerabilityMd.labelCreated', null, "Created at"), value: formatDateTime(vuln.created_at) },
+        { label: t('vulnerabilityMd.labelUpdated', null, "Updated at"), value: formatDateTime(vuln.updated_at) }
     ].filter(Boolean) : [];
 
     const targetList = Array.isArray(vuln?.targets) ? vuln.targets : [];
@@ -178,7 +178,7 @@ export default function DetailDrawer({
             title={(
                 <div className="vulnerability-drawer-title">
                     <span className="vulnerability-drawer-title-text" title={vuln?.title}>
-                        {vuln?.title || t('vulnerabilityPage.inspectorTitle', null, '漏洞工作台')}
+                        {vuln?.title || t('vulnerabilityPage.inspectorTitle', null, "Finding workspace")}
                     </span>
                     {vuln && (
                         <span className="vulnerability-drawer-meta">
@@ -187,8 +187,8 @@ export default function DetailDrawer({
                             {vuln.archived && (
                                 <Tag size="small" color="grey">
                                     {vuln.project_archived
-                                        ? t('vulnerabilityPage.archivedWithProject', null, '随项目归档')
-                                        : t('projects.statusArchived', null, '已归档')}
+                                        ? t('vulnerabilityPage.archivedWithProject', null, "Archived with project")
+                                        : t('projects.statusArchived', null, "Archived")}
                                 </Tag>
                             )}
                             {vuln.type ? <Text type="tertiary">{vuln.type}</Text> : null}
@@ -198,9 +198,9 @@ export default function DetailDrawer({
             )}
             footer={(
                 <Space wrap>
-                    <Button onClick={onClose}>{t('common.close', null, '关闭')}</Button>
+                    <Button onClick={onClose}>{t('common.close', null, "Close")}</Button>
                     <Button icon={<IconRefresh />} onClick={() => context.reload()} loading={context.loading}>
-                        {t('common.refresh', null, '刷新')}
+                        {t('common.refresh', null, "Refresh")}
                     </Button>
                     {canWrite && (
                         <Button
@@ -210,22 +210,22 @@ export default function DetailDrawer({
                             disabled={!vuln || !vuln.conversation_id}
                             onClick={() => setRetestOpen(true)}
                         >
-                            {t('vulnerabilityRetest.button', null, '复测')}
+                            {t('vulnerabilityRetest.button', null, "Retest")}
                         </Button>
                     )}
                     {canWrite && (
                         <Button icon={<IconEdit />} disabled={!vuln} onClick={() => onEdit(vuln)}>
-                            {t('common.edit', null, '编辑')}
+                            {t('common.edit', null, "Edit")}
                         </Button>
                     )}
                     {canWrite && vuln && !vuln.project_archived && (
                         <Button onClick={() => onArchive(vuln)}>
-                            {vuln.archived ? t('projects.restore', null, '恢复') : t('projects.archiveProject', null, '归档')}
+                            {vuln.archived ? t('projects.restore', null, "Restore") : t('projects.archiveProject', null, "Archive")}
                         </Button>
                     )}
                     {canDelete && (
                         <Button type="danger" icon={<IconDelete />} disabled={!vuln} onClick={() => onDelete(vuln)}>
-                            {t('common.delete', null, '删除')}
+                            {t('common.delete', null, "Delete")}
                         </Button>
                     )}
                 </Space>
@@ -237,39 +237,39 @@ export default function DetailDrawer({
             )}
             {vuln && (
                 <Tabs type="line" activeKey={tab} onChange={key => setTab(key)}>
-                    <Tabs.TabPane tab={t('vulnerabilityPage.inspector_overview', null, '概览')} itemKey="overview">
+                    <Tabs.TabPane tab={t('vulnerabilityPage.inspector_overview', null, "Overview")} itemKey="overview">
                         <KeyValueList items={overviewItems} columns={2} />
                         {vuln.fingerprint ? (
-                            <Narrative title={t('vulnerabilityPage.fingerprint', null, '确定性指纹')} content={vuln.fingerprint} code />
+                            <Narrative title={t('vulnerabilityPage.fingerprint', null, "Record fingerprint")} content={vuln.fingerprint} code />
                         ) : null}
                         {vuln.quality ? (
                             <Narrative
-                                title={t('vulnerabilityPage.qualityReview', null, '五维对抗复核')}
+                                title={t('vulnerabilityPage.qualityReview', null, "Quality review")}
                                 content={[
-                                    t('vulnerabilityPage.qualityLineReachability', { value: vuln.quality.reachability || '—' }, `可达性：${vuln.quality.reachability || '—'}`),
-                                    t('vulnerabilityPage.qualityLinePreconditions', { value: vuln.quality.preconditions || '—' }, `前置条件：${vuln.quality.preconditions || '—'}`),
-                                    t('vulnerabilityPage.qualityLineReproducibility', { value: vuln.quality.reproducibility || '—' }, `可复现性：${vuln.quality.reproducibility || '—'}`),
-                                    t('vulnerabilityPage.qualityLineScope', { value: vuln.quality.scope || '—' }, `范围：${vuln.quality.scope || '—'}`),
-                                    t('vulnerabilityPage.qualityLineImpact', { value: vuln.quality.impact || '—' }, `影响：${vuln.quality.impact || '—'}`),
-                                    t('vulnerabilityPage.qualityLineControlReachable', { value: vuln.quality.control_reachable ? t('common.yes', null, '是') : t('common.no', null, '否') }, `对照组可达：${vuln.quality.control_reachable ? '是' : '否'}`),
-                                    t('vulnerabilityPage.qualityLineMechanismInvalid', { value: vuln.quality.mechanism_invalid ? t('common.yes', null, '是') : t('common.no', null, '否') }, `机理已失效：${vuln.quality.mechanism_invalid ? '是' : '否'}`),
-                                    vuln.quality.blocked_by ? t('vulnerabilityPage.qualityLineBlockedBy', { value: vuln.quality.blocked_by }, `受阻：${vuln.quality.blocked_by}`) : ''
+                                    t('vulnerabilityPage.qualityLineReachability', { value: vuln.quality.reachability || '—' }, "Reachability: {{value}}"),
+                                    t('vulnerabilityPage.qualityLinePreconditions', { value: vuln.quality.preconditions || '—' }, "Preconditions: {{value}}"),
+                                    t('vulnerabilityPage.qualityLineReproducibility', { value: vuln.quality.reproducibility || '—' }, "Reproducibility: {{value}}"),
+                                    t('vulnerabilityPage.qualityLineScope', { value: vuln.quality.scope || '—' }, "Scope: {{value}}"),
+                                    t('vulnerabilityPage.qualityLineImpact', { value: vuln.quality.impact || '—' }, "Impact: {{value}}"),
+                                    t('vulnerabilityPage.qualityLineControlReachable', { value: vuln.quality.control_reachable ? t('common.yes', null, "Yes") : t('common.no', null, "No") }, "Control group reachable: {{value}}"),
+                                    t('vulnerabilityPage.qualityLineMechanismInvalid', { value: vuln.quality.mechanism_invalid ? t('common.yes', null, "Yes") : t('common.no', null, "No") }, "Mechanism invalidated: {{value}}"),
+                                    vuln.quality.blocked_by ? t('vulnerabilityPage.qualityLineBlockedBy', { value: vuln.quality.blocked_by }, "Blocked by: {{value}}") : ''
                                 ].filter(Boolean).join('\n')}
                             />
                         ) : null}
-                        <Narrative title={t('vulnerabilityMd.headingDescription', null, '描述')} content={vuln.description} />
-                        <Narrative title={t('vulnerabilityPage.detailImpact', null, '影响')} content={vuln.impact} />
-                        <Narrative title={t('vulnerabilityPage.detailRecommendation', null, '修复建议')} content={vuln.recommendation} />
+                        <Narrative title={t('vulnerabilityMd.headingDescription', null, "Description")} content={vuln.description} />
+                        <Narrative title={t('vulnerabilityPage.detailImpact', null, "Impact")} content={vuln.impact} />
+                        <Narrative title={t('vulnerabilityPage.detailRecommendation', null, "Remediation")} content={vuln.recommendation} />
                     </Tabs.TabPane>
 
-                    <Tabs.TabPane tab={t('vulnerabilityPage.inspector_evidence', null, '复现与证据')} itemKey="evidence">
-                        <Narrative title={t('vulnerabilityPage.detailPreconditions', null, '前置条件')} content={vuln.preconditions} />
-                        <Narrative title={t('vulnerabilityPage.detailReproductionSteps', null, '复现步骤')} content={vuln.reproduction_steps} />
-                        <Narrative title={t('vulnerabilityPage.detailEvidence', null, '证据 / POC')} content={vuln.evidence} code />
-                        <Narrative title={t('vulnerabilityPage.detailRetestNotes', null, '复测方式')} content={vuln.retest_notes} />
-                        <Narrative title={t('vulnerabilityPage.detailRetestLog', null, '复测记录')} content={vuln.retest_log} code />
+                    <Tabs.TabPane tab={t('vulnerabilityPage.inspector_evidence', null, "Evidence")} itemKey="evidence">
+                        <Narrative title={t('vulnerabilityPage.detailPreconditions', null, "Preconditions")} content={vuln.preconditions} />
+                        <Narrative title={t('vulnerabilityPage.detailReproductionSteps', null, "Reproduction steps")} content={vuln.reproduction_steps} />
+                        <Narrative title={t('vulnerabilityPage.detailEvidence', null, "Evidence / POC")} content={vuln.evidence} code />
+                        <Narrative title={t('vulnerabilityPage.detailRetestNotes', null, "Retest method")} content={vuln.retest_notes} />
+                        <Narrative title={t('vulnerabilityPage.detailRetestLog', null, "Retest log")} content={vuln.retest_log} code />
                         <RelatedFacts vulnerability={vuln} />
-                        <Section title={t('vulnerabilityPage.inspector_history', null, '处置历史')}>
+                        <Section title={t('vulnerabilityPage.inspector_history', null, "History")}>
                             {history.length ? (
                                 <Timeline>
                                     {history.map((item, index) => (
@@ -287,15 +287,15 @@ export default function DetailDrawer({
                                                 {item.evidence ? <pre className="vulnerability-code">{item.evidence}</pre> : null}
                                                 {item.snapshot ? (
                                                     <Collapse className="vulnerability-snapshot">
-                                                        <Collapse.Panel header={t('vulnerabilityPage.retestSnapshot', null, '复测时的证据快照')} itemKey="snapshot">
-                                                            <Narrative title={t('vulnerabilityPage.detailReproductionSteps', null, '复现步骤')} content={item.snapshot.reproduction_steps} />
-                                                            <Narrative title={t('vulnerabilityPage.detailEvidence', null, '证据 / POC')} content={item.snapshot.evidence} code />
+                                                        <Collapse.Panel header={t('vulnerabilityPage.retestSnapshot', null, "Evidence snapshot at retest")} itemKey="snapshot">
+                                                            <Narrative title={t('vulnerabilityPage.detailReproductionSteps', null, "Reproduction steps")} content={item.snapshot.reproduction_steps} />
+                                                            <Narrative title={t('vulnerabilityPage.detailEvidence', null, "Evidence / POC")} content={item.snapshot.evidence} code />
                                                         </Collapse.Panel>
                                                     </Collapse>
                                                 ) : null}
                                                 {item.conversation_id ? (
                                                     <Button size="small" theme="borderless" onClick={() => openConversation(item.conversation_id)}>
-                                                        {t('vulnerabilityPage.openRetestChat', null, '打开复测对话')}
+                                                        {t('vulnerabilityPage.openRetestChat', null, "Open retest chat")}
                                                     </Button>
                                                 ) : null}
                                             </div>
@@ -303,25 +303,25 @@ export default function DetailDrawer({
                                     ))}
                                 </Timeline>
                             ) : (
-                                <Paragraph type="tertiary">{t('vulnerabilityPage.noHistory', null, '暂无结构化处置记录')}</Paragraph>
+                                <Paragraph type="tertiary">{t('vulnerabilityPage.noHistory', null, "No structured history yet")}</Paragraph>
                             )}
                         </Section>
                     </Tabs.TabPane>
 
-                    <Tabs.TabPane tab={t('evidence.httpRawTab', null, 'HTTP 原始证据')} itemKey="http-evidence">{tab === 'http-evidence' && <EvidencePanel vulnerabilityId={vulnId} />}</Tabs.TabPane>
-                    <Tabs.TabPane tab={t('vulnerabilityPage.detailRelations', null, '关联')} itemKey="relations">
-                        <Section title={t('vulnerabilityPage.detailProject', null, '所属项目')}>
+                    <Tabs.TabPane tab={t('evidence.httpRawTab', null, "Raw HTTP Evidence")} itemKey="http-evidence">{tab === 'http-evidence' && <EvidencePanel vulnerabilityId={vulnId} />}</Tabs.TabPane>
+                    <Tabs.TabPane tab={t('vulnerabilityPage.detailRelations', null, "Related records")} itemKey="relations">
+                        <Section title={t('vulnerabilityPage.detailProject', null, "Project")}>
                             {vuln.project_id ? (
                                 <div className="vulnerability-related-row">
                                     <Text>{projectName}</Text>
                                     <Text type="tertiary" className="vulnerability-inline-code">{vuln.project_id}</Text>
                                 </div>
                             ) : (
-                                <Paragraph type="tertiary">{t('vulnerabilityPage.projectUnbound', null, '未绑定项目')}</Paragraph>
+                                <Paragraph type="tertiary">{t('vulnerabilityPage.projectUnbound', null, "No project")}</Paragraph>
                             )}
                         </Section>
 
-                        <Section title={t('vulnerabilityPage.affectedTargets', null, '受影响目标')}>
+                        <Section title={t('vulnerabilityPage.affectedTargets', null, "Affected targets")}>
                             {targetList.length ? (
                                 <ul className="vulnerability-related-list">
                                     {targetList.map(target => (
@@ -338,7 +338,7 @@ export default function DetailDrawer({
                             )}
                         </Section>
 
-                        <Section title={t('vulnerabilityPage.linkedAssets', null, '资产库匹配')}>
+                        <Section title={t('vulnerabilityPage.linkedAssets', null, "Matching inventory assets")}>
                             {assets.length ? (
                                 <ul className="vulnerability-related-list">
                                     {assets.map(asset => (
@@ -349,31 +349,31 @@ export default function DetailDrawer({
                                     ))}
                                 </ul>
                             ) : (
-                                <Paragraph type="tertiary">{t('vulnerabilityPage.noLinkedAssets', null, '未匹配到资产库记录')}</Paragraph>
+                                <Paragraph type="tertiary">{t('vulnerabilityPage.noLinkedAssets', null, "No matching asset records")}</Paragraph>
                             )}
                         </Section>
 
-                        <Section title={t('vulnerabilityPage.detailConversationId', null, '会话')}>
+                        <Section title={t('vulnerabilityPage.detailConversationId', null, "Conversation ID")}>
                             {vuln.conversation_id ? (
                                 <div className="vulnerability-related-row">
                                     <span className="vulnerability-inline-code">{vuln.conversation_id}</span>
                                     <Button size="small" theme="borderless" onClick={() => openConversation(vuln.conversation_id)}>
-                                        {t('vulnerabilityPage.openConversation', null, '查看对话')}
+                                        {t('vulnerabilityPage.openConversation', null, "View conversation")}
                                     </Button>
                                 </div>
                             ) : (
-                                <Paragraph type="tertiary">{t('vulnerabilityPage.standaloneRecord', null, '独立记录（无关联会话）')}</Paragraph>
+                                <Paragraph type="tertiary">{t('vulnerabilityPage.standaloneRecord', null, "Standalone record (no linked conversation)")}</Paragraph>
                             )}
                             {vuln.task_id || vuln.task_queue_id ? (
                                 <div className="vulnerability-related-row">
-                                    <Text type="tertiary">{t('vulnerabilityPage.detailTaskId', null, '任务ID')}</Text>
+                                    <Text type="tertiary">{t('vulnerabilityPage.detailTaskId', null, "Task ID")}</Text>
                                     <span className="vulnerability-inline-code">{vuln.task_id || vuln.task_queue_id}</span>
                                 </div>
                             ) : null}
                         </Section>
 
                         {vuln.assessment_id ? (
-                            <Section title={t('vulnerabilityPage.assessmentTask', null, '深度测评')}>
+                            <Section title={t('vulnerabilityPage.assessmentTask', null, "Deep assessment")}>
                                 <div className="vulnerability-related-row">
                                     <Text>{vuln.assessment_name || shortId(vuln.assessment_id, 12)}</Text>
                                     {vuln.assessment_step_title ? <Text type="tertiary">{vuln.assessment_step_title}</Text> : null}
@@ -382,7 +382,7 @@ export default function DetailDrawer({
                         ) : null}
 
                         {members.length ? (
-                            <Section title={vuln.case_title || t('vulnerabilityPage.mergedRecord', null, '已归并')}>
+                            <Section title={vuln.case_title || t('vulnerabilityPage.mergedRecord', null, "Merged")}>
                                 <div className="vulnerability-member-list">
                                     {members.map(member => (
                                         <Button
@@ -400,20 +400,20 @@ export default function DetailDrawer({
                         ) : null}
                     </Tabs.TabPane>
 
-                    <Tabs.TabPane tab={t('vulnerabilityDownload.title', null, '下载报告')} itemKey="download">
+                    <Tabs.TabPane tab={t('vulnerabilityDownload.title', null, "Download vulnerability report")} itemKey="download">
                         <div className="vulnerability-download-panel">
                             <Paragraph type="tertiary">
-                                {t('vulnerabilityDownload.hint', null, '请选择下载格式')}
+                                {t('vulnerabilityDownload.hint', null, "Choose a file format")}
                             </Paragraph>
                             <RadioGroup value={format} onChange={event => setFormat(event.target.value)}>
-                                <Radio value="docx">{t('vulnerabilityDownload.word', null, 'Word（.docx）')}</Radio>
-                                <Radio value="md">{t('vulnerabilityDownload.markdown', null, 'Markdown（.md）')}</Radio>
+                                <Radio value="docx">{t('vulnerabilityDownload.word', null, 'Word (.docx)')}</Radio>
+                                <Radio value="md">{t('vulnerabilityDownload.markdown', null, 'Markdown (.md)')}</Radio>
                             </RadioGroup>
                             <Button theme="solid" type="primary" loading={downloading} onClick={handleDownload}>
-                                {t('vulnerabilityDownload.download', null, '下载漏洞报告')}
+                                {t('vulnerabilityDownload.download', null, "Download vulnerability report")}
                             </Button>
                             <Text type="tertiary">
-                                {t('vulnerabilityPage.downloadHint', null, '报告由服务端按当前记录生成，包含描述、证据与修复建议。')}
+                                {t('vulnerabilityPage.downloadHint', null, "The report includes the description, evidence and remediation advice from this record.")}
                             </Text>
                         </div>
                     </Tabs.TabPane>

@@ -1,4 +1,4 @@
-/** HITL 载荷上下文区块：用户消息 / 思考 / 推理 / 计划 / 上次执行结果。 */
+/** HITL payload context blocks: user message / thinking / reasoning / plan / last execution result. */
 import { useT } from '../../lib/i18n';
 import { contextBlocks, executionResult } from './utils';
 

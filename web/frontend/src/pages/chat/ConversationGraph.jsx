@@ -20,7 +20,7 @@ export default function ConversationGraph({ item, onClose }) {
         try {
             const fresh = await api.post('/attack-chain/' + encodeURIComponent(item.id) + '/regenerate', undefined, { timeout: 310000 });
             setData(fresh);
-            toastSuccess(t('attackChain.regenerated', null, '攻击链已重新生成'));
+            toastSuccess(t('attackChain.regenerated', null, "Attack chain regenerated"));
         } catch (err) {
             toastError(err);
         } finally {
@@ -34,7 +34,7 @@ export default function ConversationGraph({ item, onClose }) {
             {canRegenerate && (
                 <Space style={{ marginBottom: 10 }}>
                     <Button size="small" loading={regenerating} disabled={loading} onClick={regenerate}>
-                        {t('attackChain.regenerate', null, '重新生成攻击链')}
+                        {t('attackChain.regenerate', null, "Regenerate attack chain")}
                     </Button>
                 </Space>
             )}

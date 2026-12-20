@@ -98,20 +98,20 @@ type DiscoveryArtifact struct {
 func (a DiscoveryArtifact) Missing() []string {
 	var missing []string
 	if strings.TrimSpace(a.Wordlist) == "" || a.EntriesTested < MinDiscoveryWordlistEntries || strings.TrimSpace(a.EvidenceReceiptID) == "" {
-		missing = append(missing, fmt.Sprintf("(a) 真实字典枚举（wordlist 非空、entries_tested >= %d，且绑定本测评成功原始回执 evidence_receipt_id）", MinDiscoveryWordlistEntries))
+		missing = append(missing, fmt.Sprintf("(a) real wordlist enumeration (non-empty wordlist, entries_tested >= %d, bound to a successful original receipt evidence_receipt_id from this assessment)", MinDiscoveryWordlistEntries))
 	}
 	if len(cleanNonEmptyList(a.NestedPaths)) == 0 {
-		missing = append(missing, "(b) 已发现路径下的二级/嵌套路径枚举（nested_paths）")
+		missing = append(missing, "(b) second-level/nested path enumeration under discovered paths (nested_paths)")
 	}
 	if len(cleanNonEmptyList(a.ParametersTested)) == 0 {
-		missing = append(missing, "(c) 参数名发现与探测（parameters_tested）")
+		missing = append(missing, "(c) parameter name discovery and probing (parameters_tested)")
 	}
 	methods := uniqueUpperMethods(a.MethodMatrix)
 	if len(methods) < 2 {
-		missing = append(missing, "(d) HTTP 方法矩阵探测（method_matrix 至少覆盖 2 种以上方法，如 GET/POST/PUT/DELETE/OPTIONS）")
+		missing = append(missing, "(d) HTTP method matrix probing (method_matrix covering at least 2 methods, such as GET/POST/PUT/DELETE/OPTIONS)")
 	}
 	if len(cleanNonEmptyList(a.StaticDocsJS)) == 0 {
-		missing = append(missing, "(e) 前端静态资源/JS bundle/接口文档审查记录（static_docs_js）")
+		missing = append(missing, "(e) review records for frontend static assets/JS bundles/API documentation (static_docs_js)")
 	}
 	return missing
 }
@@ -285,10 +285,10 @@ func (s *Store) SaveDiscoveryArtifact(taskID, stepID string, in DiscoveryArtifac
 	in.Wordlist = strings.Join(strings.Fields(in.Wordlist), " ")
 	in.EvidenceReceiptID = strings.TrimSpace(in.EvidenceReceiptID)
 	if in.Surface == "" || utf8.RuneCountInString(in.Surface) > 240 {
-		return nil, fmt.Errorf("surface 必填且不超过 240 字符")
+		return nil, fmt.Errorf("surface is required and must be at most 240 characters")
 	}
 	if in.EntriesTested < 0 {
-		return nil, fmt.Errorf("entries_tested 不能为负数")
+		return nil, fmt.Errorf("entries_tested cannot be negative")
 	}
 	in.Host = normalizeDiscoveryHost(in.Surface)
 	in.NestedPaths = cleanNonEmptyList(in.NestedPaths)
@@ -312,7 +312,7 @@ func (s *Store) SaveDiscoveryArtifact(taskID, stepID string, in DiscoveryArtifac
 		err = tx.QueryRow(`SELECT id FROM deep_assessment_calls WHERE task_id=? AND (id=? OR execution_id=?) AND status='completed' AND `+originalEvidenceTool+` LIMIT 1`,
 			taskID, in.EvidenceReceiptID, in.EvidenceReceiptID).Scan(&resolvedID)
 		if err != nil {
-			return nil, fmt.Errorf("evidence_receipt_id %q 不是本测评已完成的真实工具回执", in.EvidenceReceiptID)
+			return nil, fmt.Errorf("evidence_receipt_id %q is not a completed real tool receipt for this assessment", in.EvidenceReceiptID)
 		}
 		in.EvidenceReceiptID = resolvedID
 	}
@@ -395,7 +395,7 @@ func validateDiscoveryGate(items []DiscoveryArtifact, claimOrSurface string) err
 		}
 	}
 	if len(items) == 0 {
-		return fmt.Errorf("Discovery Gate 拦截：宣称路由/接口空间穷尽前必须先调用 assessment_record_discovery 完成五项发现质量核验（真实字典枚举>=%d条、嵌套路径、参数发现、HTTP方法矩阵、静态JS/文档审查）", MinDiscoveryWordlistEntries)
+		return fmt.Errorf("Discovery Gate blocked: before claiming route/endpoint space is exhausted, call assessment_record_discovery to complete the five-item discovery quality check (real wordlist enumeration >= %d entries, nested paths, parameter discovery, HTTP method matrix, static JS/docs review)", MinDiscoveryWordlistEntries)
 	}
 	if len(targetHosts) > 0 {
 		for _, host := range targetHosts {
@@ -414,9 +414,9 @@ func validateDiscoveryGate(items []DiscoveryArtifact, claimOrSurface string) err
 			}
 			if !matchedComplete {
 				if len(bestMissing) > 0 {
-					return fmt.Errorf("Discovery Gate 拦截：目标 %s 尚未完成路由穷尽五维核验，缺少：%s", host, strings.Join(bestMissing, "；"))
+					return fmt.Errorf("Discovery Gate blocked: target %s has not completed the five-dimension route exhaustion check; missing: %s", host, strings.Join(bestMissing, "; "))
 				}
-				return fmt.Errorf("Discovery Gate 拦截：目标 %s 尚无 assessment_record_discovery 五维发现工件，不能宣称路由穷尽", host)
+				return fmt.Errorf("Discovery Gate blocked: target %s has no five-dimension assessment_record_discovery artifact yet and cannot claim route exhaustion", host)
 			}
 		}
 		return nil
@@ -426,7 +426,7 @@ func validateDiscoveryGate(items []DiscoveryArtifact, claimOrSurface string) err
 			return nil
 		}
 	}
-	return fmt.Errorf("Discovery Gate 拦截：当前尚无满足全部五项准则的发现工件（缺项示例：%s）", strings.Join(items[0].MissingChecks, "；"))
+	return fmt.Errorf("Discovery Gate blocked: no discovery artifact currently satisfies all five criteria (example missing items: %s)", strings.Join(items[0].MissingChecks, "; "))
 }
 
 func (s *Store) ValidateDiscoveryGateForSurface(taskID, surface string) error {
@@ -443,7 +443,7 @@ func (s *Store) UpsertHypothesis(taskID string, in HypothesisInput) (*Hypothesis
 		status = "open"
 	}
 	if status != "open" && status != "closed" {
-		return nil, fmt.Errorf("status 必须是 open 或 closed")
+		return nil, fmt.Errorf("status must be open or closed")
 	}
 	in.Hypothesis = strings.TrimSpace(in.Hypothesis)
 	in.Direction = strings.TrimSpace(in.Direction)
@@ -452,10 +452,10 @@ func (s *Store) UpsertHypothesis(taskID string, in HypothesisInput) (*Hypothesis
 	in.ReopenReason = strings.TrimSpace(in.ReopenReason)
 	if utf8.RuneCountInString(in.Hypothesis) > 1000 || utf8.RuneCountInString(in.Direction) > 500 ||
 		utf8.RuneCountInString(in.CloseReason) > 1000 || utf8.RuneCountInString(in.NewEvidence) > 1000 || utf8.RuneCountInString(in.ReopenReason) > 1000 {
-		return nil, fmt.Errorf("假设字段超出长度上限")
+		return nil, fmt.Errorf("hypothesis fields exceed their length limits")
 	}
 	if status == "closed" && in.CloseReason == "" {
-		return nil, fmt.Errorf("关闭假设必须填写 close_reason")
+		return nil, fmt.Errorf("closing a hypothesis requires close_reason")
 	}
 
 	s.mu.Lock()
@@ -483,7 +483,7 @@ func (s *Store) UpsertHypothesis(taskID string, in HypothesisInput) (*Hypothesis
 			FROM deep_assessment_hypotheses WHERE task_id=? AND id=?`, taskID, id).
 			Scan(&h.ID, &h.TaskID, &h.Hypothesis, &h.Direction, &h.Status, &h.CloseReason, &h.NewEvidence, &h.ReopenReason, &h.UpdatedRound, &h.UpdatedAt)
 		if err != nil {
-			return nil, fmt.Errorf("假设 %s 不存在", id)
+			return nil, fmt.Errorf("hypothesis %s does not exist", id)
 		}
 		claimCtx := in.CloseReason + " " + in.Hypothesis + " " + in.Direction + " " + h.Hypothesis + " " + h.Direction
 		if status == "closed" && IsRouteExhaustionClaim(claimCtx) {
@@ -497,7 +497,7 @@ func (s *Store) UpsertHypothesis(taskID string, in HypothesisInput) (*Hypothesis
 		}
 		if h.Status == "closed" && status == "open" {
 			if in.NewEvidence == "" || in.ReopenReason == "" {
-				return nil, fmt.Errorf("重新打开已关闭假设必须同时提供 new_evidence 与 reopen_reason")
+				return nil, fmt.Errorf("reopening a closed hypothesis requires both new_evidence and reopen_reason")
 			}
 			h.NewEvidence = in.NewEvidence
 			h.ReopenReason = in.ReopenReason
@@ -521,7 +521,7 @@ func (s *Store) UpsertHypothesis(taskID string, in HypothesisInput) (*Hypothesis
 		}
 	} else {
 		if in.Hypothesis == "" {
-			return nil, fmt.Errorf("新建假设必须提供 hypothesis")
+			return nil, fmt.Errorf("creating a hypothesis requires hypothesis")
 		}
 		claimCtx := in.CloseReason + " " + in.Hypothesis + " " + in.Direction
 		if status == "closed" && IsRouteExhaustionClaim(claimCtx) {
@@ -634,7 +634,7 @@ func (s *Store) CheckProposalHypotheses(taskID string, steps []Step) error {
 			continue
 		}
 		if strings.TrimSpace(st.NewEvidence) == "" || strings.TrimSpace(st.ReopenReason) == "" {
-			return fmt.Errorf("假设 %s 已关闭（原因：%s）：同方向变体步骤 %q 被拦截；若确有新突破，请在步骤中同时填写 new_evidence 与 reopen_reason，否则请换其他方向",
+			return fmt.Errorf("hypothesis %s is closed (reason: %s): same-direction variant step %q was blocked; if there is genuinely new progress, provide both new_evidence and reopen_reason on the step; otherwise choose a different direction",
 				matched.ID, matched.CloseReason, st.ID)
 		}
 		if _, reopenErr := s.UpsertHypothesis(taskID, HypothesisInput{
@@ -655,11 +655,11 @@ func (s *Store) RecordCapability(taskID, stepID string, in CapabilityInput) (*Ca
 		status = "held"
 	}
 	if status != "held" && status != "required" && status != "closed" {
-		return nil, fmt.Errorf("status 必须是 held、required 或 closed")
+		return nil, fmt.Errorf("status must be held, required, or closed")
 	}
 	confidence := strings.ToLower(strings.TrimSpace(in.Confidence))
 	if confidence != "observed" && confidence != "inferred" {
-		return nil, fmt.Errorf("confidence 必须是 observed 或 inferred")
+		return nil, fmt.Errorf("confidence must be observed or inferred")
 	}
 	in.Holder = strings.TrimSpace(in.Holder)
 	in.Verb = strings.TrimSpace(in.Verb)
@@ -668,15 +668,15 @@ func (s *Store) RecordCapability(taskID, stepID string, in CapabilityInput) (*Ca
 	in.EvidenceNote = strings.TrimSpace(in.EvidenceNote)
 	in.CloseReason = strings.TrimSpace(in.CloseReason)
 	if in.Holder == "" || in.Verb == "" || in.Object == "" || in.EvidenceNote == "" {
-		return nil, fmt.Errorf("holder、verb、object、evidence_note 均为必填")
+		return nil, fmt.Errorf("holder, verb, object, and evidence_note are required")
 	}
 	if utf8.RuneCountInString(in.Holder) > 200 || utf8.RuneCountInString(in.Verb) > 200 ||
 		utf8.RuneCountInString(in.Object) > 400 || utf8.RuneCountInString(in.EvidenceNote) > 2000 ||
 		utf8.RuneCountInString(in.Precondition) > 500 || utf8.RuneCountInString(in.CloseReason) > 1000 {
-		return nil, fmt.Errorf("能力账本字段超出长度上限")
+		return nil, fmt.Errorf("capability ledger fields exceed their length limits")
 	}
 	if status == "closed" && in.CloseReason == "" {
-		return nil, fmt.Errorf("status=closed 时必须填写 close_reason")
+		return nil, fmt.Errorf("status=closed requires close_reason")
 	}
 
 	s.mu.Lock()
@@ -724,7 +724,7 @@ func (s *Store) RecordCapability(taskID, stepID string, in CapabilityInput) (*Ca
 			validProving = append(validProving, nodeID)
 			continue
 		}
-		return nil, fmt.Errorf("proving_id %q 不是本测评已验证的成功回执、observed 事实或关联漏洞", ref)
+		return nil, fmt.Errorf("proving_id %q is not a verified successful receipt, observed fact, or linked finding for this assessment", ref)
 	}
 
 	verified := status == "held" && confidence == "observed" && len(validProving) > 0
@@ -867,17 +867,17 @@ func (s *Store) CheckProposalCapabilities(t *Task, steps []Step) ([]string, erro
 		for _, raw := range st.Consumes {
 			cid := strings.TrimSpace(raw)
 			if cp, closed := closedByID[cid]; closed {
-				msg := fmt.Sprintf("步骤 %s 的 consumes 引用了已关闭/不可达能力 %s (%s %s: %s)", st.ID, cid, cp.Verb, cp.Object, cp.CloseReason)
+				msg := fmt.Sprintf("step %s consumes references closed/unavailable capability %s (%s %s: %s)", st.ID, cid, cp.Verb, cp.Object, cp.CloseReason)
 				if strict {
-					return nil, fmt.Errorf("Strict 能力门禁拦截：%s", msg)
+					return nil, fmt.Errorf("Strict capability gate blocked: %s", msg)
 				}
 				warnings = append(warnings, msg)
 			}
 		}
 		if len(cleanNonEmptyList(st.Gains)) == 0 {
-			msg := fmt.Sprintf("步骤 %s 未声明预期利用能力收益 gains（当前为 Shadow 账本引导模式）", st.ID)
+			msg := fmt.Sprintf("step %s does not declare expected exploitation capability gains (currently in Shadow ledger guidance mode)", st.ID)
 			if strict {
-				return nil, fmt.Errorf("Strict 能力门禁拦截：步骤 %s 必须声明至少一项预期获取的 gains 利用能力", st.ID)
+				return nil, fmt.Errorf("Strict capability gate blocked: step %s must declare at least one expected gains exploitation capability", st.ID)
 			}
 			warnings = append(warnings, msg)
 		}

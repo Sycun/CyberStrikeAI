@@ -1,4 +1,4 @@
-/** 探索图：cytoscape 渲染、节点下钻与证据路径。 */
+/** Exploration graph: cytoscape rendering, node drill-down, and evidence paths. */
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Button, Empty, RadioGroup, Select, Space, Switch, Tag, Typography } from '@douyinfe/semi-ui';
 import { api } from '../../lib/http';
@@ -104,7 +104,7 @@ export default function GraphTab({
                 setLinksMore(Boolean(data?.relations_has_more));
             }
         } catch (error) {
-            if (request === nodeRequest.current) toastError(error, t('deepAssessments.graphPanel.nodeLoadFailed', null, '读取节点失败'));
+            if (request === nodeRequest.current) toastError(error, t('deepAssessments.graphPanel.nodeLoadFailed', null, "Failed to load node"));
         } finally {
             if (request === nodeRequest.current) setNodeLoading(false);
         }
@@ -125,7 +125,7 @@ export default function GraphTab({
             const data = await api.get(`/deep-assessments/${id}/evidence-path`, { fact_id: node.id });
             if (request === nodeRequest.current) setPathView(data);
         } catch (error) {
-            if (request === nodeRequest.current) toastError(error, t('deepAssessments.graphPanel.pathLoadFailed', null, '读取证据路径失败'));
+            if (request === nodeRequest.current) toastError(error, t('deepAssessments.graphPanel.pathLoadFailed', null, "Failed to load evidence path"));
         } finally {
             if (request === nodeRequest.current) setPathLoading(false);
         }
@@ -147,28 +147,28 @@ export default function GraphTab({
         <Space wrap>
             <RadioGroup
                 className="assessment-view-options"
-                aria-label={t('deepAssessments.graphView.label', null, '图谱视图')}
+                aria-label={t('deepAssessments.graphView.label', null, "Graph view")}
                 type="button"
                 value={view}
                 options={[
-                    { value: 'lineage', label: t('deepAssessments.graphView.lineage', null, '关系图') },
-                    { value: 'summary', label: t('deepAssessments.graphView.summary', null, '主链路') },
-                    { value: 'full', label: t('deepAssessments.graphView.full', null, '执行记录') }
+                    { value: 'lineage', label: t('deepAssessments.graphView.lineage', null, "Relationship diagram") },
+                    { value: 'summary', label: t('deepAssessments.graphView.summary', null, "Main path") },
+                    { value: 'full', label: t('deepAssessments.graphView.full', null, "Execution records") }
                 ]}
                 onChange={event => { selectNode(''); setLocate(null); setView(event.target.value); setScope(''); setOffset(0); }}
             />
             {!reading && (
                 <Button size="small" onClick={() => { setScope(''); setOffset(0); }} disabled={!scope && offset === 0}>
-                    {t('deepAssessments.graphHome', null, '全图概览')}
+                    {t('deepAssessments.graphHome', null, "Graph overview")}
                 </Button>
             )}
             <Button size="small" onClick={() => refresh()} loading={resource.loading}>
-                {t('common.refresh', null, '刷新')}
+                {t('common.refresh', null, "Refresh")}
             </Button>
         </Space>
     );
 
-    const boundaryPrefix = t('deepAssessments.graphPanel.boundaryPrefix', null, '引用 · ');
+    const boundaryPrefix = t('deepAssessments.graphPanel.boundaryPrefix', null, "Ref · ");
     const nodeOptions = nodes.map(item => ({
         value: item.id,
         title: item.title || item.id,
@@ -182,26 +182,26 @@ export default function GraphTab({
         folded: graph?.folded ?? 0,
         hidden: graph?.details_hidden ?? 0,
         boundary: graph?.boundary_total ?? 0
-    }, `当前页节点 ${primaryCount} / ${graph?.total ?? 0} · 已折叠 ${graph?.folded ?? 0} · 隐藏明细 ${graph?.details_hidden ?? 0} · 跨页引用 ${graph?.boundary_total ?? 0}`);
+    }, "Page nodes {{primary}} / {{total}} · Folded {{folded}} · Hidden details {{hidden}} · Cross-page refs {{boundary}}");
 
     const edgeSummaryText = showAll
-        ? t('deepAssessments.graphPanel.allEdges', { total: model.edges.length }, `全部 ${model.edges.length} 条连线`)
+        ? t('deepAssessments.graphPanel.allEdges', { total: model.edges.length }, "All {{total}} edges")
         : collapsedNodes > 0
             ? t('deepAssessments.graphPanel.backboneEdgesCollapsed', {
                 backbone: model.backbone.size,
                 total: model.edges.length,
                 collapsed: collapsedNodes
-            }, `主干 ${model.backbone.size} / ${model.edges.length} 条连线 · 收起 ${collapsedNodes} 个明细节点`)
+            }, "Backbone {{backbone}} / {{total}} edges · {{collapsed}} detail nodes collapsed")
             : t('deepAssessments.graphPanel.backboneEdges', {
                 backbone: model.backbone.size,
                 total: model.edges.length
-            }, `主干 ${model.backbone.size} / ${model.edges.length} 条连线`);
+            }, "Backbone {{backbone}} / {{total}} edges");
 
     return (
         <div className="assessment-tab">
             <SectionCard
-                title={t('deepAssessments.graph', null, '探索图')}
-                description={reading ? undefined : t('deepAssessments.graphPanel.cardDesc', null, '点击节点查看原文与直接关联，放大可查看更多卡片内容。')}
+                title={t('deepAssessments.graph', null, "Exploration graph")}
+                description={reading ? undefined : t('deepAssessments.graphPanel.cardDesc', null, "Click a node to inspect its original content and direct links; zoom in for more card details.")}
                 extra={headExtra}
             >
                 <ErrorBanner error={resource.error} onRetry={() => refresh()} />
@@ -214,7 +214,7 @@ export default function GraphTab({
                 <div className="assessment-graph-meta">
                     {reading ? (
                         <Text key="meta-lineage" type="tertiary">
-                            {t('deepAssessments.graphPanel.visibleCount', { count: nodes.length }, `当前可见 ${nodes.length} 个节点`)}
+                            {t('deepAssessments.graphPanel.visibleCount', { count: nodes.length }, "{{count}} visible nodes")}
                         </Text>
                     ) : (
                         <Text key="meta-paged" type="tertiary">{pagedStatsText}</Text>
@@ -222,53 +222,53 @@ export default function GraphTab({
                     {scope ? (
                         <Space>
                             <Tag size="small" color="blue">
-                                {t('deepAssessments.graphPanel.focusedScope', { scope }, `已聚焦 ${scope}`)}
+                                {t('deepAssessments.graphPanel.focusedScope', { scope }, "Focused {{scope}}")}
                             </Tag>
                             <Button size="small" theme="borderless" onClick={() => { setScope(''); setOffset(0); }}>
-                                {t('deepAssessments.graphPanel.backToFull', null, '返回全图')}
+                                {t('deepAssessments.graphPanel.backToFull', null, "Back to full graph")}
                             </Button>
                         </Space>
                     ) : null}
                     <Space spacing={6}>
-                        <Text size="small" type="tertiary">{t('deepAssessments.graphPanel.autoRefresh', null, '自动刷新')}</Text>
+                        <Text size="small" type="tertiary">{t('deepAssessments.graphPanel.autoRefresh', null, "Auto refresh")}</Text>
                         <Switch
                             size="small"
-                            aria-label={t('deepAssessments.graphPanel.autoRefreshAria', null, '自动刷新探索图')}
+                            aria-label={t('deepAssessments.graphPanel.autoRefreshAria', null, "Auto refresh exploration graph")}
                             checked={autoRefresh}
                             onChange={onAutoRefreshChange}
                         />
                     </Space>
                 </div>
                 {resource.loading && !graph ? (
-                    <Text type="tertiary">{t('deepAssessments.graphPanel.loadingGraph', null, '正在读取图谱…')}</Text>
+                    <Text type="tertiary">{t('deepAssessments.graphPanel.loadingGraph', null, "Loading graph…")}</Text>
                 ) : null}
                 <div className="assessment-graph-toolbar">
                     <Select
-                        aria-label={t('deepAssessments.graphPanel.searchAria', null, '搜索图谱节点')}
+                        aria-label={t('deepAssessments.graphPanel.searchAria', null, "Search graph nodes")}
                         value={nodes.some(n => n.id === selectedId) ? selectedId : undefined}
                         onChange={value => selectNode(value ? String(value) : '', { center: Boolean(value) })}
                         optionList={nodeOptions}
-                        placeholder={t('deepAssessments.graphPanel.searchPlaceholder', null, '搜索并定位节点')}
+                        placeholder={t('deepAssessments.graphPanel.searchPlaceholder', null, "Search and locate node")}
                         className="assessment-graph-search"
                         filter={(input, option) => `${option.label} ${option.title} ${option.value}`.toLowerCase().includes(input.toLowerCase().trim())}
                         showClear
                     />
                     {!reading && <Space>
                         <Button size="small" disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - 80))}>
-                            {t('deepAssessments.previous', null, '上一页')}
+                            {t('deepAssessments.previous', null, "Previous")}
                         </Button>
                         <Text type="tertiary">
-                            {t('deepAssessments.graphPanel.pageIndicator', { page: Math.floor(offset / 80) + 1 }, `第 ${Math.floor(offset / 80) + 1} 页`)}
+                            {t('deepAssessments.graphPanel.pageIndicator', { page: Math.floor(offset / 80) + 1 }, "Page {{page}}")}
                         </Text>
                         <Button size="small" disabled={!graph?.has_more} onClick={() => setOffset(value => value + 80)}>
-                            {t('deepAssessments.next', null, '下一页')}
+                            {t('deepAssessments.next', null, "Next")}
                         </Button>
                     </Space>}
                 </div>
                 {graph && nodes.length === 0 && !selectedId ? (
                     <Empty
-                        title={t('deepAssessments.graphPanel.emptyTitle', null, '暂无图谱节点')}
-                        description={t('deepAssessments.graphPanel.emptyDesc', null, '开始测评后会生成目标、意图、事实与证据节点。')}
+                        title={t('deepAssessments.graphPanel.emptyTitle', null, "No graph nodes yet")}
+                        description={t('deepAssessments.graphPanel.emptyDesc', null, "Goal, intent, fact, and evidence nodes will appear once the assessment starts.")}
                         style={{ padding: 48 }}
                     />
                 ) : (
@@ -307,7 +307,7 @@ export default function GraphTab({
                                             <div className="assessment-node-title">
                                                 <Text strong>{node?.title || model.nodes.get(selectedId)?.title || selectedId}</Text>
                                                 <Button size="small" theme="borderless" onClick={() => selectNode('')}>
-                                                    {t('deepAssessments.graphPanel.closeDetails', null, '关闭详情')}
+                                                    {t('deepAssessments.graphPanel.closeDetails', null, "Close details")}
                                                 </Button>
                                             </div>
                                             <Space spacing={4}>
@@ -315,39 +315,39 @@ export default function GraphTab({
                                                 {node?.state ? <Tag size="small" color="grey">{stateText(t, node.state)}</Tag> : null}
                                                 {node?.boundary ? (
                                                     <Tag size="small" color="amber">
-                                                        {t('deepAssessments.graphPanel.boundaryTag', null, '跨页引用')}
+                                                        {t('deepAssessments.graphPanel.boundaryTag', null, "Cross-page ref")}
                                                     </Tag>
                                                 ) : null}
                                             </Space>
                                         </div>
                                         {nodeLoading ? (
-                                            <Text type="tertiary">{t('deepAssessments.graphPanel.loadingNode', null, '正在读取节点…')}</Text>
+                                            <Text type="tertiary">{t('deepAssessments.graphPanel.loadingNode', null, "Loading node…")}</Text>
                                         ) : null}
                                         {node ? (
                                             <>
                                                 <Paragraph className="assessment-pre assessment-node-content">{node.body || '—'}</Paragraph>
                                                 {bodyMore ? (
                                                     <Button size="small" onClick={() => selectNode(node.id, { appendBody: true })} loading={nodeLoading}>
-                                                        {t('deepAssessments.graphMore', null, '继续读取原文')}
+                                                        {t('deepAssessments.graphMore', null, "Read more")}
                                                     </Button>
                                                 ) : null}
                                                 <KeyValueList
                                                     columns={1}
                                                     items={[
-                                                        { label: t('deepAssessments.graphPanel.nodeId', null, '节点 ID'), value: node.id },
-                                                        { label: t('deepAssessments.graphPanel.intent', null, '意图'), value: node.step_id || '—' },
-                                                        { label: t('deepAssessments.graphPanel.updatedRound', null, '更新轮次'), value: node.updated_round ?? '—' },
-                                                        { label: t('deepAssessments.updatedAt', null, '更新时间'), value: formatDateTime(node.updated_at) }
+                                                        { label: t('deepAssessments.graphPanel.nodeId', null, "Node ID"), value: node.id },
+                                                        { label: t('deepAssessments.graphPanel.intent', null, "Intent"), value: node.step_id || '—' },
+                                                        { label: t('deepAssessments.graphPanel.updatedRound', null, "Updated round"), value: node.updated_round ?? '—' },
+                                                        { label: t('deepAssessments.updatedAt', null, "Updated"), value: formatDateTime(node.updated_at) }
                                                     ]}
                                                 />
                                                 {relations.length ? (
                                                     <section className="assessment-section">
-                                                        <Text strong>{t('deepAssessments.graphPanel.relatedNodes', null, '关联节点')}</Text>
+                                                        <Text strong>{t('deepAssessments.graphPanel.relatedNodes', null, "Related nodes")}</Text>
                                                         <div className="assessment-relations">
                                                             {relations.map((relation, index) => {
                                                                 const dirText = relation.direction === 'upstream'
-                                                                    ? t('deepAssessments.graphPanel.upstreamShort', null, '上游')
-                                                                    : t('deepAssessments.graphPanel.downstreamShort', null, '下游');
+                                                                    ? t('deepAssessments.graphPanel.upstreamShort', null, "Upstream")
+                                                                    : t('deepAssessments.graphPanel.downstreamShort', null, "Downstream");
                                                                 const relText = relation.relation
                                                                     ? t(`deepAssessments.graphRelations.${relation.relation}`, null, relation.relation)
                                                                     : '';
@@ -365,31 +365,31 @@ export default function GraphTab({
                                                         </div>
                                                         {linksMore ? (
                                                             <Button size="small" onClick={() => selectNode(node.id, { appendLinks: true })} loading={nodeLoading}>
-                                                                {t('deepAssessments.graphPanel.moreRelations', null, '继续查看关联')}
+                                                                {t('deepAssessments.graphPanel.moreRelations', null, "Load more relations")}
                                                             </Button>
                                                         ) : null}
                                                     </section>
                                                 ) : null}
                                                 {node.kind === 'fact' ? (
                                                     <Button size="small" onClick={loadPath} loading={pathLoading}>
-                                                        {t('deepAssessments.surface.viewEvidence', null, '查看证据路径')}
+                                                        {t('deepAssessments.surface.viewEvidence', null, "View evidence path")}
                                                     </Button>
                                                 ) : null}
                                                 {node.step_id ? (
                                                     <Button size="small" theme="borderless" onClick={() => { if (reading) setView('full'); setScope(node.id); setOffset(0); }}>
-                                                        {t('deepAssessments.graphPanel.expandBranch', null, '展开此节点分支')}
+                                                        {t('deepAssessments.graphPanel.expandBranch', null, "Expand node branch")}
                                                     </Button>
                                                 ) : null}
                                                 {pathView ? (
                                                     <section className="assessment-section">
                                                         <Text strong>
-                                                            {t('deepAssessments.graphPanel.evidencePathTitle', { title: pathView.title || pathView.root }, `证据路径 · ${pathView.title || pathView.root}`)}
+                                                            {t('deepAssessments.graphPanel.evidencePathTitle', { title: pathView.title || pathView.root }, "Evidence path · {{title}}")}
                                                         </Text>
                                                         <Text type="tertiary" size="small">
                                                             {t('deepAssessments.graphPanel.evidencePathCounts', {
                                                                 nodes: Array.isArray(pathView.nodes) ? pathView.nodes.length : 0,
                                                                 unattributed: pathView.unattributed_receipts || 0
-                                                            }, `节点 ${Array.isArray(pathView.nodes) ? pathView.nodes.length : 0} · 未归属回执 ${pathView.unattributed_receipts || 0}`)}
+                                                            }, "Nodes {{nodes}} · Unattributed receipts {{unattributed}}")}
                                                         </Text>
                                                         <div className="assessment-path-list">
                                                             {(pathView.nodes || []).map(item => (
@@ -399,10 +399,10 @@ export default function GraphTab({
                                                                 </div>
                                                             ))}
                                                         </div>
-                                                        <JsonViewer title={t('deepAssessments.graphPanel.evidencePathRaw', null, '证据路径原始数据')} value={pathView} collapsed />
+                                                        <JsonViewer title={t('deepAssessments.graphPanel.evidencePathRaw', null, "Raw evidence path")} value={pathView} collapsed />
                                                     </section>
                                                 ) : null}
-                                                <JsonViewer title={t('deepAssessments.graphPanel.nodeSource', null, '节点来源')} value={node.source || {}} collapsed />
+                                                <JsonViewer title={t('deepAssessments.graphPanel.nodeSource', null, "Node provenance")} value={node.source || {}} collapsed />
                                             </>
                                         ) : null}
                                     </div>
@@ -411,26 +411,26 @@ export default function GraphTab({
                         </div>
                         {!reading && <div className="assessment-graph-tools">
                             <Space wrap>
-                                <Button size="small" aria-label={t('deepAssessments.graphPanel.zoomOut', null, '缩小图谱')} disabled={!nodes.length} onClick={() => chartRef.current?.zoom(0.8)}>−</Button>
-                                <Button size="small" aria-label={t('deepAssessments.graphPanel.zoomIn', null, '放大图谱')} disabled={!nodes.length} onClick={() => chartRef.current?.zoom(1.25)}>+</Button>
-                                <Button size="small" disabled={!nodes.length} onClick={() => chartRef.current?.fit()}>{t('deepAssessments.graphFit', null, '适应画布')}</Button>
-                                <Button size="small" disabled={!nodes.length} onClick={() => chartRef.current?.resetLayout()}>{t('deepAssessments.graphPanel.resetLayout', null, '重置布局')}</Button>
-                                <Button size="small" disabled={!nodes.length} title={t('graph.exportPng', null, '导出 PNG')} onClick={() => chartRef.current?.exportImage('png', `assessment-${id}-${view}`)}>PNG</Button>
-                                <Button size="small" disabled={!nodes.length} title={t('graph.exportSvg', null, '导出 SVG')} onClick={() => chartRef.current?.exportImage('svg', `assessment-${id}-${view}`)}>SVG</Button>
+                                <Button size="small" aria-label={t('deepAssessments.graphPanel.zoomOut', null, "Zoom out graph")} disabled={!nodes.length} onClick={() => chartRef.current?.zoom(0.8)}>−</Button>
+                                <Button size="small" aria-label={t('deepAssessments.graphPanel.zoomIn', null, "Zoom in graph")} disabled={!nodes.length} onClick={() => chartRef.current?.zoom(1.25)}>+</Button>
+                                <Button size="small" disabled={!nodes.length} onClick={() => chartRef.current?.fit()}>{t('deepAssessments.graphFit', null, "Fit graph")}</Button>
+                                <Button size="small" disabled={!nodes.length} onClick={() => chartRef.current?.resetLayout()}>{t('deepAssessments.graphPanel.resetLayout', null, "Reset layout")}</Button>
+                                <Button size="small" disabled={!nodes.length} title={t('graph.exportPng', null, "Export PNG")} onClick={() => chartRef.current?.exportImage('png', `assessment-${id}-${view}`)}>PNG</Button>
+                                <Button size="small" disabled={!nodes.length} title={t('graph.exportSvg', null, "Export SVG")} onClick={() => chartRef.current?.exportImage('svg', `assessment-${id}-${view}`)}>SVG</Button>
                             </Space>
                             {canExpand ? (
                                 <Space wrap>
                                     <Text key={showAll ? 'edges-all' : 'edges-backbone'} size="small" type="tertiary">{edgeSummaryText}</Text>
                                     <Button size="small" onClick={() => setShowAll(value => !value)}>
                                         {showAll
-                                            ? t('deepAssessments.graphPanel.backboneOnly', null, '仅看主干')
-                                            : t('deepAssessments.graphPanel.showAll', null, '显示全部节点与连线')}
+                                            ? t('deepAssessments.graphPanel.backboneOnly', null, "Backbone only")
+                                            : t('deepAssessments.graphPanel.showAll', null, "Show all nodes and edges")}
                                     </Button>
                                 </Space>
                             ) : null}
                         </div>}
                         {!reading && nodes.length ? (
-                            <div className="assessment-graph-legend" role="group" aria-label={t('deepAssessments.graphPanel.nodeLegend', null, '节点图例')}>
+                            <div className="assessment-graph-legend" role="group" aria-label={t('deepAssessments.graphPanel.nodeLegend', null, "Node legend")}>
                                 {[...new Set(nodes.map(item => item.kind))].map(kind => (
                                     <span key={kind} style={{ '--graph-node-color': GRAPH_KIND_COLOR[kind] || '#86909c' }}>
                                         <GraphNodeIcon type={kind} /><span>{kindText(t, kind)}</span>
@@ -439,7 +439,7 @@ export default function GraphTab({
                             </div>
                         ) : null}
                         {model.legend.length ? (
-                            <div className="assessment-graph-legend" role="group" aria-label={t('deepAssessments.graphPanel.edgeLegend', null, '连线图例')}>
+                            <div className="assessment-graph-legend" role="group" aria-label={t('deepAssessments.graphPanel.edgeLegend', null, "Edge legend")}>
                                 {model.legend.map(({ key, fallback, color }) => (
                                     <span key={key}><i aria-hidden="true" style={{ backgroundColor: color }} /><span>{t(key, null, fallback)}</span></span>
                                 ))}

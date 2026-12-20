@@ -98,13 +98,13 @@ func replaceProjectFactEvidence(tx *sql.Tx, factID, projectID string, assetIDs, 
 			var assetProject string
 			err := tx.QueryRow(`SELECT COALESCE(project_id,'') FROM assets WHERE id=?`, id).Scan(&assetProject)
 			if err == sql.ErrNoRows {
-				return fmt.Errorf("资产 %s 不存在", id)
+				return fmt.Errorf("asset %s not found", id)
 			}
 			if err != nil {
 				return err
 			}
 			if assetProject != "" && assetProject != projectID {
-				return fmt.Errorf("资产 %s 不属于当前项目", id)
+				return fmt.Errorf("asset %s does not belong to the current project", id)
 			}
 			if _, err = tx.Exec(`INSERT INTO project_fact_assets(fact_id,asset_id) VALUES(?,?)`, factID, id); err != nil {
 				return err
@@ -126,16 +126,16 @@ func replaceProjectFactEvidence(tx *sql.Tx, factID, projectID string, assetIDs, 
 			err := tx.QueryRow(`SELECT te.status, COALESCE(te.conversation_id,''), COALESCE(c.project_id,'')
 				FROM tool_executions te LEFT JOIN conversations c ON c.id=te.conversation_id WHERE te.id=?`, id).Scan(&status, &conversationID, &executionProject)
 			if err == sql.ErrNoRows {
-				return fmt.Errorf("工具回执 %s 不存在", id)
+				return fmt.Errorf("tool receipt %s not found", id)
 			}
 			if err != nil {
 				return err
 			}
 			if status != "completed" {
-				return fmt.Errorf("工具回执 %s 尚未成功完成", id)
+				return fmt.Errorf("tool receipt %s has not completed successfully yet", id)
 			}
 			if executionProject != "" && executionProject != projectID {
-				return fmt.Errorf("工具回执 %s 不属于当前项目", id)
+				return fmt.Errorf("tool receipt %s does not belong to the current project", id)
 			}
 			if _, err = tx.Exec(`INSERT INTO project_fact_receipts(fact_id,execution_id) VALUES(?,?)`, factID, id); err != nil {
 				return err
@@ -360,12 +360,12 @@ func PublishConfirmedProjectFact(tx *sql.Tx, fact ProjectFact, assetIDs, executi
 		return "", err
 	}
 	if fact.ProjectID == "" {
-		return "", fmt.Errorf("项目事实必须属于项目")
+		return "", fmt.Errorf("project fact must belong to a project")
 	}
 	fact.Summary = clipEvidenceText(fact.Summary, 500)
 	fact.Body = clipEvidenceText(fact.Body, 8000)
 	if fact.Summary == "" {
-		return "", fmt.Errorf("项目事实摘要不能为空")
+		return "", fmt.Errorf("project fact summary must not be empty")
 	}
 	if strings.TrimSpace(fact.Category) == "" {
 		fact.Category = "note"
@@ -374,10 +374,10 @@ func PublishConfirmedProjectFact(tx *sql.Tx, fact ProjectFact, assetIDs, executi
 		fact.Confidence = "tentative"
 	}
 	if fact.Confidence != "confirmed" && fact.Confidence != "tentative" && fact.Confidence != "deprecated" {
-		return "", fmt.Errorf("项目事实可信度无效")
+		return "", fmt.Errorf("invalid project fact confidence")
 	}
 	if fact.Confidence == "confirmed" && strings.TrimSpace(fact.ConfirmationNote) == "" {
-		return "", fmt.Errorf("升级为已确认需要审核说明")
+		return "", fmt.Errorf("upgrading to confirmed requires a review note")
 	}
 	now := time.Now().UTC()
 	var id string
@@ -514,7 +514,7 @@ func recordRetestEvidence(tx *sql.Tx, vulnerabilityID, status, notes, conversati
 	}
 	executions = FilterProjectExecutions(tx, projectID, executions)
 	if projectID != "" {
-		summary := clipEvidenceText(title+" 复测："+status, 500)
+		summary := clipEvidenceText(title+" retest: "+status, 500)
 		if strings.TrimSpace(notes) != "" {
 			summary = clipEvidenceText(notes, 500)
 		}

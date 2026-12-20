@@ -255,7 +255,7 @@ func taskExecutionProfile(provider string, options map[string]interface{}, detai
 		if id == "" && name == "" {
 			return nil
 		}
-		profile["kind"], profile["label"], profile["id"], profile["name"] = "template", "ScopeSentry 模板", id, name
+		profile["kind"], profile["label"], profile["id"], profile["name"] = "template", "ScopeSentry Template", id, name
 	case ProviderARL:
 		id := meaningfulString(profile["id"])
 		if id == "" {
@@ -284,7 +284,7 @@ func taskExecutionProfile(provider string, options map[string]interface{}, detai
 		if id == "" && name == "" {
 			return nil
 		}
-		profile["kind"], profile["label"], profile["id"], profile["name"] = "policy", "ARL 策略", id, name
+		profile["kind"], profile["label"], profile["id"], profile["name"] = "policy", "ARL Policy", id, name
 	case ProviderXingRin:
 		ids := historyStringSlice(profile["ids"])
 		if len(ids) == 0 {
@@ -311,7 +311,7 @@ func taskExecutionProfile(provider string, options map[string]interface{}, detai
 		if len(ids) == 0 && len(names) == 0 {
 			return nil
 		}
-		profile["kind"], profile["label"], profile["ids"], profile["names"] = "engine", "XingRin 引擎", ids, names
+		profile["kind"], profile["label"], profile["ids"], profile["names"] = "engine", "XingRin Engine", ids, names
 	default:
 		return nil
 	}
@@ -540,7 +540,7 @@ func (s *Service) recordCreatedTask(conn *Connection, req TaskRequest, result in
 	}
 	entries := createdTaskEntries(conn.Resource.Provider, req, result)
 	if len(entries) == 0 {
-		warning := "ASM 已接收任务，但响应中没有可识别的任务 ID"
+		warning := "ASM accepted the task, but the response contains no recognizable task ID"
 		s.logger.Warn(warning, zap.String("resource_id", conn.Resource.ID), zap.String("provider", conn.Resource.Provider))
 		return withHistoryMetadata(result, "", 0, nil, []string{warning})
 	}
@@ -597,7 +597,7 @@ func (s *Service) recordCreatedTask(conn *Connection, req TaskRequest, result in
 		if err := s.db.CreateASMTask(item); err != nil {
 			warning := entry.RemoteID + ": " + truncateError(err)
 			warnings = append(warnings, warning)
-			s.logger.Error("保存 ASM 任务历史失败", zap.String("resource_id", conn.Resource.ID), zap.String("remote_task_id", entry.RemoteID), zap.Error(err))
+			s.logger.Error("failed to save ASM task history", zap.String("resource_id", conn.Resource.ID), zap.String("remote_task_id", entry.RemoteID), zap.Error(err))
 			continue
 		}
 		records = append(records, recordedTaskEntry{LocalID: localID, RemoteID: entry.RemoteID, Target: entry.Target, Status: entry.Status})
@@ -661,7 +661,7 @@ func (s *Service) recordListedTasks(conn *Connection, payload interface{}) {
 		if existing, err := s.db.FindASMTask(conn.Resource.ID, remoteID); err == nil && existing != nil {
 			s.applyRemoteTaskState(existing, task, task, true)
 			if updateErr := s.db.UpdateASMTask(existing); updateErr != nil {
-				s.logger.Warn("刷新 ASM 远程任务失败", zap.String("resource_id", conn.Resource.ID), zap.String("remote_task_id", remoteID), zap.Error(updateErr))
+				s.logger.Warn("failed to refresh remote ASM task", zap.String("resource_id", conn.Resource.ID), zap.String("remote_task_id", remoteID), zap.Error(updateErr))
 			}
 			continue
 		}
@@ -696,7 +696,7 @@ func (s *Service) recordListedTasks(conn *Connection, payload interface{}) {
 			CreatedAt: parseRemoteTaskTime(mapValue(task, "createdAt", "creatTime", "created_at", "start_time")),
 		}
 		if err := s.db.CreateASMTask(item); err != nil {
-			s.logger.Warn("导入 ASM 远程任务失败", zap.String("resource_id", conn.Resource.ID), zap.String("remote_task_id", remoteID), zap.Error(err))
+			s.logger.Warn("failed to import remote ASM task", zap.String("resource_id", conn.Resource.ID), zap.String("remote_task_id", remoteID), zap.Error(err))
 		}
 	}
 }
@@ -810,7 +810,7 @@ func (s *Service) recordTaskDetail(conn *Connection, remoteTaskID string, payloa
 	}
 	s.applyRemoteTaskState(item, normalizedTaskPayload(item.Provider, payload), payload, true)
 	if err := s.db.UpdateASMTask(item); err != nil {
-		s.logger.Warn("刷新 ASM 任务详情失败", zap.String("resource_id", conn.Resource.ID), zap.String("remote_task_id", remoteTaskID), zap.Error(err))
+		s.logger.Warn("failed to refresh ASM task details", zap.String("resource_id", conn.Resource.ID), zap.String("remote_task_id", remoteTaskID), zap.Error(err))
 	}
 }
 
@@ -828,7 +828,7 @@ func (s *Service) recordTaskLifecycle(resourceID, remoteTaskID, status, stage st
 	now := time.Now().UTC()
 	item.LastSyncedAt = &now
 	if err := s.db.UpdateASMTask(item); err != nil {
-		s.logger.Warn("更新 ASM 任务生命周期失败", zap.String("resource_id", resourceID), zap.String("remote_task_id", remoteTaskID), zap.Error(err))
+		s.logger.Warn("failed to update ASM task lifecycle", zap.String("resource_id", resourceID), zap.String("remote_task_id", remoteTaskID), zap.Error(err))
 		return false
 	}
 	return true
@@ -989,7 +989,7 @@ func (s *Service) ListTaskHistoryResults(ctx context.Context, id string, filter 
 	}
 	assetType := normalizeAssetType(filter.Type)
 	if !providerSupportsResultType(item.Provider, assetType) {
-		return TaskResultsView{}, fmt.Errorf("%s 不支持结果类型: %s", providerDisplayName(item.Provider), assetType)
+		return TaskResultsView{}, fmt.Errorf("%s does not support result type: %s", providerDisplayName(item.Provider), assetType)
 	}
 	page, pageSize := normalizePagination(filter.Page, filter.PageSize)
 	syncView := s.resultSyncView(item)
@@ -1037,10 +1037,10 @@ func (s *Service) GetTaskHistoryResultDetail(ctx context.Context, id string, fil
 	}
 	assetType := normalizeAssetType(filter.Type)
 	if !providerSupportsResultType(item.Provider, assetType) {
-		return nil, fmt.Errorf("%s 不支持结果详情类型: %s", providerDisplayName(item.Provider), assetType)
+		return nil, fmt.Errorf("%s does not support result detail type: %s", providerDisplayName(item.Provider), assetType)
 	}
 	if strings.TrimSpace(filter.Key) == "" {
-		return nil, fmt.Errorf("结果详情 key 不能为空")
+		return nil, fmt.Errorf("result detail key must not be empty")
 	}
 	raw, err := s.db.GetASMResultItem(item.ID, assetType, filter.Key)
 	if err != nil {
@@ -1056,7 +1056,7 @@ func (s *Service) GetTaskHistoryResultDetail(ctx context.Context, id string, fil
 		return nil, err
 	}
 	if raw == "" {
-		return nil, fmt.Errorf("ASM 本地结果详情不存在")
+		return nil, fmt.Errorf("local ASM result detail does not exist")
 	}
 	value := jsonValue(raw)
 	if object := valueMap(value); object != nil {

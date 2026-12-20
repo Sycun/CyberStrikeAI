@@ -1,15 +1,15 @@
 package builtin
 
-// 内置工具名称常量
-// 所有代码中使用内置工具名称的地方都应该使用这些常量，而不是硬编码字符串
+// Built-in tool name constants
+// All code that uses built-in tool names should use these constants instead of hardcoded strings
 const (
-	// 漏洞管理工具
+	// Vulnerability management tools
 	ToolRecordVulnerability       = "record_vulnerability"
 	ToolListVulnerabilities       = "list_vulnerabilities"
 	ToolGetVulnerability          = "get_vulnerability"
 	ToolUpdateVulnerabilityStatus = "update_vulnerability_status"
 
-	// 资产管理工具
+	// Asset management tools
 	ToolCreateAsset       = "create_asset"
 	ToolGetAsset          = "get_asset"
 	ToolQueryAssets       = "query_assets"
@@ -17,7 +17,7 @@ const (
 	ToolDeleteAsset       = "delete_asset"
 	ToolCompleteAssetScan = "complete_asset_scan"
 
-	// 外部 ASM 统一适配工具（ARL / XingRin / ScopeSentry）及资产/漏洞入库联动
+	// External ASM unified adapter tools (ARL / XingRin / ScopeSentry) and asset/vulnerability ingestion integration
 	ToolASMListResources         = "asm_list_resources"
 	ToolASMTestConnection        = "asm_test_connection"
 	ToolASMGetTaskProfile        = "asm_get_task_profile"
@@ -32,7 +32,7 @@ const (
 	ToolASMImportAssets          = "asm_import_assets"
 	ToolASMImportVulnerabilities = "asm_import_vulnerabilities"
 
-	// 项目范围与黑板（事实）工具
+	// Project scope and blackboard (fact) tools
 	ToolGetProjectScope      = "get_project_scope"
 	ToolUpsertProjectFact    = "upsert_project_fact"
 	ToolGetProjectFact       = "get_project_fact"
@@ -42,40 +42,40 @@ const (
 	ToolRestoreProjectFact   = "restore_project_fact"
 	ToolProjectCredentials   = "project_credentials"
 
-	// 全局联网搜索
+	// Global web search
 	ToolWebSearch        = "web_search"
 	ToolWebFetch         = "web_fetch"
 	ToolHTTPRequest      = "http_request"
 	ToolReadHTTPEvidence = "read_http_evidence"
 	ToolBindHTTPEvidence = "bind_http_evidence"
 
-	// 知识库工具
+	// Knowledge base tools
 	ToolListKnowledgeRiskTypes = "list_knowledge_risk_types"
 	ToolSearchKnowledgeBase    = "search_knowledge_base"
 	ToolLookupSecurityTaxonomy = "lookup_security_taxonomy"
 
-	// 视觉分析（本地图片 → VL 模型 → 文本摘要）
+	// Visual analysis (local image → VL model → text summary)
 	ToolAnalyzeImage = "analyze_image"
 
-	// 长耗时工具执行控制（后台 execution 查询/等待/取消）
+	// Long-running tool execution control (query/wait/cancel background executions)
 	ToolGetToolExecution    = "get_tool_execution"
 	ToolWaitToolExecution   = "wait_tool_execution"
 	ToolCancelToolExecution = "cancel_tool_execution"
 
-	// WebShell 助手工具（AI 在 WebShell 管理 - AI 助手 中使用）
+	// WebShell assistant tools (used by the AI in WebShell Management - AI Assistant)
 	ToolWebshellExec      = "webshell_exec"
 	ToolWebshellFileList  = "webshell_file_list"
 	ToolWebshellFileRead  = "webshell_file_read"
 	ToolWebshellFileWrite = "webshell_file_write"
 
-	// WebShell 连接管理工具（用于通过 MCP 管理 webshell 连接）
+	// WebShell connection management tools (for managing webshell connections via MCP)
 	ToolManageWebshellList   = "manage_webshell_list"
 	ToolManageWebshellAdd    = "manage_webshell_add"
 	ToolManageWebshellUpdate = "manage_webshell_update"
 	ToolManageWebshellDelete = "manage_webshell_delete"
 	ToolManageWebshellTest   = "manage_webshell_test"
 
-	// 批量任务队列（与 Web 端批量任务一致，供模型创建/启停/查询队列）
+	// Batch task queue (consistent with Web batch tasks; lets the model create/start/stop/query queues)
 	ToolBatchTaskList            = "batch_task_list"
 	ToolBatchTaskGet             = "batch_task_get"
 	ToolBatchTaskCreate          = "batch_task_create"
@@ -90,24 +90,24 @@ const (
 	ToolBatchTaskUpdate          = "batch_task_update_task"
 	ToolBatchTaskRemove          = "batch_task_remove_task"
 
-	// 深度测评协同与复盘工具（主对话与 MCP 编排）
+	// Deep assessment collaboration and review tools (main conversation and MCP orchestration)
 	ToolDeepAssessmentList   = "deep_assessment_list"
 	ToolDeepAssessmentReview = "deep_assessment_review"
 	ToolDeepAssessmentCreate = "deep_assessment_create"
 	ToolDeepAssessmentSteer  = "deep_assessment_steer"
 
-	// C2 工具集（合并同类项，8 个统一工具）
-	ToolC2Listener   = "c2_listener"    // 监听器管理（create/start/stop/list/get/update/delete）
-	ToolC2Session    = "c2_session"     // 会话管理（list/get/set_sleep/kill/delete）
-	ToolC2Task       = "c2_task"        // 任务下发（统一 task_type 参数）
-	ToolC2TaskManage = "c2_task_manage" // 任务管理（get_result/wait/list/cancel）
-	ToolC2Payload    = "c2_payload"     // Payload 生成（oneliner/build）
-	ToolC2Event      = "c2_event"       // 事件查询
-	ToolC2Profile    = "c2_profile"     // Malleable Profile 管理（list/get/create/update/delete）
-	ToolC2File       = "c2_file"        // 文件管理（list/get_result）
+	// C2 tool set (consolidated into 8 unified tools)
+	ToolC2Listener   = "c2_listener"    // Listener management (create/start/stop/list/get/update/delete)
+	ToolC2Session    = "c2_session"     // Session management (list/get/set_sleep/kill/delete)
+	ToolC2Task       = "c2_task"        // Task dispatch (unified task_type parameter)
+	ToolC2TaskManage = "c2_task_manage" // Task management (get_result/wait/list/cancel)
+	ToolC2Payload    = "c2_payload"     // Payload generation (oneliner/build)
+	ToolC2Event      = "c2_event"       // Event queries
+	ToolC2Profile    = "c2_profile"     // Malleable Profile management (list/get/create/update/delete)
+	ToolC2File       = "c2_file"        // File management (list/get_result)
 )
 
-// IsBuiltinTool 检查工具名称是否是内置工具
+// IsBuiltinTool checks whether a tool name is a built-in tool
 func IsBuiltinTool(toolName string) bool {
 	switch toolName {
 	case ToolRecordVulnerability,
@@ -179,7 +179,7 @@ func IsBuiltinTool(toolName string) bool {
 		ToolDeepAssessmentReview,
 		ToolDeepAssessmentCreate,
 		ToolDeepAssessmentSteer,
-		// C2 工具
+		// C2 tools
 		ToolC2Listener,
 		ToolC2Session,
 		ToolC2Task,
@@ -194,7 +194,7 @@ func IsBuiltinTool(toolName string) bool {
 	}
 }
 
-// GetAllBuiltinTools 返回所有内置工具名称列表
+// GetAllBuiltinTools returns a list of all built-in tool names
 func GetAllBuiltinTools() []string {
 	return []string{
 		ToolRecordVulnerability,
@@ -266,7 +266,7 @@ func GetAllBuiltinTools() []string {
 		ToolDeepAssessmentReview,
 		ToolDeepAssessmentCreate,
 		ToolDeepAssessmentSteer,
-		// C2 工具
+		// C2 tools
 		ToolC2Listener,
 		ToolC2Session,
 		ToolC2Task,

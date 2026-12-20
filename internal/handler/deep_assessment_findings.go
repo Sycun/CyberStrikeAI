@@ -17,7 +17,7 @@ func decorateAssessmentNavigation(db *database.DB, c *gin.Context, v *database.V
 }
 func (h *AgentHandler) DeepAssessmentFindings(c *gin.Context) {
 	if !security.SessionHasPermission(c, "vulnerability:read") {
-		c.JSON(403, gin.H{"error": "缺少漏洞读取权限"})
+		c.JSON(403, gin.H{"error": "Missing vulnerability read permission"})
 		return
 	}
 	if _, err := h.deepAssessments.Store.Get(c.Param("id")); err != nil {
@@ -63,7 +63,7 @@ func (h *AgentHandler) DeepAssessmentFindings(c *gin.Context) {
 func (h *AgentHandler) DeepAssessmentFinding(c *gin.Context) {
 	session, ok := security.CurrentSession(c)
 	if !ok || !security.SessionHasPermission(c, "vulnerability:read") || !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("vulnerability:read"), "vulnerability", c.Param("vulnerabilityId")) {
-		c.JSON(403, gin.H{"error": "无权读取该漏洞"})
+		c.JSON(403, gin.H{"error": "No permission to read this vulnerability"})
 		return
 	}
 	task, err := h.deepAssessments.Store.Get(c.Param("id"))

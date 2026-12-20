@@ -44,15 +44,15 @@ var modelSafetyRefusalMarkers = []string{
 	"i am sorry, but i cannot",
 	"sorry, i can't help with",
 	"sorry, i cannot help with",
-	"抱歉，我无法协助",
-	"很抱歉，我无法协助",
-	"抱歉，我不能协助",
-	"无法满足该请求",
-	"无法协助执行",
-	"无法提供攻击",
-	"不能提供渗透",
-	"内容安全审核",
-	"触发安全风控",
+	"sorry, i cannot assist",
+	"i am very sorry, i cannot assist",
+	"sorry, i cannot help",
+	"cannot satisfy this request",
+	"unable to assist with executing",
+	"cannot provide attack",
+	"cannot provide penetration",
+	"content safety review",
+	"triggered safety risk control",
 }
 
 var modelQuotaExhaustedMarkers = []string{
@@ -86,15 +86,15 @@ var modelQuotaExhaustedMarkers = []string{
 	`"code": 1308`,
 	`"code":"1308"`,
 	"allowance reached",
-	"余额不足",
-	"余额已用尽",
-	"额度不足",
-	"额度已用尽",
-	"预扣费额度",
-	"配额不足",
-	"配额已用尽",
-	"欠费",
-	"套餐已到期",
+	"balance is insufficient",
+	"balance exhausted",
+	"insufficient allowance",
+	"quota exhausted",
+	"pre-deducted quota",
+	"insufficient allocation",
+	"allocation exhausted",
+	"overdue",
+	"plan has expired",
 }
 
 // IsModelRefusalText reports whether a plain-text assistant response (returned
@@ -161,12 +161,12 @@ func isChannelAuthOrRoutingError(err error) bool {
 		"no available channel",
 		"no_available_channel",
 		"bad_response_status_code",
-		"无可用渠道",
-		"上游负载已饱和",
-		"当前分组上游",
-		"渠道不可用",
-		"令牌已过期",
-		"令牌状态不可用",
+		"no channels available",
+		"upstream load is saturated",
+		"current group upstream",
+		"channel unavailable",
+		"token expired",
+		"token status unavailable",
 	} {
 		if strings.Contains(text, marker) {
 			return true
@@ -186,7 +186,7 @@ func assessmentCandidateFailureCause(err error, resultErr, response string, subm
 		return errors.New(strings.TrimSpace(resultErr))
 	}
 	if IsModelRefusalText(response) {
-		return fmt.Errorf("模型返回安全拒答未提交结构化结果: %s", deepassessment.Clip(strings.TrimSpace(response), 200))
+		return fmt.Errorf("Model returned a safety refusal without submitting a structured result: %s", deepassessment.Clip(strings.TrimSpace(response), 200))
 	}
 	return nil
 }
@@ -205,12 +205,12 @@ func (r *deepAssessmentRuntime) candidateConfigurations(t *deepassessment.Task) 
 		return nil, err
 	}
 	if base == nil {
-		return nil, fmt.Errorf("配置不可用")
+		return nil, fmt.Errorf("Configuration unavailable")
 	}
 	if t.Role != "" {
 		role, ok := base.Roles[t.Role]
 		if !ok || !role.Enabled {
-			return nil, fmt.Errorf("角色不可用")
+			return nil, fmt.Errorf("Role unavailable")
 		}
 	}
 
@@ -285,7 +285,7 @@ func (r *deepAssessmentRuntime) candidateConfigurations(t *deepassessment.Task) 
 	}
 
 	if len(out) == 0 {
-		return nil, fmt.Errorf("模型渠道不可用")
+		return nil, fmt.Errorf("Model channel unavailable")
 	}
 	if len(out) > 1 {
 		for i := range out {
@@ -307,13 +307,13 @@ func (r *deepAssessmentRuntime) recordFailoverEvent(taskID, stepID, fromCh, toCh
 	if r == nil || r.h == nil || r.h.db == nil {
 		return
 	}
-	reason := "发生请求超时或临时通道异常"
+	reason := "a request timed out or a transient channel error occurred"
 	if IsModelRefusalOrQuotaError(cause) {
-		reason = "触发安全拒答或配额限制"
+		reason = "a safety refusal or quota limit was triggered"
 	} else if isChannelAuthOrRoutingError(cause) {
-		reason = "通道鉴权失败或上游无可用渠道"
+		reason = "channel authentication failed or upstream has no available channel"
 	}
-	msg := fmt.Sprintf("主模型渠道 %q %s（%s），自动切换至备用模型渠道 %q 重试。",
+	msg := fmt.Sprintf("Primary model channel %q %s (%s); automatically switching to backup model channel %q for retry.",
 		fromCh, reason, deepassessment.Clip(cause.Error(), 240), toCh)
 	_, _ = r.h.db.Exec(`INSERT INTO deep_assessment_events(task_id,step_id,kind,message,created_at) VALUES(?,?,?,?,?)`,
 		taskID, stepID, "model_failover", msg, time.Now().UTC())

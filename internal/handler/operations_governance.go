@@ -109,7 +109,7 @@ func (h *OperationsHandler) Health(c *gin.Context) {
 	sbStatus := sandbox.Default().Status(ctx)
 	sbStatus["network_mode"] = opsCfg.Sandbox.Network
 	sbStatus["image"] = opsCfg.Sandbox.Image
-	sbStatus["host_bypass_note"] = "Go 宿主内置网络工具（http_request / web_fetch / web_search）、独立外部 MCP 服务与受限宿主机 pi_native_grep 不经过容器网络命名空间"
+	sbStatus["host_bypass_note"] = "Built-in Go host network tools (http_request / web_fetch / web_search), standalone external MCP services, and restricted host pi_native_grep do not traverse the container network namespace"
 
 	govSnap := project.NoiseGovernorSnapshot{Hosts: []project.HostNoiseStatus{}}
 	if h.Governor != nil {
@@ -177,64 +177,64 @@ func (h *OperationsHandler) Health(c *gin.Context) {
 
 	matrix := []entryCoverageRow{
 		{
-			Entry: "chat", Label: "普通对话",
+			Entry: "chat", Label: "Standard chat",
 			RBAC: "enforced", HITL: "enforced", ScopeExclude: "enforced (bound project)", StrictTargets: "opt-in per project",
 			NoiseGovernor: "runtime (http_request) + prompt (scanners)", HTTPEvidence: httpEvMode, Sandbox: sandboxMode,
-			Notes: "未绑定项目时不施加项目范围门禁",
+			Notes: "No project scope gate is applied when no project is bound",
 		},
 		{
-			Entry: "multi_agent", Label: "Pi 多代理",
+			Entry: "multi_agent", Label: "Pi multi-agent",
 			RBAC: "enforced", HITL: "enforced", ScopeExclude: "enforced (bound project)", StrictTargets: "opt-in per project",
 			NoiseGovernor: "runtime (http_request) + prompt (scanners)", HTTPEvidence: httpEvMode, Sandbox: sandboxMode,
-			Notes: "子代理继承主会话权限、项目范围与执行回执",
+			Notes: "Sub-agents inherit the primary conversation's permissions, project scope, and execution receipts",
 		},
 		{
-			Entry: "deep_assessment", Label: "深度测评",
+			Entry: "deep_assessment", Label: "Deep assessment",
 			RBAC: "enforced", HITL: "enforced", ScopeExclude: "enforced (task + project)", StrictTargets: "opt-in per project",
 			NoiseGovernor: "runtime (http_request) + prompt (scanners)", HTTPEvidence: httpEvMode, Sandbox: sandboxMode,
-			Notes: "额外叠加任务 Objective/Scope/deny 排除检查与漏洞回执校验",
+			Notes: "Additionally applies task Objective/Scope/deny exclusion checks and vulnerability receipt validation",
 		},
 		{
-			Entry: "workflow", Label: "工作流",
+			Entry: "workflow", Label: "Workflow",
 			RBAC: "enforced", HITL: "enforced", ScopeExclude: "enforced (bound project)", StrictTargets: "opt-in per project",
 			NoiseGovernor: "runtime (http_request) + prompt (scanners)", HTTPEvidence: httpEvMode, Sandbox: sandboxMode,
-			Notes: "复用 Pi 调度与 Go 宿主工具授权链",
+			Notes: "Reuses Pi scheduling and the Go host tool authorization chain",
 		},
 		{
-			Entry: "batch_task", Label: "批量任务",
+			Entry: "batch_task", Label: "Batch tasks",
 			RBAC: "enforced", HITL: "enforced", ScopeExclude: "enforced (bound project)", StrictTargets: "opt-in per project",
 			NoiseGovernor: "runtime (http_request) + prompt (scanners)", HTTPEvidence: httpEvMode, Sandbox: sandboxMode,
-			Notes: "按绑定项目执行范围与噪音配置",
+			Notes: "Runs according to the bound project's scope and noise profile",
 		},
 		{
-			Entry: "robot", Label: "机器人入口",
+			Entry: "robot", Label: "Robot entry point",
 			RBAC: "enforced", HITL: "enforced", ScopeExclude: "enforced (bound project)", StrictTargets: "opt-in per project",
 			NoiseGovernor: "runtime (http_request) + prompt (scanners)", HTTPEvidence: httpEvMode, Sandbox: sandboxMode,
-			Notes: "复用 Pi 单/多代理执行链",
+			Notes: "Reuses the Pi single/multi-agent execution chain",
 		},
 		{
-			Entry: "direct_mcp", Label: "内置/YAML MCP",
+			Entry: "direct_mcp", Label: "Built-in/YAML MCP",
 			RBAC: "enforced", HITL: "enforced (via Pi)", ScopeExclude: "enforced (bound project)", StrictTargets: "opt-in per project",
 			NoiseGovernor: "runtime (http_request)", HTTPEvidence: httpEvMode, Sandbox: sandboxMode + " (YAML CLI)",
-			Notes: "统一走 mcpToolAuthorizer + toolGuard",
+			Notes: "Routed uniformly through mcpToolAuthorizer + toolGuard",
 		},
 		{
-			Entry: "external_mcp", Label: "外部 MCP",
+			Entry: "external_mcp", Label: "External MCP",
 			RBAC: "enforced (global)", HITL: "enforced (via Pi)", ScopeExclude: "enforced (bound project)", StrictTargets: "opt-in per project",
 			NoiseGovernor: "not enforced externally", HTTPEvidence: "not captured automatically", Sandbox: "host / remote (outside container)",
-			Notes: "外部进程自身网络与文件系统不受 CSAI 任务容器隔离",
+			Notes: "External processes' own network and filesystem are not isolated by the CSAI task container",
 		},
 		{
-			Entry: "manual_repeater", Label: "手动 HTTP 重发器",
+			Entry: "manual_repeater", Label: "Manual HTTP repeater",
 			RBAC: "enforced (agent:execute)", HITL: "human-initiated", ScopeExclude: "enforced (bound project)", StrictTargets: "opt-in per project",
 			NoiseGovernor: "runtime (shared per-host)", HTTPEvidence: httpEvMode, Sandbox: "Go host network",
-			Notes: "仅点击发送后执行一次，不自动重试或跟随重定向",
+			Notes: "Executes once only after clicking Send; does not automatically retry or follow redirects",
 		},
 		{
-			Entry: "plugin_import", Label: "浏览器/Burp 证据导入",
+			Entry: "plugin_import", Label: "Browser/Burp evidence import",
 			RBAC: "enforced (agent:execute)", HITL: "human-initiated", ScopeExclude: "n/a (passive import)", StrictTargets: "n/a (passive import)",
 			NoiseGovernor: "n/a", HTTPEvidence: "explicit import always saved", Sandbox: "n/a",
-			Notes: "写入统一 operation_evidence 并标记 provenance=external_import",
+			Notes: "Writes to the unified operation_evidence and marks provenance=external_import",
 		},
 	}
 
@@ -264,13 +264,13 @@ func (h *OperationsHandler) Health(c *gin.Context) {
 }
 
 type reviewEvent struct {
-	ID         string         `json:"id"`
-	Category   string         `json:"category"` // tool_execution | hitl_approval | http_evidence | vulnerability
-	Timestamp  string         `json:"timestamp"`
-	Title      string         `json:"title"`
-	Status     string         `json:"status"`
-	Summary    string         `json:"summary,omitempty"`
-	Detail     map[string]any `json:"detail,omitempty"`
+	ID        string         `json:"id"`
+	Category  string         `json:"category"` // tool_execution | hitl_approval | http_evidence | vulnerability
+	Timestamp string         `json:"timestamp"`
+	Title     string         `json:"title"`
+	Status    string         `json:"status"`
+	Summary   string         `json:"summary,omitempty"`
+	Detail    map[string]any `json:"detail,omitempty"`
 }
 
 // ReviewTimeline aggregates tool executions, HITL decisions, HTTP evidence captures, and vulnerabilities
@@ -278,17 +278,17 @@ type reviewEvent struct {
 func (h *OperationsHandler) ReviewTimeline(c *gin.Context) {
 	session, ok := security.CurrentSession(c)
 	if !ok || !security.SessionHasPermission(c, "monitor:read") {
-		c.JSON(403, gin.H{"error": "无权查看复盘记录"})
+		c.JSON(403, gin.H{"error": "You do not have permission to view review records"})
 		return
 	}
 	convID := strings.TrimSpace(c.Query("conversation_id"))
 	if convID == "" {
-		c.JSON(400, gin.H{"error": "请提供 conversation_id"})
+		c.JSON(400, gin.H{"error": "Please provide conversation_id"})
 		return
 	}
 	scope := session.ScopeFor("monitor:read")
 	if scope != database.RBACScopeAll && !h.DB.UserCanAccessResource(session.UserID, scope, "conversation", convID) {
-		c.JSON(404, gin.H{"error": "会话不存在或无权访问"})
+		c.JSON(404, gin.H{"error": "Conversation does not exist or is not accessible"})
 		return
 	}
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "100"))

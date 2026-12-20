@@ -59,7 +59,7 @@ func (r *deepAssessmentRuntime) Decompose(ctx context.Context, t *deepassessment
 		if runErr != nil {
 			lastErr = runErr
 		} else {
-			lastErr = fmt.Errorf("未调用 set_goals 结构化工具")
+			lastErr = fmt.Errorf("set_goals structured tool was not called")
 		}
 	}
 	// A canceled decompose must not be recorded as a successful fallback. The
@@ -72,11 +72,11 @@ func (r *deepAssessmentRuntime) Decompose(ctx context.Context, t *deepassessment
 	// the raw objective/criteria and proceed to planning without blocking the task.
 	if strings.TrimSpace(t.Objective) != "" {
 		_ = r.h.deepAssessments.Store.Change(t.ID, "", "goals_fallback",
-			"目标拆解未返回结构化工具调用，已保留原始目标直接进入规划（不启用必测风险类自动门禁）："+deepassessment.Clip(lastErr.Error(), 300),
+			"Goal decomposition did not return a structured tool call; keeping the original objective and proceeding directly to planning (automatic required-risk-class gating disabled): "+deepassessment.Clip(lastErr.Error(), 300),
 			func(*deepassessment.Task) error { return nil })
 		return "", nil
 	}
-	return "请补充明确的可核验测评目标与范围后再继续。", nil
+	return "Please provide a clear, verifiable assessment objective and scope before continuing.", nil
 }
 
 // decompositionAbortErr reports that this attempt was canceled. Cancellation is
@@ -103,7 +103,7 @@ func (r *deepAssessmentRuntime) runDecomposeOnce(ctx context.Context, cfg anyCon
 	defs := []agentruntime.Tool{
 		{
 			Name:        "set_constraints",
-			Description: "提取用户在目标或补充限制中显式声明的 allow/deny 操作边界（可选，无显式边界时不调用；禁止凭空编造）。",
+			Description: "Extract the allow/deny operation boundaries explicitly declared by the user in the objective or supplementary restrictions (optional; do not call when there is no explicit boundary, and never invent one).",
 			Exposure:    "direct",
 			Parameters: assessmentObject(map[string]any{
 				"constraints": map[string]any{
@@ -118,7 +118,7 @@ func (r *deepAssessmentRuntime) runDecomposeOnce(ctx context.Context, cfg anyCon
 		},
 		{
 			Name:        "set_goals",
-			Description: "提交可独立核验的最终交付子目标（禁止将信息收集、端口扫描、枚举过程写成子目标）。目标完全缺失或严重歧义时填 question。",
+			Description: "Submit final deliverable subgoals that can be independently verified (do not write intermediate steps such as information gathering, port scanning, or enumeration as subgoals). Set question when the objective is completely missing or severely ambiguous.",
 			Exposure:    "direct",
 			Parameters: assessmentObject(map[string]any{
 				"goals": map[string]any{
@@ -194,17 +194,17 @@ func (r *deepAssessmentRuntime) runDecomposeOnce(ctx context.Context, cfg anyCon
 		}
 	}
 
-	instruction := `你是授权安全深度测评的目标与操作边界拆解器。只识别最终要核验的可交付结果与用户显式规则，不规划探测步骤。
-1. 若用户在「目标」或「补充限制与排除项」中明确写了允许/禁止操作（如“禁止口令爆破”、“仅测 443 端口”、“排除支付接口”），先调用 set_constraints 登记（kind 为 allow 或 deny）；把“当前目标/本站/该站点”等指代词替换成具体目标主机；绝不编造用户未提及的限制；若无显式操作限制则跳过 set_constraints。
-2. 调用 set_goals 提交最终可独立验证的交付子目标：
-   - 严禁把“信息收集、资产探测、端口扫描、目录枚举”等中间过程写成子目标；
-   - 若对应明确风险类别，在 risk_class 标注标准编号或类别（如 CWE-89、WSTG-ATHZ-02、idor、sqli），综合/业务逻辑目标可留空；
-   - 不改写、不扩充用户未声明的目标。`
+	instruction := `You are a decomposer of objectives and operation boundaries for authorized security deep assessments. Identify only the final deliverable outcomes to verify and the user's explicit rules; do not plan probing steps.
+1. If the user explicitly states allowed/forbidden operations in "Objective" or "Supplementary restrictions and exclusions" (for example "no password brute force", "test port 443 only", "exclude the payment API"), first call set_constraints to record them (kind is allow or deny); replace references such as "the current target/site/this site" with concrete target hosts; never invent restrictions the user did not mention; skip set_constraints when there are no explicit operation restrictions.
+2. Call set_goals to submit final independently verifiable deliverable subgoals:
+   - Never write intermediate processes such as "information gathering, asset discovery, port scanning, directory enumeration" as subgoals;
+   - If a clear risk category applies, label the standard identifier or category in risk_class (e.g. CWE-89, WSTG-ATHZ-02, idor, sqli); composite/business-logic goals may leave it empty;
+   - Do not rewrite or expand objectives the user did not state.`
 	scopeText := t.EffectiveScope()
 	if scopeText == "" {
-		scopeText = "无（未声明额外限制或排除项）"
+		scopeText = "None (no additional restrictions or exclusions declared)"
 	}
-	contextBlock := fmt.Sprintf("目标:\n%s\n\n补充限制与排除项:\n%s\n\n原始验收条件（保持原样不改写）:\n%s\n\n已识别目标主机: %s",
+	contextBlock := fmt.Sprintf("Objective:\n%s\n\nSupplementary restrictions and exclusions:\n%s\n\nOriginal acceptance criteria (keep unchanged):\n%s\n\nIdentified target hosts: %s",
 		t.Objective, scopeText, t.Criteria, strings.Join(targets, ", "))
 	if strings.TrimSpace(t.ProjectID) != "" && r.h != nil && r.h.db != nil {
 		if proj, projErr := r.h.db.GetProject(t.ProjectID); projErr == nil && proj != nil && proj.Status != database.ProjectStatusArchived {
@@ -230,7 +230,7 @@ func (r *deepAssessmentRuntime) runDecomposeOnce(ctx context.Context, cfg anyCon
 			WrapupTurns:    2,
 		}))
 		res, err = multiagent.RunNativeControl(candCtx, cand.cfg, t.ID+"/goals/"+uuid.NewString(),
-			instruction+"\n必须通过调用 set_goals 结束，不要直接输出纯文本。",
+			instruction+"\nYou must finish by calling set_goals; do not output plain text directly.",
 			agentruntime.NativeWorkflow{Context: contextBlock, CompletionTool: "set_goals"}, defs, execute, func(e agentruntime.Event) {
 				if e.Type == "session_metrics" {
 					var data map[string]any

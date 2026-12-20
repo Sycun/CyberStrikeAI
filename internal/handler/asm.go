@@ -107,7 +107,7 @@ type asmImportVulnerabilitiesRequest struct {
 func (h *ASMHandler) List(c *gin.Context) {
 	items, err := h.service.ListResources(false)
 	if err != nil {
-		h.logger.Error("查询 ASM 资源失败", zap.Error(err))
+		h.logger.Error("failed to list ASM resources", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -117,7 +117,7 @@ func (h *ASMHandler) List(c *gin.Context) {
 func (h *ASMHandler) Create(c *gin.Context) {
 	var req asmResourceRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的请求参数: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request parameters: " + err.Error()})
 		return
 	}
 	item, err := h.service.CreateResource(asm.CreateResourceInput{
@@ -130,7 +130,7 @@ func (h *ASMHandler) Create(c *gin.Context) {
 		return
 	}
 	if h.audit != nil {
-		h.audit.Record(c, audit.Entry{Category: "asm", Action: "create", Result: "success", ResourceType: "asm_resource", ResourceID: item.ID, Message: "创建 ASM 资源", Detail: map[string]interface{}{"provider": item.Provider, "name": item.Name}})
+		h.audit.Record(c, audit.Entry{Category: "asm", Action: "create", Result: "success", ResourceType: "asm_resource", ResourceID: item.ID, Message: "Created ASM resource", Detail: map[string]interface{}{"provider": item.Provider, "name": item.Name}})
 	}
 	c.JSON(http.StatusCreated, item)
 }
@@ -138,7 +138,7 @@ func (h *ASMHandler) Create(c *gin.Context) {
 func (h *ASMHandler) Update(c *gin.Context) {
 	var req asmResourcePatchRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的请求参数: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request parameters: " + err.Error()})
 		return
 	}
 	item, err := h.service.UpdateResource(c.Param("id"), asm.UpdateResourceInput{
@@ -151,7 +151,7 @@ func (h *ASMHandler) Update(c *gin.Context) {
 		return
 	}
 	if h.audit != nil {
-		h.audit.Record(c, audit.Entry{Category: "asm", Action: "update", Result: "success", ResourceType: "asm_resource", ResourceID: item.ID, Message: "更新 ASM 资源", Detail: map[string]interface{}{"provider": item.Provider, "name": item.Name}})
+		h.audit.Record(c, audit.Entry{Category: "asm", Action: "update", Result: "success", ResourceType: "asm_resource", ResourceID: item.ID, Message: "Updated ASM resource", Detail: map[string]interface{}{"provider": item.Provider, "name": item.Name}})
 	}
 	c.JSON(http.StatusOK, item)
 }
@@ -163,9 +163,9 @@ func (h *ASMHandler) Delete(c *gin.Context) {
 		return
 	}
 	if h.audit != nil {
-		h.audit.Record(c, audit.Entry{Category: "asm", Action: "delete", Result: "success", ResourceType: "asm_resource", ResourceID: id, Message: "删除 ASM 资源"})
+		h.audit.Record(c, audit.Entry{Category: "asm", Action: "delete", Result: "success", ResourceType: "asm_resource", ResourceID: id, Message: "Deleted ASM resource"})
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "ASM 资源已删除"})
+	c.JSON(http.StatusOK, gin.H{"message": "ASM resource deleted"})
 }
 
 func (h *ASMHandler) Test(c *gin.Context) {
@@ -173,15 +173,15 @@ func (h *ASMHandler) Test(c *gin.Context) {
 	result, err := h.service.TestConnection(c.Request.Context(), id)
 	if err != nil {
 		if h.audit != nil {
-			h.audit.Record(c, audit.Entry{Category: "asm", Action: "test", Result: "failure", ResourceType: "asm_resource", ResourceID: id, Message: "ASM 连接测试失败", Detail: map[string]interface{}{"error": err.Error()}})
+			h.audit.Record(c, audit.Entry{Category: "asm", Action: "test", Result: "failure", ResourceType: "asm_resource", ResourceID: id, Message: "ASM connection test failed", Detail: map[string]interface{}{"error": err.Error()}})
 		}
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
 	}
 	if h.audit != nil {
-		h.audit.Record(c, audit.Entry{Category: "asm", Action: "test", Result: "success", ResourceType: "asm_resource", ResourceID: id, Message: "ASM 连接测试成功"})
+		h.audit.Record(c, audit.Entry{Category: "asm", Action: "test", Result: "success", ResourceType: "asm_resource", ResourceID: id, Message: "ASM connection test succeeded"})
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "连接成功", "result": result})
+	c.JSON(http.StatusOK, gin.H{"message": "Connection successful", "result": result})
 }
 
 func (h *ASMHandler) TaskProfile(c *gin.Context) {
@@ -208,7 +208,7 @@ func (h *ASMHandler) TaskOptions(c *gin.Context) {
 func (h *ASMHandler) CreateTask(c *gin.Context) {
 	var req asmTaskRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的任务参数: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid task parameters: " + err.Error()})
 		return
 	}
 	scopeProjectID := strings.TrimSpace(req.ProjectID)
@@ -218,7 +218,7 @@ func (h *ASMHandler) CreateTask(c *gin.Context) {
 	if scopeProjectID != "" && h.db != nil {
 		if session, ok := security.CurrentSession(c); ok {
 			if !session.Permissions["project:read"] || !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("project:read"), "project", scopeProjectID) {
-				c.JSON(http.StatusForbidden, gin.H{"error": "无权访问所选项目"})
+				c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to access the selected project"})
 				return
 			}
 		}
@@ -247,7 +247,7 @@ func (h *ASMHandler) CreateTask(c *gin.Context) {
 	})
 	if err != nil {
 		if h.audit != nil {
-			h.audit.Record(c, audit.Entry{Category: "asm", Action: "create_task", Result: "failure", ResourceType: "asm_resource", ResourceID: resourceID, Message: "手动创建 ASM 任务失败", Detail: map[string]interface{}{"error": err.Error()}})
+			h.audit.Record(c, audit.Entry{Category: "asm", Action: "create_task", Result: "failure", ResourceType: "asm_resource", ResourceID: resourceID, Message: "failed to create ASM task manually", Detail: map[string]interface{}{"error": err.Error()}})
 		}
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
@@ -255,7 +255,7 @@ func (h *ASMHandler) CreateTask(c *gin.Context) {
 	if req.AgentTrigger != nil && req.AgentTrigger.Enabled {
 		result, err = h.provisionTaskCenterAgent(c, resourceID, req, result)
 		if err != nil {
-			h.logger.Error("创建 ASM 任务成功，但配置自动 Agent 失败", zap.String("resource_id", resourceID), zap.Error(err))
+			h.logger.Error("ASM task created, but failed to configure automatic Agent", zap.String("resource_id", resourceID), zap.Error(err))
 			object := asmTaskResultObject(result)
 			object["agent_continuation"] = map[string]interface{}{
 				"status": "failed", "trigger_source": "task_center", "message": err.Error(),
@@ -264,7 +264,7 @@ func (h *ASMHandler) CreateTask(c *gin.Context) {
 		}
 	}
 	if h.audit != nil {
-		h.audit.Record(c, audit.Entry{Category: "asm", Action: "create_task", Result: "success", ResourceType: "asm_resource", ResourceID: resourceID, Message: "从 ASM 任务中心创建任务", Detail: map[string]interface{}{"name": req.Name, "target": req.Target, "project_id": scopeProjectID}})
+		h.audit.Record(c, audit.Entry{Category: "asm", Action: "create_task", Result: "success", ResourceType: "asm_resource", ResourceID: resourceID, Message: "Created task from ASM task center", Detail: map[string]interface{}{"name": req.Name, "target": req.Target, "project_id": scopeProjectID}})
 	}
 	c.JSON(http.StatusCreated, result)
 }
@@ -284,39 +284,39 @@ func (h *ASMHandler) validateTaskAgentTrigger(c *gin.Context, trigger *asmTaskAg
 		return nil
 	}
 	if h.db == nil || h.agentHandler == nil {
-		return fmt.Errorf("Agent 自动分析服务尚未就绪")
+		return fmt.Errorf("The Agent auto-analysis service is not ready yet")
 	}
 	session, ok := security.CurrentSession(c)
 	if !ok || strings.TrimSpace(session.UserID) == "" {
-		return fmt.Errorf("需要登录后才能配置 Agent 自动分析")
+		return fmt.Errorf("You must be signed in to configure Agent auto-analysis")
 	}
 	for _, permission := range []string{"agent:execute", "chat:read", "chat:write"} {
 		if !session.Permissions[permission] {
-			return fmt.Errorf("当前用户缺少 %s 权限", permission)
+			return fmt.Errorf("The current user lacks the %s permission", permission)
 		}
 	}
 	projectID := strings.TrimSpace(trigger.ProjectID)
 	if projectID != "" && (!session.Permissions["project:read"] || !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("project:read"), "project", projectID)) {
-		return fmt.Errorf("无权在所选项目中创建 Agent 对话")
+		return fmt.Errorf("You do not have permission to create an Agent conversation in the selected project")
 	}
 	mode := config.NormalizeAgentMode(trigger.AgentMode)
 	switch mode {
 	case "single":
 	case "deep", "plan_execute", "supervisor":
 		if h.agentHandler.config == nil || !h.agentHandler.config.MultiAgent.Enabled {
-			return fmt.Errorf("当前系统未启用多代理，不能使用 %s 模式", mode)
+			return fmt.Errorf("Multi-agent mode is not enabled on this system; mode %s cannot be used", mode)
 		}
 	default:
-		return fmt.Errorf("不支持的 Agent 模式: %s", trigger.AgentMode)
+		return fmt.Errorf("unsupported Agent mode: %s", trigger.AgentMode)
 	}
 	role := strings.TrimSpace(trigger.RoleName)
-	if role != "" && role != "默认" {
+	if role != "" && role != "Default" {
 		if h.agentHandler.config == nil || h.agentHandler.config.Roles == nil {
-			return fmt.Errorf("角色 %s 不存在", role)
+			return fmt.Errorf("role %s does not exist", role)
 		}
 		cfg, exists := h.agentHandler.config.Roles[role]
 		if !exists || !cfg.Enabled {
-			return fmt.Errorf("角色 %s 不存在或未启用", role)
+			return fmt.Errorf("role %s does not exist or is not enabled", role)
 		}
 	}
 	reviewMode := strings.ToLower(strings.TrimSpace(trigger.ReviewMode))
@@ -324,20 +324,20 @@ func (h *ASMHandler) validateTaskAgentTrigger(c *gin.Context, trigger *asmTaskAg
 		reviewMode = "off"
 	}
 	if reviewMode != "off" && reviewMode != "approval" && reviewMode != "review_edit" {
-		return fmt.Errorf("不支持的审查模式: %s", reviewMode)
+		return fmt.Errorf("unsupported review mode: %s", reviewMode)
 	}
 	reviewer := strings.ToLower(strings.TrimSpace(trigger.Reviewer))
 	if reviewer == "" {
 		reviewer = "human"
 	}
 	if reviewer != "human" && reviewer != "audit_agent" {
-		return fmt.Errorf("不支持的审批方: %s", reviewer)
+		return fmt.Errorf("unsupported reviewer: %s", reviewer)
 	}
 	if trigger.TimeoutSeconds < 0 || trigger.TimeoutSeconds > 86400 {
-		return fmt.Errorf("审批等待时限必须在 0 到 86400 秒之间")
+		return fmt.Errorf("Approval timeout must be between 0 and 86400 seconds")
 	}
 	if len([]rune(strings.TrimSpace(trigger.Prompt))) > 8000 {
-		return fmt.Errorf("Agent 提示词不能超过 8000 个字符")
+		return fmt.Errorf("Agent prompt cannot exceed 8000 characters")
 	}
 	return nil
 }
@@ -351,7 +351,7 @@ func (h *ASMHandler) provisionTaskCenterAgent(c *gin.Context, resourceID string,
 	mode := config.NormalizeAgentMode(trigger.AgentMode)
 	role := strings.TrimSpace(trigger.RoleName)
 	if role == "" {
-		role = "默认"
+		role = "Default"
 	}
 	titleSource := strings.TrimSpace(req.Name)
 	if titleSource == "" {
@@ -366,9 +366,9 @@ func (h *ASMHandler) provisionTaskCenterAgent(c *gin.Context, resourceID string,
 	meta.RoleName = role
 	meta.AgentMode = mode
 	meta.ClientIP = c.ClientIP()
-	conv, err := h.db.CreateConversation(safeTruncateString("ASM 自动分析 · "+titleSource, 100), meta)
+	conv, err := h.db.CreateConversation(safeTruncateString("ASM auto-analysis · "+titleSource, 100), meta)
 	if err != nil {
-		return result, fmt.Errorf("创建自动分析对话失败: %w", err)
+		return result, fmt.Errorf("failed to create auto-analysis conversation: %w", err)
 	}
 	cleanup := func() {
 		_, _ = h.db.Exec("DELETE FROM hitl_conversation_configs WHERE conversation_id = ?", conv.ID)
@@ -376,11 +376,11 @@ func (h *ASMHandler) provisionTaskCenterAgent(c *gin.Context, resourceID string,
 	}
 	if err = h.db.SetResourceOwner("conversation", conv.ID, session.UserID); err != nil {
 		cleanup()
-		return result, fmt.Errorf("设置自动分析对话所属用户失败: %w", err)
+		return result, fmt.Errorf("failed to set owner of auto-analysis conversation: %w", err)
 	}
 	if err = h.db.AssignResourceToUser(session.UserID, "conversation", conv.ID); err != nil {
 		cleanup()
-		return result, fmt.Errorf("授权自动分析对话失败: %w", err)
+		return result, fmt.Errorf("failed to authorize auto-analysis conversation: %w", err)
 	}
 	reviewMode := strings.ToLower(strings.TrimSpace(trigger.ReviewMode))
 	if reviewMode == "" {
@@ -397,7 +397,7 @@ func (h *ASMHandler) provisionTaskCenterAgent(c *gin.Context, resourceID string,
 		}
 		if err = h.agentHandler.hitlManager.SaveConversationConfig(conv.ID, hitl); err != nil {
 			cleanup()
-			return result, fmt.Errorf("保存自动分析审查设置失败: %w", err)
+			return result, fmt.Errorf("failed to save auto-analysis review settings: %w", err)
 		}
 	}
 	linked, err := h.service.AttachManualAgentContinuation(resourceID, result, asm.ManualAgentContinuationInput{
@@ -405,7 +405,7 @@ func (h *ASMHandler) provisionTaskCenterAgent(c *gin.Context, resourceID string,
 	})
 	if err != nil {
 		cleanup()
-		return result, fmt.Errorf("创建 Agent 联动失败: %w", err)
+		return result, fmt.Errorf("failed to create Agent continuation: %w", err)
 	}
 	return linked, nil
 }
@@ -413,7 +413,7 @@ func (h *ASMHandler) provisionTaskCenterAgent(c *gin.Context, resourceID string,
 func (h *ASMHandler) CreateTemplate(c *gin.Context) {
 	var req asmTemplateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "无效的模板参数: " + err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid template parameters: " + err.Error()})
 		return
 	}
 	resourceID := strings.TrimSpace(c.Param("id"))
@@ -422,13 +422,13 @@ func (h *ASMHandler) CreateTemplate(c *gin.Context) {
 	})
 	if err != nil {
 		if h.audit != nil {
-			h.audit.Record(c, audit.Entry{Category: "asm", Action: "create_template", Result: "failure", ResourceType: "asm_resource", ResourceID: resourceID, Message: "创建 ASM 扫描模板失败", Detail: map[string]interface{}{"name": req.Name, "preset_id": req.PresetID, "error": err.Error()}})
+			h.audit.Record(c, audit.Entry{Category: "asm", Action: "create_template", Result: "failure", ResourceType: "asm_resource", ResourceID: resourceID, Message: "failed to create ASM scan template", Detail: map[string]interface{}{"name": req.Name, "preset_id": req.PresetID, "error": err.Error()}})
 		}
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
 	}
 	if h.audit != nil {
-		h.audit.Record(c, audit.Entry{Category: "asm", Action: "create_template", Result: "success", ResourceType: "asm_resource", ResourceID: resourceID, Message: "创建 ASM 扫描模板", Detail: map[string]interface{}{"name": req.Name, "preset_id": req.PresetID, "base_template_id": req.BaseTemplateID}})
+		h.audit.Record(c, audit.Entry{Category: "asm", Action: "create_template", Result: "success", ResourceType: "asm_resource", ResourceID: resourceID, Message: "Created ASM scan template", Detail: map[string]interface{}{"name": req.Name, "preset_id": req.PresetID, "base_template_id": req.BaseTemplateID}})
 	}
 	c.JSON(http.StatusCreated, result)
 }
@@ -471,7 +471,7 @@ func (h *ASMHandler) ListAgentContinuations(c *gin.Context) {
 		Page: asmQueryInt(c, "page", 1), PageSize: asmQueryInt(c, "page_size", 50), Access: access,
 	})
 	if err != nil {
-		h.logger.Error("查询 ASM Agent 联动状态失败", zap.Error(err))
+		h.logger.Error("failed to list ASM Agent continuation statuses", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -501,13 +501,13 @@ func (h *ASMHandler) StopTaskHistory(c *gin.Context) {
 	item, err := h.service.StopTaskHistory(c.Request.Context(), id)
 	if err != nil {
 		if h.audit != nil {
-			h.audit.Record(c, audit.Entry{Category: "asm", Action: "stop_task", Result: "failure", ResourceType: "asm_task", ResourceID: id, Message: "停止 ASM 任务失败", Detail: map[string]interface{}{"error": err.Error()}})
+			h.audit.Record(c, audit.Entry{Category: "asm", Action: "stop_task", Result: "failure", ResourceType: "asm_task", ResourceID: id, Message: "failed to stop ASM task", Detail: map[string]interface{}{"error": err.Error()}})
 		}
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error(), "task": item})
 		return
 	}
 	if h.audit != nil {
-		h.audit.Record(c, audit.Entry{Category: "asm", Action: "stop_task", Result: "success", ResourceType: "asm_task", ResourceID: id, Message: "从 ASM 任务中心停止任务"})
+		h.audit.Record(c, audit.Entry{Category: "asm", Action: "stop_task", Result: "success", ResourceType: "asm_task", ResourceID: id, Message: "Stopped task from ASM task center"})
 	}
 	c.JSON(http.StatusOK, item)
 }
@@ -570,7 +570,7 @@ func (h *ASMHandler) ImportTaskAssets(c *gin.Context) {
 	var req asmImportAssetsRequest
 	if c.Request.ContentLength != 0 {
 		if err := c.ShouldBindJSON(&req); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "无效的资产导入请求: " + err.Error()})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid asset import request: " + err.Error()})
 			return
 		}
 	}
@@ -580,7 +580,7 @@ func (h *ASMHandler) ImportTaskAssets(c *gin.Context) {
 		owner = session.UserID
 		allowGlobal = session.ScopeFor("asset:write") == database.RBACScopeAll
 		if projectID != "" && h.db != nil && !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("asset:write"), "project", projectID) {
-			c.JSON(http.StatusForbidden, gin.H{"error": "无权向所选项目导入资产"})
+			c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to import assets into the selected project"})
 			return
 		}
 	}
@@ -600,7 +600,7 @@ func (h *ASMHandler) ImportTaskAssets(c *gin.Context) {
 		return
 	}
 	if h.audit != nil {
-		h.audit.Record(c, audit.Entry{Category: "asm", Action: "import_assets", Result: "success", ResourceType: "asm_task", ResourceID: taskID, Message: "从 ASM 任务导入统一资产库", Detail: map[string]interface{}{"project_id": projectID, "created": result.Created, "updated": result.Updated}})
+		h.audit.Record(c, audit.Entry{Category: "asm", Action: "import_assets", Result: "success", ResourceType: "asm_task", ResourceID: taskID, Message: "Imported unified asset library from ASM task", Detail: map[string]interface{}{"project_id": projectID, "created": result.Created, "updated": result.Updated}})
 	}
 	c.JSON(http.StatusOK, result)
 }
@@ -609,7 +609,7 @@ func (h *ASMHandler) ImportTaskVulnerabilities(c *gin.Context) {
 	var req asmImportVulnerabilitiesRequest
 	if c.Request.ContentLength != 0 {
 		if err := c.ShouldBindJSON(&req); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "无效的漏洞导入请求: " + err.Error()})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid vulnerability import request: " + err.Error()})
 			return
 		}
 	}
@@ -618,7 +618,7 @@ func (h *ASMHandler) ImportTaskVulnerabilities(c *gin.Context) {
 	if session, ok := security.CurrentSession(c); ok {
 		owner = session.UserID
 		if projectID != "" && h.db != nil && !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("vulnerability:write"), "project", projectID) {
-			c.JSON(http.StatusForbidden, gin.H{"error": "无权向所选项目导入漏洞"})
+			c.JSON(http.StatusForbidden, gin.H{"error": "You do not have permission to import vulnerabilities into the selected project"})
 			return
 		}
 	}
@@ -637,7 +637,7 @@ func (h *ASMHandler) ImportTaskVulnerabilities(c *gin.Context) {
 		return
 	}
 	if h.audit != nil {
-		h.audit.Record(c, audit.Entry{Category: "asm", Action: "import_vulnerabilities", Result: "success", ResourceType: "asm_task", ResourceID: taskID, Message: "从 ASM 任务导入漏洞管理", Detail: map[string]interface{}{"project_id": projectID, "created": result.Created, "skipped_duplicate": result.SkippedDuplicate}})
+		h.audit.Record(c, audit.Entry{Category: "asm", Action: "import_vulnerabilities", Result: "success", ResourceType: "asm_task", ResourceID: taskID, Message: "Imported vulnerability management data from ASM task", Detail: map[string]interface{}{"project_id": projectID, "created": result.Created, "skipped_duplicate": result.SkippedDuplicate}})
 	}
 	c.JSON(http.StatusOK, result)
 }

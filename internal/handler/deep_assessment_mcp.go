@@ -29,7 +29,7 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 		}
 		if convID := strings.TrimSpace(mcp.MCPConversationIDFromContext(ctx)); convID != "" {
 			if _, inAssessment, err := h.db.AssessmentIDForConversation(convID); err == nil && inAssessment {
-				return fmt.Errorf("深度测评 Worker 会话内禁止递归编排其他深度测评")
+				return fmt.Errorf("Recursive orchestration of other deep assessments is not allowed inside a deep assessment worker session")
 			}
 		}
 		return nil
@@ -38,25 +38,25 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 	// 1. deep_assessment_list
 	mcpServer.RegisterTool(mcp.Tool{
 		Name:             builtin.ToolDeepAssessmentList,
-		Description:      "分页列出当前账号有权限读取的「深度测评」任务列表（含状态、规划轮次、Token 用量与待核对计数）。仅在用户提及深度测评进展、任务列表或复盘时调用。",
-		ShortDescription: "列出深度测评任务",
+		Description:      "List, with pagination, the deep assessment tasks the current account has permission to read (including status, planning rounds, token usage, and pending-review counts). Call only when the user mentions deep assessment progress, task listings, or retrospectives.",
+		ShortDescription: "List deep assessment tasks",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"status":   map[string]interface{}{"type": "string", "description": "状态过滤（可选）：draft, running, paused, waiting_progress, stopped_no_yield, completed, cancelled"},
-				"keyword":  map[string]interface{}{"type": "string", "description": "按名称或 ID 搜索"},
-				"archived": map[string]interface{}{"type": "boolean", "description": "是否查看归档测评（默认 false）"},
-				"limit":    map[string]interface{}{"type": "integer", "description": "条数（1..50，默认 20）"},
-				"offset":   map[string]interface{}{"type": "integer", "description": "分页偏移（默认 0）"},
+				"status":   map[string]interface{}{"type": "string", "description": "Status filter (optional): draft, running, paused, waiting_progress, stopped_no_yield, completed, cancelled"},
+				"keyword":  map[string]interface{}{"type": "string", "description": "Search by name or ID"},
+				"archived": map[string]interface{}{"type": "boolean", "description": "Whether to include archived assessments (default false)"},
+				"limit":    map[string]interface{}{"type": "integer", "description": "Number of items (1..50, default 20)"},
+				"offset":   map[string]interface{}{"type": "integer", "description": "Pagination offset (default 0)"},
 			},
 		},
 	}, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		principal, ok := authctx.PrincipalFromContext(ctx)
 		if !ok || principal.UserID == "" || !principal.HasPermission("assessments:read") {
-			return batchMCPTextResult("缺少 assessments:read 认证权限", true), nil
+			return batchMCPTextResult("Missing assessments:read authorization permission", true), nil
 		}
 		if h.deepAssessments == nil {
-			return batchMCPTextResult("深度测评引擎未初始化", true), nil
+			return batchMCPTextResult("Deep assessment engine is not initialized", true), nil
 		}
 		limit := int(mcpArgFloat(args, "limit"))
 		if limit <= 0 || limit > 50 {
@@ -66,7 +66,7 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 		archived, _ := args["archived"].(bool)
 		list, err := h.deepAssessments.Store.List(principal.UserID, principal.ScopeFor("assessments:read"), mcpArgString(args, "status"), mcpArgString(args, "keyword"), limit+1, offset, archived)
 		if err != nil {
-			return batchMCPTextResult(fmt.Sprintf("读取深度测评列表失败: %v", err), true), nil
+			return batchMCPTextResult(fmt.Sprintf("Failed to read deep assessment list: %v", err), true), nil
 		}
 		hasMore := len(list) > limit
 		if hasMore {
@@ -83,28 +83,28 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 	// 2. deep_assessment_review (read-only comprehensive task review)
 	mcpServer.RegisterTool(mcp.Tool{
 		Name:             builtin.ToolDeepAssessmentReview,
-		Description:      "只读审阅指定「深度测评」的完整进展、意图队列摘要、假设与利用能力双账本、覆盖缺口、逐项验收矩阵与关联漏洞统计（严格遵守当前用户权限，不会启动或修改任务）。",
-		ShortDescription: "只读复盘深度测评进展与产出",
+		Description:      "Read-only review of the full progress, intent queue summary, hypothesis and exploitation capability ledgers, coverage gaps, per-criterion acceptance matrix, and linked vulnerability counts of the specified deep assessment (strictly enforces current user permissions; never starts or modifies the task).",
+		ShortDescription: "Read-only review of deep assessment progress and outputs",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"assessment_id": map[string]interface{}{"type": "string", "description": "深度测评任务 ID"},
-				"step_offset":   map[string]interface{}{"type": "integer", "description": "意图分页偏移（默认 0）"},
+				"assessment_id": map[string]interface{}{"type": "string", "description": "Deep assessment task ID"},
+				"step_offset":   map[string]interface{}{"type": "integer", "description": "Intent pagination offset (default 0)"},
 			},
 			"required": []string{"assessment_id"},
 		},
 	}, func(ctx context.Context, args map[string]interface{}) (*mcp.ToolResult, error) {
 		principal, ok := authctx.PrincipalFromContext(ctx)
 		if !ok || principal.UserID == "" || !principal.HasPermission("assessments:read") {
-			return batchMCPTextResult("缺少 assessments:read 认证权限", true), nil
+			return batchMCPTextResult("Missing assessments:read authorization permission", true), nil
 		}
 		id := mcpArgString(args, "assessment_id")
 		if id == "" || h.db == nil || !h.db.UserCanAccessResource(principal.UserID, principal.ScopeFor("assessments:read"), "deep_assessment", id) {
-			return batchMCPTextResult("深度测评不存在或无权读取", true), nil
+			return batchMCPTextResult("The deep assessment does not exist or you do not have permission to read it", true), nil
 		}
 		t, err := h.deepAssessments.Store.Get(id)
 		if err != nil {
-			return batchMCPTextResult("读取深度测评失败: "+err.Error(), true), nil
+			return batchMCPTextResult("Failed to read the deep assessment: "+err.Error(), true), nil
 		}
 		stepOffset := max(0, int(mcpArgFloat(args, "step_offset")))
 		intents := intentPage(t, "", stepOffset)
@@ -151,23 +151,23 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 	// 3. deep_assessment_create
 	mcpServer.RegisterTool(mcp.Tool{
 		Name:             builtin.ToolDeepAssessmentCreate,
-		Description:      "创建一条新的「深度测评」任务（支持设置目标、排除范围、逐行验收条件、并发数、能力账本模式、无成果止损与代理模式；auto_start=true 时直接启动执行）。",
-		ShortDescription: "创建深度测评任务",
+		Description:      "Create a new deep assessment task (supports an objective, exclusion scope, per-line acceptance criteria, concurrency, capability ledger mode, no-yield stop-loss, and proxy mode; starts execution immediately when auto_start=true).",
+		ShortDescription: "Create a deep assessment task",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"name":              map[string]interface{}{"type": "string", "description": "任务名称"},
-				"objective":         map[string]interface{}{"type": "string", "description": "测评目标（必填）"},
-				"scope":             map[string]interface{}{"type": "string", "description": "补充限制与排除范围"},
-				"criteria":          map[string]interface{}{"type": "string", "description": "验收条件（建议每行一条；留空则沿用目标）"},
-				"project_id":        map[string]interface{}{"type": "string", "description": "可选：关联项目 ID"},
-				"language":          map[string]interface{}{"type": "string", "enum": []string{"zh-CN", "en-US", "ru-RU", "ar-SA"}, "description": "可选：输出语言（提示词与探索图文本的语言）；留空保持历史默认行为"},
-				"concurrency":       map[string]interface{}{"type": "integer", "description": "Worker 并发数（1..16，默认 2）"},
-				"capability_policy": map[string]interface{}{"type": "string", "enum": []string{"shadow", "strict"}, "description": "能力账本门禁策略（默认 shadow）"},
-				"no_yield_minutes":  map[string]interface{}{"type": "integer", "description": "可选无成果止损分钟数（0 关闭）"},
-				"proxy_mode":        map[string]interface{}{"type": "string", "enum": []string{"inherit", "direct", "fixed", "pool"}, "description": "任务级 HTTP 出口代理模式"},
-				"proxy_url":         map[string]interface{}{"type": "string", "description": "proxy_mode=fixed 时的代理地址"},
-				"auto_start":        map[string]interface{}{"type": "boolean", "description": "创建后是否立即开始执行（默认 false 保存草稿）"},
+				"name":              map[string]interface{}{"type": "string", "description": "Task name"},
+				"objective":         map[string]interface{}{"type": "string", "description": "Assessment objective (required)"},
+				"scope":             map[string]interface{}{"type": "string", "description": "Supplementary restrictions and exclusion scope"},
+				"criteria":          map[string]interface{}{"type": "string", "description": "Acceptance criteria (one per line recommended; leave empty to reuse the objective)"},
+				"project_id":        map[string]interface{}{"type": "string", "description": "Optional: linked project ID"},
+				"language":          map[string]interface{}{"type": "string", "enum": []string{"zh-CN", "en-US", "ru-RU", "ar-SA"}, "description": "Optional: output language (language for prompts and exploration graph text); leave empty to keep historical default behavior"},
+				"concurrency":       map[string]interface{}{"type": "integer", "description": "Worker concurrency (1..16, default 2)"},
+				"capability_policy": map[string]interface{}{"type": "string", "enum": []string{"shadow", "strict"}, "description": "Capability ledger gate policy (default shadow)"},
+				"no_yield_minutes":  map[string]interface{}{"type": "integer", "description": "Optional no-yield stop-loss in minutes (0 disables)"},
+				"proxy_mode":        map[string]interface{}{"type": "string", "enum": []string{"inherit", "direct", "fixed", "pool"}, "description": "Task-level HTTP egress proxy mode"},
+				"proxy_url":         map[string]interface{}{"type": "string", "description": "Proxy URL when proxy_mode=fixed"},
+				"auto_start":        map[string]interface{}{"type": "boolean", "description": "Whether to start execution immediately after creation (default false saves as draft)"},
 			},
 			"required": []string{"objective"},
 		},
@@ -177,15 +177,15 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 		}
 		principal, ok := authctx.PrincipalFromContext(ctx)
 		if !ok || principal.UserID == "" || !principal.HasPermission("assessments:write") {
-			return batchMCPTextResult("缺少 assessments:write 权限", true), nil
+			return batchMCPTextResult("Missing assessments:write permission", true), nil
 		}
 		autoStart, _ := args["auto_start"].(bool)
 		if autoStart && !principal.HasPermission("agent:execute") {
-			return batchMCPTextResult("auto_start 需要 agent:execute 权限", true), nil
+			return batchMCPTextResult("auto_start requires agent:execute permission", true), nil
 		}
 		objective := strings.TrimSpace(mcpArgString(args, "objective"))
 		if objective == "" {
-			return batchMCPTextResult("objective 不能为空", true), nil
+			return batchMCPTextResult("objective cannot be empty", true), nil
 		}
 		name := strings.TrimSpace(mcpArgString(args, "name"))
 		if name == "" {
@@ -197,7 +197,7 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 		}
 		if projectID != "" {
 			if !principal.HasPermission("project:read") || !h.db.UserCanAccessResource(principal.UserID, principal.ScopeFor("project:read"), "project", projectID) {
-				return batchMCPTextResult("无权访问指定项目", true), nil
+				return batchMCPTextResult("No permission to access the specified project", true), nil
 			}
 		}
 		conc := int(mcpArgFloat(args, "concurrency"))
@@ -208,7 +208,7 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 		languageRaw := strings.TrimSpace(mcpArgString(args, "language"))
 		language := deepassessment.NormalizeLanguage(languageRaw)
 		if languageRaw != "" && language == "" {
-			return batchMCPTextResult("不支持的输出语言（可选：zh-CN、en-US、ru-RU、ar-SA）", true), nil
+			return batchMCPTextResult("Unsupported output language (options: zh-CN, en-US, ru-RU, ar-SA)", true), nil
 		}
 		mode := ""
 		if criteria == "" {
@@ -250,7 +250,7 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 			UpdatedAt:        now,
 		}
 		if err := h.deepAssessments.Store.Create(t); err != nil {
-			return batchMCPTextResult("创建深度测评失败: "+err.Error(), true), nil
+			return batchMCPTextResult("Failed to create deep assessment: "+err.Error(), true), nil
 		}
 		_ = h.syncAssessmentAssets(assessmentActorFromPrincipal(principal), t)
 		if autoStart {
@@ -268,24 +268,24 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 	// 4. deep_assessment_steer (start/pause/cancel/reopen/resolve_deadlock/guidance/add_intent/set_proxy/set_concurrency)
 	mcpServer.RegisterTool(mcp.Tool{
 		Name:             builtin.ToolDeepAssessmentSteer,
-		Description:      "控制或引导已有「深度测评」任务：支持 start、pause、cancel、reopen（原地重开已完成/已停止测评并追加目标/验收项）、resolve_deadlock（一键解除前置依赖死锁并撤下受阻分支继续执行）、guidance（补充方向）、add_intent（直接注入新探索意图）、runtime_config（热改并发、无成果止损或出口代理策略）。",
-		ShortDescription: "控制、原地重开或热调深度测评",
+		Description:      "Control or guide an existing deep assessment task. Supports start, pause, cancel, reopen (reopen a completed or stopped assessment in place and append an objective or acceptance criteria), resolve_deadlock (clear prerequisite dependency deadlocks in one click, retire blocked branches, and continue execution), guidance (add direction), add_intent (inject a new exploration intent directly), runtime_config (hot-update concurrency, no-yield stop-loss, or egress proxy policy).",
+		ShortDescription: "Control, reopen in place, or hot-tune a deep assessment",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"assessment_id":      map[string]interface{}{"type": "string", "description": "深度测评任务 ID"},
-				"action":             map[string]interface{}{"type": "string", "enum": []string{"start", "pause", "cancel", "continue_stopped", "reopen", "resolve_deadlock", "guidance", "add_intent", "runtime_config"}, "description": "执行动作"},
-				"message":            map[string]interface{}{"type": "string", "description": "补充线索/方向说明（guidance 或 reopen 时使用）"},
-				"append_objective":   map[string]interface{}{"type": "string", "description": "reopen 时追加的新目标"},
-				"append_criteria":    map[string]interface{}{"type": "string", "description": "reopen 时追加的验收条件"},
-				"intent_title":       map[string]interface{}{"type": "string", "description": "add_intent 或 reopen 注入的新意图标题"},
-				"intent_instruction": map[string]interface{}{"type": "string", "description": "add_intent 或 reopen 注入的新意图具体指令"},
-				"priority":           map[string]interface{}{"type": "integer", "description": "新意图优先级（1..1000，越小越优先）"},
-				"concurrency":        map[string]interface{}{"type": "integer", "description": "runtime_config 时调整的并发数（1..16）"},
-				"proxy_mode":         map[string]interface{}{"type": "string", "enum": []string{"inherit", "direct", "fixed", "pool"}, "description": "runtime_config 时切换任务出口代理模式"},
-				"proxy_url":          map[string]interface{}{"type": "string", "description": "proxy_mode=fixed 时的代理地址"},
-				"no_yield_minutes":   map[string]interface{}{"type": "integer", "description": "runtime_config 时调整无成果止损分钟数（0 关闭）"},
-				"language":           map[string]interface{}{"type": "string", "description": "runtime_config 时切换输出语言（zh-CN、en-US、ru-RU、ar-SA；空字符串清除）"},
+				"assessment_id":      map[string]interface{}{"type": "string", "description": "Deep assessment task ID"},
+				"action":             map[string]interface{}{"type": "string", "enum": []string{"start", "pause", "cancel", "continue_stopped", "reopen", "resolve_deadlock", "guidance", "add_intent", "runtime_config"}, "description": "Action to perform"},
+				"message":            map[string]interface{}{"type": "string", "description": "Additional clue or direction note (used with guidance or reopen)"},
+				"append_objective":   map[string]interface{}{"type": "string", "description": "New objective to append on reopen"},
+				"append_criteria":    map[string]interface{}{"type": "string", "description": "Acceptance criteria to append on reopen"},
+				"intent_title":       map[string]interface{}{"type": "string", "description": "Title of the new intent injected by add_intent or reopen"},
+				"intent_instruction": map[string]interface{}{"type": "string", "description": "Instruction for the new intent injected by add_intent or reopen"},
+				"priority":           map[string]interface{}{"type": "integer", "description": "Priority of the new intent (1..1000, lower is higher priority)"},
+				"concurrency":        map[string]interface{}{"type": "integer", "description": "Concurrency to adjust for runtime_config (1..16)"},
+				"proxy_mode":         map[string]interface{}{"type": "string", "enum": []string{"inherit", "direct", "fixed", "pool"}, "description": "Task egress proxy mode to switch to for runtime_config"},
+				"proxy_url":          map[string]interface{}{"type": "string", "description": "Proxy URL when proxy_mode=fixed"},
+				"no_yield_minutes":   map[string]interface{}{"type": "integer", "description": "No-yield stop-loss minutes to adjust for runtime_config (0 disables)"},
+				"language":           map[string]interface{}{"type": "string", "description": "Output language to switch to for runtime_config (zh-CN, en-US, ru-RU, ar-SA; empty string clears)"},
 			},
 			"required": []string{"assessment_id", "action"},
 		},
@@ -295,31 +295,31 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 		}
 		principal, ok := authctx.PrincipalFromContext(ctx)
 		if !ok || principal.UserID == "" || !principal.HasPermission("assessments:write") {
-			return batchMCPTextResult("缺少 assessments:write 权限", true), nil
+			return batchMCPTextResult("Missing assessments:write permission", true), nil
 		}
 		id := mcpArgString(args, "assessment_id")
 		if id == "" || h.db == nil || !h.db.UserCanAccessResource(principal.UserID, principal.ScopeFor("assessments:write"), "deep_assessment", id) {
-			return batchMCPTextResult("深度测评不存在或无权操作", true), nil
+			return batchMCPTextResult("The deep assessment does not exist or you do not have permission to operate on it", true), nil
 		}
 		t, err := h.deepAssessments.Store.Get(id)
 		if err != nil {
-			return batchMCPTextResult("读取测评失败: "+err.Error(), true), nil
+			return batchMCPTextResult("Failed to read the assessment: "+err.Error(), true), nil
 		}
 		action := strings.ToLower(strings.TrimSpace(mcpArgString(args, "action")))
 		switch action {
 		case "start":
 			if !principal.HasPermission("agent:execute") {
-				return batchMCPTextResult("缺少 agent:execute 权限", true), nil
+				return batchMCPTextResult("Missing agent:execute permission", true), nil
 			}
 			err = h.deepAssessments.Start(id, principal.UserID, t.Revision)
 		case "continue_stopped":
 			if !principal.HasPermission("agent:execute") {
-				return batchMCPTextResult("缺少 agent:execute 权限", true), nil
+				return batchMCPTextResult("Missing agent:execute permission", true), nil
 			}
 			err = h.deepAssessments.ContinueStopped(id, principal.UserID, t.Revision)
 		case "resolve_deadlock":
 			if !principal.HasPermission("agent:execute") {
-				return batchMCPTextResult("缺少 agent:execute 权限", true), nil
+				return batchMCPTextResult("Missing agent:execute permission", true), nil
 			}
 			_ = h.syncAssessmentAssets(assessmentActorFromPrincipal(principal), t)
 			_, _, err = h.deepAssessments.ResolveDeadlock(id, principal.UserID, t.Revision, true)
@@ -330,11 +330,11 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 		case "guidance":
 			note := strings.TrimSpace(mcpArgString(args, "message"))
 			if note == "" {
-				return batchMCPTextResult("guidance 需要提供 message", true), nil
+				return batchMCPTextResult("guidance requires a message", true), nil
 			}
 			err = h.deepAssessments.Store.Change(id, "", "guidance", note, func(cur *deepassessment.Task) error {
 				if cur.Archived || cur.Status == "completed" || cur.Status == "cancelled" {
-					return fmt.Errorf("当前测评已结束，请使用 action=reopen 追加方向唤醒")
+					return fmt.Errorf("The assessment has ended; use action=reopen to add direction and wake it")
 				}
 				cur.Guidance = append(cur.Guidance, note)
 				return nil
@@ -344,13 +344,13 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 			}
 		case "add_intent", "reopen":
 			if !principal.HasPermission("agent:execute") {
-				return batchMCPTextResult("缺少 agent:execute 权限", true), nil
+				return batchMCPTextResult("Missing agent:execute permission", true), nil
 			}
 			var ns *deepassessment.Step
 			title := strings.TrimSpace(mcpArgString(args, "intent_title"))
 			inst := strings.TrimSpace(mcpArgString(args, "intent_instruction"))
 			if action == "add_intent" && (title == "" || inst == "") {
-				return batchMCPTextResult("add_intent 需要同时提供 intent_title 与 intent_instruction", true), nil
+				return batchMCPTextResult("add_intent requires both intent_title and intent_instruction", true), nil
 			}
 			if title != "" && inst != "" {
 				prio := int(mcpArgFloat(args, "priority"))
@@ -369,7 +369,7 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 				err = h.deepAssessments.Store.Change(id, "", "intent_added", title, func(cur *deepassessment.Task) error {
 					return deepassessment.ApplyProposal(cur, deepassessment.Proposal{
 						Strategy: cur.Strategy,
-						Summary:  "对话追加新探索意图: " + title,
+						Summary:  "New exploration intent added from chat: " + title,
 						Steps:    []deepassessment.Step{*ns},
 						Question: cur.Question,
 					})
@@ -405,10 +405,10 @@ func RegisterDeepAssessmentMCPTools(mcpServer *mcp.Server, h *AgentHandler, logg
 			}
 			err = h.deepAssessments.UpdateRuntimeConfig(id, t.Revision, upd)
 		default:
-			return batchMCPTextResult("未知操作: "+action, true), nil
+			return batchMCPTextResult("Unknown action: "+action, true), nil
 		}
 		if err != nil {
-			return batchMCPTextResult("操作失败: "+err.Error(), true), nil
+			return batchMCPTextResult("Operation failed: "+err.Error(), true), nil
 		}
 		updated, _ := h.deepAssessments.Store.Get(id)
 		return batchMCPJSONResult(map[string]interface{}{

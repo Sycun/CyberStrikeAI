@@ -2586,17 +2586,17 @@
       "title": "قاعدة المعرفة",
       "threshold": "أدخل حد تشابه بين 0 و1، مثل 0.4.",
       "variants": "يسمح MultiQuery بما يصل إلى 8 صيغ. اترك الحقل فارغًا لاستخدام 4 أو أدخل 1 لتخطي إعادة الصياغة.",
-      "modelRequired": "يلزم تحديد نموذج تضمين لتفعيل قاعدة المعرفة، مثل text-embedding-v4 أو text-embedding-3-small.",
+      "modelRequired": "يلزم تحديد نموذج تضمين لتفعيل قاعدة المعرفة. اختره من كتالوج النماذج أو أدخل اسمه يدويًا.",
       "applied": "تم حفظ إعدادات قاعدة المعرفة وتطبيقها",
       "enterModel": "أدخل اسم نموذج التضمين أولًا.",
       "description": "يتيح تفعيل قاعدة المعرفة المتجهية للمساعد استخدام search_knowledge_base. بعد الحفظ، أضف السجلات وأنشئ الفهرس من إدارة المعرفة.",
       "manage": "الانتقال إلى إدارة المعرفة",
       "live": "تسري التغييرات فور حفظها وتطبيقها دون إعادة تشغيل.",
-      "providerHint": "قد لا يدعم المزوّد الافتراضي مثل DeepSeek أو Claude واجهة ‎/embeddings المتوافقة مع OpenAI. أدخل عنوان خدمة تضمين مستقلة ومفتاحها، مثل DashScope أو OpenAI أو SiliconFlow أو Ollama / vLLM محليًا.",
-      "exampleUrl": "مثل https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "providerHint": "تستخدم تضمينات قاعدة المعرفة اتصال قناة الذكاء الاصطناعي المحددة/الافتراضية. إذا كانت القناة (مثل DeepSeek الرسمية أو Claude) لا توفر واجهة /embeddings متوافقة مع OpenAI، فاختر قناة أخرى أو أدخل نقطة نهاية مخصصة متوافقة مع OpenAI أدناه.",
+      "exampleUrl": "أدخل عنوان Base URL متوافقًا مع OpenAI (اختياري عند إعادة استخدام قناة)",
       "testModel": "اختبار نموذج التضمين",
       "applyFailed": "تم حفظ الإعدادات في config.yaml وتعذّر تطبيقها. تحقّق من نموذج التضمين ومفتاح API.",
-      "defaultUrl": "اتركه فارغًا لاستخدام القناة الافتراضية ({{url}})",
+      "defaultUrl": "اتركه فارغًا لإعادة استخدام القناة المحددة ({{url}})",
       "dimensions": "أبعاد المتجه",
       "dimensionValue": "عدد الأبعاد {{count}}"
     },
@@ -4187,10 +4187,10 @@
     "knowledgeBasePathHint": "نسبةً إلى دليل ملفّ الإعدادات",
     "embeddingConfig": "إعدادات التضمين",
     "provider": "المزوّد",
-    "embeddingBaseUrlPlaceholder": "اتركه فارغًا لاستخدام base_url الخاصّ بـ OpenAI",
-    "embeddingApiKeyPlaceholder": "اتركه فارغًا لاستخدام api_key الخاصّ بـ OpenAI",
+    "embeddingBaseUrlPlaceholder": "اتركه فارغًا لإعادة استخدام Base URL للقناة المحددة",
+    "embeddingApiKeyPlaceholder": "أدخل مفتاح API للقناة المحددة أو نقطة النهاية المخصصة",
     "modelName": "اسم النموذج",
-    "embeddingModelPlaceholder": "text-embedding-v4",
+    "embeddingModelPlaceholder": "اختر نموذج تضمين أو أدخل اسمه",
     "retrievalConfig": "إعدادات الاسترجاع",
     "topK": "نتائج Top-K",
     "topKPlaceholder": "5",
@@ -4322,7 +4322,15 @@
     "contextWindowHint": "تُستخدم نافذة النموذج الأصلية للتحقق من الميزانية وضبط حدها. للنماذج المحلية، استخدم قيمة num_ctx أو ctx-size الخاصة بالخادم.",
     "detectContextFillRequired": "أدخل عنوان URL الأساسي والنموذج أولًا",
     "detectedContext": "عدد الرموز المكتشفة {tokens}",
-    "effectiveBudget": "ميزانية الرموز الفعلية {tokens}"
+    "effectiveBudget": "ميزانية الرموز الفعلية {tokens}",
+    "embeddingModel": "نموذج التضمين",
+    "embeddingReuseChannel": "إعادة استخدام قناة النموذج",
+    "embeddingFollowDefaultChannel": "اتباع قناة الذكاء الاصطناعي الافتراضية",
+    "embeddingProviderReuseChannel": "إعادة استخدام القناة المحددة",
+    "embeddingBaseUrlReuseChannel": "اتركه فارغًا لإعادة استخدام القناة المحددة ({{url}})",
+    "embeddingApiKeyReuseChannel": "اتركه فارغًا لإعادة استخدام مفتاح القناة المحددة ({{channel}})",
+    "embeddingChannelMissingTag": "القناة مفقودة",
+    "embeddingChannelMissingError": "قناة النموذج المحددة لتضمينات قاعدة المعرفة لم تعد موجودة. يُرجى إعادة الاختيار."
   },
   "settingsTerminal": {
     "title": "الطرفية",
@@ -7237,7 +7245,8 @@
       "openai_models_max_context_length": "الحد الأقصى لطول السياق حسب واجهة النموذج",
       "openai_models_max_model_len": "الحد الأقصى لطول التسلسل حسب واجهة النموذج"
     },
-    "visionHint": "نموذج الرؤية الحالي هو {{model}}. إذا تُرك مفتاح API فارغًا فستُستخدم إعدادات النموذج الأساسي."
+    "visionHint": "نموذج الرؤية الحالي هو {{model}}. إذا تُرك مفتاح API فارغًا فستُستخدم إعدادات النموذج الأساسي.",
+    "knowledgeEmbeddingChannelInUse": "هذه القناة مستخدمة حاليًا لتضمينات قاعدة المعرفة. يُرجى تغيير قناة تضمين المعرفة قبل حذفها."
   },
   "updateUi": {
     "containerModeHint": "تعمل هذه النسخة في وضع حاوية Docker، حيث يتم تعطيل سحب الشيفرة المصدرية وإعادة البناء داخل الحاوية. قم بالترقية عبر سحب الصورة الجديدة أو إعادة بنائها (مثل: docker compose pull && docker compose up -d)، مع الاحتفاظ بوحدات التخزين والإعدادات تلقائيًا.",

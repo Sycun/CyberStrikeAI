@@ -10,7 +10,7 @@ import (
 const ContainerModeReason = "container_mode"
 
 // ContainerModeMessage explains how to upgrade a containerized deployment.
-const ContainerModeMessage = "当前实例运行在 Docker 容器模式，已禁用容器内源码拉取与重编译；请通过拉取新镜像或重新构建升级（例如：docker compose pull && docker compose up -d）。"
+const ContainerModeMessage = "this instance is running in Docker container mode; pulling source and rebuilding inside the container are disabled. Upgrade by pulling a new image or rebuilding (for example: docker compose pull && docker compose up -d)."
 
 // ContainerMode reports whether this process was launched in container deployment
 // mode (controlled via CYBERSTRIKE_CONTAINER=1|true|yes|docker|container).

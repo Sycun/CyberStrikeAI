@@ -40,7 +40,7 @@ func assessmentSession(q assessmentQuery, conversation string) (string, string, 
 }
 func assessmentReceipts(q assessmentQuery, task, step string, refs []string) ([]string, error) {
 	if len(refs) == 0 || len(refs) > 32 {
-		return nil, fmt.Errorf("深度测评漏洞须引用 1–32 条本意图的真实执行回执；推断或特征匹配请记录为 inferred 事实")
+		return nil, fmt.Errorf("a deep assessment vulnerability must reference 1-32 real execution receipts from this intent; record inferences or fingerprint matches as inferred facts")
 	}
 	out := []string{}
 	seen := map[string]bool{}
@@ -48,7 +48,7 @@ func assessmentReceipts(q assessmentQuery, task, step string, refs []string) ([]
 		var id string
 		err := q.QueryRow("SELECT id FROM deep_assessment_calls WHERE task_id=? AND step_id=? AND (id=? OR execution_id=?) AND status='completed' AND tool NOT LIKE 'assessment_%' AND tool NOT IN ('record_vulnerability','list_vulnerabilities','get_vulnerability','web_search','web_fetch','read_http_evidence','bind_http_evidence')", task, step, ref, ref).Scan(&id)
 		if err != nil {
-			return nil, fmt.Errorf("证据 %s 不属于本意图的成功原始执行回执", ref)
+			return nil, fmt.Errorf("evidence %s is not a successful raw execution receipt belonging to this intent", ref)
 		}
 		if !seen[id] {
 			out = append(out, id)
@@ -65,7 +65,7 @@ func (db *DB) ValidateAssessmentFinding(conversation string, refs []string) erro
 			return checkErr
 		}
 		if assessment {
-			return fmt.Errorf("测评会话来源不唯一，不能登记漏洞")
+			return fmt.Errorf("assessment conversation source is not unique; cannot register vulnerability")
 		}
 		return nil
 	}
@@ -115,11 +115,11 @@ func recordAssessmentReport(tx *sql.Tx, v *Vulnerability) error {
 		}
 		raw, _ := json.Marshal(refs)
 		state = "reported"
-		if _, err = tx.Exec("INSERT INTO deep_assessment_finding_reviews(id,vulnerability_id,task_id,step_id,verdict,reason,evidence_json,created_at) VALUES(?,?,?,?,'reported',?,?,?)", uuid.NewString(), v.ID, task, step, "原始复现回执已绑定，待独立复核。", string(raw), time.Now().UTC()); err != nil {
+		if _, err = tx.Exec("INSERT INTO deep_assessment_finding_reviews(id,vulnerability_id,task_id,step_id,verdict,reason,evidence_json,created_at) VALUES(?,?,?,?,'reported',?,?,?)", uuid.NewString(), v.ID, task, step, "The original reproduction receipt is bound; independent review is pending.", string(raw), time.Now().UTC()); err != nil {
 			return err
 		}
 	}
-	return findingGraph(tx, v.ID, task, step, v.Title, "查看关联漏洞中的复现步骤、证据及独立复核记录。", state, refs)
+	return findingGraph(tx, v.ID, task, step, v.Title, "Review the reproduction steps, evidence, and independent review record in the related vulnerability.", state, refs)
 }
 func (db *DB) ReviewAssessmentFinding(task, step, id, verdict, reason string, refs []string, requestIDs ...string) error {
 	return db.reviewAssessmentFinding(task, step, id, verdict, reason, refs, nil, requestIDs...)
@@ -150,14 +150,14 @@ func (db *DB) reviewAssessmentFinding(task, step, id, verdict, reason string, re
 		return err
 	}
 	if origin == step {
-		return fmt.Errorf("独立复核必须由另一条意图执行，不能以原报告会话自证")
+		return fmt.Errorf("independent review must be performed by another intent execution and cannot be self-verified by the original report conversation")
 	}
 	var running int
 	if err = tx.QueryRow("SELECT COUNT(*) FROM deep_assessments d,json_each(d.payload,'$.steps') st WHERE d.id=? AND json_extract(st.value,'$.id')=? AND json_extract(st.value,'$.status')='running'", task, step).Scan(&running); err != nil {
 		return err
 	}
 	if running != 1 {
-		return fmt.Errorf("复核意图未执行")
+		return fmt.Errorf("review intent was not executed")
 	}
 	canonical, err := assessmentReceipts(tx, task, step, refs)
 	if err != nil {

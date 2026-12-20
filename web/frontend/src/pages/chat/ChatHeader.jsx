@@ -8,7 +8,7 @@ import { EvidencePanel } from '../evidence';
 const { Text, Title } = Typography;
 
 const MODE_TAG = {
-    single: { key: 'chat.agentModePiSingle', label: '单代理', color: 'blue' },
+    single: { key: 'chat.agentModePiSingle', label: 'Single agent', color: 'blue' },
     deep: { key: 'chat.agentModeDeep', label: 'Deep', color: 'purple' },
     plan_execute: { key: 'chat.agentModePlanExecuteLabel', label: 'Plan-Execute', color: 'orange' },
     supervisor: { key: 'chat.agentModeSupervisorLabel', label: 'Supervisor', color: 'green' }
@@ -21,7 +21,7 @@ export default function ChatHeader({
     const { hasPermission } = useAuth();
     const [evidenceOpen, setEvidenceOpen] = useState(false);
     const modeTag = MODE_TAG[mode] || MODE_TAG.single;
-    const title = conversation?.title || t('chat.newChat', null, '新对话');
+    const title = conversation?.title || t('chat.newChat', null, "New chat");
 
     return (
         <header className="chat-header">
@@ -38,11 +38,11 @@ export default function ChatHeader({
                         <Title heading={3} className="chat-header-title chat-header-title-text" title={title}>{title}</Title>
                     </div>
                     <Space spacing={6} wrap className="chat-header-tags">
-                        {conversation?.pinned && <Tag size="small" color="amber">{t('chat.pinned', null, '已置顶')}</Tag>}
+                        {conversation?.pinned && <Tag size="small" color="amber">{t('chat.pinned', null, "Pinned")}</Tag>}
                         <Tag size="small" color={modeTag.color}>{t(modeTag.key, null, modeTag.label)}</Tag>
                         {hitlCount > 0 && (
                             <Tag size="small" color="orange">
-                                {t('chat.pendingApprovals', { count: hitlCount }, `待审批 ${hitlCount}`)}
+                                {t('chat.pendingApprovals', { count: hitlCount }, "Pending approvals: {{count}}")}
                             </Tag>
                         )}
                     </Space>
@@ -51,7 +51,7 @@ export default function ChatHeader({
             <Space spacing={8} wrap className="chat-header-actions">
                 {narrow && (
                     <Button icon={<IconMenu />} onClick={onToggleSidebar}>
-                        {t('chat.conversations', null, '会话')}
+                        {t('chat.conversations', null, "Conversations")}
                     </Button>
                 )}
                 {conversationId && hasPermission('monitor:read') && (
@@ -61,7 +61,7 @@ export default function ChatHeader({
                         icon={<IconArticle aria-hidden="true" />}
                         onClick={() => setEvidenceOpen(true)}
                     >
-                        {t('evidence.conversationDrawerBtn', null, '会话证据')}
+                        {t('evidence.conversationDrawerBtn', null, "Evidence")}
                     </Button>
                 )}
                 {conversationId && (
@@ -69,16 +69,16 @@ export default function ChatHeader({
                         theme="borderless"
                         type="tertiary"
                         icon={<IconRefresh aria-hidden="true" />}
-                        title={t('chat.refreshConversationHint', null, '重新读取会话列表、消息、待审批项和执行计划')}
+                        title={t('chat.refreshConversationHint', null, "Reload the conversation list, messages, pending approvals, and execution plan")}
                         onClick={onRefresh}
                     >
-                        {t('chat.refreshConversation', null, '刷新对话')}
+                        {t('chat.refreshConversation', null, "Refresh conversation")}
                     </Button>
                 )}
             </Space>
             <SideSheet
                 visible={evidenceOpen && Boolean(conversationId)}
-                title={t('evidence.conversationDrawerTitle', null, '当前会话证据与诊断')}
+                title={t('evidence.conversationDrawerTitle', null, "Conversation Evidence & Diagnostics")}
                 width="min(920px, 100vw)"
                 onCancel={() => setEvidenceOpen(false)}
             >

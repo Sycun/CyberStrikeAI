@@ -92,7 +92,7 @@ func TestAnalyzeRoutesImageThroughPi(t *testing.T) {
 	if want := "data:image/png;base64," + fixturePNG; imageURL != want {
 		t.Fatalf("image reached the model as %q", imageURL)
 	}
-	if !strings.Contains(userText, "识别验证码") || !strings.Contains(userText, "仅输出你辨认出的字符序列") {
+	if !strings.Contains(userText, "识别验证码") || !strings.Contains(userText, "output only the character sequence you can identify") {
 		t.Fatalf("captcha prompt missing: %q", userText)
 	}
 	if len(tools) != 0 {

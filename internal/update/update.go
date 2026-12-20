@@ -214,9 +214,9 @@ type Snapshot struct {
 	// Proxy is the redacted update proxy endpoint when configured.
 	Proxy           string `json:"proxy,omitempty"`
 	ProxyConfigured bool   `json:"proxyConfigured,omitempty"`
-	Commit           string `json:"commit"`
-	Subject          string `json:"subject"`
-	CommittedAt      string `json:"committedAt"`
+	Commit          string `json:"commit"`
+	Subject         string `json:"subject"`
+	CommittedAt     string `json:"committedAt"`
 
 	Behind int `json:"behind"`
 	Ahead  int `json:"ahead"`
@@ -316,15 +316,15 @@ func ListBranches(ctx context.Context, opts Options) (string, []string, error) {
 	}
 	repo := opts.repoURL()
 	if !ValidRemoteURL(repo) {
-		return "", nil, fmt.Errorf("配置的更新源仓库地址不合法")
+		return "", nil, fmt.Errorf("invalid configured update source repository URL")
 	}
 	proxy := strings.TrimSpace(opts.Proxy)
 	if proxy != "" && !ValidProxyURL(proxy) {
-		return "", nil, fmt.Errorf("配置的更新代理地址不合法（只允许 http/https/socks5/socks5h://host:port）")
+		return "", nil, fmt.Errorf("invalid configured update proxy URL (only http/https/socks5/socks5h://host:port is allowed)")
 	}
 	out, err := gitNetworkCmd(ctx, root, proxy, repo, "ls-remote", "--symref", repo, "HEAD", "refs/heads/*")
 	if err != nil {
-		return "", nil, fmt.Errorf("%s", formatRemoteAccessError("无法读取远端分支", repo, proxy, err))
+		return "", nil, fmt.Errorf("%s", formatRemoteAccessError("failed to read remote branches", repo, proxy, err))
 	}
 	defaultBranch := parseDefaultBranch(out)
 	seen := map[string]bool{}
@@ -386,19 +386,19 @@ func Status(ctx context.Context, opts Options) (*Snapshot, error) {
 		BlockingChanges:   []Change{},
 	}
 	if !ValidRemoteURL(snap.Repo) {
-		snap.CheckError = "配置的更新源仓库地址不合法（只允许 https/http/ssh/git/file://、git@host:owner/repo.git 或本机绝对路径）"
+		snap.CheckError = "invalid configured update source repository URL (only https/http/ssh/git/file://, git@host:owner/repo.git, or local absolute paths are allowed)"
 		return snap, nil
 	}
 	if configuredChannel != "" && !ValidChannel(configuredChannel) {
-		snap.CheckError = "配置的更新通道不合法（只允许 stable 或 beta）"
+		snap.CheckError = "invalid configured update channel (only stable or beta are allowed)"
 		return snap, nil
 	}
 	if effectiveChannel == ChannelBeta && configuredBranch != "" && !ValidName(configuredBranch) {
-		snap.CheckError = "配置的目标分支名不合法"
+		snap.CheckError = "invalid configured target branch name"
 		return snap, nil
 	}
 	if configuredProxy != "" && !ValidProxyURL(configuredProxy) {
-		snap.CheckError = "配置的更新代理地址不合法（只允许 http/https/socks5/socks5h://host:port）"
+		snap.CheckError = "invalid configured update proxy URL (only http/https/socks5/socks5h://host:port is allowed)"
 		return snap, nil
 	}
 
@@ -406,7 +406,7 @@ func Status(ctx context.Context, opts Options) (*Snapshot, error) {
 		// Not a git tree: the page still has to say something useful, so this is a
 		// state rather than an error.
 		snap.Installed = false
-		snap.CheckError = "这个目录不是 git 工作树：可以先配置更新源仓库再接入，或按发布包方式更新"
+		snap.CheckError = "this directory is not a git work tree: configure an update source to adopt it first, or update by release package"
 		snap.GoToolchain, snap.CanBuild = toolchain(ctx, root)
 		snap.HasBinary = fileExists(filepath.Join(root, opts.binaryName()))
 		return snap, nil
@@ -434,7 +434,7 @@ func Status(ctx context.Context, opts Options) (*Snapshot, error) {
 	var changeErr error
 	snap.LocalChanges, snap.BlockingChanges, changeErr = localChanges(ctx, root)
 	if changeErr != nil {
-		snap.CheckError = "无法检查本地改动：" + changeErr.Error()
+		snap.CheckError = "failed to inspect local changes: " + changeErr.Error()
 		return snap, nil
 	}
 	snap.GoToolchain, snap.CanBuild = toolchain(ctx, root)
@@ -448,7 +448,7 @@ func Status(ctx context.Context, opts Options) (*Snapshot, error) {
 		snap.RollbackVersion = st.VersionBefore
 	}
 	if pending, err := readRollbackPending(root); err != nil {
-		snap.CheckError = "回滚恢复记录无法读取：" + err.Error()
+		snap.CheckError = "failed to read rollback recovery record: " + err.Error()
 	} else if pending != nil {
 		snap.HasRollback = true
 		snap.RollbackPending = true
@@ -540,7 +540,7 @@ func check(ctx context.Context, opts Options) (*Snapshot, error) {
 		snap.TargetBranch = ""
 		if _, err := gitNetworkCmd(ctx, root, proxy, snap.Repo, "fetch", "--quiet", "--no-tags", "--prune", "--recurse-submodules=no",
 			snap.Repo, "+refs/tags/"+tag+":refs/remotes/"+urlRefNamespace+"/tags/"+tag); err != nil {
-			snap.CheckError = formatRemoteAccessError("无法拉取正式版标签 "+tag+" 自更新源仓库", snap.Repo, proxy, err)
+			snap.CheckError = formatRemoteAccessError("failed to fetch stable tag "+tag+" from update source", snap.Repo, proxy, err)
 			return snap, nil
 		}
 	} else {
@@ -553,7 +553,7 @@ func check(ctx context.Context, opts Options) (*Snapshot, error) {
 				return snap, nil
 			}
 		} else if !ValidName(target) {
-			snap.CheckError = "配置的目标分支名不合法"
+			snap.CheckError = "invalid configured target branch name"
 			return snap, nil
 		}
 		snap.TargetBranch = target
@@ -564,7 +564,7 @@ func check(ctx context.Context, opts Options) (*Snapshot, error) {
 		// update check into a full clone.
 		if _, err := gitNetworkCmd(ctx, root, proxy, snap.Repo, "fetch", "--quiet", "--no-tags", "--prune", "--recurse-submodules=no",
 			snap.Repo, "+refs/heads/"+target+":refs/remotes/"+urlRefNamespace+"/"+target); err != nil {
-			snap.CheckError = formatRemoteAccessError("无法拉取更新源仓库", snap.Repo, proxy, err)
+			snap.CheckError = formatRemoteAccessError("failed to fetch update source repository", snap.Repo, proxy, err)
 			return snap, nil
 		}
 	}
@@ -585,7 +585,7 @@ func check(ctx context.Context, opts Options) (*Snapshot, error) {
 	}
 	var ahead, behind int
 	if _, err := fmt.Sscanf(counts, "%d %d", &ahead, &behind); err != nil {
-		snap.CheckError = "无法解析更新提交差异：" + err.Error()
+		snap.CheckError = "failed to parse update commit counts: " + err.Error()
 		return snap, nil
 	}
 	snap.Ahead, snap.Behind = ahead, behind
@@ -635,11 +635,11 @@ func check(ctx context.Context, opts Options) (*Snapshot, error) {
 func resolveDefaultBranch(ctx context.Context, root, source, proxy string) (string, error) {
 	out, err := gitNetworkCmd(ctx, root, proxy, source, "ls-remote", "--symref", source, "HEAD")
 	if err != nil {
-		return "", fmt.Errorf("%s", formatRemoteAccessError("无法访问更新源仓库", source, proxy, err))
+		return "", fmt.Errorf("%s", formatRemoteAccessError("failed to access update source repository", source, proxy, err))
 	}
 	branch := parseDefaultBranch(out)
 	if branch == "" {
-		return "", fmt.Errorf("无法确定更新源仓库的默认分支：%s", source)
+		return "", fmt.Errorf("could not determine default branch of update source repository: %s", source)
 	}
 	return branch, nil
 }
@@ -678,7 +678,7 @@ func repositoryRoot(ctx context.Context, root string) error {
 		return err
 	}
 	if !os.SameFile(actual, expected) {
-		return &Error{Reason: "bad_root", Message: "更新只能操作 git 仓库根目录，请使用：" + top}
+		return &Error{Reason: "bad_root", Message: "updates only operate on a git repository root; use: " + top}
 	}
 	return nil
 }

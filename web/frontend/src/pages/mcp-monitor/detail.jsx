@@ -1,4 +1,4 @@
-/** 执行详情侧滑面板：入参 / 出参 / 耗时 / 错误 / 关联会话。 */
+/** Execution detail side panel: inputs / outputs / duration / errors / related conversation. */
 import { Banner, Button, SideSheet, Space, Spin, Typography } from '@douyinfe/semi-ui';
 import { useResource } from '../../components/hooks';
 import { CopyButton, ErrorBanner, JsonViewer, KeyValueList } from '../../components/ui';
@@ -24,16 +24,16 @@ export default function ExecutionDetail({ executionId, onClose, canWrite, onCanc
         <SideSheet
             visible={Boolean(executionId)}
             onCancel={onClose}
-            title={t('mcpMonitor.viewDetail', null, '执行详情')}
+            title={t('mcpMonitor.viewDetail', null, "View details")}
             width={720}
             footer={exec ? (
                 <Space>
                     {running && (
                         <Button theme="solid" disabled={!canWrite} onClick={() => onCancelRequest(exec)}>
-                            {t('mcpMonitor.terminateExecution', null, '终止')}
+                            {t('mcpMonitor.terminateExecution', null, "Stop")}
                         </Button>
                     )}
-                    <Button onClick={onClose}>{t('common.close', null, '关闭')}</Button>
+                    <Button onClick={onClose}>{t('common.close', null, "Close")}</Button>
                 </Space>
             ) : null}
         >
@@ -47,10 +47,10 @@ export default function ExecutionDetail({ executionId, onClose, canWrite, onCanc
                         columns={2}
                         items={[
                             { label: t('mcpMonitor.itemTool'), value: <Text strong>{toolDisplayName(exec.toolName) || '—'}</Text> },
-                            { label: t('mcpMonitor.columnStatus', null, '状态'), value: <ExecutionStatusTag status={exec.status} /> },
+                            { label: t('mcpMonitor.columnStatus', null, "Status"), value: <ExecutionStatusTag status={exec.status} /> },
                             { label: t('mcpMonitor.entryId'), value: <span className="mcp-monitor-mono">{exec.id}</span> },
                             {
-                                label: t('mcpMonitor.columnStartTime', null, '开始时间'),
+                                label: t('mcpMonitor.columnStartTime', null, "Start time"),
                                 value: formatDateTime(exec.startTime)
                             },
                             {
@@ -58,7 +58,7 @@ export default function ExecutionDetail({ executionId, onClose, canWrite, onCanc
                                 value: exec.endTime ? formatDateTime(exec.endTime) : '—'
                             },
                             {
-                                label: t('mcpMonitor.columnDuration', null, '耗时'),
+                                label: t('mcpMonitor.columnDuration', null, "Duration"),
                                 value: formatDurationMs(executionDurationMs(exec))
                             },
                             {
@@ -90,17 +90,17 @@ export default function ExecutionDetail({ executionId, onClose, canWrite, onCanc
                     )}
 
                     <div className="mcp-monitor-detail-section">
-                        <JsonViewer title={t('mcpDetailModal.requestParams', null, '入参')} value={exec.arguments ?? {}} />
+                        <JsonViewer title={t('mcpDetailModal.requestParams', null, "Request params")} value={exec.arguments ?? {}} />
                     </div>
 
                     <div className="mcp-monitor-detail-section">
                         {exec.result ? (
-                            <JsonViewer title={t('mcpDetailModal.responseResult', null, '出参')} value={exec.result} />
+                            <JsonViewer title={t('mcpDetailModal.responseResult', null, "Response")} value={exec.result} />
                         ) : (
                             <div className="mcp-monitor-detail-empty">
                                 {running
-                                    ? t('mcpDetailModal.runningNoResponseYet', null, '尚无返回，工具可能仍在执行。')
-                                    : t('chat.noResponseData', null, '暂无响应数据')}
+                                    ? t('mcpDetailModal.runningNoResponseYet', null, "No output yet; the tool may still be running. If it hangs, use \"Stop tool\" below to end this call only.")
+                                    : t('chat.noResponseData', null, "No response data")}
                             </div>
                         )}
                     </div>
@@ -119,7 +119,7 @@ export default function ExecutionDetail({ executionId, onClose, canWrite, onCanc
                     )}
 
                     <div className="mcp-monitor-detail-footnote">
-                        {statusLabel(t, exec.status)} · {t('mcpMonitor.statsFromAllTools', null, '全部工具累计')}
+                        {statusLabel(t, exec.status)} · {t('mcpMonitor.statsFromAllTools', null, "From all tool calls")}
                     </div>
                 </div>
             )}

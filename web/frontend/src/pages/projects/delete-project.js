@@ -4,22 +4,22 @@ import { confirmAction, toastError, toastSuccess, toastWarning } from '../../com
 export function confirmProjectDeletion(t, project, onDeleted) {
     const name = project.name || project.id;
     confirmAction({
-        title: t('projects.deleteProject', null, '删除项目'),
+        title: t('projects.deleteProject', null, "Delete project"),
         content: t('projects.confirmDeleteProject', { name },
-            `永久删除「${name}」及其全部会话、漏洞、深度测评、资产、项目记忆和服务器文件？此操作无法撤销。`),
-        okText: t('projects.deletePermanently', null, '永久删除'),
-        cancelText: t('common.cancel', null, '取消'),
+            "Permanently delete “{{name}}” and all its conversations, vulnerabilities, deep assessments, assets, project memory and server files? This cannot be undone."),
+        okText: t('projects.deletePermanently', null, "Delete permanently"),
+        cancelText: t('common.cancel', null, "Cancel"),
         onOk: async () => {
             try {
                 const result = await api.del(`/projects/${encodeURIComponent(project.id)}`);
                 if (result?.cleanup_pending) {
-                    toastWarning(t('projects.cleanupPending', null, '项目记录已删除，服务器将自动重试文件清理。'));
+                    toastWarning(t('projects.cleanupPending', null, "Project records deleted. The server will retry file cleanup automatically."));
                 } else {
-                    toastSuccess(t('projects.projectDeleted', null, '项目已永久删除'));
+                    toastSuccess(t('projects.projectDeleted', null, "Project permanently deleted"));
                 }
                 onDeleted(project.id);
             } catch (error) {
-                toastError(error, t('projects.deleteFailed', null, '删除失败'));
+                toastError(error, t('projects.deleteFailed', null, "Delete failed"));
             }
         }
     });

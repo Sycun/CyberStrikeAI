@@ -1,5 +1,5 @@
 /**
- * C2 会话工作区：头部元信息 + 终端/文件/任务/信息四个 Tab。
+ * C2 session workspace: header metadata + four tabs (terminal/files/tasks/info).
  */
 import { useState } from 'react';
 import { Button, Input, Space, Tabs, Tag, TextArea, Typography } from '@douyinfe/semi-ui';
@@ -35,17 +35,17 @@ export default function SessionDetail({ session, canWrite, canDelete, onChanged,
         const sleepSeconds = Number(sleepModal.sleepSeconds);
         const jitterPercent = Number(sleepModal.jitterPercent);
         if (!Number.isFinite(sleepSeconds) || sleepSeconds < 1) {
-            toastWarning(t('c2.sessions.toastSleepInvalid', null, 'Sleep 间隔至少为 1 秒'));
+            toastWarning(t('c2.sessions.toastSleepInvalid', null, "Sleep interval must be at least 1 second"));
             return;
         }
         if (!Number.isFinite(jitterPercent) || jitterPercent < 0 || jitterPercent > 100) {
-            toastWarning(t('c2.sessions.toastSleepInvalid', null, '抖动百分比需在 0–100 之间'));
+            toastWarning(t('c2.sessions.toastSleepInvalid', null, "Sleep interval must be at least 1 second"));
             return;
         }
         setSaving(true);
         try {
             await c2.setSessionSleep(detail.id, { sleepSeconds, jitterPercent });
-            toastSuccess(t('c2.sessions.toastSleepUpdated', null, 'Sleep 设置已更新'));
+            toastSuccess(t('c2.sessions.toastSleepUpdated', null, "Sleep settings updated"));
             setSleepModal(null);
             reload({ silent: true });
             onChanged?.();
@@ -59,13 +59,13 @@ export default function SessionDetail({ session, canWrite, canDelete, onChanged,
     const saveNote = async () => {
         const note = String(noteModal.note || '').trim();
         if (note.length > 2000) {
-            toastWarning(t('c2.sessions.toastNoteTooLong', null, '备注最多 2000 字'));
+            toastWarning(t('c2.sessions.toastNoteTooLong', null, "Note must be at most 2000 characters"));
             return;
         }
         setSaving(true);
         try {
             await c2.setSessionNote(detail.id, note);
-            toastSuccess(t('c2.sessions.toastNoteSaved', null, '备注已保存'));
+            toastSuccess(t('c2.sessions.toastNoteSaved', null, "Note saved"));
             setNoteModal(null);
             reload({ silent: true });
             onChanged?.();
@@ -78,12 +78,12 @@ export default function SessionDetail({ session, canWrite, canDelete, onChanged,
 
     const kill = () => {
         confirmAction({
-            title: t('c2.sessions.kill', null, '终止会话'),
-            content: t('c2.sessions.confirmExitSession', null, '向该会话发送退出指令？'),
+            title: t('c2.sessions.kill', null, "Kill Session"),
+            content: t('c2.sessions.confirmExitSession', null, "Send exit command to this session?"),
             onOk: async () => {
                 try {
                     await c2.createSessionTask(detail.id, { task_type: 'exit', payload: {} });
-                    toastSuccess(t('c2.sessions.toastExitSent', null, '退出指令已发送'));
+                    toastSuccess(t('c2.sessions.toastExitSent', null, "Exit command sent"));
                     reload({ silent: true });
                     onChanged?.();
                 } catch (err) {
@@ -95,12 +95,12 @@ export default function SessionDetail({ session, canWrite, canDelete, onChanged,
 
     const remove = () => {
         confirmAction({
-            title: t('c2.sessions.cardDeleteSession', null, '删除会话'),
-            content: t('c2.sessions.confirmDeleteSession', null, '从服务器删除此会话及其关联任务与文件记录？'),
+            title: t('c2.sessions.cardDeleteSession', null, "Delete"),
+            content: t('c2.sessions.confirmDeleteSession', null, "Remove this session and related tasks/files from the server? (Does not send exit to the implant; use Kill Session to exit the agent.)"),
             onOk: async () => {
                 try {
                     await c2.deleteSession(detail.id);
-                    toastSuccess(t('c2.sessions.toastSessionDeleted', null, '会话记录已删除'));
+                    toastSuccess(t('c2.sessions.toastSessionDeleted', null, "Session record deleted"));
                     onDeleted?.();
                 } catch (err) {
                     toastError(err);
@@ -115,7 +115,7 @@ export default function SessionDetail({ session, canWrite, canDelete, onChanged,
         <div className="c2-session-detail">
             <div className="c2-session-head">
                 <div className="c2-session-title">
-                    <Text strong className="c2-session-hostname">{detail.hostname || t('c2.sessions.unknownHost', null, '未知主机')}</Text>
+                    <Text strong className="c2-session-hostname">{detail.hostname || t('c2.sessions.unknownHost', null, "unknown")}</Text>
                     <Space spacing={6} wrap>
                         <Tag size="small" color={SESSION_STATUS_COLOR[detail.status] || 'grey'}>
                             {t(`c2.sessions.${detail.status || 'active'}`, null, detail.status || '—')}
@@ -127,49 +127,49 @@ export default function SessionDetail({ session, canWrite, canDelete, onChanged,
                     </Space>
                 </div>
                 <Space spacing={6} wrap>
-                    <Button size="small" icon={<IconRefresh />} loading={loading} onClick={() => reload()}>{t('common.refresh', null, '刷新')}</Button>
+                    <Button size="small" icon={<IconRefresh />} loading={loading} onClick={() => reload()}>{t('common.refresh', null, "Refresh")}</Button>
                     <Button size="small" disabled={!canWrite} onClick={openSleep}>{t('c2.sessions.btnSleep', null, 'Sleep')}</Button>
-                    <Button size="small" disabled={!canWrite} onClick={openNote}>{t('c2.sessions.infoNote', null, '备注')}</Button>
-                    <Button size="small" type="warning" disabled={!canWrite || detail.status === 'killed'} onClick={kill}>{t('c2.sessions.kill', null, '终止会话')}</Button>
-                    <Button size="small" type="danger" disabled={!canDelete} onClick={remove}>{t('c2.sessions.cardDeleteSession', null, '删除会话')}</Button>
+                    <Button size="small" disabled={!canWrite} onClick={openNote}>{t('c2.sessions.infoNote', null, "Note")}</Button>
+                    <Button size="small" type="warning" disabled={!canWrite || detail.status === 'killed'} onClick={kill}>{t('c2.sessions.kill', null, "Kill Session")}</Button>
+                    <Button size="small" type="danger" disabled={!canDelete} onClick={remove}>{t('c2.sessions.cardDeleteSession', null, "Delete")}</Button>
                 </Space>
             </div>
 
             <ErrorBanner error={error} onRetry={reload} />
 
             <Tabs type="button" activeKey={tab} onChange={setTab} lazyRender tabPaneMotion={false} className="c2-session-tabs">
-                <Tabs.TabPane tab={t('c2.sessions.terminal', null, '终端')} itemKey="terminal">
+                <Tabs.TabPane tab={t('c2.sessions.terminal', null, "Terminal")} itemKey="terminal">
                     <SessionTerminal session={detail} canWrite={canWrite} onTaskCreated={silentReload} />
                 </Tabs.TabPane>
-                <Tabs.TabPane tab={t('c2.sessions.files', null, '文件')} itemKey="files">
+                <Tabs.TabPane tab={t('c2.sessions.files', null, "Files")} itemKey="files">
                     <SessionFiles session={detail} canWrite={canWrite} />
                 </Tabs.TabPane>
-                <Tabs.TabPane tab={t('c2.sessions.tasks', null, '任务')} itemKey="tasks">
+                <Tabs.TabPane tab={t('c2.sessions.tasks', null, "Tasks")} itemKey="tasks">
                     <SessionTasks session={detail} canDelete={canDelete} onChanged={silentReload} />
                 </Tabs.TabPane>
-                <Tabs.TabPane tab={t('c2.sessions.info', null, '信息')} itemKey="info">
+                <Tabs.TabPane tab={t('c2.sessions.info', null, "Info")} itemKey="info">
                     <SessionInfo session={detail} canWrite={canWrite} onEditNote={openNote} />
                 </Tabs.TabPane>
             </Tabs>
 
             <Drawer
                 visible={Boolean(sleepModal)}
-                title={t('c2.sessions.sleepModalTitle', null, '心跳配置')}
+                title={t('c2.sessions.sleepModalTitle', null, "Beacon interval")}
                 width={440}
                 onCancel={() => setSleepModal(null)}
                 onOk={saveSleep}
                 confirmLoading={saving}
             >
-                <Text type="tertiary" size="small">{t('c2.sessions.sleepModalHint', null, '保存后将写入服务端并下发 sleep 任务。')}</Text>
+                <Text type="tertiary" size="small">{t('c2.sessions.sleepModalHint', null, "Saves to the server and queues a sleep task. The implant applies it on the next task poll; later check-ins keep this config.")}</Text>
                 <div className="c2-session-modal-field">
-                    <Text size="small">{t('c2.sessions.promptSleepSeconds', null, 'Sleep 间隔（秒）')}</Text>
+                    <Text size="small">{t('c2.sessions.promptSleepSeconds', null, "Sleep interval (seconds)")}</Text>
                     <Input
                         value={sleepModal?.sleepSeconds || ''}
                         onChange={value => setSleepModal(current => ({ ...current, sleepSeconds: value }))}
                     />
                 </div>
                 <div className="c2-session-modal-field">
-                    <Text size="small">{t('c2.sessions.promptJitterPercent', null, '抖动百分比（0–100）')}</Text>
+                    <Text size="small">{t('c2.sessions.promptJitterPercent', null, "Jitter percent (0–100)")}</Text>
                     <Input
                         value={sleepModal?.jitterPercent || ''}
                         onChange={value => setSleepModal(current => ({ ...current, jitterPercent: value }))}
@@ -179,7 +179,7 @@ export default function SessionDetail({ session, canWrite, canDelete, onChanged,
 
             <Drawer
                 visible={Boolean(noteModal)}
-                title={t('c2.sessions.infoNote', null, '备注')}
+                title={t('c2.sessions.infoNote', null, "Note")}
                 width={480}
                 onCancel={() => setNoteModal(null)}
                 onOk={saveNote}
@@ -188,7 +188,7 @@ export default function SessionDetail({ session, canWrite, canDelete, onChanged,
                 <TextArea
                     value={noteModal?.note || ''}
                     onChange={value => setNoteModal(current => ({ ...current, note: value }))}
-                    placeholder={t('c2.sessions.notePlaceholder', null, '添加备注，便于识别该会话…')}
+                    placeholder={t('c2.sessions.notePlaceholder', null, "Add a note to identify this session…")}
                     autosize={{ minRows: 4, maxRows: 10 }}
                 />
             </Drawer>

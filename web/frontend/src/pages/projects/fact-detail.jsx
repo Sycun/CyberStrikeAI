@@ -1,4 +1,4 @@
-/** 事实详情侧栏：完整 body（Markdown）、元数据与入/出边。 */
+/** Fact detail sidebar: full body (Markdown), metadata, and incoming/outgoing edges. */
 import { Button, Empty, SideSheet, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
@@ -30,14 +30,14 @@ export default function FactDetailSheet({ projectId, factKey, visible, canWrite,
         <SideSheet
             visible={visible}
             width={640}
-            title={t('projects.factDetails', null, '事实详情')}
+            title={t('projects.factDetails', null, "Fact details")}
             onCancel={onClose}
             footer={(
                 <Space>
                     <Button disabled={!canWrite || !fact} onClick={() => onEdit?.(factKey)}>
-                        {t('common.edit', null, '编辑')}
+                        {t('common.edit', null, "Edit")}
                     </Button>
-                    <Button onClick={onClose}>{t('common.close', null, '关闭')}</Button>
+                    <Button onClick={onClose}>{t('common.close', null, "Close")}</Button>
                 </Space>
             )}
         >
@@ -51,37 +51,37 @@ export default function FactDetailSheet({ projectId, factKey, visible, canWrite,
                                 {categoryLabel(t, fact.category)}
                             </Tag>
                             <ConfidenceTag value={fact.confidence} />
-                            {fact.pinned ? <Tag size="small" color="blue" type="light">{t('projects.pinned', null, '置顶')}</Tag> : null}
+                            {fact.pinned ? <Tag size="small" color="blue" type="light">{t('projects.pinned', null, "Pinned")}</Tag> : null}
                         </div>
                     </div>
                     <KeyValueList
                         items={[
-                            { label: t('projects.updated', null, '更新'), value: formatDateTime(fact.updated_at) },
-                            { label: t('projects.confidence', null, '置信度'), value: <ConfidenceTag value={fact.confidence} /> },
+                            { label: t('projects.updated', null, "Updated"), value: formatDateTime(fact.updated_at) },
+                            { label: t('projects.confidence', null, "Confidence"), value: <ConfidenceTag value={fact.confidence} /> },
                             fact.related_vulnerability_id
-                                ? { label: t('projects.relatedVulnIdTitle', null, '关联漏洞 ID'), value: fact.related_vulnerability_id }
+                                ? { label: t('projects.relatedVulnIdTitle', null, "Related vulnerability ID"), value: fact.related_vulnerability_id }
                                 : null,
                             fact.confirmation_note
-                                ? { label: t('projects.confirmationNote', null, '审核说明'), value: fact.confirmation_note }
+                                ? { label: t('projects.confirmationNote', null, "Review note"), value: fact.confirmation_note }
                                 : null,
                             fact.source_conversation_id
-                                ? { label: t('projects.factMetaSourceConversation', { value: '' }, '来源对话'), value: fact.source_conversation_id }
+                                ? { label: t('projects.factMetaSourceConversation', { value: '' }, "Source conversation: {{value}}"), value: fact.source_conversation_id }
                                 : null
                         ]}
                     />
                     <div>
-                        <Text strong>{t('projects.summary', null, '摘要')}</Text>
+                        <Text strong>{t('projects.summary', null, "Summary")}</Text>
                         <Paragraph className="project-fact-summary">{fact.summary || '—'}</Paragraph>
                     </div>
                     <div>
                         <Text strong>body</Text>
                         {fact.body
                             ? <MarkdownView content={fact.body} />
-                            : <Text type="tertiary">{t('projects.emptyBody', null, '(无 body)')}</Text>}
+                            : <Text type="tertiary">{t('projects.emptyBody', null, "(empty body)")}</Text>}
                     </div>
                     {(fact.incoming_links || []).length > 0 && (
                         <div>
-                            <Text strong>{t('projects.factIncomingLinksLabel', null, '入边（只读）')}</Text>
+                            <Text strong>{t('projects.factIncomingLinksLabel', null, "Incoming links (read-only)")}</Text>
                             <ul className="project-link-list">
                                 {fact.incoming_links.map(edge => (
                                     <li key={edge.id}>
@@ -93,7 +93,7 @@ export default function FactDetailSheet({ projectId, factKey, visible, canWrite,
                     )}
                     {(fact.outgoing_links || []).length > 0 && (
                         <div>
-                            <Text strong>{t('projects.graphEdgeFromSelf', null, '本节点指出')}</Text>
+                            <Text strong>{t('projects.graphEdgeFromSelf', null, "From this node")}</Text>
                             <ul className="project-link-list">
                                 {fact.outgoing_links.map(edge => (
                                     <li key={edge.id}>
@@ -104,7 +104,7 @@ export default function FactDetailSheet({ projectId, factKey, visible, canWrite,
                         </div>
                     )}
                 </div>
-            ) : (!detail.loading && !detail.error ? <Empty title={t('projects.noFacts', null, '暂无事实')} /> : null)}
+            ) : (!detail.loading && !detail.error ? <Empty title={t('projects.noFacts', null, "No facts yet. Click Add fact or let Agent write facts automatically")} /> : null)}
         </SideSheet>
     );
 }

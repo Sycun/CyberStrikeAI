@@ -88,7 +88,7 @@ func deepAssessmentError(c *gin.Context, err error) {
 		code = 404
 	}
 	if errors.Is(err, deepassessment.ErrConflict) {
-		c.JSON(409, gin.H{"error": "测评状态已更新，请刷新后重试。", "code": "task_changed"})
+		c.JSON(409, gin.H{"error": "Assessment state changed. Refresh and try again.", "code": "task_changed"})
 		return
 	}
 	c.JSON(code, gin.H{"error": err.Error()})
@@ -99,7 +99,7 @@ func deepAssessmentBody(c *gin.Context, out any) bool {
 		if _, err := c.Cookie("auth_token"); err == nil {
 			u, err := url.Parse(c.GetHeader("Origin"))
 			if err != nil || u.Host != c.Request.Host || (u.Scheme != "http" && u.Scheme != "https") {
-				c.JSON(403, gin.H{"error": "请求来源不匹配"})
+				c.JSON(403, gin.H{"error": "Request origin mismatch"})
 				return false
 			}
 		}
@@ -180,7 +180,7 @@ func (h *AgentHandler) CreateDeepAssessment(c *gin.Context) {
 	}
 	session, ok := security.CurrentSession(c)
 	if !ok {
-		c.JSON(401, gin.H{"error": "请先登录"})
+		c.JSON(401, gin.H{"error": "Please sign in first"})
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
@@ -190,7 +190,7 @@ func (h *AgentHandler) CreateDeepAssessment(c *gin.Context) {
 	}
 	language := deepassessment.NormalizeLanguage(req.Language)
 	if strings.TrimSpace(req.Language) != "" && language == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "不支持的输出语言（可选：zh-CN、en-US、ru-RU、ar-SA）"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Unsupported output language (options: zh-CN, en-US, ru-RU, ar-SA)"})
 		return
 	}
 	if req.Concurrency == 0 {
@@ -202,7 +202,7 @@ func (h *AgentHandler) CreateDeepAssessment(c *gin.Context) {
 	}
 	if req.ProjectID != "" {
 		if !security.SessionHasPermission(c, "project:read") || !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("project:read"), "project", req.ProjectID) {
-			c.JSON(403, gin.H{"error": "无权访问项目"})
+			c.JSON(403, gin.H{"error": "No access to the project"})
 			return
 		}
 		proj, err := h.db.GetProject(req.ProjectID)
@@ -211,7 +211,7 @@ func (h *AgentHandler) CreateDeepAssessment(c *gin.Context) {
 			return
 		}
 		if proj.Status == database.ProjectStatusArchived {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "项目已归档，请先恢复项目后再创建深度测评"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "The project is archived. Restore the project before creating a deep assessment"})
 			return
 		}
 	}
@@ -284,7 +284,7 @@ func (h *AgentHandler) CreateDeepAssessment(c *gin.Context) {
 		return
 	}
 	if h.audit != nil {
-		h.audit.RecordOK(c, "task", "create_deep_assessment", "创建深度测评", "deep_assessment", t.ID, nil)
+		h.audit.RecordOK(c, "task", "create_deep_assessment", "Create deep assessment", "deep_assessment", t.ID, nil)
 	}
 	c.JSON(201, gin.H{"task": t})
 }
@@ -475,7 +475,7 @@ func (h *AgentHandler) DeleteDeepAssessment(c *gin.Context) {
 		return
 	}
 	if h.audit != nil {
-		h.audit.RecordOK(c, "task", "delete_deep_assessment", "删除深度测评", "deep_assessment", c.Param("id"), nil)
+		h.audit.RecordOK(c, "task", "delete_deep_assessment", "Delete deep assessment", "deep_assessment", c.Param("id"), nil)
 	}
 	c.JSON(200, gin.H{"deleted": true})
 }
@@ -531,12 +531,12 @@ func (h *AgentHandler) ControlDeepAssessment(c *gin.Context) {
 		}
 	}
 	if t.Archived && action != "restore" {
-		deepAssessmentError(c, fmt.Errorf("请先恢复归档，再操作测评"))
+		deepAssessmentError(c, fmt.Errorf("Restore the archived assessment before operating on it"))
 		return
 	}
 	automaticPending := deepassessment.Active(t.Status) || t.Status == "recovering" || t.Status == "waiting_retry" || t.Status == "waiting_progress"
 	if (action == "guidance" || action == "intent-guidance" || action == "intent-resume" || action == "intent-unblock" || action == "intent-retire") && automaticPending && t.ExecutorID != session.UserID {
-		c.JSON(403, gin.H{"error": "请先暂停，再以当前账号继续任务后补充方向"})
+		c.JSON(403, gin.H{"error": "Pause the assessment first, then resume it with the current account before adding direction"})
 		return
 	}
 	if (action == "intent-guidance" || action == "intent-unblock" || action == "intent-retire") && automaticPending {
@@ -553,7 +553,7 @@ func (h *AgentHandler) ControlDeepAssessment(c *gin.Context) {
 	}
 	if action == "start" || action == "continue-stopped" || action == "reopen" || action == "resolve-deadlock" || action == "answer" || action == "guidance" {
 		if (action == "continue-stopped" || action == "reopen" || action == "resolve-deadlock") && !security.SessionHasPermission(c, "agent:execute") {
-			c.JSON(403, gin.H{"error": "缺少执行权限"})
+			c.JSON(403, gin.H{"error": "Missing execution permission"})
 			return
 		}
 		t.ExecutorID = session.UserID
@@ -564,16 +564,16 @@ func (h *AgentHandler) ControlDeepAssessment(c *gin.Context) {
 	}
 	if action == "retry" || action == "reconcile" {
 		if action == "reconcile" && !req.Reconciled {
-			deepAssessmentError(c, fmt.Errorf("请确认已核对调用结果与执行资源状态"))
+			deepAssessmentError(c, fmt.Errorf("Confirm that you have reviewed the call result and execution resource state"))
 			return
 		}
 		if step := t.Step(req.StepID); step != nil && step.Status == "uncertain" && !req.Reconciled {
-			deepAssessmentError(c, fmt.Errorf("请核对上次工具回执，并明确确认已处理结果不明的调用"))
+			deepAssessmentError(c, fmt.Errorf("Review the previous tool receipt and explicitly confirm that uncertain calls have been handled"))
 			return
 		}
 		if step := t.Step(req.StepID); step != nil && step.Status == "cleanup_unconfirmed" {
 			if !req.CleanupConfirmed {
-				deepAssessmentError(c, fmt.Errorf("请先确认上次执行资源已停止"))
+				deepAssessmentError(c, fmt.Errorf("Confirm that the previous execution resources have stopped first"))
 				return
 			}
 		}
@@ -584,7 +584,7 @@ func (h *AgentHandler) ControlDeepAssessment(c *gin.Context) {
 					break
 				}
 				if running.ConversationID == step.ConversationID {
-					deepAssessmentError(c, fmt.Errorf("原执行仍在清理，请先在工具监控中确认停止"))
+					deepAssessmentError(c, fmt.Errorf("The original execution is still cleaning up. Confirm it has stopped in the tool monitor first"))
 					return
 				}
 			}
@@ -656,7 +656,7 @@ func (h *AgentHandler) ControlDeepAssessment(c *gin.Context) {
 	case "reconcile":
 		err = h.deepAssessments.Store.ReconcileStep(id, req.StepID, *req.Revision, req.Reconciled)
 	case "budget":
-		c.JSON(410, gin.H{"error": "深度测评已改为持续执行，不再设置任务预算"})
+		c.JSON(410, gin.H{"error": "Deep assessments now run continuously and no longer accept task budgets"})
 		return
 	case "guidance", "answer":
 		err = h.deepAssessments.Store.Change(id, req.StepID, action, req.Message, func(t *deepassessment.Task) error {
@@ -664,18 +664,18 @@ func (h *AgentHandler) ControlDeepAssessment(c *gin.Context) {
 				return deepassessment.ErrConflict
 			}
 			if action != "guidance" && deepassessment.Active(t.Status) {
-				return fmt.Errorf("请先暂停并等待执行收尾")
+				return fmt.Errorf("Pause the assessment and wait for execution to finish first")
 			}
 			switch action {
 			case "guidance", "answer":
 				if strings.TrimSpace(req.Message) == "" || len(req.Message) > 8000 {
-					return fmt.Errorf("补充内容为空或过长")
+					return fmt.Errorf("Guidance cannot be empty or exceed the maximum length")
 				}
 				if action == "answer" && t.Question == "" {
 					return deepassessment.ErrConflict
 				}
 				t.Guidance = append(t.Guidance, strings.TrimSpace(req.Message))
-				t.Summary = "收到补充方向，将在下一轮规划中使用。"
+				t.Summary = "Received added direction; it will be used in the next planning round."
 				if action == "answer" {
 					t.Question = ""
 					t.Status = "paused"
@@ -685,7 +685,7 @@ func (h *AgentHandler) ControlDeepAssessment(c *gin.Context) {
 			return nil
 		})
 	default:
-		err = fmt.Errorf("未知操作")
+		err = fmt.Errorf("Unknown action")
 	}
 	if err != nil {
 		deepAssessmentError(c, err)
@@ -705,7 +705,7 @@ func (h *AgentHandler) ControlDeepAssessment(c *gin.Context) {
 		response["retired"] = resolvedRetired
 	}
 	if action == "continue-stopped" && t.Status == "waiting_input" {
-		response["start_error"] = "测评已恢复，待答复：" + t.Question
+		response["start_error"] = "Assessment resumed; awaiting answer: " + t.Question
 	}
 	if req.StepID != "" {
 		response["step"] = t.Step(req.StepID)
@@ -726,7 +726,7 @@ func (h *AgentHandler) ControlDeepAssessment(c *gin.Context) {
 		}
 	}
 	if h.audit != nil {
-		h.audit.RecordOK(c, "task", "deep_assessment_"+action, "更新深度测评", "deep_assessment", id, nil)
+		h.audit.RecordOK(c, "task", "deep_assessment_"+action, "Update deep assessment", "deep_assessment", id, nil)
 	}
 	c.JSON(200, response)
 }
@@ -744,7 +744,7 @@ func (h *AgentHandler) DeepAssessmentReport(c *gin.Context) {
 		lang = deepassessment.NormalizeLanguage(t.Language)
 	}
 	if lang == "" {
-		lang = deepassessment.LanguageChinese
+		lang = deepassessment.LanguageEnglish
 	}
 	labels := assessmentReportLocales[lang]
 	var b strings.Builder

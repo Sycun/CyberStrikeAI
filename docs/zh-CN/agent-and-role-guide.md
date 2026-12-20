@@ -75,7 +75,7 @@ tools:
   - subfinder
   - nmap
   - http-framework-test
-bind_role: 信息收集
+bind_role: Information Gathering
 max_iterations: 300
 ---
 ```

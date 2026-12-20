@@ -25,8 +25,8 @@ func TestResolveDeicticTargetsAndSaveGoalsConstraints(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.SaveGoals(task.ID, []AssessmentGoal{
-		{ID: "g1", Text: "核验订单接口水平越权风险", RiskClass: "WSTG-ATHZ-02"},
-		{ID: "g2", Text: "输出完整业务鉴权核验结论"},
+		{ID: "g1", Text: "Verify horizontal privilege escalation risk on order endpoints", RiskClass: "WSTG-ATHZ-02"},
+		{ID: "g2", Text: "Deliver complete business authorization verification conclusions"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -35,12 +35,12 @@ func TestResolveDeicticTargetsAndSaveGoalsConstraints(t *testing.T) {
 		t.Fatalf("SaveGoals did not advance change version: %d -> %d (%v)", beforeVer, afterVer, err)
 	}
 	if err := s.SaveConstraints(task.ID, "human", []AssessmentConstraint{
-		{ID: "h1", Kind: "deny", Text: "禁止压测生产支付网关"},
+		{ID: "h1", Kind: "deny", Text: "Do not load-test the production payment gateway"},
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SaveConstraints(task.ID, "goals", []AssessmentConstraint{
-		{ID: "c1", Kind: "allow", Text: "仅测试当前目标的公开 API"},
+		{ID: "c1", Kind: "allow", Text: "Only test public APIs on the current target"},
 	}, []string{"shop.example.com"}); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestResolveDeicticTargetsAndSaveGoalsConstraints(t *testing.T) {
 	}
 	policy := RenderTaskExecutionPolicy(&Task{NoiseProfile: "quiet"}, ledger.Goals, ledger.Constraints, `{"noise_profile":"aggressive"}`)
 	if !strings.Contains(policy, "[Noise Profile] quiet") || strings.Contains(policy, "[Noise Profile] aggressive") ||
-		!strings.Contains(policy, "shop.example.com") || !strings.Contains(policy, "禁止压测生产支付网关") {
+		!strings.Contains(policy, "shop.example.com") || !strings.Contains(policy, "Do not load-test the production payment gateway") {
 		t.Fatalf("unexpected rendered policy: %s", policy)
 	}
 }
@@ -86,7 +86,7 @@ func TestAcceptanceGateEnforcesRequiredGoalRiskClassesOnlyWhenDecomposed(t *test
 	}
 
 	if err := s.SaveGoals(task.ID, []AssessmentGoal{
-		{ID: "g1", Text: "验证 SQL 注入防护", RiskClass: "CWE-89"},
+		{ID: "g1", Text: "Verify SQL injection protection", RiskClass: "CWE-89"},
 	}); err != nil {
 		t.Fatal(err)
 	}

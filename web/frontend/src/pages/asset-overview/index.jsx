@@ -1,4 +1,4 @@
-/** 资产概览：统计卡、协议分布、扫描覆盖、最近资产。 */
+/** Asset overview: stat cards, protocol distribution, scan coverage, and recent assets. */
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Banner, Button, Empty, Progress, RadioGroup, Space, Typography } from '@douyinfe/semi-ui';
@@ -53,41 +53,41 @@ export default function AssetOverviewPage() {
     const metrics = [
         {
             id: 'total',
-            label: t('assets.totalAssets', null, '资产总数'),
+            label: t('assets.totalAssets', null, "Total assets"),
             value: formatNumber(stats.total || 0),
-            detail: t('assets.totalAssetsHint', null, '当前纳入持续监测的资产'),
+            detail: t('assets.totalAssetsHint', null, "Assets currently under continuous monitoring"),
             loading: statsRes.loading
         },
         {
             id: 'ips',
-            label: t('assets.ipCount', null, 'IP 数量'),
+            label: t('assets.ipCount', null, "IP addresses"),
             value: formatNumber(stats.ips || 0),
             loading: statsRes.loading
         },
         {
             id: 'domains',
-            label: t('assets.domainCount', null, '域名数量'),
+            label: t('assets.domainCount', null, "Domains"),
             value: formatNumber(stats.domains || 0),
             loading: statsRes.loading
         },
         {
             id: 'ports',
-            label: t('assets.portCount', null, '端口数量'),
+            label: t('assets.portCount', null, "Ports"),
             value: formatNumber(stats.ports || 0),
             loading: statsRes.loading
         },
         {
             id: 'protocols',
-            label: t('assets.serviceTypes', null, '服务类型'),
+            label: t('assets.serviceTypes', null, "Service types"),
             value: formatNumber(protocols.length),
-            detail: protocols[0] ? `${t('assets.topProtocol', null, '主要协议')}：${protocols[0].name}` : undefined,
+            detail: protocols[0] ? `${t('assets.topProtocol', null, "Top protocol")}：${protocols[0].name}` : undefined,
             loading: statsRes.loading
         },
         {
             id: 'recent',
-            label: t('assets.recentCount', null, '近 7 天发现'),
+            label: t('assets.recentCount', null, "Discovered in 7 days"),
             value: formatNumber(stats.recent || 0),
-            detail: t('assets.recentShare', { percent: percentOf(stats.recent, stats.total) }, `占当前资产总量的 ${percentOf(stats.recent, stats.total)}%`),
+            detail: t('assets.recentShare', { percent: percentOf(stats.recent, stats.total) }, "{{percent}}% of all current assets"),
             loading: statsRes.loading
         }
     ];
@@ -101,7 +101,7 @@ export default function AssetOverviewPage() {
 
     const columns = [
         {
-            title: t('assets.target', null, '目标'),
+            title: t('assets.target', null, "Target"),
             dataIndex: 'host',
             render: (_, record) => (
                 <div className="asset-overview-target">
@@ -111,52 +111,52 @@ export default function AssetOverviewPage() {
             )
         },
         {
-            title: t('assets.service', null, '服务'),
+            title: t('assets.service', null, "Service"),
             dataIndex: 'protocol',
             width: 150,
             render: (_, record) => <ProtocolTag protocol={record.protocol} port={record.port} />
         },
         {
-            title: t('assets.source', null, '来源'),
+            title: t('assets.source', null, "Source"),
             dataIndex: 'source',
             width: 150,
             render: value => <TooltipText text={sourceLabel(value)} max={22} />
         },
         {
-            title: t('assets.riskLevel', null, '风险等级'),
+            title: t('assets.riskLevel', null, "Risk"),
             dataIndex: 'risk_level',
             width: 120,
             render: (_, record) => <RiskTag asset={record} />
         },
         {
-            title: t('assets.lastSeen', null, '最近发现'),
+            title: t('assets.lastSeen', null, "Last seen"),
             dataIndex: 'last_seen_at',
             width: 130,
             render: value => <Text size="small">{relativeTime(value, t)}</Text>
         },
         {
-            title: t('common.actions', null, '操作'),
+            title: t('common.actions', null, "Actions"),
             dataIndex: 'id',
             width: 100,
             render: (_, record) => (
                 <Button theme="borderless" size="small" onClick={() => goLibrary(record)}>
-                    {t('common.view', null, '查看')}
+                    {t('common.view', null, "View")}
                 </Button>
             )
         }
     ];
 
     const coverageItems = [
-        { label: t('assets.scannedAssets', null, '已扫描资产'), value: formatNumber(coverage.scanned || 0) },
-        { label: t('assets.recentlyScanned', null, '近 30 天覆盖'), value: formatNumber(coverage.scanned_30d || 0) },
-        { label: t('assets.neverScanned', null, '从未扫描'), value: formatNumber(coverage.never_scanned || 0) },
-        { label: t('assets.staleScans', null, '超过 30 天未扫描'), value: formatNumber(coverage.stale || 0) }
+        { label: t('assets.scannedAssets', null, "Scanned assets"), value: formatNumber(coverage.scanned || 0) },
+        { label: t('assets.recentlyScanned', null, "Covered in 30 days"), value: formatNumber(coverage.scanned_30d || 0) },
+        { label: t('assets.neverScanned', null, "Never scanned"), value: formatNumber(coverage.never_scanned || 0) },
+        { label: t('assets.staleScans', null, "Not scanned in 30+ days"), value: formatNumber(coverage.stale || 0) }
     ];
 
     return (
         <div className="asset-overview-page">
             <PageHeader
-                title={t('assets.overviewTitle', null, '资产概览')}
+                title={t('assets.overviewTitle', null, "Asset Overview")}
                 description={t('assets.overviewNote')}
                 extra={(
                     <Space>
@@ -167,19 +167,19 @@ export default function AssetOverviewPage() {
                             onChange={event => setDays(Number(event.target.value) || 30)}
                         />
                         <Button icon={<IconRefresh />} onClick={() => { statsRes.reload(); recentRes.reload(); }}>
-                            {t('common.refresh', null, '刷新')}
+                            {t('common.refresh', null, "Refresh")}
                         </Button>
                         <Button icon={<IconArrowRight />} onClick={() => navigate('/asset-library')}>
-                            {t('assets.viewLibrary', null, '查看资产库')}
+                            {t('assets.viewLibrary', null, "View asset library")}
                         </Button>
                         {canASM && (
                             <Button icon={<IconBolt />} onClick={() => navigate('/asm-scan')}>
-                                {t('nav.asmScan', null, 'ASM 扫描')}
+                                {t('nav.asmScan', null, "ASM Scanning")}
                             </Button>
                         )}
                         {canCollect && (
                             <Button theme="solid" type="primary" icon={<IconSearch />} onClick={() => navigate('/info-collect')}>
-                                {t('nav.infoCollect', null, '信息收集')}
+                                {t('nav.infoCollect', null, "Recon")}
                             </Button>
                         )}
                     </Space>
@@ -190,7 +190,7 @@ export default function AssetOverviewPage() {
                     type="warning"
                     bordered
                     closeIcon={null}
-                    description={t('assets.readDenied', null, '当前账号没有 asset:read 权限，无法读取资产统计；请联系管理员授权。')}
+                    description={t('assets.readDenied', null, "Viewing assets requires asset:read. Contact an administrator.")}
                 />
             )}
             {canRead && <ErrorBanner error={statsRes.error} onRetry={() => statsRes.reload()} />}
@@ -199,12 +199,12 @@ export default function AssetOverviewPage() {
             {canRead && (<div className="asset-overview-columns">
                 <SectionCard
                     className="asset-overview-card"
-                    title={t('assets.protocolDistribution', null, '协议分布')}
-                    description={t('assets.protocolDistributionHint', null, '按已识别服务查看资产暴露构成')}
-                    extra={<Text type="tertiary" size="small">{t('assets.protocolKinds', { count: protocols.length }, `${protocols.length} 种协议`)}</Text>}
+                    title={t('assets.protocolDistribution', null, "Protocol distribution")}
+                    description={t('assets.protocolDistributionHint', null, "Exposure composition by identified service")}
+                    extra={<Text type="tertiary" size="small">{t('assets.protocolKinds', { count: protocols.length }, "{{count}} protocols")}</Text>}
                 >
                     {protocols.length === 0 ? (
-                        <Empty title={t('common.noData', null, '暂无数据')} description={null} style={{ padding: 24 }} />
+                        <Empty title={t('common.noData', null, "No data")} description={null} style={{ padding: 24 }} />
                     ) : (
                         <div className="asset-overview-bars">
                             {protocols.map(item => {
@@ -227,13 +227,13 @@ export default function AssetOverviewPage() {
 
                 <SectionCard
                     className="asset-overview-card"
-                    title={t('assets.scanCoverage', null, '扫描覆盖')}
-                    description={t('assets.scanCoverageHint', null, '识别未扫描与长期未复查的资产缺口')}
-                    extra={<Text type="tertiary" size="small">{t('assets.coverageMeta', { scanned: coverage.scanned || 0, total: stats.total || 0 }, `${coverage.scanned || 0} / ${stats.total || 0} 已覆盖`)}</Text>}
+                    title={t('assets.scanCoverage', null, "Scan coverage")}
+                    description={t('assets.scanCoverageHint', null, "Identify assets that are unscanned or overdue for review")}
+                    extra={<Text type="tertiary" size="small">{t('assets.coverageMeta', { scanned: coverage.scanned || 0, total: stats.total || 0 }, "{{scanned}} / {{total}} covered")}</Text>}
                 >
                     <div className="asset-overview-coverage">
                         <div className="asset-overview-coverage-main">
-                            <Text type="tertiary" size="small">{t('assets.overallCoverage', null, '总体覆盖率')}</Text>
+                            <Text type="tertiary" size="small">{t('assets.overallCoverage', null, "Overall coverage")}</Text>
                             <Progress
                                 percent={Number(coverage.rate || 0)}
                                 stroke={Number(coverage.rate || 0) >= 80 ? 'var(--semi-color-success)' : undefined}
@@ -267,11 +267,11 @@ export default function AssetOverviewPage() {
             </div>)}
 
             {canRead && (<SectionCard
-                title={t('assets.recentAssets', null, '最近资产')}
+                title={t('assets.recentAssets', null, "Recent assets")}
                 description={t('assets.recentNote')}
                 extra={(
                     <Button theme="borderless" onClick={() => navigate('/asset-library')}>
-                        {t('assets.viewLibrary', null, '查看资产库')}
+                        {t('assets.viewLibrary', null, "View asset library")}
                     </Button>
                 )}
             >
@@ -283,7 +283,7 @@ export default function AssetOverviewPage() {
                     rowKey="id"
                     pagination={false}
                     onRefresh={() => recentRes.reload()}
-                    emptyText={t('common.noData', null, '暂无数据')}
+                    emptyText={t('common.noData', null, "No data")}
                 />
             </SectionCard>)}
         </div>

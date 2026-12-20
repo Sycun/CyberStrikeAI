@@ -1,32 +1,32 @@
-/** 深度测评页面共用的状态文案、进度换算与动作可用性判断。 */
+/** Shared status labels, progress conversion, and action availability checks for deep assessment pages. */
 import { translate } from '../../lib/messages.js';
 
 export const PAGE_SIZE = 20;
 
 export const STATUS_LABEL = {
-    draft: '草稿',
-    running: '执行中',
-    pending: '待执行',
-    completed: '已完成',
-    blocked: '受阻',
-    failed: '失败',
-    paused: '已暂停',
-    pausing: '暂停中',
-    cancelling: '停止中',
-    cancelled: '已停止',
-    stopped_no_yield: '无成果止损',
-    recovering: '待恢复',
-    waiting_retry: '等待模型恢复',
-    waiting_input: '待答复',
-    waiting_progress: '等待新进展',
-    needs_review: '待核对',
-    uncertain: '结果不明',
-    interrupted: '已中断',
-    cleanup_unconfirmed: '待确认资源停止',
-    retired: '已撤下',
-    reconciled: '已核对',
-    yielded: '分段完成',
-    archived: '已归档'
+    draft: 'Draft',
+    running: 'Running',
+    pending: 'Pending',
+    completed: 'Completed',
+    blocked: 'Blocked',
+    failed: 'Failed',
+    paused: 'Paused',
+    pausing: 'Pausing',
+    cancelling: 'Stopping',
+    cancelled: 'Stopped',
+    stopped_no_yield: 'Stopped due to inactivity',
+    recovering: 'Awaiting recovery',
+    waiting_retry: 'Waiting for model recovery',
+    waiting_input: 'Awaiting input',
+    waiting_progress: 'Waiting for progress',
+    needs_review: 'Needs reconciliation',
+    uncertain: 'Outcome unknown',
+    interrupted: 'Interrupted',
+    cleanup_unconfirmed: 'Cleanup unconfirmed',
+    retired: 'Retired',
+    reconciled: 'Reconciled',
+    yielded: 'Segment saved',
+    archived: 'Archived'
 };
 
 export const ACTIVE_STATUSES = ['running', 'pausing', 'cancelling'];
@@ -34,90 +34,90 @@ export const TERMINAL_STATUSES = ['completed', 'cancelled', 'stopped_no_yield'];
 export const REVIEW_STATUSES = ['needs_review', 'uncertain', 'cleanup_unconfirmed'];
 
 export const KIND_LABEL = {
-    goal: '目标',
-    step: '探索意图',
-    observation: '观察',
-    receipt: '执行回执',
-    memory: 'Pi 摘要',
-    digest: '历史归档',
-    guidance: '人工线索',
-    fact: '事实',
-    finding: '漏洞',
-    hypothesis: '规划假设',
-    capability: '利用能力'
+    goal: 'Goal',
+    step: 'Exploration intent',
+    observation: 'Observation',
+    receipt: 'Receipt',
+    memory: 'Pi summary',
+    digest: 'Archive',
+    guidance: 'User guidance',
+    fact: 'Facts',
+    finding: 'Finding',
+    hypothesis: 'Hypothesis',
+    capability: 'Capability'
 };
 
 export const STATE_LABEL = {
-    observed: '直接观察',
-    inferred: '推断待证',
-    reported: '待独立复核',
-    confirmed: '复核确认',
-    refuted: '复核否定',
-    inconclusive: '复核未定',
-    unreviewed: '历史记录待核对',
-    summary: '压缩摘要',
-    note: '观察记录',
-    user: '用户提供',
-    folded: '已折叠',
-    superseded: '已替代的归档',
-    completed: '已完成',
-    running: '处理中',
-    failed: '失败',
-    uncertain: '结果待核对',
-    cancelled: '已取消',
-    reconciled: '已核对',
-    interrupted: '已中断',
-    error: '执行失败',
-    missing: '缺证据',
-    needs_review: '待复核',
-    has_evidence: '已有证据',
-    open: '开启中',
-    closed: '已关闭',
-    held: '已持有',
-    required: '待获取',
-    unverified: '持有待验证'
+    observed: 'Observed',
+    inferred: 'Inferred',
+    reported: 'Awaiting independent review',
+    confirmed: 'Confirmed',
+    refuted: 'Refuted',
+    inconclusive: 'Inconclusive',
+    unreviewed: 'Unreviewed record',
+    summary: 'Compaction summary',
+    note: 'Recorded observation',
+    user: 'User supplied',
+    folded: 'Folded',
+    superseded: 'Superseded archive',
+    completed: 'Completed',
+    running: 'Running',
+    failed: 'Failed',
+    uncertain: 'Outcome unknown',
+    cancelled: 'Cancelled',
+    reconciled: 'Reconciled',
+    interrupted: 'Interrupted',
+    error: 'Execution failed',
+    missing: 'Missing evidence',
+    needs_review: 'Needs review',
+    has_evidence: 'Evidence available',
+    open: 'Open',
+    closed: 'Closed',
+    held: 'Held',
+    required: 'Required',
+    unverified: 'Unverified'
 };
 
 export const EVENT_LABEL = {
-    started: '开始/继续测评',
-    reopened: '原地重开/继续测评',
-    runtime_config: '热更新运行配置',
-    model_failover: '切换备用模型渠道',
-    stopped_no_yield: '触发无成果止损',
-    intent_added: '注入新探索意图',
-    step_started: '意图开始执行',
-    planning: '更新计划',
-    plan_updated: '计划已更新',
-    checkpoint: '已保存进展',
-    step_result: '意图执行结果',
-    settled: '调度已结束',
-    stop_requested: '暂停/停止请求',
-    intent_pause: '暂停此意图',
-    intent_resume: '意图已恢复排队',
-    intent_priority: '优先级已调整',
-    intent_guidance: '收到定向补充',
-    intent_unblock: '已解除前置阻塞',
-    intent_retire: '意图已撤下',
-    intent_unblocked: '一键解除阻塞并清理受阻分支',
-    waiting_progress: '等待新进展',
-    waiting_retry: '等待模型恢复',
-    waiting_input: '等待答复',
-    blocked: '执行受阻',
-    guidance: '收到补充方向',
-    retry_scheduled: '稍后重试模型',
-    review_gap: '验收仍有缺口',
-    shutdown: '保存进度并关闭',
-    retry: '步骤已重新排队',
-    reconciled: '已确认核对'
+    started: 'Assessment started / continued',
+    reopened: 'Stopped assessment continued',
+    runtime_config: 'Hot-update runtime config',
+    model_failover: 'Switch to backup model channel',
+    stopped_no_yield: 'Triggered no-yield stop',
+    intent_added: 'Inject new exploration intent',
+    step_started: 'Intent started',
+    planning: 'Updating plan',
+    plan_updated: 'Plan updated',
+    checkpoint: 'Progress saved',
+    step_result: 'Intent result',
+    settled: 'Scheduling settled',
+    stop_requested: 'Pause / stop requested',
+    intent_pause: 'Intent pause requested',
+    intent_resume: 'Intent returned to queue',
+    intent_priority: 'Priority changed',
+    intent_guidance: 'Targeted direction received',
+    intent_unblock: 'Blocked prerequisite detached',
+    intent_retire: 'Intent retired',
+    intent_unblocked: 'Deadlock resolved and blocked branches retired',
+    waiting_progress: 'Waiting for new progress',
+    waiting_retry: 'Waiting for model recovery',
+    waiting_input: 'Waiting for an answer',
+    blocked: 'Execution blocked',
+    guidance: 'Direction received',
+    retry_scheduled: 'Model retry scheduled',
+    review_gap: 'Acceptance gaps remain',
+    shutdown: 'Saving progress and shutting down',
+    retry: 'Step requeued',
+    reconciled: 'Review acknowledged'
 };
 
-export const CONFIDENCE_LABEL = { observed: '已观察', inferred: '推断' };
+export const CONFIDENCE_LABEL = { observed: 'Observed', inferred: 'Inferred' };
 export const CONFIDENCE_COLOR = { observed: 'green', inferred: 'amber' };
 
 export const ACCEPTANCE_LABEL = {
-    has_evidence: '已有证据',
-    missing: '缺证据',
-    needs_review: '待人工复核'
+    has_evidence: 'Has evidence',
+    missing: 'Missing evidence',
+    needs_review: 'Needs manual review'
 };
 export const ACCEPTANCE_COLOR = {
     has_evidence: 'green',
@@ -135,7 +135,7 @@ export function statusText(t, status) {
 }
 
 export function kindText(t, kind) {
-    return t(`deepAssessments.graphKinds.${kind}`, null, KIND_LABEL[kind] || kind || '节点');
+    return t(`deepAssessments.graphKinds.${kind}`, null, KIND_LABEL[kind] || kind || 'Node');
 }
 
 export function stateText(t, state) {
@@ -144,7 +144,7 @@ export function stateText(t, state) {
 }
 
 export function eventText(t, kind) {
-    if (!kind) return t('deepAssessments.workbench.eventFallback', null, '事件');
+    if (!kind) return t('deepAssessments.workbench.eventFallback', null, "Event");
     return t(`deepAssessments.workbench.events.${kind}`, null, EVENT_LABEL[kind] || kind);
 }
 
@@ -206,7 +206,7 @@ export function canDeleteTask(task) {
     return Boolean(task) && !isActive(task);
 }
 
-/** 把步骤状态统计换算成完成度；retired 表示已撤下，同样不再占用进度。 */
+/** Convert step status counts into completion progress; retired means withdrawn and also no longer occupies progress. */
 export function countsProgress(counts, total) {
     const safeCounts = counts || {};
     const done = (safeCounts.completed || 0) + (safeCounts.retired || 0);
@@ -227,13 +227,13 @@ export function formatElapsed(seconds, t) {
     if (typeof t !== 'function') t = translate;
     const value = Math.floor(Number(seconds));
     if (!Number.isFinite(value) || value < 0) return '—';
-    if (value < 60) return t('deepAssessments.elapsedFormat.seconds', { value }, `${value} 秒`);
+    if (value < 60) return t('deepAssessments.elapsedFormat.seconds', { value }, "{{value}}s");
     const minutes = Math.floor(value / 60) % 60;
     const rest = value % 60;
-    const remainder = t('deepAssessments.elapsedFormat.minutes', { minutes, seconds: rest }, `${minutes} 分 ${rest} 秒`);
+    const remainder = t('deepAssessments.elapsedFormat.minutes', { minutes, seconds: rest }, "{{minutes}}m {{seconds}}s");
     if (value < 3600) return remainder;
     const hours = Math.floor(value / 3600);
-    return t('deepAssessments.elapsedFormat.hours', { hours, minutes, seconds: rest }, `${hours} 小时 ${minutes} 分 ${rest} 秒`);
+    return t('deepAssessments.elapsedFormat.hours', { hours, minutes, seconds: rest }, "{{hours}}h {{minutes}}m {{seconds}}s");
 }
 
 export function truncateText(value, max = 80) {
@@ -241,7 +241,7 @@ export function truncateText(value, max = 80) {
     return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
-/** 回执参数与结果是字符串形式的 JSON；解析失败时按原文展示。 */
+/** Receipt arguments and results are JSON strings; show raw text if parsing fails. */
 export function parseMaybeJson(value) {
     if (typeof value !== 'string') return value;
     const text = value.trim();
@@ -300,7 +300,7 @@ function computeStepDeadlocked(stepMap, id, memo = new Map()) {
     return false;
 }
 
-/** 为单条意图补齐就绪状态、未满足前置与阻塞下游列表（服务端已返回时直接复用）。 */
+/** Fill in readiness, unmet prerequisites, and blocking downstream list for a single intent (reuse server-provided values when present). */
 export function enrichIntentRecord(record, allSteps = []) {
     if (!record) return record;
     const steps = Array.isArray(allSteps) && allSteps.length ? allSteps : [];
@@ -350,7 +350,7 @@ export function enrichIntentRecord(record, allSteps = []) {
     };
 }
 
-/** 汇总任务停滞与前置依赖死锁诊断（优先使用后端 stall 字段，兼容纯前端步骤推导）。 */
+/** Summarize task stall and prerequisite deadlock diagnostics (prefer backend stall field; fall back to frontend step derivation). */
 export function analyzeTaskStall(task, serverStall, t) {
     if (serverStall && typeof serverStall === 'object') return serverStall;
     if (typeof t !== 'function') t = translate;
@@ -394,42 +394,42 @@ export function analyzeTaskStall(task, serverStall, t) {
     const canAutoResolve = deadlockedPending.length > 0
         || (runningCount === 0 && unretiredDead > 0 && (completedCount > 0 || readyCount > 0) && reviewIds.length === 0);
 
-    const listSep = t('deepAssessments.stall.listSep', null, '、');
+    const listSep = t('deepAssessments.stall.listSep', null, ', ');
     let summary = '';
     if (runningCount === 0 && readyCount > 0 && unretiredDead > 0) {
-        summary = t('deepAssessments.stall.readySummary', { ready: readyCount, dead: unretiredDead }, `已有 ${readyCount} 条待执行意图前置已就绪；队列另有 ${unretiredDead} 条受阻/失败意图未撤下，可一键清理受阻分支并立即继续执行。`);
+        summary = t('deepAssessments.stall.readySummary', { ready: readyCount, dead: unretiredDead }, "{{ready}} pending intents already have their prerequisites met; the queue also holds {{dead}} blocked/failed intents that were not retired. Clear blocked branches in one click and continue immediately.");
     } else if (runningCount === 0 && readyCount === 0) {
         const parts = [];
         if (deadlockedPending.length) {
             const previews = deadlockedPending.slice(0, 3).map(item => {
                 const deps = (item.unmet_depends_on || []).map(u => `${u.id}:${statusText(t, u.status)}`).join(', ');
-                return t('deepAssessments.stall.deadlockedPreview', { id: item.id, deps }, `${item.id}（等待 ${deps}）`);
+                return t('deepAssessments.stall.deadlockedPreview', { id: item.id, deps }, "{{id}} (waiting for {{deps}})");
             }).join(listSep);
             const suffix = deadlockedPending.length > 3
-                ? t('deepAssessments.stall.moreCount', { count: deadlockedPending.length }, ` 等 ${deadlockedPending.length} 条`)
+                ? t('deepAssessments.stall.moreCount', { count: deadlockedPending.length }, " and {{count}} more")
                 : '';
-            parts.push(t('deepAssessments.stall.deadlockedPart', { previews, suffix }, `待执行意图 ${previews}${suffix} 因前置未完成无法启动`));
+            parts.push(t('deepAssessments.stall.deadlockedPart', { previews, suffix }, "Pending intents {{previews}}{{suffix}} cannot start because prerequisites are incomplete"));
         }
         if (blockedIds.length) {
             const preview = blockedIds.length <= 3
                 ? blockedIds.join(listSep)
-                : t('deepAssessments.stall.previewMore', { first: blockedIds.slice(0, 3).join(listSep), count: blockedIds.length }, `${blockedIds.slice(0, 3).join('、')} 等 ${blockedIds.length} 项`);
-            parts.push(t('deepAssessments.stall.blockedPart', { count: blockedIds.length, preview }, `${blockedIds.length} 条受阻意图（${preview}）未撤下`));
+                : t('deepAssessments.stall.previewMore', { first: blockedIds.slice(0, 3).join(listSep), count: blockedIds.length }, "{{first}} and {{count}} items in total");
+            parts.push(t('deepAssessments.stall.blockedPart', { count: blockedIds.length, preview }, "{{count}} blocked intents ({{preview}}) were not retired"));
         }
         if (failedIds.length) {
             const preview = failedIds.length <= 3
                 ? failedIds.join(listSep)
-                : t('deepAssessments.stall.previewMore', { first: failedIds.slice(0, 3).join(listSep), count: failedIds.length }, `${failedIds.slice(0, 3).join('、')} 等 ${failedIds.length} 项`);
-            parts.push(t('deepAssessments.stall.failedPart', { count: failedIds.length, preview }, `${failedIds.length} 条失败意图（${preview}）未处理`));
+                : t('deepAssessments.stall.previewMore', { first: failedIds.slice(0, 3).join(listSep), count: failedIds.length }, "{{first}} and {{count}} items in total");
+            parts.push(t('deepAssessments.stall.failedPart', { count: failedIds.length, preview }, "{{count}} failed intents ({{preview}}) are unhandled"));
         }
         if (pausedIds.length) {
-            parts.push(t('deepAssessments.stall.pausedPart', { ids: pausedIds.slice(0, 3).join(listSep) }, `存在手动暂停意图（${pausedIds.slice(0, 3).join('、')}）`));
+            parts.push(t('deepAssessments.stall.pausedPart', { ids: pausedIds.slice(0, 3).join(listSep) }, "Manually paused intents exist ({{ids}})"));
         }
         if (parts.length) {
             const hint = canAutoResolve
-                ? t('deepAssessments.stall.hintAuto', null, '可一键解除阻塞并继续，或在意图队列中逐项处理。')
-                : t('deepAssessments.stall.hintManual', null, '可在意图队列中调整状态，或补充新方向后继续。');
-            summary = t('deepAssessments.stall.noReady', { parts: parts.join(t('deepAssessments.stall.sentenceSep', null, '；')), hint }, `当前无就绪意图可执行：${parts.join('；')}。${hint}`);
+                ? t('deepAssessments.stall.hintAuto', null, "You can clear the blocks in one click and continue, or handle each item in the intent queue.")
+                : t('deepAssessments.stall.hintManual', null, "Adjust statuses in the intent queue, or add a new direction and continue.");
+            summary = t('deepAssessments.stall.noReady', { parts: parts.join(t('deepAssessments.stall.sentenceSep', null, '; ')), hint }, "No ready intents to execute right now: {{parts}}. {{hint}}");
         }
     }
 

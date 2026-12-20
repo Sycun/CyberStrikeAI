@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// RegisterAnalyzeImageTool 在 vision.enabled 且有效视觉模型已配置时注册 MCP 工具 analyze_image。
+// RegisterAnalyzeImageTool registers the analyze_image MCP tool when vision.enabled is set and a valid vision model is configured.
 func RegisterAnalyzeImageTool(mcpServer *mcp.Server, cfg *config.Config, logger *zap.Logger) {
 	if mcpServer == nil || cfg == nil {
 		return
@@ -23,9 +23,9 @@ func RegisterAnalyzeImageTool(mcpServer *mcp.Server, cfg *config.Config, logger 
 		mcpServer.UnregisterTool(builtin.ToolAnalyzeImage)
 		if cfg.Vision.Enabled && logger != nil {
 			if !channelOK {
-				logger.Warn("vision.channel_id 指向的模型通道不存在，跳过注册 analyze_image", zap.String("channel_id", cfg.Vision.ChannelID))
+				logger.Warn("vision.channel_id refers to a model channel that does not exist; skipping analyze_image registration", zap.String("channel_id", cfg.Vision.ChannelID))
 			} else {
-				logger.Warn("vision.enabled 但未解析到有效的视觉模型名称，跳过注册 analyze_image")
+				logger.Warn("vision.enabled is set but no valid vision model name was resolved; skipping analyze_image registration")
 			}
 		}
 		return
@@ -51,20 +51,20 @@ func RegisterAnalyzeImageTool(mcpServer *mcp.Server, cfg *config.Config, logger 
 
 	tool := mcp.Tool{
 		Name: builtin.ToolAnalyzeImage,
-		Description: "分析服务器上的本地图片并返回文字描述（验证码、UI 元素、报错、架构图要点等）。" +
-			"输入为文件路径（如用户上传的 chat_uploads 路径或工具截图路径）。" +
-			"输出仅为文本，不含图片数据。不要对二进制图片使用 read_file 指望理解内容。",
-		ShortDescription: "分析本地图片并返回文字描述（验证码/UI/报错等）",
+		Description: "Analyze a local image on the server and return a text description (CAPTCHAs, UI elements, error messages, architecture diagram highlights, etc.)." +
+			"Input is a file path (for example a user-uploaded chat_uploads path or a tool screenshot path)." +
+			"Output is text only and contains no image data. Do not use read_file on binary images expecting to understand their content.",
+		ShortDescription: "Analyze a local image and return a text description (CAPTCHA/UI/errors, etc.)",
 		InputSchema: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"path": map[string]interface{}{
 					"type":        "string",
-					"description": "服务器本地图片的绝对路径或相对进程工作目录的路径，文件名须使用实际图片格式对应的扩展名，例如 .png 或 .jpg",
+					"description": "Absolute path to a local image on the server or path relative to the process working directory; the filename must use the extension matching the actual image format, such as .png or .jpg",
 				},
 				"question": map[string]interface{}{
 					"type":        "string",
-					"description": "可选：希望模型重点回答的问题。验证码图建议：只输出验证码字符，不要空格和解释",
+					"description": "Optional: the question the model should focus on answering. For CAPTCHA images, suggested prompt: output only the CAPTCHA characters, with no spaces or explanation",
 				},
 			},
 			"required": []string{"path"},
@@ -77,17 +77,17 @@ func RegisterAnalyzeImageTool(mcpServer *mcp.Server, cfg *config.Config, logger 
 
 		abs, err := ResolveImagePath(path, cwd)
 		if err != nil {
-			return textResult(fmt.Sprintf("路径校验失败: %v", err), true), nil
+			return textResult(fmt.Sprintf("path validation failed: %v", err), true), nil
 		}
 
 		img, meta, err := PreprocessImageFile(abs, preOpt)
 		if err != nil {
-			return textResult(fmt.Sprintf("图片预处理失败: %v", err), true), nil
+			return textResult(fmt.Sprintf("image preprocessing failed: %v", err), true), nil
 		}
 
 		summary, err := client.Analyze(ctx, img, question)
 		if err != nil {
-			return textResult(fmt.Sprintf("视觉模型调用失败: %v", err), true), nil
+			return textResult(fmt.Sprintf("vision model call failed: %v", err), true), nil
 		}
 
 		body := formatAnalysisResult(abs, meta, summary)
@@ -96,7 +96,7 @@ func RegisterAnalyzeImageTool(mcpServer *mcp.Server, cfg *config.Config, logger 
 
 	mcpServer.RegisterTool(tool, handler)
 	if logger != nil {
-		logger.Debug("vision: analyze_image 工具已注册", zap.String("model", effOA.Model), zap.String("channel_id", channelID))
+		logger.Debug("vision: analyze_image tool registered", zap.String("model", effOA.Model), zap.String("channel_id", channelID))
 	}
 }
 

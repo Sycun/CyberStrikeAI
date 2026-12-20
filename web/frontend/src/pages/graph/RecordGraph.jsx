@@ -49,15 +49,15 @@ export default function RecordGraph({ nodes: inputNodes, edges: inputEdges, file
                 height: layout.height,
                 filename,
                 format,
-                errorMessage: t('graph.exportFailed', null, 'PNG 导出失败')
+                errorMessage: t('graph.exportFailed', null, "Failed to export PNG")
             });
         } catch (error) { toastError(error); }
     }
-    if (!nodes.length) return <p>{t('common.noData', null, '暂无记录')}</p>;
+    if (!nodes.length) return <p>{t('common.noData', null, "No data")}</p>;
     return (
         <div>
             <Space wrap>
-                <Button onClick={() => applyLayout(automatic.boxes)}>{t('workflows.autoLayout', null, '自动布局')}</Button>
+                <Button onClick={() => applyLayout(automatic.boxes)}>{t('workflows.autoLayout', null, "Auto layout")}</Button>
                 {filename && ['png', 'svg'].map(format => (
                     <Button key={format} onClick={() => download(format)}>{format.toUpperCase()}</Button>
                 ))}

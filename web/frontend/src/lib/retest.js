@@ -1,6 +1,8 @@
 /**
- * 漏洞复测的跨页交接：漏洞页创建分支后写入待发送提示词，
- * 聊天页加载到对应分支时取出并自动发送；sessionStorage 使刷新后仍可恢复。
+ * Cross-page handoff for vulnerability retests: after creating a branch on the
+ * vulnerability page, store the pending prompt; when the chat page loads the
+ * matching branch, it consumes and sends it automatically. sessionStorage keeps
+ * it recoverable across refreshes.
  */
 export const RETEST_AUTOSEND_KEY = 'csai-retest-autosend';
 

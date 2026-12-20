@@ -37,16 +37,16 @@ function edgeGeometry(a, b, vertical, back, sibling) {
 function edgeCaption(edge, back, t) {
     return [
         edge.label + (edge.count > 1 ? ' × ' + edge.count : ''),
-        back && t('graph.backEdge', null, '回边'),
-        edge.tentative && t('graph.tentativeEdge', null, '关系待核对')
+        back && t('graph.backEdge', null, "back-edge"),
+        edge.tentative && t('graph.tentativeEdge', null, "tentative")
     ].filter(Boolean).join(' · ');
 }
 
 const Scene = memo(function Scene({nodes, links, layout, boxes, paths, selectedId, anchor, kindLabel, onSelect, onFocus, onExpand, t}) {
     const marker = useId().replace(/:/g, '');
-    const pendingWord = t('graph.verdicts.open', null, '待确认');
+    const pendingWord = t('graph.verdicts.open', null, "Pending");
     return <>
-        <svg className="dag-wires" aria-label={t('graph.directedRelations', null, '有向关系')} width={layout.width} height={layout.height}>
+        <svg className="dag-wires" aria-label={t('graph.directedRelations', null, "Directed relationships")} width={layout.width} height={layout.height}>
             <defs><marker id={marker} markerWidth="6" markerHeight="6" viewBox="0 0 8 8" refX="8" refY="4" orient="auto">
                 <path d="M0 0 L8 4 L0 8Z" fill="context-stroke" />
             </marker></defs>
@@ -62,21 +62,21 @@ const Scene = memo(function Scene({nodes, links, layout, boxes, paths, selectedI
             const box = boxes.get(n.id);
             if (!box) return null;
             const type = n.result ? 'vulnerability' : n.kind;
-            const groupTitle = n.members ? t('graph.groupTitle', { kind: kindLabel(n.kind), count: n.members.length }, kindLabel(n.kind)+' · '+n.members.length+' 项') : '';
-            const color = n.group === '待确认' ? '#ad791b' : COLORS[type] || '#647792';
+            const groupTitle = n.members ? t('graph.groupTitle', { kind: kindLabel(n.kind), count: n.members.length }, kindLabel(n.kind)+' · '+n.members.length+' items') : '';
+            const color = n.group === 'pending' ? '#ad791b' : COLORS[type] || '#647792';
             const verdictText = n.status
-                ? `${n.group === '待确认' && n.status !== pendingWord ? t('graph.pendingPrefix', null, '待确认 · ') : ''}${n.status}`
+                ? `${n.group === 'pending' && n.status !== pendingWord ? t('graph.pendingPrefix', null, "Pending · ") : ''}${n.status}`
                 : '';
             return <button key={n.id} type="button" className="lineage-node" data-node-id={n.id}
                 data-anchor={n.id === anchor} data-group={n.members ? true : undefined}
-                aria-label={n.members ? t('graph.expandGroupAria', { title: groupTitle }, '展开'+groupTitle) : n.title} aria-pressed={n.id === selectedId} title={groupTitle || n.title}
+                aria-label={n.members ? t('graph.expandGroupAria', { title: groupTitle }, 'Expand ' + groupTitle) : n.title} aria-pressed={n.id === selectedId} title={groupTitle || n.title}
                 style={{left:box.x,top:box.y,width:box.width,height:box.height,'--graph-node-color':color}}
                 onClick={e => { if (e.detail < 2) { if (n.members) onExpand(n); else onSelect(n.id); } }} onDoubleClick={() => { if (!n.members) onFocus(n.id); }}>
                 <span className="dag-node-head"><GraphNodeIcon type={ASSET_ICON[type] || type} /><span>{groupTitle || kindLabel(n.kind)}</span>
-                    {n.members && <small className="dag-verdict">{t('graph.expandBadge', null, '展开 ›')}</small>}
+                    {n.members && <small className="dag-verdict">{t('graph.expandBadge', null, "Expand ›")}</small>}
                     {verdictText && <small className="dag-verdict">{verdictText}</small>}
                 </span>
-                <span className="dag-node-title" dir="auto">{n.members ? t('graph.groupExample', { title: n.title }, '例如：'+n.title) : n.title}</span>
+                <span className="dag-node-title" dir="auto">{n.members ? t('graph.groupExample', { title: n.title }, 'e.g. ' + n.title) : n.title}</span>
             </button>;
         })}
     </>;
@@ -279,16 +279,16 @@ export default function DagCanvas({nodes: sourceNodes, links: sourceLinks, ancho
     const zoom = factor => move(zoomAt(cameraRef.current,factor,{x:size.width/2,y:size.height/2}));
 
     const handleExport = async format => {
-        const pendingWord = t('graph.verdicts.open', null, '待确认');
+        const pendingWord = t('graph.verdicts.open', null, "Pending");
         try {
             const exportNodes = nodes.map(n => {
                 const box = boxes.get(n.id);
                 if (!box) return null;
                 const type = n.result ? 'vulnerability' : n.kind;
-                const groupTitle = n.members ? t('graph.groupTitle', { kind: kindLabel(n.kind), count: n.members.length }, kindLabel(n.kind)+' · '+n.members.length+' 项') : '';
-                const color = n.group === '待确认' ? '#ad791b' : COLORS[type] || '#647792';
+                const groupTitle = n.members ? t('graph.groupTitle', { kind: kindLabel(n.kind), count: n.members.length }, kindLabel(n.kind)+' · '+n.members.length+' items') : '';
+                const color = n.group === 'pending' ? '#ad791b' : COLORS[type] || '#647792';
                 const verdictText = n.status
-                    ? `${n.group === '待确认' && n.status !== pendingWord ? t('graph.pendingPrefix', null, '待确认 · ') : ''}${n.status}`
+                    ? `${n.group === 'pending' && n.status !== pendingWord ? t('graph.pendingPrefix', null, "Pending · ") : ''}${n.status}`
                     : '';
                 return {
                     id: n.id,
@@ -297,8 +297,8 @@ export default function DagCanvas({nodes: sourceNodes, links: sourceLinks, ancho
                     width: box.width,
                     height: box.height,
                     category: groupTitle || kindLabel(n.kind),
-                    status: n.members ? t('graph.expandBadge', null, '展开 ›') : verdictText,
-                    title: n.members ? t('graph.groupExample', { title: n.title }, '例如：'+n.title) : n.title,
+                    status: n.members ? t('graph.expandBadge', null, "Expand ›") : verdictText,
+                    title: n.members ? t('graph.groupExample', { title: n.title }, 'e.g. ' + n.title) : n.title,
                     color,
                     selected: n.id === selectedId,
                     anchor: n.id === anchor,
@@ -321,11 +321,11 @@ export default function DagCanvas({nodes: sourceNodes, links: sourceLinks, ancho
                 edges: exportEdges,
                 filename: exportFilename || 'relationship-graph',
                 format,
-                label: label || t('graph.relationshipDiagram', null, '关系图'),
-                errorMessage: t('graph.exportFailed', null, 'PNG 导出失败')
+                label: label || t('graph.relationshipDiagram', null, "Relationship diagram"),
+                errorMessage: t('graph.exportFailed', null, "Failed to export PNG")
             });
         } catch (error) {
-            toastError(error, t('graph.exportFailed', null, 'PNG 导出失败'));
+            toastError(error, t('graph.exportFailed', null, "Failed to export PNG"));
         }
     };
 
@@ -351,23 +351,23 @@ export default function DagCanvas({nodes: sourceNodes, links: sourceLinks, ancho
             <Scene {...{nodes,links,layout,boxes,paths,selectedId,anchor,kindLabel,onSelect,onFocus,t}} onExpand={expandGroup} />
         </div>
         <div className="dag-controls" data-camera-control>
-            <button type="button" aria-label={t('graph.zoomOut', null, '缩小图谱')} onClick={() => zoom(1/1.25)}>−</button>
-            <span aria-label={t('graph.zoomScale', null, '图谱缩放比例')}>{`${Math.round(camera.zoom*100)}%`}</span>
-            <button type="button" aria-label={t('graph.zoomIn', null, '放大图谱')} onClick={() => zoom(1.25)}>＋</button>
-            <button type="button" onClick={() => {manual.current=true; frame(false,true);}}>{t('graph.fitAll', null, '适应全图')}</button>
-            <button type="button" onClick={() => {manual.current=false; frame(true,true);}}>{t('graph.readableSize', null, '可读大小')}</button>
+            <button type="button" aria-label={t('graph.zoomOut', null, "Zoom out graph")} onClick={() => zoom(1/1.25)}>−</button>
+            <span aria-label={t('graph.zoomScale', null, "Graph zoom scale")}>{`${Math.round(camera.zoom*100)}%`}</span>
+            <button type="button" aria-label={t('graph.zoomIn', null, "Zoom in graph")} onClick={() => zoom(1.25)}>＋</button>
+            <button type="button" onClick={() => {manual.current=true; frame(false,true);}}>{t('graph.fitAll', null, "Fit all")}</button>
+            <button type="button" onClick={() => {manual.current=false; frame(true,true);}}>{t('graph.readableSize', null, "Readable")}</button>
             {nodes.length > 0 && <>
-                <button type="button" title={t('graph.exportPng', null, '导出 PNG')} onClick={() => handleExport('png')}>PNG</button>
-                <button type="button" title={t('graph.exportSvg', null, '导出 SVG')} onClick={() => handleExport('svg')}>SVG</button>
+                <button type="button" title={t('graph.exportPng', null, "Export PNG")} onClick={() => handleExport('png')}>PNG</button>
+                <button type="button" title={t('graph.exportSvg', null, "Export SVG")} onClick={() => handleExport('svg')}>SVG</button>
             </>}
         </div>
         {groups.length > 0 && <button type="button" className="dag-group-toggle" data-camera-control
             onClick={() => {
                 manual.current = false;
                 setExpanded(expanded.size ? new Set() : new Set(groups.map(g => g.id)));
-            }}>{expanded.size ? t('graph.collapseGroups', null, '折叠同类明细') : t('graph.expandAllGroups', null, '展开全部分组')}</button>}
+            }}>{expanded.size ? t('graph.collapseGroups', null, "Collapse grouped details") : t('graph.expandAllGroups', null, "Expand all groups")}</button>}
         {nodes.length > 16 && size.width >= 520 && <button type="button" className="dag-minimap" data-camera-control
-            aria-label={t('graph.minimapAria', null, '全图导航')} title={t('graph.minimapTitle', null, '点击缩略图定位；按回车适应全图')}
+            aria-label={t('graph.minimapAria', null, "Graph minimap")} title={t('graph.minimapTitle', null, "Click minimap to locate; press Enter to fit all")}
             onClick={e => {
                 if (!e.detail) {manual.current = true; frame(false,true); return;}
                 const matrix = e.currentTarget.querySelector('svg')?.getScreenCTM();

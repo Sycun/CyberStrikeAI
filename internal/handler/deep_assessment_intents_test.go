@@ -134,13 +134,13 @@ func TestDeepAssessmentAssetEvidenceReview(t *testing.T) {
 	if body = get(router, "graph/node?node_id=receipt:"+call.ID, 200); !strings.Contains(body, "fixture bytes") {
 		t.Fatal(body)
 	}
-	if body = get(router, "report", 200); !strings.Contains(body, "暂无观察事实 21 项") || !strings.Contains(body, "tab=assets&observation=missing") {
+	if body = get(router, "report", 200); !strings.Contains(body, "Without observations: 21") || !strings.Contains(body, "tab=assets&observation=missing") {
 		t.Fatal(body)
 	}
 	reader := explorationRouter(h, task.OwnerID, map[string]bool{"assessments:read": true})
 	reader.GET("/api/deep-assessments/:id/report", h.DeepAssessmentReport)
 	get(reader, "facts?asset_id="+assets[0].ID, 403)
-	if body = get(reader, "report", 200); strings.Contains(body, "## 资产观察证据") {
+	if body = get(reader, "report", 200); strings.Contains(body, "## Assessment coverage") {
 		t.Fatal("coverage was exported without asset read permission")
 	}
 }

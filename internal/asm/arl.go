@@ -80,7 +80,7 @@ func arlResponseError(payload map[string]interface{}) error {
 	if code, exists := payload["code"]; exists && !arlCodeOK(code) {
 		message := strings.TrimSpace(fmt.Sprint(payload["message"]))
 		if message == "" || message == "<nil>" {
-			message = "ARL API 返回失败"
+			message = "ARL API returned failure"
 		}
 		return &arlAPIError{Code: strings.TrimSpace(fmt.Sprint(code)), Message: message}
 	}
@@ -96,13 +96,13 @@ func (a *ARLAdapter) request(ctx context.Context, conn *Connection, method, apiP
 	if body != nil {
 		raw, err := json.Marshal(body)
 		if err != nil {
-			return nil, fmt.Errorf("编码 ARL 请求失败: %w", err)
+			return nil, fmt.Errorf("failed to encode ARL request: %w", err)
 		}
 		reader = bytes.NewReader(raw)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, endpoint, reader)
 	if err != nil {
-		return nil, fmt.Errorf("创建 ARL 请求失败: %w", err)
+		return nil, fmt.Errorf("failed to create ARL request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "CyberStrikeAI-ASM/1.0")
@@ -114,15 +114,15 @@ func (a *ARLAdapter) request(ctx context.Context, conn *Connection, method, apiP
 	}
 	resp, err := arlHTTPClient(conn.Resource.VerifyTLS).Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("请求 ARL 失败: %w", err)
+		return nil, fmt.Errorf("ARL request failed: %w", err)
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, arlMaxResponseBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("读取 ARL 响应失败: %w", err)
+		return nil, fmt.Errorf("failed to read ARL response: %w", err)
 	}
 	if len(raw) > arlMaxResponseBytes {
-		return nil, fmt.Errorf("ARL 响应超过 %d 字节限制", arlMaxResponseBytes)
+		return nil, fmt.Errorf("ARL response exceeds the %d-byte limit", arlMaxResponseBytes)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		detail := strings.TrimSpace(string(raw))
@@ -135,7 +135,7 @@ func (a *ARLAdapter) request(ctx context.Context, conn *Connection, method, apiP
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if err := decoder.Decode(&payload); err != nil {
-		return nil, fmt.Errorf("解析 ARL 响应失败: %w", err)
+		return nil, fmt.Errorf("failed to decode ARL response: %w", err)
 	}
 	if err := arlResponseError(payload); err != nil {
 		return nil, err
@@ -146,12 +146,12 @@ func (a *ARLAdapter) request(ctx context.Context, conn *Connection, method, apiP
 func (a *ARLAdapter) token(ctx context.Context, conn *Connection) (string, error) {
 	if conn.Resource.AuthType == "api_key" {
 		if strings.TrimSpace(conn.Secret) == "" {
-			return "", fmt.Errorf("ARL API Key 为空")
+			return "", fmt.Errorf("ARL API key is empty")
 		}
 		return conn.Secret, nil
 	}
 	if strings.TrimSpace(conn.Resource.Username) == "" || conn.Secret == "" {
-		return "", fmt.Errorf("ARL 用户名或密码为空")
+		return "", fmt.Errorf("ARL username or password is empty")
 	}
 	key := strings.TrimSpace(conn.Resource.ID)
 	if key == "" {
@@ -175,7 +175,7 @@ func (a *ARLAdapter) token(ctx context.Context, conn *Connection) (string, error
 	data, _ := payload["data"].(map[string]interface{})
 	token := strings.TrimSpace(fmt.Sprint(data["token"]))
 	if token == "" || token == "<nil>" {
-		return "", fmt.Errorf("ARL 登录成功但未返回 Token")
+		return "", fmt.Errorf("ARL login succeeded but did not return a token")
 	}
 	if a.tokenCache == nil {
 		a.tokenCache = make(map[string]arlTokenEntry)
@@ -255,25 +255,25 @@ var arlPolicyTaskOptions = taskOptionAllowed("task_mode", "policy_id", "task_tag
 func buildARLTaskRequest(req TaskRequest) (string, map[string]interface{}, error) {
 	name, target := strings.TrimSpace(req.Name), strings.TrimSpace(req.Target)
 	if target == "" || len(target) > 10000 {
-		return "", nil, fmt.Errorf("任务目标不能为空且不能超过 10000 字符")
+		return "", nil, fmt.Errorf("task target must not be empty and must not exceed 10000 characters")
 	}
 	if name == "" {
 		name = "CyberStrikeAI ASM task"
 	}
 	if len(name) > 200 {
-		return "", nil, fmt.Errorf("任务名称不能超过 200 字符")
+		return "", nil, fmt.Errorf("task name must not exceed 200 characters")
 	}
 	mode, err := taskOptionEnum("ARL", req.Options, "task_mode", "direct", "direct", "policy")
 	if err != nil {
 		return "", nil, err
 	}
 	if mode == "policy" {
-		if err := rejectUnknownTaskOptions("ARL policy 模式", req.Options, arlPolicyTaskOptions); err != nil {
+		if err := rejectUnknownTaskOptions("ARL policy mode", req.Options, arlPolicyTaskOptions); err != nil {
 			return "", nil, err
 		}
 		policyID, err := taskOptionString("ARL", req.Options, "policy_id", "", 64)
 		if err != nil || !arlTaskIDPattern.MatchString(policyID) {
-			return "", nil, fmt.Errorf("ARL policy 模式需要有效的 policy_id")
+			return "", nil, fmt.Errorf("ARL policy mode requires a valid policy_id")
 		}
 		taskTag, err := taskOptionEnum("ARL", req.Options, "task_tag", "task", "task", "risk_cruising")
 		if err != nil {
@@ -286,13 +286,13 @@ func buildARLTaskRequest(req TaskRequest) (string, map[string]interface{}, error
 		}
 		if resultSetID != "" {
 			if !arlTaskIDPattern.MatchString(resultSetID) {
-				return "", nil, fmt.Errorf("ARL result_set_id 格式无效")
+				return "", nil, fmt.Errorf("invalid ARL result_set_id format")
 			}
 			body["result_set_id"] = resultSetID
 		}
 		return "/api/task/policy/", body, nil
 	}
-	if err := rejectUnknownTaskOptions("ARL direct 模式", req.Options, arlDirectTaskOptions); err != nil {
+	if err := rejectUnknownTaskOptions("ARL direct mode", req.Options, arlDirectTaskOptions); err != nil {
 		return "", nil, err
 	}
 	body := map[string]interface{}{"name": name, "target": target}
@@ -344,12 +344,12 @@ func (a *ARLAdapter) CreateTask(ctx context.Context, conn *Connection, req TaskR
 			result["resolved_tasks"] = resolved
 			result["task_id_resolution"] = "task_list"
 		} else if lookupErr != nil {
-			result["task_id_resolution_warning"] = "ARL 任务已创建，但任务 ID 回查失败: " + lookupErr.Error()
+			result["task_id_resolution_warning"] = "ARL task was created, but task ID lookup failed: " + lookupErr.Error()
 		}
 	}
 	if endpoint == "/api/task/policy/" {
 		policyID := meaningfulString(body["policy_id"])
-		profile := map[string]interface{}{"kind": "policy", "label": "ARL 策略", "id": policyID}
+		profile := map[string]interface{}{"kind": "policy", "label": "ARL policy", "id": policyID}
 		if detail, detailErr := a.readPolicyDetail(ctx, conn, policyID); detailErr == nil {
 			name := meaningfulString(detail["name"])
 			if name == "" {
@@ -362,7 +362,7 @@ func (a *ARLAdapter) CreateTask(ctx context.Context, conn *Connection, req TaskR
 			profile["name"] = name
 			result["policy_name"] = name
 		} else {
-			result["profile_lookup_warning"] = "ARL 任务已创建，但策略名称回读失败: " + detailErr.Error()
+			result["profile_lookup_warning"] = "ARL task was created, but policy name lookup failed: " + detailErr.Error()
 		}
 		result["execution_profile"] = profile
 	}
@@ -406,7 +406,7 @@ func (a *ARLAdapter) resolveCreatedTasks(ctx context.Context, conn *Connection, 
 	if lastErr != nil {
 		return nil, lastErr
 	}
-	return nil, fmt.Errorf("未在 ARL 任务列表中找到刚创建的任务")
+	return nil, fmt.Errorf("the newly created task was not found in the ARL task list")
 }
 
 func matchARLCreatedTasks(payload interface{}, name, target string, limit int) []interface{} {
@@ -484,7 +484,7 @@ func (a *ARLAdapter) ListTasks(ctx context.Context, conn *Connection, filter Tas
 
 func (a *ARLAdapter) GetTask(ctx context.Context, conn *Connection, taskID string) (interface{}, error) {
 	if !arlTaskIDPattern.MatchString(taskID) {
-		return nil, fmt.Errorf("ARL 任务 ID 格式无效")
+		return nil, fmt.Errorf("invalid ARL task ID format")
 	}
 	result, err := a.ListTasks(ctx, conn, TaskFilter{TaskID: taskID, Page: 1, PageSize: 1})
 	if err != nil {
@@ -510,13 +510,13 @@ func (a *ARLAdapter) ListAssets(ctx context.Context, conn *Connection, filter As
 	}
 	endpoint, ok := arlAssetEndpoints[assetType]
 	if !ok {
-		return nil, fmt.Errorf("ARL 结果类型不支持: %s", assetType)
+		return nil, fmt.Errorf("unsupported ARL result type: %s", assetType)
 	}
 	page, size := normalizePagination(filter.Page, filter.PageSize)
 	query := url.Values{"page": {strconv.Itoa(page)}, "size": {strconv.Itoa(size)}, "order": {"-_id"}}
 	if taskID := strings.TrimSpace(filter.TaskID); taskID != "" {
 		if !arlTaskIDPattern.MatchString(taskID) {
-			return nil, fmt.Errorf("ARL 任务 ID 格式无效")
+			return nil, fmt.Errorf("invalid ARL task ID format")
 		}
 		query.Set("task_id", taskID)
 	}
@@ -532,7 +532,7 @@ func (a *ARLAdapter) ListAssets(ctx context.Context, conn *Connection, filter As
 
 func (a *ARLAdapter) StopTask(ctx context.Context, conn *Connection, taskID string) (interface{}, error) {
 	if !arlTaskIDPattern.MatchString(taskID) {
-		return nil, fmt.Errorf("ARL 任务 ID 格式无效")
+		return nil, fmt.Errorf("invalid ARL task ID format")
 	}
 	payload, err := a.authenticatedRequest(ctx, conn, http.MethodGet, "/api/task/stop/"+taskID, nil, nil)
 	if err != nil {
@@ -556,16 +556,16 @@ func (a *ARLAdapter) GetTaskProfile(_ context.Context, conn *Connection) (interf
 		"manage_actions":       []string{"restart", "delete", "sync_results"},
 		"result_types":         providerResultTypes(ProviderARL),
 		"notes": []string{
-			"direct 模式对应 /api/task/，仅支持 ARL 直接任务字段",
-			"policy 模式对应 /api/task/policy/，自定义端口、排除端口、速率、POC 和弱口令插件由 policy_id 指向的上游策略决定，不支持任务级覆盖",
-			"自定义策略使用 template_create_options 中的 ARL 原生字段；不要传 ScopeSentry 的 ports、concurrency、enabled_capabilities 或 poc_ids",
-			"内置漏洞巡检会实时选择全部已安装 POC；内置全量扫描还会实时选择全部已安装弱口令插件，并在复用旧策略时校准配置",
+			"direct mode corresponds to /api/task/ and only supports ARL direct task fields",
+			"policy mode corresponds to /api/task/policy/; custom ports, excluded ports, rates, POC, and weak-password plugins are determined by the upstream policy referenced by policy_id, and task-level overrides are not supported",
+			"Custom policies use the native ARL fields in template_create_options; do not pass ScopeSentry fields such as ports, concurrency, enabled_capabilities, or poc_ids",
+			"The built-in Vulnerability Assessment preset selects all installed POCs in real time; the built-in Full Scan preset also selects all installed weak-password plugins in real time and calibrates the configuration when reusing an existing policy",
 		},
 		"create_options": map[string]interface{}{
 			"task_mode":         map[string]interface{}{"type": "string", "enum": []string{"direct", "policy"}, "default": "direct"},
-			"policy_id":         map[string]interface{}{"type": "string", "description": "policy 模式使用的 ARL 策略 ID", "mode": "policy"},
+			"policy_id":         map[string]interface{}{"type": "string", "description": "ARL policy ID used in policy mode", "mode": "policy"},
 			"task_tag":          map[string]interface{}{"type": "string", "enum": []string{"task", "risk_cruising"}, "default": "task", "mode": "policy"},
-			"result_set_id":     map[string]interface{}{"type": "string", "description": "风险巡航可选结果集 ID", "mode": "policy"},
+			"result_set_id":     map[string]interface{}{"type": "string", "description": "optional result set ID for risk cruising", "mode": "policy"},
 			"domain_brute":      map[string]interface{}{"type": "boolean", "default": false},
 			"domain_brute_type": map[string]interface{}{"type": "string", "enum": []string{"big", "test"}, "default": "test"},
 			"port_scan":         map[string]interface{}{"type": "boolean", "default": false},
@@ -628,7 +628,7 @@ func (a *ARLAdapter) ListTaskOptions(ctx context.Context, conn *Connection, filt
 		endpoint = "/api/policy/"
 	case "policy_detail":
 		if !arlTaskIDPattern.MatchString(filter.ID) {
-			return nil, fmt.Errorf("ARL 策略 ID 格式无效")
+			return nil, fmt.Errorf("invalid ARL policy ID format")
 		}
 		endpoint = "/api/policy/"
 		query.Set("_id", filter.ID)
@@ -641,7 +641,7 @@ func (a *ARLAdapter) ListTaskOptions(ctx context.Context, conn *Connection, filt
 	case "scopes":
 		endpoint = "/api/asset_scope/"
 	default:
-		return nil, fmt.Errorf("ARL 不支持的动态选项类别: %s", filter.Kind)
+		return nil, fmt.Errorf("unsupported ARL dynamic option kind: %s", filter.Kind)
 	}
 	payload, err := a.authenticatedRequest(ctx, conn, http.MethodGet, endpoint, query, nil)
 	if err != nil {
@@ -659,12 +659,12 @@ var arlTemplateOptions = taskOptionAllowed(
 )
 
 func buildARLPolicyRequest(req TemplateRequest) (map[string]interface{}, error) {
-	if err := rejectUnknownTaskOptions("ARL 策略", req.Options, arlTemplateOptions); err != nil {
+	if err := rejectUnknownTaskOptions("ARL policy", req.Options, arlTemplateOptions); err != nil {
 		return nil, err
 	}
 	name := strings.TrimSpace(req.Name)
 	if name == "" || len(name) > 150 || strings.ContainsAny(name, "\r\n") {
-		return nil, fmt.Errorf("ARL 策略名称必填、不能换行且不能超过 150 字符")
+		return nil, fmt.Errorf("ARL policy name is required, must not contain line breaks, and must not exceed 150 characters")
 	}
 
 	boolDefaults := map[string]bool{
@@ -675,64 +675,64 @@ func buildARLPolicyRequest(req TemplateRequest) (map[string]interface{}, error) 
 	}
 	flags := make(map[string]bool, len(boolDefaults))
 	for key, fallback := range boolDefaults {
-		value, err := taskOptionBool("ARL 策略", req.Options, key, fallback)
+		value, err := taskOptionBool("ARL policy", req.Options, key, fallback)
 		if err != nil {
 			return nil, err
 		}
 		flags[key] = value
 	}
-	domainBruteType, err := taskOptionEnum("ARL 策略", req.Options, "domain_brute_type", "test", "test", "big")
+	domainBruteType, err := taskOptionEnum("ARL policy", req.Options, "domain_brute_type", "test", "test", "big")
 	if err != nil {
 		return nil, err
 	}
-	portScanType, err := taskOptionEnum("ARL 策略", req.Options, "port_scan_type", "top100", "test", "top100", "top1000", "all", "custom")
+	portScanType, err := taskOptionEnum("ARL policy", req.Options, "port_scan_type", "top100", "test", "top100", "top1000", "all", "custom")
 	if err != nil {
 		return nil, err
 	}
-	hostTimeoutType, err := taskOptionEnum("ARL 策略", req.Options, "host_timeout_type", "default", "default", "custom")
+	hostTimeoutType, err := taskOptionEnum("ARL policy", req.Options, "host_timeout_type", "default", "default", "custom")
 	if err != nil {
 		return nil, err
 	}
-	hostTimeout, err := taskOptionInt("ARL 策略", req.Options, "host_timeout", 900, 60, 7200)
+	hostTimeout, err := taskOptionInt("ARL policy", req.Options, "host_timeout", 900, 60, 7200)
 	if err != nil {
 		return nil, err
 	}
-	parallelism, err := taskOptionInt("ARL 策略", req.Options, "port_parallelism", 32, 1, 512)
+	parallelism, err := taskOptionInt("ARL policy", req.Options, "port_parallelism", 32, 1, 512)
 	if err != nil {
 		return nil, err
 	}
-	minRate, err := taskOptionInt("ARL 策略", req.Options, "port_min_rate", 60, 1, 10000)
+	minRate, err := taskOptionInt("ARL policy", req.Options, "port_min_rate", 60, 1, 10000)
 	if err != nil {
 		return nil, err
 	}
-	portCustom, err := taskOptionString("ARL 策略", req.Options, "port_custom", "80,443", 500)
+	portCustom, err := taskOptionString("ARL policy", req.Options, "port_custom", "80,443", 500)
 	if err != nil {
 		return nil, err
 	}
-	excludePorts, err := taskOptionString("ARL 策略", req.Options, "exclude_ports", "", 500)
+	excludePorts, err := taskOptionString("ARL policy", req.Options, "exclude_ports", "", 500)
 	if err != nil {
 		return nil, err
 	}
 	if !arlPolicyPortPattern.MatchString(portCustom) || !arlPolicyPortPattern.MatchString(excludePorts) {
-		return nil, fmt.Errorf("ARL 策略端口表达式只能包含数字、逗号和连字符")
+		return nil, fmt.Errorf("ARL policy port expressions may only contain digits, commas, and hyphens")
 	}
-	scopeID, err := taskOptionString("ARL 策略", req.Options, "scope_id", "", 64)
+	scopeID, err := taskOptionString("ARL policy", req.Options, "scope_id", "", 64)
 	if err != nil {
 		return nil, err
 	}
 	if scopeID != "" && !arlTaskIDPattern.MatchString(scopeID) {
-		return nil, fmt.Errorf("ARL 策略 scope_id 格式无效")
+		return nil, fmt.Errorf("invalid ARL policy scope_id format")
 	}
-	if _, err := taskOptionEnum("ARL 策略", req.Options, "poc_selection", "none", "none", "all"); err != nil {
+	if _, err := taskOptionEnum("ARL policy", req.Options, "poc_selection", "none", "none", "all"); err != nil {
 		return nil, err
 	}
-	if _, err := taskOptionEnum("ARL 策略", req.Options, "brute_selection", "none", "none", "all"); err != nil {
+	if _, err := taskOptionEnum("ARL policy", req.Options, "brute_selection", "none", "none", "all"); err != nil {
 		return nil, err
 	}
 
 	return map[string]interface{}{
 		"name": name,
-		"desc": "由 CyberStrikeAI 创建的受控扫描策略",
+		"desc": "Controlled scan policy created by CyberStrikeAI",
 		"policy": map[string]interface{}{
 			"domain_config": map[string]interface{}{
 				"domain_brute": flags["domain_brute"], "domain_brute_type": domainBruteType,
@@ -758,7 +758,7 @@ func buildARLPolicyRequest(req TemplateRequest) (map[string]interface{}, error) 
 
 func (a *ARLAdapter) policyPluginConfig(ctx context.Context, conn *Connection, pluginType string) ([]interface{}, error) {
 	if pluginType != "poc" && pluginType != "brute" {
-		return nil, fmt.Errorf("ARL 不支持的策略插件类型: %s", pluginType)
+		return nil, fmt.Errorf("unsupported ARL policy plugin type: %s", pluginType)
 	}
 	const pageSize = 1000
 	seen := make(map[string]struct{})
@@ -791,31 +791,31 @@ func (a *ARLAdapter) policyPluginConfig(ctx context.Context, conn *Connection, p
 			break
 		}
 		if page == 100 {
-			return nil, fmt.Errorf("ARL %s 插件超过可安全读取的分页上限", pluginType)
+			return nil, fmt.Errorf("ARL %s plugins exceed the pagination limit that can be safely read", pluginType)
 		}
 	}
 	if len(plugins) == 0 {
 		label := "POC"
 		if pluginType == "brute" {
-			label = "弱口令"
+			label = "weak-password"
 		}
-		return nil, fmt.Errorf("ARL 上游未返回可用的%s插件，无法创建声明该能力的策略", label)
+		return nil, fmt.Errorf("the ARL upstream returned no usable %s plugins, so a policy declaring that capability cannot be created", label)
 	}
 	return plugins, nil
 }
 
 func (a *ARLAdapter) resolvePolicyPlugins(ctx context.Context, conn *Connection, req TemplateRequest, body map[string]interface{}) (map[string]interface{}, error) {
-	pocSelection, err := taskOptionEnum("ARL 策略", req.Options, "poc_selection", "none", "none", "all")
+	pocSelection, err := taskOptionEnum("ARL policy", req.Options, "poc_selection", "none", "none", "all")
 	if err != nil {
 		return nil, err
 	}
-	bruteSelection, err := taskOptionEnum("ARL 策略", req.Options, "brute_selection", "none", "none", "all")
+	bruteSelection, err := taskOptionEnum("ARL policy", req.Options, "brute_selection", "none", "none", "all")
 	if err != nil {
 		return nil, err
 	}
 	policy := valueMap(body["policy"])
 	if policy == nil {
-		return nil, fmt.Errorf("ARL 策略请求缺少 policy")
+		return nil, fmt.Errorf("ARL policy request is missing policy")
 	}
 	pocConfig := []interface{}{}
 	if pocSelection == "all" {
@@ -889,26 +889,26 @@ func (a *ARLAdapter) readPolicyDetail(ctx context.Context, conn *Connection, pol
 	if data := valueMap(payload["data"]); data != nil && strings.EqualFold(strings.TrimSpace(fmt.Sprint(data["_id"])), policyID) {
 		return data, nil
 	}
-	return nil, fmt.Errorf("ARL 未返回新建策略 %s 的详情", policyID)
+	return nil, fmt.Errorf("ARL did not return details for the newly created policy %s", policyID)
 }
 
 func (a *ARLAdapter) attachPolicyVerification(ctx context.Context, conn *Connection, policyID string, requested map[string]interface{}, result map[string]interface{}) {
 	detail, err := a.readPolicyDetail(ctx, conn, policyID)
 	if err != nil {
 		result["template_verified"] = false
-		result["verification_warning"] = fmt.Sprintf("策略已创建，但上游详情回读失败: %v", err)
+		result["verification_warning"] = fmt.Sprintf("policy was created, but reading back upstream details failed: %v", err)
 		return
 	}
 	effectivePolicy := valueMap(detail["policy"])
 	if effectivePolicy == nil {
 		result["template_verified"] = false
-		result["verification_warning"] = "策略已创建，但上游详情未返回 policy 字段"
+		result["verification_warning"] = "policy was created, but upstream details did not include a policy field"
 		return
 	}
 	result["effective_policy"] = effectivePolicy
 	result["template_verified"] = arlPolicySubsetEqual(valueMap(requested["policy"]), effectivePolicy)
 	if result["template_verified"] != true {
-		result["verification_warning"] = "上游实际策略与请求配置不一致；请以 effective_policy 为准，不得宣称全部请求字段已生效"
+		result["verification_warning"] = "the actual upstream policy differs from the requested configuration; use effective_policy as the source of truth and do not claim that all requested fields took effect"
 	}
 }
 
@@ -935,13 +935,13 @@ func (a *ARLAdapter) CreateTemplate(ctx context.Context, conn *Connection, req T
 			}
 			policyID := strings.TrimSpace(fmt.Sprint(item["_id"]))
 			if req.PresetID == "" {
-				return nil, fmt.Errorf("ARL 策略名称已存在: %s", name)
+				return nil, fmt.Errorf("ARL policy name already exists: %s", name)
 			}
 			updated, err := a.authenticatedRequest(ctx, conn, http.MethodPost, "/api/policy/edit/", nil, map[string]interface{}{
 				"policy_id": policyID, "policy_data": body,
 			})
 			if err != nil {
-				return nil, fmt.Errorf("校准已有 ARL 内置策略失败: %w", err)
+				return nil, fmt.Errorf("failed to calibrate existing built-in ARL policy: %w", err)
 			}
 			result := map[string]interface{}{
 				"provider": ProviderARL, "resource_id": conn.Resource.ID, "template_kind": "policy",
@@ -960,7 +960,7 @@ func (a *ARLAdapter) CreateTemplate(ctx context.Context, conn *Connection, req T
 	data := valueMap(created["data"])
 	policyID := strings.TrimSpace(fmt.Sprint(data["policy_id"]))
 	if !arlTaskIDPattern.MatchString(policyID) {
-		return nil, fmt.Errorf("ARL 策略已创建但未返回有效 policy_id")
+		return nil, fmt.Errorf("ARL policy was created but no valid policy_id was returned")
 	}
 	result := map[string]interface{}{
 		"provider": ProviderARL, "resource_id": conn.Resource.ID, "template_kind": "policy",
@@ -974,7 +974,7 @@ func (a *ARLAdapter) CreateTemplate(ctx context.Context, conn *Connection, req T
 
 func (a *ARLAdapter) ManageTask(ctx context.Context, conn *Connection, req TaskManageRequest) (interface{}, error) {
 	if !arlTaskIDPattern.MatchString(req.TaskID) {
-		return nil, fmt.Errorf("ARL 任务 ID 格式无效")
+		return nil, fmt.Errorf("invalid ARL task ID format")
 	}
 	var method, endpoint string
 	var body interface{}
@@ -987,11 +987,11 @@ func (a *ARLAdapter) ManageTask(ctx context.Context, conn *Connection, req TaskM
 	case "sync_results":
 		scopeID := strings.TrimSpace(fmt.Sprint(req.Options["scope_id"]))
 		if !arlTaskIDPattern.MatchString(scopeID) {
-			return nil, fmt.Errorf("ARL 结果同步需要有效的 scope_id")
+			return nil, fmt.Errorf("ARL result sync requires a valid scope_id")
 		}
 		method, endpoint, body = http.MethodPost, "/api/task/sync/", map[string]interface{}{"task_id": req.TaskID, "scope_id": scopeID}
 	default:
-		return nil, fmt.Errorf("ARL 不支持的任务管理动作: %s", req.Action)
+		return nil, fmt.Errorf("unsupported ARL task management action: %s", req.Action)
 	}
 	payload, err := a.authenticatedRequest(ctx, conn, method, endpoint, nil, body)
 	if err != nil {

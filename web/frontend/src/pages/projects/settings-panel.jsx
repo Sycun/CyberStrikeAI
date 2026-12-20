@@ -1,4 +1,4 @@
-/** 项目设置：元数据、测试范围 JSON、归档/恢复与删除。 */
+/** Project settings: metadata, scope JSON, archive/restore, and delete. */
 import { useEffect, useId, useState } from 'react';
 import { Button, Divider, Input, Radio, RadioGroup, Select, Space, Switch, TextArea, Typography } from '@douyinfe/semi-ui';
 import { api } from '../../lib/http';
@@ -13,7 +13,7 @@ function scopeExample(t) {
     return {
         targets: ['https://example.com'],
         exclude: ['*.cdn.example.com'],
-        notes: t('projects.scopeNoteAuthorizedWebOnly', null, '仅授权 Web 应用层测试')
+        notes: t('projects.scopeNoteAuthorizedWebOnly', null, "Authorized for Web application layer testing only")
     };
 }
 
@@ -57,14 +57,14 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
         constraints: constraints.map((rule, i) => i === index ? { ...rule, ...patch } : rule)
     });
     const noiseProfiles = [
-        { value: 'off', label: t('projects.noiseOff', null, '关闭') },
-        { value: 'quiet', label: t('projects.noiseQuiet', null, '低噪音') },
-        { value: 'balanced', label: t('projects.noiseBalanced', null, '均衡') },
-        { value: 'aggressive', label: t('projects.noiseAggressive', null, '维护窗口') }
+        { value: 'off', label: t('projects.noiseOff', null, "Off") },
+        { value: 'quiet', label: t('projects.noiseQuiet', null, "Quiet") },
+        { value: 'balanced', label: t('projects.noiseBalanced', null, "Balanced") },
+        { value: 'aggressive', label: t('projects.noiseAggressive', null, "Maintenance window") }
     ];
     const constraintKinds = [
-        { value: 'allow', label: t('projects.constraintAllow', null, '允许') },
-        { value: 'deny', label: t('projects.constraintDeny', null, '禁止') }
+        { value: 'allow', label: t('projects.constraintAllow', null, "Allow") },
+        { value: 'deny', label: t('projects.constraintDeny', null, "Deny") }
     ];
 
     const formatScope = () => {
@@ -73,7 +73,7 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
         try {
             update({ scope_json: JSON.stringify(JSON.parse(raw), null, 2) });
         } catch (error) {
-            toastError(t('projects.invalidJson', null, 'JSON 格式无效') + '：' + errText(error, ''));
+            toastError(t('projects.invalidJson', null, "Invalid JSON format") + ': ' + errText(error, ''));
         }
     };
 
@@ -82,7 +82,7 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
     const save = async () => {
         const name = form.name.trim();
         if (!name) {
-            toastError(t('projects.enterProjectName', null, '请输入项目名称'));
+            toastError(t('projects.enterProjectName', null, "Please enter project name"));
             return;
         }
         const scopeRaw = form.scope_json.trim();
@@ -90,7 +90,7 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
             try {
                 JSON.parse(scopeRaw);
             } catch (error) {
-                toastError(t('projects.invalidScopeJson', null, '测试范围 JSON 无效，请先修正或点击「格式化」'));
+                toastError(t('projects.invalidScopeJson', null, "Invalid scope JSON, please fix it first or click Format"));
                 return;
             }
         }
@@ -104,10 +104,10 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
                 ...(form.status !== (project.status || 'active') ? { status: form.status } : {}),
                 pinned: Boolean(form.pinned)
             });
-            toastSuccess(t('projects.saved', null, '已保存'));
+            toastSuccess(t('projects.saved', null, "Saved"));
             onChanged?.();
         } catch (error) {
-            toastError(errText(error, t('projects.saveFailed', null, '保存失败')));
+            toastError(errText(error, t('projects.saveFailed', null, "Save failed")));
         } finally {
             setSaving(false);
         }
@@ -117,19 +117,19 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
 
     const toggleArchive = () => {
         confirmAction({
-            title: archived ? t('projects.restoreProjectActive', null, '恢复为进行中') : t('projects.archiveProject', null, '归档'),
+            title: archived ? t('projects.restoreProjectActive', null, "Restore to active") : t('projects.archiveProject', null, "Archive"),
             content: archived
-                ? t('projects.confirmRestoreProjectActive', null, '恢复后，项目记忆与随项目归档的漏洞将重新启用。单独归档的漏洞仍保留在归档列表。')
-                : t('projects.confirmArchiveProject', null, '项目记忆和关联漏洞将随项目归档，可从已归档项目中查阅。是否继续？'),
-            okText: t('common.confirm', null, '确认'),
+                ? t('projects.confirmRestoreProjectActive', null, "Project memory and vulnerabilities archived with the project will become active. Individually archived vulnerabilities will stay in the archive.")
+                : t('projects.confirmArchiveProject', null, "Project memory and linked vulnerabilities will be archived with this project. You can review them from the archived project. Continue?"),
+            okText: t('common.confirm', null, "Confirm"),
             danger: !archived,
             onOk: async () => {
                 try {
                     await api.put(`/projects/${project.id}`, { status: archived ? 'active' : 'archived' });
-                    toastSuccess(t('projects.saved', null, '已保存'));
+                    toastSuccess(t('projects.saved', null, "Saved"));
                     onChanged?.();
                 } catch (error) {
-                    toastError(errText(error, t('projects.operationFailed', null, '操作失败')));
+                    toastError(errText(error, t('projects.operationFailed', null, "Operation failed")));
                 }
             }
         });
@@ -137,30 +137,30 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
 
     if (!project) {
         return (
-            <SectionCard title={t('projects.tabSettings', null, '设置')}>
-                <Text type="tertiary">{t('projects.selectOrCreateTitle', null, '选择或创建项目')}</Text>
+            <SectionCard title={t('projects.tabSettings', null, "Settings")}>
+                <Text type="tertiary">{t('projects.selectOrCreateTitle', null, "Select or create a project")}</Text>
             </SectionCard>
         );
     }
 
     return (
         <SectionCard
-            title={t('projects.settingsIntroTitle', null, '项目设置')}
-            description={t('projects.settingsIntroHint', null, '配置项目元数据与 Agent 授权边界，保存后即时生效于绑定对话。')}
+            title={t('projects.settingsIntroTitle', null, "Project settings")}
+            description={t('projects.settingsIntroHint', null, "Configure project metadata and Agent authorization boundary; takes effect immediately for bound conversations after saving.")}
             extra={(
                 <Button type="primary" loading={saving} disabled={!canWrite} onClick={save}>
-                    {t('projects.saveSettings', null, '保存更改')}
+                    {t('projects.saveSettings', null, "Save changes")}
                 </Button>
             )}
         >
             <div className="project-form-grid">
                 <div className="project-form-field">
-                    <Text strong size="small">{t('projects.projectName', null, '项目名称')}</Text>
+                    <Text strong size="small">{t('projects.projectName', null, "Project name")}</Text>
                     <Input value={form.name} disabled={!canWrite} onChange={value => update({ name: value })} />
-                    <Text type="tertiary" size="small">{t('projects.saveChangesHint', null, '修改后请点击保存以同步到服务器')}</Text>
+                    <Text type="tertiary" size="small">{t('projects.saveChangesHint', null, "Click save to sync changes to server")}</Text>
                 </div>
                 <div className="project-form-field">
-                    <Text strong size="small">{t('projects.status', null, '状态')}</Text>
+                    <Text strong size="small">{t('projects.status', null, "Status")}</Text>
                     <Select
                         value={form.status}
                         disabled={!canWrite}
@@ -170,31 +170,31 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
                     />
                     <div className="project-switch-row">
                         <Switch checked={form.pinned} disabled={!canWrite} onChange={checked => update({ pinned: checked })} />
-                        <Text size="small">{t('projects.pinProject', null, '置顶项目（列表优先显示）')}</Text>
+                        <Text size="small">{t('projects.pinProject', null, "Pin project (show first in list)")}</Text>
                     </div>
                 </div>
             </div>
 
             <div className="project-form-field">
-                <Text strong size="small">{t('projects.projectDescription', null, '项目描述')}</Text>
+                <Text strong size="small">{t('projects.projectDescription', null, "Project description")}</Text>
                 <TextArea
                     value={form.description}
                     rows={3}
                     maxCount={4000}
                     disabled={!canWrite}
-                    placeholder={t('projects.editDescriptionPlaceholder', null, '客户/任务备注、协作说明、联系人…')}
+                    placeholder={t('projects.editDescriptionPlaceholder', null, "Client/task notes, contacts, collaboration…")}
                     onChange={value => update({ description: value })}
                 />
             </div>
 
             <div className="project-form-field">
                 <Space>
-                    <Text strong size="small">{t('projects.scopeJsonLabel', null, '范围 JSON')}</Text>
+                    <Text strong size="small">{t('projects.scopeJsonLabel', null, "Scope JSON")}</Text>
                     <Button size="small" theme="borderless" disabled={!canWrite} onClick={formatScope}>
-                        {t('projects.formatJson', null, '格式化')}
+                        {t('projects.formatJson', null, "Format")}
                     </Button>
                     <Button size="small" theme="borderless" disabled={!canWrite} onClick={insertExample}>
-                        {t('projects.example', null, '示例')}
+                        {t('projects.example', null, "Example")}
                     </Button>
                 </Space>
                 <TextArea
@@ -205,19 +205,19 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
                     onChange={value => update({ scope_json: value })}
                 />
                 <Text type="tertiary" size="small">
-                    {t('projects.scopeStructuredHint', null, '范围、排除项和操作约束保存在同一份 JSON。新增目标需明确授权。')}
+                    {t('projects.scopeStructuredHint', null, "Targets, exclusions and constraints share this JSON. Added targets need explicit authorization.")}
                 </Text>
                 {!scope || !editableConstraints ? (
                     <Text type="warning" size="small">
-                        {t('projects.scopeStructuredInvalid', null, '请在 JSON 中修正范围对象和操作约束列表。')}
+                        {t('projects.scopeStructuredInvalid', null, "Fix the scope object and constraints list in the JSON editor.")}
                     </Text>
                 ) : (
                     <>
                         <div className="project-form-field">
-                            <Text strong size="small">{t('projects.scopeConstraints', null, '操作约束')}</Text>
+                            <Text strong size="small">{t('projects.scopeConstraints', null, "Operation constraints")}</Text>
                             {constraints.map((rule, index) => (
                                 <Space key={index} wrap>
-                                    <Text size="small"><span id={`${labelId}-constraint-${index}`}>{t('projects.constraintKind', null, '约束类型')}</span></Text>
+                                    <Text size="small"><span id={`${labelId}-constraint-${index}`}>{t('projects.constraintKind', null, "Constraint type")}</span></Text>
                                     <RadioGroup
                                         type="button"
                                         aria-labelledby={`${labelId}-constraint-${index}`}
@@ -228,29 +228,29 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
                                         {constraintKinds.map(({ value, label }) => <Radio key={value} value={value}>{label}</Radio>)}
                                     </RadioGroup>
                                     <Input
-                                        aria-label={t('projects.constraintText', null, '约束内容')}
+                                        aria-label={t('projects.constraintText', null, "Constraint text")}
                                         value={typeof rule.text === 'string' ? rule.text : ''}
                                         disabled={!canWrite}
                                         onChange={value => updateConstraint(index, { text: value })}
                                     />
                                     <Text size="small">{rule.origin === 'goals'
-                                        ? t('projects.constraintGoals', null, '目标建议，待人工确认')
-                                        : t('projects.constraintHuman', null, '人工')}</Text>
+                                        ? t('projects.constraintGoals', null, "Goal suggestion pending confirmation")
+                                        : t('projects.constraintHuman', null, "Human")}</Text>
                                     <Button size="small" disabled={!canWrite} onClick={() => updateScope({
                                         constraints: constraints.filter((_, i) => i !== index)
                                     })}>
-                                        {t('common.delete', null, '删除')}
+                                        {t('common.delete', null, "Delete")}
                                     </Button>
                                 </Space>
                             ))}
                             <Button size="small" disabled={!canWrite} onClick={() => updateScope({
                                 constraints: [...constraints, { kind: 'deny', text: '', origin: 'human' }]
                             })}>
-                                {t('projects.addScopeConstraint', null, '添加约束')}
+                                {t('projects.addScopeConstraint', null, "Add constraint")}
                             </Button>
                         </div>
                         <div className="project-form-field">
-                            <Text strong size="small"><span id={`${labelId}-noise`}>{t('projects.noiseProfile', null, '噪音档位')}</span></Text>
+                            <Text strong size="small"><span id={`${labelId}-noise`}>{t('projects.noiseProfile', null, "Noise profile")}</span></Text>
                             <RadioGroup
                                 type="button"
                                 aria-labelledby={`${labelId}-noise`}
@@ -270,7 +270,7 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
                             />
                             <Text size="small">
                                 <span id={`${labelId}-strict-targets`}>
-                                    {t('projects.strictTargets', null, '开启目标白名单严格模式（除默认拦截 exclude 外，全入口同时拦截不在 targets 内的目标）')}
+                                    {t('projects.strictTargets', null, "Enforce the project allowlist in addition to exclusions across all entry points")}
                                 </span>
                             </Text>
                         </div>
@@ -285,7 +285,7 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
                     disabled={!canWrite}
                     onChange={checked => update({ lessons_mode: checked ? 'shadow' : 'off' })}
                 />
-                <Text size="small"><span id={`${labelId}-lessons`}>{t('projects.lessonsMode', null, '处置经验影子审计')}</span></Text>
+                <Text size="small"><span id={`${labelId}-lessons`}>{t('projects.lessonsMode', null, "Disposition shadow audit")}</span></Text>
                 {(form.lessons_mode === 'shadow' || form.lessons_mode === 'inject') ? (
                     <>
                         <Switch
@@ -294,7 +294,7 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
                             disabled={!canWrite}
                             onChange={checked => update({ lessons_mode: checked ? 'inject' : 'shadow' })}
                         />
-                        <Text size="small"><span id={`${labelId}-lessons-inject`}>{t('projects.lessonsInject', null, '注入活跃经验到上下文')}</span></Text>
+                        <Text size="small"><span id={`${labelId}-lessons-inject`}>{t('projects.lessonsInject', null, "Include active lessons in context")}</span></Text>
                     </>
                 ) : null}
             </div>
@@ -304,19 +304,19 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
             <Divider margin="12px" />
             <div className="project-danger-zone">
                 <div>
-                    <Text strong>{t('projects.dangerZoneTitle', null, '危险操作')}</Text>
+                    <Text strong>{t('projects.dangerZoneTitle', null, "Danger zone")}</Text>
                     <div>
                         <Text type="tertiary" size="small">
-                            {t('projects.dangerZoneHint', null, '归档项目可以恢复。永久删除会同时清除项目数据和服务器文件。')}
+                            {t('projects.dangerZoneHint', null, "Archived projects can be restored. Permanent deletion removes project data and server files.")}
                         </Text>
                     </div>
                 </div>
                 <Space>
                     <Button disabled={!canWrite} onClick={toggleArchive}>
-                        {archived ? t('projects.restoreProjectActive', null, '恢复为进行中') : t('projects.archiveProject', null, '归档')}
+                        {archived ? t('projects.restoreProjectActive', null, "Restore to active") : t('projects.archiveProject', null, "Archive")}
                     </Button>
                     <Button type="danger" disabled={!canDelete} onClick={() => onDelete(project)}>
-                        {t('projects.deleteProject', null, '删除项目')}
+                        {t('projects.deleteProject', null, "Delete project")}
                     </Button>
                 </Space>
             </div>

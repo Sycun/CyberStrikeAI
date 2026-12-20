@@ -1,5 +1,6 @@
 /**
- * 国际化：复用仓库既有 web/static/i18n/*.json 词条，保持与后端/文档一致的键名。
+ * Internationalization: reuses the existing web/static/i18n/*.json entries and
+ * keeps key names aligned with the backend and documentation.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { activateLocale, createTranslator } from './messages.js';
@@ -12,7 +13,7 @@ export const LANGUAGES = [
 ];
 
 const STORAGE_KEY = 'csai_lang';
-const DEFAULT_LANG = 'zh-CN';
+const DEFAULT_LANG = 'en-US';
 const RESOURCE_PREFIX = '/static/i18n';
 const cache = new Map();
 
@@ -54,7 +55,7 @@ export function I18nProvider({ children }) {
         let cancelled = false;
         // Keep the previous tree mounted while loading. Language, direction,
         // imperative messages and React translations switch as a unit.
-        Promise.all([loadResource(requested), loadResource('en-US'), loadResource(DEFAULT_LANG)])
+        Promise.all([loadResource(requested), loadResource('en-US'), loadResource('zh-CN')])
             .then(([current, english, chinese]) => {
                 if (cancelled) return;
                 const next = { lang: requested, t: createTranslator(current, english, chinese) };

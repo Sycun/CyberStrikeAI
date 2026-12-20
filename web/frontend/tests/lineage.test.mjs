@@ -58,8 +58,8 @@ test('project review status is independent of direct and indirect relationship c
     const edges = [['s','f'],['f','p'],['f','x'],['s','unknown']].map(([source,target]) => ({source,target,confidence:source === 'f' ? 'tentative' : 'confirmed'}));
     const result = readLineage(makeLineage(nodes,edges,true), 's', true, false);
     assert.deepEqual(result.nodes.map(n => n.id), ['s','p']);
-    assert.equal(result.nodes.find(n => n.id === 'p').group,'待确认');
-    assert.deepEqual(result.links, [{source:'s',target:'p',label:'经 1 项',indirect:true,tentative:true}]);
+    assert.equal(result.nodes.find(n => n.id === 'p').group,'pending');
+    assert.deepEqual(result.links, [{source:'s',target:'p',label:'via 1',indirect:true,tentative:true}]);
 });
 
 test('folding identical evidence branches preserves endpoints, states and parallel link counts', () => {
@@ -99,7 +99,7 @@ test('localized lineage reader preserves verdict grouping while translating edge
     ];
     const lineage = makeLineage(nodes, edges, false, t);
     assert.equal(lineage.byId.get('finding:1').status, 'Awaiting review');
-    assert.equal(lineage.byId.get('finding:1').group, '待确认');
+    assert.equal(lineage.byId.get('finding:1').group, 'pending');
     const focused = readLineage(lineage, 'step:1', true, false, t);
     assert.equal(focused.outcomes.pending, 1);
     assert.equal(focused.links.find(l => l.indirect)?.label, 'via 1');

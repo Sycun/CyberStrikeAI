@@ -1,6 +1,6 @@
 /**
- * 资产目标解析：URL / 域名 / IP / IPv6 / 端口互转。
- * 规则与旧版 assets.js（parseAssetEditorTarget）保持一致，供编辑器、导入与 FOFA 入库共用。
+ * Asset target parsing: convert between URLs, domains, IPs, IPv6, and ports.
+ * Rules match the legacy assets.js (parseAssetEditorTarget) and are shared by the editor, imports, and FOFA ingestion.
  */
 
 import { translate } from '../../../lib/messages.js';
@@ -53,10 +53,10 @@ export function normalizeDomain(value) {
 }
 
 /**
- * 解析用户输入的资产目标。始终返回结构体，格式无法识别时按不透明 host 处理；
- * 端口越界会抛出错误（与旧版行为一致）。
+ * Parse a user-entered asset target. Always returns an object; unrecognized formats are treated as an opaque host;
+ * an out-of-range port throws an error (matching legacy behavior).
  */
-/** 把粘贴的通报拆成单个地址。支持换行、空格、逗号和分号。 */
+/** Split pasted input into individual addresses. Supports newlines, spaces, commas, and semicolons. */
 export function splitAssetTargets(value) {
     const seen = new Set();
     const targets = [];
@@ -72,8 +72,8 @@ export function splitAssetTargets(value) {
 
 export function parseAssetTarget(value) {
     const raw = String(value || '').trim();
-    if (!raw) throw new Error(translate('assets.targetRequired', null, '请输入资产地址'));
-    if (/\s/.test(raw)) throw new Error(translate('assets.targetWhitespace', null, '资产地址不能包含空格'));
+    if (!raw) throw new Error(translate('assets.targetRequired', null, "Enter an asset address"));
+    if (/\s/.test(raw)) throw new Error(translate('assets.targetWhitespace', null, "The asset address cannot contain spaces"));
     const opaque = () => ({ host: raw, ip: '', domain: '', port: 0, protocol: '' });
     let hostname = '';
     let port = 0;
@@ -107,7 +107,7 @@ export function parseAssetTarget(value) {
         protocol = protocolForPort(port);
     }
     if (!Number.isInteger(port) || port < 0 || port > 65535) {
-        throw new Error(translate('assets.portRangeInvalid', null, '端口必须在 0–65535 之间'));
+        throw new Error(translate('assets.portRangeInvalid', null, "Port must be between 0 and 65535"));
     }
     const ipAddress = isIPv4(hostname) || isIPv6(hostname);
     const domain = ipAddress ? '' : normalizeDomain(hostname);
@@ -133,7 +133,7 @@ export function assetServiceLabel(asset) {
     return `${protocol}${port ? `:${port}` : ''}`;
 }
 
-/** 编辑弹窗的目标输入初始值：优先 host，其次 domain/ip + 端口。 */
+/** Initial target input for the edit modal: prefer host, then domain/ip plus port. */
 export function targetInputFromAsset(asset) {
     if (!asset) return '';
     if (asset.host) return String(asset.host);
@@ -143,7 +143,7 @@ export function targetInputFromAsset(asset) {
     return `${wrapped}${Number(asset.port || 0) > 0 ? `:${asset.port}` : ''}`;
 }
 
-/** 资产去重键（与服务端 dedup_key 同构，仅用于导入前的前端提示）。 */
+/** Asset dedup key (isomorphic to the server's dedup_key; used only for frontend hints before import). */
 export function assetDedupKey(asset) {
     const target = String(asset?.domain || asset?.ip || asset?.host || '').toLowerCase();
     return `${target}|${Number(asset?.port || 0)}|${String(asset?.protocol || '').toLowerCase()}`;
@@ -157,26 +157,26 @@ export function splitTags(raw) {
 }
 
 export function validateAssetPayload(asset) {
-    if (!asset) return translate('assets.assetRequired', null, '资产不能为空');
+    if (!asset) return translate('assets.assetRequired', null, "Asset cannot be empty");
     if (!asset.host && !asset.ip && !asset.domain) {
-        return translate('assets.assetTargetRequired', null, '资产目标不能为空');
+        return translate('assets.assetTargetRequired', null, "Asset target cannot be empty");
     }
     if (asset.ip && !isIPv4(asset.ip) && !isIPv6(asset.ip)) {
-        return translate('assets.ipInvalid', null, 'IP 地址格式无效');
+        return translate('assets.ipInvalid', null, "Invalid IP address");
     }
     if (asset.domain && (!normalizeDomain(asset.domain) || isIPv4(asset.domain) || isIPv6(asset.domain))) {
-        return translate('assets.domainInvalid', null, '域名格式无效');
+        return translate('assets.domainInvalid', null, "Invalid domain");
     }
     if (asset.protocol && !/^[a-z][a-z0-9+.-]{0,31}$/.test(asset.protocol)) {
-        return translate('assets.protocolInvalid', null, '协议格式无效');
+        return translate('assets.protocolInvalid', null, "Invalid protocol");
     }
     if (Number(asset.port) < 0 || Number(asset.port) > 65535) {
-        return translate('assets.portRangeInvalid', null, '端口必须在 0–65535 之间');
+        return translate('assets.portRangeInvalid', null, "Port must be between 0 and 65535");
     }
     const tags = Array.isArray(asset.tags) ? asset.tags : [];
-    if (tags.length > 30) return translate('assets.tagsTooMany', null, '标签最多 30 个');
+    if (tags.length > 30) return translate('assets.tagsTooMany', null, "At most 30 tags are allowed");
     if (tags.some(tag => Array.from(String(tag)).length > 64)) {
-        return translate('assets.tagTooLong', null, '单个标签最多 64 个字符');
+        return translate('assets.tagTooLong', null, "Each tag can be at most 64 characters");
     }
     return '';
 }

@@ -64,10 +64,10 @@ func (m *Manager) Enabled() bool { return m != nil && m.config().Enabled }
 func shortHash(s string) string  { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:12]) }
 func (m *Manager) Workspace(owner, conversation string) (string, error) {
 	if owner == "" || conversation == "" {
-		return "", errors.New("容器执行必须绑定已认证用户与会话")
+		return "", errors.New("container execution must be bound to an authenticated user and session")
 	}
 	if !regexp.MustCompile(`^[a-zA-Z0-9_-]{1,180}$`).MatchString(conversation) {
-		return "", errors.New("会话工作区 ID 无效")
+		return "", errors.New("invalid session workspace ID")
 	}
 	root := filepath.Join(m.root, "conversations", conversation)
 	if e := os.MkdirAll(root, 0700); e != nil {
@@ -83,19 +83,19 @@ func (m *Manager) Ensure(ctx context.Context, scope, root string) (Instance, err
 	}
 	cfg := m.config()
 	if !cfg.Enabled {
-		return Instance{}, errors.New("沙箱未启用")
+		return Instance{}, errors.New("sandbox is not enabled")
 	}
 	if e := evidence.Validate(config.OperationsConfig{Sandbox: cfg}); e != nil {
 		return Instance{}, e
 	}
 	root, e := filepath.Abs(root)
 	if e != nil || !strings.HasPrefix(root, m.root+string(filepath.Separator)) || strings.ContainsAny(root, ",\n\r") {
-		return Instance{}, errors.New("沙箱工作区无效")
+		return Instance{}, errors.New("invalid sandbox workspace")
 	}
 	// Refuse symlinked workspaces rather than mounting an unexpected host path.
 	real, e := filepath.EvalSymlinks(root)
 	if e != nil || real != root {
-		return Instance{}, errors.New("沙箱工作区不能包含符号链接")
+		return Instance{}, errors.New("sandbox workspace must not contain symbolic links")
 	}
 	name := "csai-task-" + shortHash(scope)
 	uid := os.Getuid()
@@ -110,7 +110,7 @@ func (m *Manager) Ensure(ctx context.Context, scope, root string) (Instance, err
 	args := []string{"run", "--detach", "--name", name, "--label", "csai.managed=task", "--label", "csai.instance=" + m.instance, "--label", "csai.scope=" + shortHash(scope), "--user", fmt.Sprintf("%d:%d", uid, gid), "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only", "--memory", strconv.Itoa(cfg.MemoryMiB) + "m", "--memory-swap", strconv.Itoa(cfg.MemoryMiB) + "m", "--cpus", strconv.FormatFloat(cfg.CPUs, 'f', 2, 64), "--pids-limit", strconv.Itoa(cfg.PIDs), "--network", cfg.Network, "--mount", "type=bind,source=" + root + ",target=" + root, "--tmpfs", "/tmp:rw,nosuid,nodev,size=268435456,mode=1777", "--workdir", root, "--env", "TMPDIR=/tmp", "--env", "HOME=/tmp", "--entrypoint", "/bin/sh", cfg.Image, "-c", "while :; do sleep 3600; done"}
 	out, e := m.run(ctx, args...)
 	if e != nil {
-		return Instance{}, fmt.Errorf("创建沙箱失败（请检查 Docker、镜像和网络配置）: %s", safeDockerError(out))
+		return Instance{}, fmt.Errorf("failed to create sandbox (check Docker, image, and network configuration): %s", safeDockerError(out))
 	}
 	instance := Instance{Name: name, Scope: scope, Root: root, Image: cfg.Image, Network: cfg.Network, CreatedAt: time.Now().UTC()}
 	m.instances[scope] = instance
@@ -209,7 +209,7 @@ func (m *Manager) Stop(scope string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	if _, e := m.run(ctx, "rm", "--force", instance.Name); e != nil {
-		return errors.New("无法确认沙箱停止")
+		return errors.New("could not confirm sandbox stopped")
 	}
 	m.mu.Lock()
 	delete(m.instances, scope)
@@ -246,7 +246,7 @@ func Confine(root, path string, existing bool) (string, error) {
 	path = filepath.Clean(path)
 	rel, e := filepath.Rel(root, path)
 	if e != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", errors.New("路径超出沙箱工作区")
+		return "", errors.New("path is outside the sandbox workspace")
 	}
 	probe := path
 	for {
@@ -254,7 +254,7 @@ func Confine(root, path string, existing bool) (string, error) {
 		if e == nil {
 			rr, e := filepath.Rel(root, real)
 			if e != nil || rr == ".." || strings.HasPrefix(rr, ".."+string(filepath.Separator)) {
-				return "", errors.New("符号链接超出沙箱工作区")
+				return "", errors.New("symbolic link points outside the sandbox workspace")
 			}
 			break
 		}
@@ -278,14 +278,14 @@ func (m *Manager) Reconcile(ctx context.Context) error {
 	}
 	out, e := m.run(ctx, "ps", "--all", "--quiet", "--filter", "label=csai.managed=task", "--filter", "label=csai.instance="+m.instance)
 	if e != nil {
-		return errors.New("Docker 不可用，无法核对旧沙箱")
+		return errors.New("Docker is unavailable; cannot reconcile old sandboxes")
 	}
 	for _, id := range strings.Fields(string(out)) {
 		if !regexp.MustCompile(`^[a-f0-9]{12,64}$`).MatchString(id) {
-			return errors.New("Docker 返回无效容器标识")
+			return errors.New("Docker returned an invalid container ID")
 		}
 		if _, e = m.run(ctx, "rm", "--force", id); e != nil {
-			return errors.New("无法清理旧沙箱")
+			return errors.New("failed to clean up old sandbox")
 		}
 	}
 	return nil

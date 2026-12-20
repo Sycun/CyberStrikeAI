@@ -83,7 +83,7 @@ func TestSharedCollectionCoverageAndRetestFact(t *testing.T) {
 	if err != nil || total != 1 || observed != 0 {
 		t.Fatalf("unreviewed retest counted as confirmed coverage: total=%d observed=%d err=%v", total, observed, err)
 	}
-	if _, err = db.SaveProjectFact(&ProjectFact{ProjectID: project.ID, FactKey: "note/reviewed", Summary: "reviewed", Confidence: "confirmed", ConfirmationNote: "人工复核通过", SourceConversationID: retestConv.ID}, []string{asset.ID}, []string{"exec-retest"}, true, true); err != nil {
+	if _, err = db.SaveProjectFact(&ProjectFact{ProjectID: project.ID, FactKey: "note/reviewed", Summary: "reviewed", Confidence: "confirmed", ConfirmationNote: "\u4eba\u5de5\u590d\u6838\u901a\u8fc7", SourceConversationID: retestConv.ID}, []string{asset.ID}, []string{"exec-retest"}, true, true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = db.SaveProjectFact(&ProjectFact{ProjectID: project.ID, FactKey: "note/reviewed", Summary: "should not replace", Body: "CHANGED", Confidence: "confirmed"}, []string{asset.ID}, []string{"missing-exec"}, true, true); err == nil {

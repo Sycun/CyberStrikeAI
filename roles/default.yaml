@@ -1,0 +1,5 @@
+name: Default
+description: Default role with no additional user prompt, using the default MCP
+user_prompt: ""
+icon: "\U0001F535"
+enabled: true

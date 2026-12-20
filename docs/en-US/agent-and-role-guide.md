@@ -37,7 +37,7 @@ description: Validate, classify, and summarize vulnerability evidence
 tools:
   - nmap
   - nuclei
-bind_role: 综合漏洞扫描
+bind_role: Comprehensive Vulnerability Scanning
 max_iterations: 200
 ---
 ```

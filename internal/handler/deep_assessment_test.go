@@ -96,8 +96,8 @@ func TestDeepAssessmentDetailUsesConfiguredChannelName(t *testing.T) {
 	h.config.AI = config.AIConfig{
 		DefaultChannel: "primary",
 		Channels: map[string]config.AIChannelConfig{
-			"primary":  {Name: "默认渠道", Model: "fixture-default"},
-			"qwen-max": {Name: " 自定义渠道 ", Model: "fixture-model"},
+			"primary":  {Name: "Default channel", Model: "fixture-default"},
+			"qwen-max": {Name: " Custom channel ", Model: "fixture-model"},
 		},
 	}
 	r := assessmentRouter(h, task.OwnerID)
@@ -105,8 +105,8 @@ func TestDeepAssessmentDetailUsesConfiguredChannelName(t *testing.T) {
 		model string
 		name  string
 	}{
-		{model: "qwen-max", name: "自定义渠道"},
-		{model: "", name: "默认渠道"},
+		{model: "qwen-max", name: "Custom channel"},
+		{model: "", name: "Default channel"},
 		{model: "retired-channel", name: ""},
 	} {
 		if err := h.deepAssessments.Store.Change(task.ID, "", "", "", func(saved *deepassessment.Task) error {
@@ -323,7 +323,7 @@ func TestDeepAssessmentOptionalFieldsInheritObjective(t *testing.T) {
 		{"custom scope", "inspect fixture", map[string]string{"scope": " exclude payments "}, "exclude payments", "inspect fixture", 201},
 		{"custom criteria", "inspect fixture", map[string]string{"criteria": " report evidence "}, "", "report evidence", 201},
 		{"both supplied", "inspect fixture", map[string]string{"scope": " local only ", "criteria": " original evidence "}, "local only", "original evidence", 201},
-		{"long inherited goal", strings.Repeat("目", 9000), nil, "", strings.Repeat("目", 9000), 201},
+		{"long inherited goal", strings.Repeat("g", 9000), nil, "", strings.Repeat("g", 9000), 201},
 		{"missing goal", "", nil, "", "", 400},
 		{"explicit criteria too long", "inspect fixture", map[string]string{"criteria": strings.Repeat("x", 8001)}, "", "", 400},
 	} {
