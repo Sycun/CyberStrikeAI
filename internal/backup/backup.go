@@ -315,6 +315,7 @@ func exportArchive(ctx context.Context, cfg *config.Config, configPath string, d
 	}
 	return manifest, gz.Close()
 }
+
 // StageEncrypted decrypts an encrypted backup archive with passphrase and validates its contents into dir.
 func StageEncrypted(ctx context.Context, input io.Reader, dir, passphrase string) (Manifest, error) {
 	dec, err := NewDecryptingReader(input, passphrase)

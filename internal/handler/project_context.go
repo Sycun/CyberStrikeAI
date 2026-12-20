@@ -134,9 +134,9 @@ func (h *AgentHandler) conversationProjectID(conversationID string) string {
 }
 
 // resolveMCPToolProjectID resolves the target project for task/assessment creation tools:
-// - Bound conversations automatically inherit their bound project (and reject cross-project overrides).
-// - Unbound conversations resolve an explicit project ID or unique accessible project name,
-//   or optionally fall back to config.project.default_project_id.
+//   - Bound conversations automatically inherit their bound project (and reject cross-project overrides).
+//   - Unbound conversations resolve an explicit project ID or unique accessible project name,
+//     or optionally fall back to config.project.default_project_id.
 func (h *AgentHandler) resolveMCPToolProjectID(ctx context.Context, explicitRaw, permission string, useDefaultIfUnbound bool) (string, error) {
 	if h == nil || h.db == nil {
 		return strings.TrimSpace(explicitRaw), nil

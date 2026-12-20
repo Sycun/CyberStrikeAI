@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -37,22 +38,42 @@ func validateDeletionSegment(id string) error {
 	return nil
 }
 
+func validCleanupRoot(path string) bool {
+	return filepath.IsAbs(path) && !strings.ContainsRune(path, 0)
+}
+
+// 数据库存储斜杠路径，旧清单和 filepath.Join 产生本机路径。
+// 先校验再转换，不能用 Clean 将无效路径改写成另一个文件。
+func (entry deletionRoot) localizePaths() error {
+	if !validCleanupRoot(entry.Root) {
+		return fmt.Errorf("invalid project cleanup root %q", entry.Root)
+	}
+	for _, paths := range [][]string{entry.Directories, entry.Files} {
+		for i, name := range paths {
+			slash := filepath.ToSlash(name)
+			local, err := filepath.Localize(slash)
+			if err != nil || local == "." || strings.ContainsAny(slash, "\\\x00") || (len(slash) > 1 && slash[1] == ':') {
+				return fmt.Errorf("invalid project cleanup path %q", name)
+			}
+			paths[i] = local
+		}
+	}
+	return nil
+}
+
 func (plan *projectCleanup) add(root string, directories, files []string) error {
 	if root == "" || len(directories)+len(files) == 0 {
 		return nil
-	}
-	for _, paths := range [][]string{directories, files} {
-		for _, path := range paths {
-			if !filepath.IsLocal(path) || path == "." || filepath.Clean(path) != path {
-				return fmt.Errorf("invalid project cleanup path %q", path)
-			}
-		}
 	}
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return err
 	}
-	plan.Roots = append(plan.Roots, deletionRoot{abs, directories, files})
+	entry := deletionRoot{Root: abs, Directories: slices.Clone(directories), Files: slices.Clone(files)}
+	if err := entry.localizePaths(); err != nil {
+		return err
+	}
+	plan.Roots = append(plan.Roots, entry)
 	return nil
 }
 
@@ -316,7 +337,26 @@ func (entry deletionRoot) remove() error {
 	return nil
 }
 
+// SQLite 的 Windows 盘符必须在 file URI 的路径部分，例如 file:///C:/data/kb.db。
+func knowledgeCleanupDSN(name string) string {
+	path := filepath.ToSlash(name)
+	if len(path) >= 3 && path[1:3] == ":/" {
+		path = "/" + path
+	}
+	u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=rw&_busy_timeout=5000"}
+	return u.String()
+}
+
 func (plan projectCleanup) run() error {
+	// 重启后可能读取旧版本写入的清单。先校验全部路径，再处理任何文件。
+	if plan.KnowledgeDB != "" && !validCleanupRoot(plan.KnowledgeDB) {
+		return fmt.Errorf("invalid knowledge cleanup path %q", plan.KnowledgeDB)
+	}
+	for _, entry := range plan.Roots {
+		if err := entry.localizePaths(); err != nil {
+			return err
+		}
+	}
 	for _, entry := range plan.Roots {
 		if err := entry.remove(); err != nil {
 			return err
@@ -330,8 +370,7 @@ func (plan projectCleanup) run() error {
 	} else if err != nil {
 		return err
 	}
-	u := url.URL{Scheme: "file", Path: plan.KnowledgeDB, RawQuery: "mode=rw&_busy_timeout=5000"}
-	conn, err := sql.Open("sqlite3", u.String())
+	conn, err := sql.Open("sqlite3", knowledgeCleanupDSN(plan.KnowledgeDB))
 	if err != nil {
 		return err
 	}
@@ -376,13 +415,17 @@ func (db *DB) FinishProjectDeletion(id string) error {
 	return nil
 }
 
-func (db *DB) retryProjectDeletions() {
+func (db *DB) retryProjectDeletions() error {
 	ids, err := deletionIDs(db.DB, "SELECT project_id FROM project_deletion_cleanup")
 	if err != nil {
 		db.logger.Warn("读取待清理项目失败", zap.Error(err))
-		return
+		return err
 	}
+	var failures []error
 	for _, id := range ids {
-		_ = db.FinishProjectDeletion(id)
+		if err := db.FinishProjectDeletion(id); err != nil {
+			failures = append(failures, fmt.Errorf("project %q: %w", id, err))
+		}
 	}
+	return errors.Join(failures...)
 }

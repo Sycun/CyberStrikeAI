@@ -150,9 +150,9 @@ func SamePhysicalAIChannel(a, b config.OpenAIConfig) bool {
 }
 
 type ResolvedFailoverChannel struct {
-	ID      string
-	Name    string
-	OpenAI  config.OpenAIConfig
+	ID     string
+	Name   string
+	OpenAI config.OpenAIConfig
 }
 
 // ResolveFailoverChannels resolves configured model_failover_channels against cfg.AI,

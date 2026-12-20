@@ -51,7 +51,7 @@ CyberStrikeAI 是基于 **Go + Pi** 构建的开源网络安全智能体工作�
 
 | 依赖 | 要求 | 用途 |
 | --- | --- | --- |
-| Go | 1.26.11+（[go.mod](go.mod)） | 编译后端服务与运行时构建器 |
+| Go | 1.26.12+（[go.mod](go.mod)） | 编译后端服务与运行时构建器 |
 | Node.js 与 npm | Node.js 22.19+ | 构建与运行 Pi Worker（及可选前端二次构建） |
 | Python | 3.10+，支持 `venv` | 启动脚本及 Python 工具依赖 |
 | Git | 已加入 `PATH` | 克隆源码与 Web 端一键更新 |

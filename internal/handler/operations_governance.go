@@ -264,13 +264,13 @@ func (h *OperationsHandler) Health(c *gin.Context) {
 }
 
 type reviewEvent struct {
-	ID         string         `json:"id"`
-	Category   string         `json:"category"` // tool_execution | hitl_approval | http_evidence | vulnerability
-	Timestamp  string         `json:"timestamp"`
-	Title      string         `json:"title"`
-	Status     string         `json:"status"`
-	Summary    string         `json:"summary,omitempty"`
-	Detail     map[string]any `json:"detail,omitempty"`
+	ID        string         `json:"id"`
+	Category  string         `json:"category"` // tool_execution | hitl_approval | http_evidence | vulnerability
+	Timestamp string         `json:"timestamp"`
+	Title     string         `json:"title"`
+	Status    string         `json:"status"`
+	Summary   string         `json:"summary,omitempty"`
+	Detail    map[string]any `json:"detail,omitempty"`
 }
 
 // ReviewTimeline aggregates tool executions, HITL decisions, HTTP evidence captures, and vulnerabilities

@@ -48,6 +48,7 @@ type Payload struct {
 	ResponseHeaders http.Header `json:"response_headers"`
 	Response        []byte      `json:"response"`
 }
+
 const (
 	CaptureModeDirectHTTP      = "direct_http"
 	CaptureModeStdoutBridge    = "tool_stdout_bridge"
@@ -369,6 +370,7 @@ func appendUniqueTransform(list []string, item string) []string {
 	}
 	return append(list, item)
 }
+
 type ListFilter struct {
 	Kind            string
 	ConversationID  string

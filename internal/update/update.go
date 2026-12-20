@@ -214,9 +214,9 @@ type Snapshot struct {
 	// Proxy is the redacted update proxy endpoint when configured.
 	Proxy           string `json:"proxy,omitempty"`
 	ProxyConfigured bool   `json:"proxyConfigured,omitempty"`
-	Commit           string `json:"commit"`
-	Subject          string `json:"subject"`
-	CommittedAt      string `json:"committedAt"`
+	Commit          string `json:"commit"`
+	Subject         string `json:"subject"`
+	CommittedAt     string `json:"committedAt"`
 
 	Behind int `json:"behind"`
 	Ahead  int `json:"ahead"`
