@@ -27,6 +27,24 @@
 
 .project-toolbar--stack { align-items: stretch; }
 
+.project-ledger-drawer { display: flex; flex-direction: column; gap: 12px; }
+.project-ledger-meta { display: flex; flex-direction: column; gap: 2px; }
+.project-ledger-project-row { display: flex; flex-direction: column; gap: 6px; }
+.project-ledger-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.project-ledger-loading { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; }
+.project-ledger-item-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid var(--semi-color-border);
+    background: var(--semi-color-fill-0);
+}
+.project-ledger-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.project-ledger-item-grid { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.project-ledger-footer-opt { padding-top: 4px; border-top: 1px solid var(--semi-color-border); }
+
 .project-list-name { min-width: 0; }
 .project-list-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .project-list-name-text {

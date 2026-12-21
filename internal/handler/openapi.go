@@ -1354,6 +1354,17 @@ func (h *OpenAPIHandler) GetOpenAPISpec(c *gin.Context) {
 								"enum": []string{"updated_at", "created_at"},
 							},
 						},
+						{
+							"name":        "archived",
+							"in":          "query",
+							"required":    false,
+							"description": "归档状态筛选：false/active（默认，仅活跃对话）、true/archived（仅已归档）、all（全部）",
+							"schema": map[string]interface{}{
+								"type":    "string",
+								"default": "false",
+								"enum":    []string{"false", "true", "active", "archived", "all"},
+							},
+						},
 					},
 					"responses": map[string]interface{}{
 						"200": map[string]interface{}{
@@ -2488,6 +2499,116 @@ func (h *OpenAPIHandler) GetOpenAPISpec(c *gin.Context) {
 						{"name": "conversationId", "in": "path", "required": true, "schema": map[string]interface{}{"type": "string"}},
 					},
 					"responses": map[string]interface{}{"200": map[string]interface{}{"description": "沉淀结果（facts/edges/graph）"}},
+				},
+			},
+			"/api/conversations/{id}/archive": map[string]interface{}{
+				"put": map[string]interface{}{
+					"tags":        []string{"对话管理"},
+					"summary":     "归档或恢复对话",
+					"description": "软归档或恢复指定对话，隐藏列表噪音的同时完整保留消息、执行回执与项目证据关联",
+					"operationId": "setConversationArchived",
+					"parameters": []map[string]interface{}{
+						{"name": "id", "in": "path", "required": true, "schema": map[string]interface{}{"type": "string"}},
+					},
+					"requestBody": map[string]interface{}{
+						"required": true,
+						"content": map[string]interface{}{
+							"application/json": map[string]interface{}{
+								"schema": map[string]interface{}{
+									"type":     "object",
+									"required": []string{"archived"},
+									"properties": map[string]interface{}{
+										"archived": map[string]interface{}{"type": "boolean"},
+									},
+								},
+							},
+						},
+					},
+					"responses": map[string]interface{}{
+						"200": map[string]interface{}{"description": "更新成功"},
+						"400": map[string]interface{}{"description": "请求参数错误"},
+						"404": map[string]interface{}{"description": "对话不存在"},
+						"409": map[string]interface{}{"description": "对话正在执行中"},
+					},
+				},
+			},
+			"/api/conversations/batch-archive": map[string]interface{}{
+				"post": map[string]interface{}{
+					"tags":        []string{"对话管理"},
+					"summary":     "批量归档、恢复或总结入账并归档对话",
+					"description": "支持批量归档/恢复对话，以及可选调用当前配置模型提炼非漏洞认知与已测路线至项目账本后归档",
+					"operationId": "batchArchiveConversations",
+					"requestBody": map[string]interface{}{
+						"required": true,
+						"content": map[string]interface{}{
+							"application/json": map[string]interface{}{
+								"schema": map[string]interface{}{
+									"type":     "object",
+									"required": []string{"ids"},
+									"properties": map[string]interface{}{
+										"ids":         map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string"}},
+										"archived":    map[string]interface{}{"type": "boolean", "default": true},
+										"summarize":   map[string]interface{}{"type": "boolean", "default": false},
+										"projectId":   map[string]interface{}{"type": "string"},
+										"aiChannelId": map[string]interface{}{"type": "string"},
+									},
+								},
+							},
+						},
+					},
+					"responses": map[string]interface{}{
+						"200": map[string]interface{}{"description": "批量操作完成"},
+						"400": map[string]interface{}{"description": "请求参数错误"},
+					},
+				},
+			},
+			"/api/conversations/{id}/archive-ledger/preview": map[string]interface{}{
+				"post": map[string]interface{}{
+					"tags":        []string{"对话管理"},
+					"summary":     "预览对话提炼至项目账本的候选条目",
+					"description": "调用当前配置模型提炼会话中的环境/资产侧写、认证特征与已排除阴性路线，返回待确认账本条目预览（不写库）",
+					"operationId": "previewConversationArchiveLedger",
+					"parameters": []map[string]interface{}{
+						{"name": "id", "in": "path", "required": true, "schema": map[string]interface{}{"type": "string"}},
+					},
+					"responses": map[string]interface{}{
+						"200": map[string]interface{}{"description": "提炼预览结果"},
+						"400": map[string]interface{}{"description": "请求参数错误"},
+						"403": map[string]interface{}{"description": "缺少对话读取或目标项目写入权限"},
+					},
+				},
+			},
+			"/api/conversations/{id}/archive-ledger/commit": map[string]interface{}{
+				"post": map[string]interface{}{
+					"tags":        []string{"对话管理"},
+					"summary":     "提交项目账本条目并可选归档对话",
+					"description": "将审核确认（或自动提炼）的账本条目写入项目事实黑板与资产关联记录，并可选归档来源对话",
+					"operationId": "commitConversationArchiveLedger",
+					"parameters": []map[string]interface{}{
+						{"name": "id", "in": "path", "required": true, "schema": map[string]interface{}{"type": "string"}},
+					},
+					"responses": map[string]interface{}{
+						"200": map[string]interface{}{"description": "账本写入与归档结果"},
+						"400": map[string]interface{}{"description": "请求参数错误"},
+						"403": map[string]interface{}{"description": "缺少目标项目写入权限"},
+						"409": map[string]interface{}{"description": "对话正在执行中"},
+					},
+				},
+			},
+			"/api/deep-assessments/{id}/sync-ledger": map[string]interface{}{
+				"post": map[string]interface{}{
+					"tags":        []string{"任务管理"},
+					"summary":     "同步深度测评覆盖账本并归档步骤会话",
+					"description": "将深度测评已排除/未发现的覆盖账本记录与已关闭假设汇总沉淀至项目 test/* 账本事实，并归档已完成的步骤执行会话",
+					"operationId": "syncDeepAssessmentProjectLedger",
+					"parameters": []map[string]interface{}{
+						{"name": "id", "in": "path", "required": true, "schema": map[string]interface{}{"type": "string"}},
+					},
+					"responses": map[string]interface{}{
+						"200": map[string]interface{}{"description": "同步与归档结果"},
+						"403": map[string]interface{}{"description": "权限不足"},
+						"409": map[string]interface{}{"description": "测评仍在运行或存在待核对步骤"},
+					},
 				},
 			},
 			"/api/vulnerabilities": map[string]interface{}{

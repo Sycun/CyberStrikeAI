@@ -15,7 +15,8 @@ const MODE_TAG = {
 };
 
 export default function ChatHeader({
-    conversation, mode, hitlCount, conversationId, narrow, onToggleSidebar, onRefresh, projectName
+    conversation, mode, hitlCount, conversationId, narrow, onToggleSidebar, onRefresh, projectName,
+    canWrite = false, canWriteProject = false, onToggleArchive, onOpenLedger
 }) {
     const t = useT();
     const { hasPermission } = useAuth();
@@ -38,6 +39,7 @@ export default function ChatHeader({
                         <Title heading={3} className="chat-header-title chat-header-title-text" title={title}>{title}</Title>
                     </div>
                     <Space spacing={6} wrap className="chat-header-tags">
+                        {conversation?.archived && <Tag size="small" color="grey">{t('chat.archivedTag', null, '已归档')}</Tag>}
                         {conversation?.pinned && <Tag size="small" color="amber">{t('chat.pinned', null, '已置顶')}</Tag>}
                         <Tag size="small" color={modeTag.color}>{t(modeTag.key, null, modeTag.label)}</Tag>
                         {hitlCount > 0 && (
@@ -52,6 +54,28 @@ export default function ChatHeader({
                 {narrow && (
                     <Button icon={<IconMenu />} onClick={onToggleSidebar}>
                         {t('chat.conversations', null, '会话')}
+                    </Button>
+                )}
+                {conversationId && conversation && canWrite && canWriteProject && onOpenLedger && (
+                    <Button
+                        theme="borderless"
+                        type="tertiary"
+                        onClick={() => onOpenLedger(conversation)}
+                    >
+                        {conversation.archived
+                            ? t('chat.summarizeToLedger', null, '提炼至项目账本…')
+                            : t('chat.summarizeAndArchive', null, '总结入账并归档…')}
+                    </Button>
+                )}
+                {conversationId && conversation && canWrite && onToggleArchive && (
+                    <Button
+                        theme="borderless"
+                        type="tertiary"
+                        onClick={() => onToggleArchive(conversation)}
+                    >
+                        {conversation.archived
+                            ? t('chat.restoreConversation', null, '恢复对话')
+                            : t('chat.archiveConversation', null, '归档对话')}
                     </Button>
                 )}
                 {conversationId && hasPermission('monitor:read') && (

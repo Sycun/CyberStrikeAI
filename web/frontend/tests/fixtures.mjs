@@ -71,9 +71,15 @@ const STREAM_ID = 'fixture-stream-conversation';
 export function conversationListFixture(items, url) {
     const search = url.searchParams.get('search') || '';
     const project = url.searchParams.get('project_id') || '';
+    const archivedParam = (url.searchParams.get('archived') || '').toLowerCase();
     const offset = Number(url.searchParams.get('offset') || 0);
     const limit = Number(url.searchParams.get('limit') || 50);
-    const matching = items.filter(item => item.title.includes(search));
+    const matching = items.filter(item => {
+        if (!item.title.includes(search)) return false;
+        if (archivedParam === 'all') return true;
+        if (archivedParam === 'true' || archivedParam === '1' || archivedParam === 'archived') return Boolean(item.archived);
+        return !item.archived;
+    });
     const filtered = matching.filter(item => !project || (item.projectId || '__none__') === project);
     const response = { conversations: filtered.slice(offset, offset + limit), total: filtered.length };
     if (url.searchParams.get('group_by_project') === '1') {

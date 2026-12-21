@@ -1,17 +1,17 @@
 package database
 
 import (
-	"database/sql"
 	"fmt"
 	"strings"
 )
 
 // ProjectStats 项目聚合统计。
 type ProjectStats struct {
-	FactCount         int `json:"fact_count"`
-	VulnCount         int `json:"vuln_count"`
-	ConversationCount int `json:"conversation_count"`
-	SparseFactCount   int `json:"sparse_fact_count"`
+	FactCount                 int `json:"fact_count"`
+	VulnCount                 int `json:"vuln_count"`
+	ConversationCount         int `json:"conversation_count"`
+	ArchivedConversationCount int `json:"archived_conversation_count"`
+	SparseFactCount           int `json:"sparse_fact_count"`
 }
 
 // GetProjectStatsCounts 统计项目下事实、漏洞、对话数量（不含 sparse，由 project 包补全）。
@@ -37,10 +37,16 @@ func (db *DB) GetProjectStatsCounts(projectID string) (*ProjectStats, error) {
 		return nil, fmt.Errorf("统计漏洞失败: %w", err)
 	}
 	if err := db.QueryRow(
-		`SELECT COUNT(*) FROM conversations WHERE project_id = ?`,
+		`SELECT COUNT(*) FROM conversations WHERE project_id = ? AND COALESCE(archived, 0) = 0`,
 		projectID,
 	).Scan(&stats.ConversationCount); err != nil {
 		return nil, fmt.Errorf("统计对话失败: %w", err)
+	}
+	if err := db.QueryRow(
+		`SELECT COUNT(*) FROM conversations WHERE project_id = ? AND COALESCE(archived, 0) != 0`,
+		projectID,
+	).Scan(&stats.ArchivedConversationCount); err != nil {
+		return nil, fmt.Errorf("统计已归档对话失败: %w", err)
 	}
 	return stats, nil
 }
@@ -79,47 +85,32 @@ func (db *DB) ListProjectFactsForSparseCheck(projectID string) ([]struct {
 }
 
 // ListConversationsByProjectID 列出绑定到项目的对话。
-func (db *DB) ListConversationsByProjectID(projectID string, limit, offset int) ([]*Conversation, error) {
+func (db *DB) ListConversationsByProjectID(projectID string, limit, offset int, archiveFilter ...string) ([]*Conversation, error) {
 	if limit <= 0 {
 		limit = 100
 	}
+	where := " WHERE project_id = ?"
+	args := []interface{}{projectID}
+	where, args = appendConversationArchiveFilter(where, args, resolveConversationArchiveFilter(archiveFilter...), "")
+	args = append(args, limit, offset)
 	rows, err := db.Query(
-		`SELECT id, title, COALESCE(pinned, 0), created_at, updated_at, project_id, role_name
-		 FROM conversations WHERE project_id = ? ORDER BY updated_at DESC LIMIT ? OFFSET ?`,
-		projectID, limit, offset,
+		`SELECT id, title, COALESCE(pinned, 0), COALESCE(archived, 0), archived_at, created_at, updated_at, project_id, role_name, agent_mode
+		 FROM conversations`+where+` ORDER BY updated_at DESC LIMIT ? OFFSET ?`,
+		args...,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("查询项目对话失败: %w", err)
 	}
 	defer rows.Close()
-
-	var conversations []*Conversation
-	for rows.Next() {
-		var conv Conversation
-		var createdAt, updatedAt string
-		var pinned int
-		var pid sql.NullString
-		var roleName sql.NullString
-		if err := rows.Scan(&conv.ID, &conv.Title, &pinned, &createdAt, &updatedAt, &pid, &roleName); err != nil {
-			return nil, err
-		}
-		if pid.Valid {
-			conv.ProjectID = strings.TrimSpace(pid.String)
-		}
-		if roleName.Valid {
-			conv.RoleName = normalizeConversationRoleName(roleName.String)
-		}
-		conv.CreatedAt = parseDBTime(createdAt)
-		conv.UpdatedAt = parseDBTime(updatedAt)
-		conv.Pinned = pinned != 0
-		conversations = append(conversations, &conv)
-	}
-	return conversations, rows.Err()
+	return scanConversationRows(rows)
 }
 
 // CountConversationsByProjectID 统计项目绑定对话数。
-func (db *DB) CountConversationsByProjectID(projectID string) (int, error) {
+func (db *DB) CountConversationsByProjectID(projectID string, archiveFilter ...string) (int, error) {
 	var n int
-	err := db.QueryRow(`SELECT COUNT(*) FROM conversations WHERE project_id = ?`, projectID).Scan(&n)
+	where := " WHERE project_id = ?"
+	args := []interface{}{projectID}
+	where, args = appendConversationArchiveFilter(where, args, resolveConversationArchiveFilter(archiveFilter...), "")
+	err := db.QueryRow(`SELECT COUNT(*) FROM conversations`+where, args...).Scan(&n)
 	return n, err
 }

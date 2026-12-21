@@ -11,6 +11,7 @@ import { consumeAgentHandoff, peekAgentHandoff } from '../../lib/agent-handoff';
 import { useDebounced, useInterval, useLocalStorage, useResource } from '../../components/hooks';
 import { toastError, toastSuccess, toastWarning } from '../../components/ui';
 import ProjectFormModal from '../projects/project-form';
+import ArchiveLedgerDrawer from '../projects/ArchiveLedgerDrawer';
 import ActiveTasksBar, { FINAL_TASK_STATUSES } from './ActiveTasksBar';
 import ChatHeader from './ChatHeader';
 import ChatSettings from './ChatSettings';
@@ -79,6 +80,8 @@ export default function Page() {
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebounced(search, 350);
     const [projectFilter, setProjectFilter] = useState('');
+    const [archiveFilter, setArchiveFilter] = useState('active');
+    const [ledgerTarget, setLedgerTarget] = useState(null);
     const [projectGroup, setProjectGroup] = useState(DEFAULT_WORKSPACE);
     const [groupOpen, setGroupOpen] = useState(true);
     const [page, setPage] = useState(1);
@@ -151,11 +154,12 @@ export default function Page() {
                 offset: (page - 1) * PAGE_SIZE,
                 search: debouncedSearch || undefined,
                 project_id: projectGroup,
-                group_by_project: 1
+                group_by_project: 1,
+                ...(archiveFilter === 'archived' ? { archived: 'true' } : {})
             }, { signal })),
-            projectGroup, page, search: debouncedSearch
+            projectGroup, page, search: debouncedSearch, archiveFilter
         }),
-        [page, debouncedSearch, projectGroup]
+        [page, debouncedSearch, projectGroup, archiveFilter]
     );
 
     const reloadConversations = useRef(conversations.reload);
@@ -192,7 +196,9 @@ export default function Page() {
     };
 
     const groups = Array.isArray(conversations.data?.projectGroups) ? conversations.data.projectGroups : [];
-    const currentGroup = conversations.data?.projectGroup === projectGroup && conversations.data?.search === debouncedSearch;
+    const currentGroup = conversations.data?.projectGroup === projectGroup
+        && conversations.data?.search === debouncedSearch
+        && conversations.data?.archiveFilter === archiveFilter;
     const currentPage = currentGroup && conversations.data?.page === page;
     const listItems = currentPage && Array.isArray(conversations.data.conversations) ? conversations.data.conversations : [];
     const groupTotal = currentGroup ? conversations.data.total || 0 : 0;
@@ -500,7 +506,8 @@ export default function Page() {
     }, [conversations.data, detail.conversation]);
 
     const {
-        createConversation, renameConversation, togglePin, deleteConversation, batchDelete, deleteTurn
+        createConversation, renameConversation, togglePin, toggleArchive,
+        deleteConversation, batchDelete, batchArchive, deleteTurn
     } = useConversationActions({
         t,
         conversationRef,
@@ -832,6 +839,8 @@ export default function Page() {
             projectId={projectFilter}
             onProjectChange={value => { setProjectFilter(value || ''); openGroup(value || DEFAULT_WORKSPACE); }}
             projects={projects}
+            archiveFilter={archiveFilter}
+            onArchiveFilterChange={next => { setArchiveFilter(next); setPage(1); }}
             page={page}
             pageSize={PAGE_SIZE}
             onPageChange={setPage}
@@ -840,9 +849,17 @@ export default function Page() {
             onCreate={startNewChat}
             onRename={renameConversation}
             onPin={togglePin}
+            onToggleArchive={toggleArchive}
+            onOpenLedger={item => setLedgerTarget(item)}
             onDelete={deleteConversation}
             onBatchDelete={batchDelete}
+            onBatchArchive={(ids, opts) => batchArchive(ids, {
+                ...opts,
+                projectId: projectGroup !== DEFAULT_WORKSPACE ? projectGroup : newProjectId,
+                aiChannelId: model.channel || undefined
+            })}
             canWrite={canWrite}
+            canWriteProject={canCreateProject}
             canDelete={canDelete}
             activeTasks={activeTasks}
             knownConversations={knownConversations}
@@ -870,6 +887,10 @@ export default function Page() {
                     conversationId={conversationId}
                     narrow={narrow}
                     onToggleSidebar={() => setSidebarOpen(true)}
+                    canWrite={canWrite}
+                    canWriteProject={canCreateProject}
+                    onToggleArchive={toggleArchive}
+                    onOpenLedger={item => setLedgerTarget(item)}
                     onRefresh={() => {
                         reloadActiveTasks.current?.({ silent: true, force: true });
                         reloadConversations.current?.();
@@ -974,9 +995,25 @@ export default function Page() {
                         onPickFiles={uploadFiles}
                         onRemoveAttachment={removeAttachment}
                         uploading={attachments.filter(item => item.uploading).length}
+                        archived={Boolean(conversationId && conversation?.archived)}
+                        onRestore={conversation ? () => toggleArchive(conversation) : undefined}
                     />
                 </div>
             </section>
+            <ArchiveLedgerDrawer
+                visible={Boolean(ledgerTarget)}
+                conversation={ledgerTarget}
+                defaultProjectId={ledgerTarget?.projectId || newProjectId || ''}
+                projects={projects}
+                aiChannelId={model.channel || ''}
+                onClose={() => setLedgerTarget(null)}
+                onCompleted={() => {
+                    conversations.reload();
+                    if (ledgerTarget?.id && ledgerTarget.id === conversationId) {
+                        void loadDetail(conversationId, { silent: true, force: true });
+                    }
+                }}
+            />
             {projectFormOpen && (
                 <ProjectFormModal
                     visible

@@ -265,7 +265,9 @@ CREATE TABLE conversations (
     webshell_connection_id TEXT,
     project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
     owner_user_id TEXT,
-    agent_profile TEXT NOT NULL DEFAULT ''
+    agent_profile TEXT NOT NULL DEFAULT '',
+    archived INTEGER NOT NULL DEFAULT 0,
+    archived_at DATETIME
 );
 
 CREATE TABLE hitl_conversation_configs (
@@ -877,6 +879,8 @@ CREATE INDEX idx_chain_nodes_conversation ON attack_chain_nodes(conversation_id)
 CREATE INDEX idx_chat_upload_artifacts_conversation ON chat_upload_artifacts(conversation_id);
 
 CREATE INDEX idx_chat_upload_artifacts_owner ON chat_upload_artifacts(owner_user_id);
+
+CREATE INDEX idx_conversations_archived ON conversations(archived);
 
 CREATE INDEX idx_conversations_pinned ON conversations(pinned);
 

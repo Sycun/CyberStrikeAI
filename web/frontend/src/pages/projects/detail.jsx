@@ -53,7 +53,15 @@ export default function ProjectDetail({ projectId, tab, refreshToken = 0, onTabC
     const metrics = [
         { id: 'facts', label: t('projects.facts', null, '事实'), value: stats.data?.fact_count ?? '—', loading: stats.loading },
         { id: 'vulns', label: t('projects.vulnerabilityManagement', null, '漏洞'), value: stats.data?.vuln_count ?? '—', loading: stats.loading },
-        { id: 'conversations', label: t('projects.tabConversations', null, '关联对话'), value: stats.data?.conversation_count ?? '—', loading: stats.loading },
+        {
+            id: 'conversations',
+            label: t('projects.tabConversations', null, '关联对话'),
+            value: stats.data?.conversation_count ?? '—',
+            detail: (stats.data?.archived_conversation_count || 0) > 0
+                ? t('projects.archivedCountHint', { count: stats.data.archived_conversation_count }, `已归档 ${stats.data.archived_conversation_count}`)
+                : undefined,
+            loading: stats.loading
+        },
         {
             id: 'sparse',
             label: t('projects.factBodySparse', null, '待补全'),

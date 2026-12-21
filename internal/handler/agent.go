@@ -900,6 +900,9 @@ func (h *AgentHandler) ProcessMessageForRobotAt(ctx context.Context, platform st
 		if exists, getErr := h.db.ConversationExists(conversationID); getErr != nil || !exists || !h.db.UserCanAccessResource(ownerUserID, principal.ScopeFor("chat:write"), "conversation", conversationID) {
 			return "", "", fmt.Errorf("对话不存在")
 		}
+		if archived, archErr := h.db.IsConversationArchived(conversationID); archErr == nil && archived {
+			return "", "", fmt.Errorf("对话已归档，请先恢复对话后再继续发送消息")
+		}
 	}
 
 	// Claim conversation execution slot before persisting messages so deferred

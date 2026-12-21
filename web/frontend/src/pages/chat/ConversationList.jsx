@@ -43,8 +43,8 @@ function isUnreadRow(item, active, running, seen, baseline) {
 
 function ConversationRow({
     item, active, editing, editingTitle, onStartEdit, onEditingTitle, onCommitEdit, onCancelEdit,
-    onSelect, onPin, onDelete, canWrite, canDelete, selected, onToggleSelect, batchMode,
-    running, unread
+    onSelect, onPin, onToggleArchive, onOpenLedger, onDelete, canWrite, canWriteProject, canDelete,
+    selected, onToggleSelect, batchMode, running, unread
 }) {
     const navigate = useNavigate();
     const { hasPermission } = useAuth();
@@ -112,8 +112,13 @@ function ConversationRow({
                         </span>
                         <span className="chat-conv-meta">
                             {formatDateTime(item.updatedAt || item.createdAt)}
-                            {(running || unread) && (
+                            {(running || unread || item.archived) && (
                                 <span className="chat-conv-badges" aria-hidden="true">
+                                    {item.archived && (
+                                        <span className="chat-conv-badge chat-conv-badge--archived" title={t('chat.archivedTag', null, '已归档')}>
+                                            {t('chat.archivedTag', null, '已归档')}
+                                        </span>
+                                    )}
                                     {running && (
                                         <span className="chat-conv-badge chat-conv-badge--running" title={t('chat.runningBadge', null, '正在运行')}>
                                             {t('chat.runningShort', null, '运行中')}
@@ -143,6 +148,26 @@ function ConversationRow({
                                         setDownloadMenuOpen(false);
                                         setGraphOpen(true);
                                     } }] : []),
+                                    ...(canWrite && canWriteProject ? [{
+                                        node: 'item',
+                                        name: item.archived
+                                            ? t('chat.summarizeToLedger', null, '提炼至项目账本…')
+                                            : t('chat.summarizeAndArchive', null, '总结入账并归档…'),
+                                        onClick: () => {
+                                            setDownloadMenuOpen(false);
+                                            onOpenLedger?.(item);
+                                        }
+                                    }] : []),
+                                    ...(canWrite ? [{
+                                        node: 'item',
+                                        name: item.archived
+                                            ? t('chat.restoreConversation', null, '恢复对话')
+                                            : t('chat.archiveConversation', null, '归档对话'),
+                                        onClick: () => {
+                                            setDownloadMenuOpen(false);
+                                            onToggleArchive?.(item);
+                                        }
+                                    }] : []),
                                     { node: 'title', name: downloadLabel },
                                     { node: 'item', name: t('contextMenu.downloadMarkdownSummary', null, '简版'), onClick: () => download(false) },
                                     { node: 'item', name: t('contextMenu.downloadMarkdownFull', null, '完整版'), onClick: () => download(true) }
@@ -187,10 +212,11 @@ function ConversationRow({
 export default function ConversationList({
     items, groups, expandedGroup, groupTotal, onToggleGroup, loading, error, onRetry,
     search, onSearch, projectId, onProjectChange, projects,
+    archiveFilter = 'active', onArchiveFilterChange,
     page, pageSize, onPageChange,
     selectedId, onSelect, onCreate,
-    onRename, onPin, onDelete, onBatchDelete,
-    canWrite, canDelete,
+    onRename, onPin, onToggleArchive, onOpenLedger, onDelete, onBatchDelete, onBatchArchive,
+    canWrite, canWriteProject = false, canDelete,
     activeTasks = [], knownConversations
 }) {
     const t = useT();
@@ -200,6 +226,7 @@ export default function ConversationList({
     const [editingId, setEditingId] = useState('');
     const [editingTitle, setEditingTitle] = useState('');
     const [batchMode, setBatchMode] = useState(false);
+    const [batchBusy, setBatchBusy] = useState('');
     const [selectedIds, setSelectedIds] = useState([]);
     const [seen, setSeen] = useState(readSeen);
     const [seenAt, setSeenAt] = useState(readSeenAt);
@@ -277,7 +304,7 @@ export default function ConversationList({
     useEffect(() => {
         setSelectedIds([]);
         setBatchMode(false);
-    }, [page, projectId, search, expandedGroup]);
+    }, [page, projectId, search, expandedGroup, archiveFilter]);
 
     const projectOptions = useMemo(() => ([
         { value: '', label: t('chat.filterAllProjects', null, '全部项目') },
@@ -309,7 +336,9 @@ export default function ConversationList({
             {loading && !list.length && <Skeleton placeholder={<Skeleton.Paragraph rows={6} />} loading />}
             {!loading && !error && !list.length && (
                 <Empty
-                    title={t('chat.noHistoryConversations', null, '暂无历史对话')}
+                    title={archiveFilter === 'archived'
+                        ? t('chat.noArchivedConversations', null, '暂无已归档对话')
+                        : t('chat.noHistoryConversations', null, '暂无历史对话')}
                     description={null}
                     className="chat-sidebar-empty"
                 />
@@ -332,8 +361,11 @@ export default function ConversationList({
                         onCancelEdit={() => setEditingId('')}
                         onSelect={onSelect}
                         onPin={onPin}
+                        onToggleArchive={onToggleArchive}
+                        onOpenLedger={onOpenLedger}
                         onDelete={onDelete}
                         canWrite={canWrite}
+                        canWriteProject={canWriteProject}
                         canDelete={canDelete}
                         batchMode={batchMode}
                         selected={selectedIds.includes(item.id)}
@@ -372,9 +404,26 @@ export default function ConversationList({
                 />
             </div>
             <div className="chat-sidebar-tools">
-                <Text type="tertiary" size="small">{t('chat.recentConversations', null, '最近对话')} · {groups.reduce((total, group) => total + group.total, 0)}</Text>
+                <Text type="tertiary" size="small">
+                    {archiveFilter === 'archived'
+                        ? t('chat.archiveViewArchived', null, '已归档')
+                        : t('chat.recentConversations', null, '最近对话')}
+                    {' · '}
+                    {groups.reduce((total, group) => total + group.total, 0)}
+                </Text>
                 <div className="chat-sidebar-tools-actions">
-                    {canDelete && list.length > 0 && (
+                    {onArchiveFilterChange && (
+                        <Button
+                            size="small"
+                            theme={archiveFilter === 'archived' ? 'solid' : 'borderless'}
+                            onClick={() => onArchiveFilterChange(archiveFilter === 'archived' ? 'active' : 'archived')}
+                        >
+                            {archiveFilter === 'archived'
+                                ? t('chat.archiveViewActive', null, '活跃会话')
+                                : t('chat.archiveViewArchived', null, '已归档')}
+                        </Button>
+                    )}
+                    {(canWrite || canDelete) && list.length > 0 && (
                         <Button
                             size="small"
                             theme={batchMode ? 'solid' : 'borderless'}
@@ -402,30 +451,98 @@ export default function ConversationList({
                         className="chat-batch-select-all"
                         checked={allSelected}
                         indeterminate={partiallySelected}
-                        disabled={loading || !list.length}
+                        disabled={loading || !list.length || Boolean(batchBusy)}
                         onChange={event => setSelectedIds(event.target.checked ? list.map(item => item.id) : [])}
                     >
                         {t('chat.selectPage', null, '全选本页')}
                     </Checkbox>
                     <Text size="small">{t('chat.selectedCount', null, '已选')} {selectedIds.length}</Text>
-                    <Button
-                        size="small"
-                        type="danger"
-                        disabled={!selectedIds.length}
-                        onClick={async () => {
-                            await onBatchDelete(selectedIds);
-                            setSelectedIds([]);
-                            setBatchMode(false);
-                        }}
-                    >
-                        {t('chat.batchDelete', null, '批量删除')}
-                    </Button>
+                    <div className="chat-batch-actions">
+                        {canWrite && archiveFilter !== 'archived' && canWriteProject && onBatchArchive && (
+                            <Button
+                                size="small"
+                                type="primary"
+                                loading={batchBusy === 'summarize'}
+                                disabled={!selectedIds.length || Boolean(batchBusy)}
+                                onClick={async () => {
+                                    setBatchBusy('summarize');
+                                    try {
+                                        await onBatchArchive(selectedIds, { archived: true, summarize: true });
+                                        setSelectedIds([]);
+                                        setBatchMode(false);
+                                    } finally {
+                                        setBatchBusy('');
+                                    }
+                                }}
+                            >
+                                {t('chat.batchSummarizeArchive', null, '总结并归档')}
+                            </Button>
+                        )}
+                        {canWrite && archiveFilter !== 'archived' && onBatchArchive && (
+                            <Button
+                                size="small"
+                                loading={batchBusy === 'archive'}
+                                disabled={!selectedIds.length || Boolean(batchBusy)}
+                                onClick={async () => {
+                                    setBatchBusy('archive');
+                                    try {
+                                        await onBatchArchive(selectedIds, { archived: true, summarize: false });
+                                        setSelectedIds([]);
+                                        setBatchMode(false);
+                                    } finally {
+                                        setBatchBusy('');
+                                    }
+                                }}
+                            >
+                                {t('chat.batchArchive', null, '批量归档')}
+                            </Button>
+                        )}
+                        {canWrite && archiveFilter === 'archived' && onBatchArchive && (
+                            <Button
+                                size="small"
+                                loading={batchBusy === 'restore'}
+                                disabled={!selectedIds.length || Boolean(batchBusy)}
+                                onClick={async () => {
+                                    setBatchBusy('restore');
+                                    try {
+                                        await onBatchArchive(selectedIds, { archived: false, summarize: false });
+                                        setSelectedIds([]);
+                                        setBatchMode(false);
+                                    } finally {
+                                        setBatchBusy('');
+                                    }
+                                }}
+                            >
+                                {t('chat.batchRestore', null, '批量恢复')}
+                            </Button>
+                        )}
+                        {canDelete && (
+                            <Button
+                                size="small"
+                                type="danger"
+                                disabled={!selectedIds.length || Boolean(batchBusy)}
+                                onClick={async () => {
+                                    await onBatchDelete(selectedIds);
+                                    setSelectedIds([]);
+                                    setBatchMode(false);
+                                }}
+                            >
+                                {t('chat.batchDelete', null, '批量删除')}
+                            </Button>
+                        )}
+                    </div>
                 </div>
             )}
             <div className="chat-conv-list">
                 <ErrorBanner error={error} onRetry={onRetry} />
                 {!groups.length && !loading && !error && (
-                    <Empty title={t('chat.noHistoryConversations', null, '暂无历史对话')} description={null} className="chat-sidebar-empty" />
+                    <Empty
+                        title={archiveFilter === 'archived'
+                            ? t('chat.noArchivedConversations', null, '暂无已归档对话')
+                            : t('chat.noHistoryConversations', null, '暂无历史对话')}
+                        description={null}
+                        className="chat-sidebar-empty"
+                    />
                 )}
                 {groups.map(group => {
                     const expanded = group.id === expandedGroup;

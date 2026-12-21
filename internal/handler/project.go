@@ -177,9 +177,14 @@ func (h *ProjectHandler) ListProjectConversations(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "项目不存在"})
 		return
 	}
+	archiveMode, archErr := database.ParseConversationArchiveFilter(c.Query("archived"))
+	if archErr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": archErr.Error()})
+		return
+	}
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "100"))
 	offset, _ := strconv.Atoi(c.Query("offset"))
-	list, err := h.db.ListConversationsByProjectID(projectID, limit, offset)
+	list, err := h.db.ListConversationsByProjectID(projectID, limit, offset, archiveMode)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -187,12 +192,16 @@ func (h *ProjectHandler) ListProjectConversations(c *gin.Context) {
 	if list == nil {
 		list = []*database.Conversation{}
 	}
-	total, _ := h.db.CountConversationsByProjectID(projectID)
+	total, _ := h.db.CountConversationsByProjectID(projectID, archiveMode)
+	activeTotal, _ := h.db.CountConversationsByProjectID(projectID, database.ConversationArchiveActive)
+	archivedTotal, _ := h.db.CountConversationsByProjectID(projectID, database.ConversationArchiveArchived)
 	c.JSON(http.StatusOK, gin.H{
-		"conversations": list,
-		"total":         total,
-		"limit":         limit,
-		"offset":        offset,
+		"conversations":  list,
+		"total":          total,
+		"active_total":   activeTotal,
+		"archived_total": archivedTotal,
+		"limit":          limit,
+		"offset":         offset,
 	})
 }
 

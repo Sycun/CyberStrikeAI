@@ -556,6 +556,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	conversationHandler.SetAudit(auditSvc)
 	conversationHandler.SetTaskStopper(agentHandler)
 	conversationHandler.SetTaskStateProvider(agentHandler)
+	conversationHandler.SetLedgerSummarizer(agentHandler)
 	auditHandler := handler.NewAuditHandler(db, auditSvc, log.Logger)
 	robotHandler := handler.NewRobotHandler(cfg, db, agentHandler, log.Logger)
 	robotHandler.SetAudit(auditSvc)
@@ -1394,6 +1395,7 @@ func setupRoutes(
 		protected.GET("/deep-assessments/:id/receipts", agentHandler.DeepAssessmentReceipts)
 		protected.GET("/deep-assessments/:id/report", agentHandler.DeepAssessmentReport)
 		protected.POST("/deep-assessments/:id/control/:action", agentHandler.ControlDeepAssessment)
+		protected.POST("/deep-assessments/:id/sync-ledger", agentHandler.SyncDeepAssessmentProjectLedger)
 		protected.DELETE("/deep-assessments/:id", agentHandler.DeleteDeepAssessment)
 		// 批量任务管理
 		protected.POST("/batch-tasks", agentHandler.CreateBatchQueue)
@@ -1425,6 +1427,10 @@ func setupRoutes(
 		protected.DELETE("/conversations/:id", conversationHandler.DeleteConversation)
 		protected.POST("/conversations/:id/delete-turn", conversationHandler.DeleteConversationTurn)
 		protected.PUT("/conversations/:id/pinned", conversationHandler.UpdateConversationPinned)
+		protected.PUT("/conversations/:id/archive", conversationHandler.SetConversationArchived)
+		protected.POST("/conversations/batch-archive", conversationHandler.BatchArchiveConversations)
+		protected.POST("/conversations/:id/archive-ledger/preview", conversationHandler.PreviewConversationArchiveLedger)
+		protected.POST("/conversations/:id/archive-ledger/commit", conversationHandler.CommitConversationArchiveLedger)
 
 		// 监控
 		protected.GET("/monitor", monitorHandler.Monitor)

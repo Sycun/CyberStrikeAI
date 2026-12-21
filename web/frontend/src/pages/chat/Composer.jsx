@@ -43,7 +43,9 @@ export default function Composer({
     attachments,
     onPickFiles,
     onRemoveAttachment,
-    uploading
+    uploading,
+    archived = false,
+    onRestore
 }) {
     const t = useT();
     const navigate = useNavigate();
@@ -171,7 +173,8 @@ export default function Composer({
     }, [role, roles, t]);
     const selectedRole = roleOptions.find(option => option.value === (role || '')) || roleOptions[0];
     const uploadingCount = Number(uploading) || list.filter(item => item.uploading).length;
-    const blocked = !canWrite || !canExecute;
+    const permissionBlocked = !canWrite || !canExecute;
+    const blocked = permissionBlocked || archived;
     const busy = sending || checkingRun;
     const channelId = model.channel || model.config.data?.default_channel;
     const channelName = channelId
@@ -191,7 +194,7 @@ export default function Composer({
 
     return (
         <div className="chat-composer">
-            {blocked && (
+            {permissionBlocked && (
                 <Banner
                     type="warning"
                     bordered
@@ -201,6 +204,21 @@ export default function Composer({
                         ? t('chat.noWritePermission', null, '当前账号没有对话写入权限（chat:write），发送已禁用。')
                         : t('chat.noExecutePermission', null, '当前账号没有智能体执行权限（agent:execute），发送已禁用。')}
                 />
+            )}
+            {!permissionBlocked && archived && (
+                <Banner
+                    type="info"
+                    bordered
+                    closeIcon={null}
+                    className="chat-composer-banner"
+                    description={t('chat.archivedReadOnlyBanner', null, '该对话已归档，当前处于只读查阅状态；恢复对话后可继续发送新消息。')}
+                >
+                    {onRestore && (
+                        <Button size="small" onClick={onRestore}>
+                            {t('chat.restoreConversation', null, '恢复对话')}
+                        </Button>
+                    )}
+                </Banner>
             )}
             <div className="chat-composer-shell">
                 <div className="chat-composer-box">

@@ -132,6 +132,9 @@ func (h *AgentHandler) prepareMultiAgentSession(req *ChatRequest, c *gin.Context
 		if !canAccess("conversation", conversationID) {
 			return nil, fmt.Errorf("无权访问该对话")
 		}
+		if archived, archErr := h.db.IsConversationArchived(conversationID); archErr == nil && archived {
+			return nil, fmt.Errorf("对话已归档，请先恢复对话后再继续发送消息")
+		}
 		persist, profileErr := h.applyChatAgentProfile(req, conversationID, projectID, source)
 		if profileErr != nil {
 			return nil, profileErr

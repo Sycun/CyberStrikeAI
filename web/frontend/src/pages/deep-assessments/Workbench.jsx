@@ -68,6 +68,16 @@ export default function Workbench({ id, tab, criterion, evidencePath, evidenceSt
     const canWrite = hasPermission(PERM_WRITE);
     const canDelete = hasPermission(PERM_DELETE);
     const canExecute = hasPermission('agent:execute');
+    const canWriteChat = hasPermission('chat:write');
+    const canWriteProject = hasPermission('project:write');
+    const hasStepChats = Boolean(task?.steps?.some(step => step?.conversation_id || (Array.isArray(step?.conversations) && step.conversations.length > 0)));
+    const canSyncLedgerChats = Boolean(
+        task
+        && !isActive(task)
+        && !needsReview(task)
+        && canWrite
+        && ((hasStepChats && canWriteChat) || (task.project_id && canWriteProject))
+    );
 
     const visibleTabs = useMemo(
         () => TABS.filter(item => !item.permission || hasPermission(item.permission)),
@@ -193,6 +203,38 @@ export default function Workbench({ id, tab, criterion, evidencePath, evidenceSt
         }
     };
 
+    const syncLedgerAndArchiveChats = () => {
+        if (!task || !canSyncLedgerChats) return;
+        const hasProject = Boolean(task.project_id && canWriteProject);
+        confirmAction({
+            title: t('deepAssessments.syncLedgerConfirmTitle', null, '同步覆盖账本并归档步骤会话'),
+            content: hasProject
+                ? t('deepAssessments.syncLedgerConfirmContent', null, '将本次测评已排除/未发现的覆盖记录与已关闭假设汇总沉淀至绑定项目的 test/* 账本事实中，并将已结束的步骤会话归档（原始会话与回执证据完整保留）。是否继续？')
+                : t('deepAssessments.syncLedgerArchiveChatsOnlyContent', null, '该测评未绑定项目；将归档本次测评已结束的步骤执行会话（原始会话与回执证据完整保留）。是否继续？'),
+            okText: t('deepAssessments.syncLedgerBtn', null, '同步账本并归档会话'),
+            danger: false,
+            onOk: async () => {
+                setBusy('sync-ledger');
+                try {
+                    const res = await api.post(`/deep-assessments/${id}/sync-ledger`, {
+                        archiveConversations: canWriteChat,
+                        syncLedger: hasProject
+                    });
+                    toastSuccess(t('deepAssessments.syncLedgerSuccess', {
+                        archived: Number(res?.conversations_archived || 0),
+                        created: Number(res?.facts_created || 0),
+                        updated: Number(res?.facts_updated || 0)
+                    }, `已完成：归档会话 ${Number(res?.conversations_archived || 0)} 条，沉淀账本新建 ${Number(res?.facts_created || 0)} / 更新 ${Number(res?.facts_updated || 0)} 条`));
+                    setReloadToken(value => value + 1);
+                } catch (error) {
+                    toastError(error, t('deepAssessments.syncLedgerFailed', null, '同步账本或归档会话失败'));
+                } finally {
+                    setBusy('');
+                }
+            }
+        });
+    };
+
     const removeTask = () => {
         if (!task) return;
         confirmAction({
@@ -255,6 +297,16 @@ export default function Workbench({ id, tab, criterion, evidencePath, evidenceSt
         task && !task.archived ? (
             <Button key="runtime-cfg" disabled={!canWrite || Boolean(busy)} onClick={() => setConfigOpen(true)}>
                 {t('deepAssessments.runtime.open', null, '运行配置')}
+            </Button>
+        ) : null,
+        canSyncLedgerChats ? (
+            <Button
+                key="sync-ledger"
+                disabled={Boolean(busy)}
+                loading={busy === 'sync-ledger'}
+                onClick={syncLedgerAndArchiveChats}
+            >
+                {t('deepAssessments.syncLedgerBtn', null, '同步账本并归档会话')}
             </Button>
         ) : null,
         <Button
