@@ -256,6 +256,8 @@ body[theme-mode="dark"] :is(.cs-severity-tag, .cs-stat-card)[data-severity="crit
 .cs-json-viewer { border: 1px solid var(--semi-color-border); border-radius: 8px; overflow: hidden; }
 .cs-json-viewer-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--semi-color-fill-0); }
 .cs-json-viewer-body { margin: 0; padding: 16px; max-height: 420px; overflow: auto; font-size: 12px; line-height: 1.65; font-family: "SFMono-Regular", Consolas, monospace; }
+.cs-notification-trigger { position: relative; }
+.cs-notification-trigger .semi-badge { position: static; display: inline-flex; }
 .cs-notification-panel { width: min(340px, calc(100vw - 48px)); max-height: 420px; display: flex; flex-direction: column; }
 .cs-notification-head {
     display: flex;

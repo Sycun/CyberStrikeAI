@@ -333,6 +333,73 @@ test('navigation: four Semi groups, parent expansion, child selection and collap
     await expect.poll(() => page.evaluate(() => localStorage.getItem('csai-nav-collapsed'))).toBe('0');
 });
 
+for (const layout of ['sidebar', 'collapsed', 'mobile']) {
+    test(`navigation: action buttons toggle their own popup in the ${layout} layout`, async ({ page, mockApi }, testInfo) => {
+        if (layout === 'mobile') await page.setViewportSize({ width: 390, height: 844 });
+        if (layout === 'collapsed') {
+            mockApi.respond('GET', '/api/notifications/summary', { json: {
+                unreadCount: 100, items: [{ id: 'notice', title: '示例未读通知', read: false }]
+            } });
+        }
+        const main = await visit(page, 'dashboard');
+        const actions = page.locator('.cs-nav-footer-actions, .cs-nav-footer-flyout, .cs-header-actions');
+        if (layout === 'collapsed') {
+            await button(page, label('nav.collapse')).click();
+            const account = page.locator('.cs-nav-compact-account');
+            await account.click();
+            await expect(actions).toBeVisible();
+            await account.click();
+            await expect(actions).toBeHidden();
+            await account.click();
+        }
+        const notifications = page.locator('.cs-notification-panel');
+        const english = page.getByRole('menuitem', { name: 'English', exact: true });
+        const controls = [
+            [label('notifications.title'), notifications],
+            ['zh-CN', english],
+            [label('theme.system'), page.getByRole('menuitem', { name: label('theme.dark'), exact: true })],
+            [label('auth.userMenu'), page.getByRole('menuitem', { name: label('auth.refreshSession'), exact: true })]
+        ];
+        for (const [name, popup] of controls) {
+            const trigger = button(actions, name);
+            await trigger.click();
+            await expect(popup).toBeVisible();
+            await trigger.click();
+            await expect(popup, name).toBeHidden();
+            await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        }
+        await button(actions, label('notifications.title')).click();
+        await expect(notifications).toBeInViewport();
+        if (layout === 'collapsed') await expect(actions.locator('.semi-badge-count')).toHaveText('99+');
+        await screenshot(page, testInfo, 'notifications-' + layout);
+        await button(actions, 'zh-CN').click();
+        await expect(notifications).toBeHidden();
+        await expect(english).toBeVisible();
+        await main.locator('.cs-page-title').click();
+        await expect(english).toBeHidden();
+        if (layout === 'collapsed') {
+            await page.locator('.cs-nav-compact-account').click();
+            await button(actions, label('theme.system')).click();
+            await page.getByRole('menuitem', { name: label('theme.dark'), exact: true }).click();
+            await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+        }
+        expect(mockApi.writes()).toEqual([]);
+    });
+}
+
+test('navigation: keyboard opens the action menus and Escape returns focus', async ({ page }) => {
+    await visit(page, 'dashboard');
+    const actions = page.locator('.cs-nav-footer-actions');
+    for (const [name, key] of [[label('notifications.title'), 'Enter'], ['zh-CN', 'Enter'], [label('theme.system'), 'Space']]) {
+        const trigger = button(actions, name);
+        await trigger.press(key);
+        await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        await page.keyboard.press('Escape');
+        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        await expect(trigger).toBeFocused();
+    }
+});
+
 test.describe('asset library project scope', () => {
     test.use({ appPermissions: [...UI_PERMISSIONS, 'asset:write', 'asset:delete'] });
 
