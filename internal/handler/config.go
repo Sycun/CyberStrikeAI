@@ -862,6 +862,10 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if req.storageOnly() {
+		h.updateStoragePolicy(c, *req.Storage)
+		return
+	}
 	channelUpdate := req.AIChannel != nil
 	if channelUpdate {
 		if req.AI != nil || req.OpenAI != nil {
@@ -1104,66 +1108,6 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 			zap.String("audit_backend", h.config.Hitl.AuditBackend),
 			zap.String("default_reviewer", h.config.Hitl.DefaultReviewer),
 			zap.Int("tool_whitelist", len(h.config.Hitl.ToolWhitelist)),
-		)
-	}
-
-	if req.Storage != nil {
-		st := &h.config.Storage
-		if req.Storage.AutoClean != nil {
-			v := *req.Storage.AutoClean
-			st.AutoClean = &v
-		}
-		if req.Storage.IntervalMinutes != nil {
-			v := *req.Storage.IntervalMinutes
-			if v < 5 {
-				v = 5
-			}
-			st.IntervalMinutes = &v
-		}
-		if req.Storage.OrphanGraceDays != nil {
-			v := *req.Storage.OrphanGraceDays
-			if v < 0 {
-				v = 0
-			}
-			st.OrphanGraceDays = &v
-		}
-		if req.Storage.ActiveGraceHours != nil {
-			v := *req.Storage.ActiveGraceHours
-			if v < 1 {
-				v = 1
-			}
-			st.ActiveGraceHours = &v
-		}
-		if req.Storage.Categories != nil {
-			if st.Categories == nil {
-				st.Categories = make(map[string]config.StorageCategoryConfig, len(req.Storage.Categories))
-			}
-			// 只接受注册表内的类别键，未注册的键直接忽略，避免被写进 config.yaml。
-			for _, key := range config.StorageCategoryOrder {
-				patch, ok := req.Storage.Categories[key]
-				if !ok {
-					continue
-				}
-				cur := st.Categories[key]
-				if patch.Enabled != nil {
-					v := *patch.Enabled
-					cur.Enabled = &v
-				}
-				if patch.RetentionDays != nil {
-					v := *patch.RetentionDays
-					if v < 0 {
-						v = 0
-					}
-					cur.RetentionDays = &v
-				}
-				st.Categories[key] = cur
-			}
-		}
-		h.logger.Info("更新运行空间清理配置",
-			zap.Bool("auto_clean", st.AutoCleanEffective()),
-			zap.Int("interval_minutes", st.IntervalMinutesEffective()),
-			zap.Int("orphan_grace_days", st.OrphanGraceDaysEffective()),
-			zap.Int("active_grace_hours", st.ActiveGraceHoursEffective()),
 		)
 	}
 
@@ -1420,7 +1364,7 @@ func (h *ConfigHandler) UpdateConfig(c *gin.Context) {
 	h.config.NormalizeAIProviderProfiles()
 
 	// 保存配置到文件
-	if err := h.saveConfig(); err != nil {
+	if err := h.saveConfigWithStorage(req.Storage); err != nil {
 		h.logger.Error("保存配置失败", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "保存配置失败: " + err.Error()})
 		return
@@ -2528,25 +2472,19 @@ func (h *ConfigHandler) GetUpdateConfig() config.UpdateConfig {
 
 // saveConfig 保存配置到文件
 func (h *ConfigHandler) saveConfig() error {
+	return h.saveConfigWithStorage(nil)
+}
+
+func (h *ConfigHandler) saveConfigWithStorage(patch *config.StorageConfig) error {
 	configFileMu.Lock()
 	defer configFileMu.Unlock()
 	h.config.NormalizeAIProviderProfiles()
 
-	// 读取现有配置文件并创建备份
-	data, err := os.ReadFile(h.configPath)
+	file, err := openSettingsFile(h.configPath)
 	if err != nil {
 		return fmt.Errorf("读取配置文件失败: %w", err)
 	}
-
-	if err := os.WriteFile(h.configPath+".backup", data, 0644); err != nil {
-		h.logger.Warn("创建配置备份失败", zap.Error(err))
-	}
-
-	root, err := loadYAMLDocument(h.configPath)
-	if err != nil {
-		return fmt.Errorf("解析配置文件失败: %w", err)
-	}
-
+	root := file.doc
 	updateProxyConfig(root, h.config.Proxy)
 	updateAgentConfig(root, h.config.Agent)
 	updateAgentRuntimeConfig(root, h.config.AgentRuntime)
@@ -2565,12 +2503,11 @@ func (h *ConfigHandler) saveConfig() error {
 	updateC2Config(root, h.config.C2)
 	updateRobotsConfig(root, h.config.Robots)
 	updateHitlConfig(root, h.config.Hitl)
-	updateStorageConfig(root, h.config.Storage)
 	updateMultiAgentConfig(root, h.config.MultiAgent)
 	// 更新外部MCP配置（使用external_mcp.go中的函数，同一包中可直接调用）
 	updateExternalMCPConfig(root, h.config.ExternalMCP)
 
-	if err := writeYAMLDocument(h.configPath, root); err != nil {
+	if err := h.persistSettings(file, patch, config.StorageConfig{}); err != nil {
 		return fmt.Errorf("保存配置文件失败: %w", err)
 	}
 
@@ -3026,24 +2963,6 @@ func updateHitlConfig(doc *yaml.Node, cfg config.HitlConfig) {
 	setIntInMap(hitlNode, "retention_days", cfg.RetentionDaysEffective())
 	setStringInMap(hitlNode, "audit_agent_prompt", cfg.AuditAgentPrompt)
 	setStringInMap(hitlNode, "audit_agent_prompt_review_edit", cfg.AuditAgentPromptReviewEdit)
-}
-
-// updateStorageConfig 把运行空间清理策略写回 config.yaml，保留文件其余内容与注释。
-func updateStorageConfig(doc *yaml.Node, cfg config.StorageConfig) {
-	root := doc.Content[0]
-	storageNode := ensureMap(root, "storage")
-	setBoolInMap(storageNode, "auto_clean", cfg.AutoCleanEffective())
-	setIntInMap(storageNode, "interval_minutes", cfg.IntervalMinutesEffective())
-	setIntInMap(storageNode, "orphan_grace_days", cfg.OrphanGraceDaysEffective())
-	setIntInMap(storageNode, "active_grace_hours", cfg.ActiveGraceHoursEffective())
-
-	// 按固定顺序输出，避免每次保存都因 map 迭代顺序不同而重排整个文件。
-	categoriesNode := ensureMap(storageNode, "categories")
-	for _, key := range config.StorageCategoryOrder {
-		categoryNode := ensureMap(categoriesNode, key)
-		setBoolInMap(categoryNode, "enabled", cfg.CategoryEnabled(key))
-		setIntInMap(categoryNode, "retention_days", cfg.CategoryRetentionDays(key))
-	}
 }
 
 // UpdateHitlDefaultConfig 更新全局默认人机协同配置并写入 config.yaml。

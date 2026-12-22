@@ -9,8 +9,8 @@ import { LoadingBlock, PermissionBanner } from './common';
 
 export default function OperationsSection() {
     const t = useT();
-    const { hasPermission } = useAuth();
-    const canRead = hasPermission('config:read'), canWrite = hasPermission('config:write');
+    const { hasPermission, hasGlobalPermission } = useAuth();
+    const canRead = hasPermission('config:read'), canWrite = hasGlobalPermission('config:write');
     const resource = useResource(() => api.get('/config/operations'), [], { skip: !canRead });
     const [form, setForm] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState(null), [status, setStatus] = useState(null), [health, setHealth] = useState(null), [healthBusy, setHealthBusy] = useState(false);
     useEffect(() => { if (resource.data) setForm(resource.data); }, [resource.data]);

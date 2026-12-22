@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -21,7 +20,6 @@ import (
 	"cyberstrike-ai/internal/webresearch"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
-	"gopkg.in/yaml.v3"
 	"time"
 )
 
@@ -137,38 +135,6 @@ func (h *OperationsHandler) UpdateConfig(c *gin.Context) {
 	h.RegisterTools()
 	h.record(c, "configure", "更新全局研究、记录与执行能力", nil)
 	c.JSON(200, next)
-}
-func saveConfigSection(path, key string, value any) error {
-	configFileMu.Lock()
-	defer configFileMu.Unlock()
-	root, e := loadYAMLDocument(path)
-	if e != nil {
-		return e
-	}
-	if e = ensureMap(root.Content[0], key).Encode(value); e != nil {
-		return e
-	}
-	data, e := yaml.Marshal(root)
-	if e != nil {
-		return e
-	}
-	file, e := os.CreateTemp(filepath.Dir(path), ".settings-*.yaml")
-	if e != nil {
-		return e
-	}
-	defer os.Remove(file.Name())
-	if _, e = file.Write(data); e != nil {
-		file.Close()
-		return e
-	}
-	if e = file.Sync(); e != nil {
-		file.Close()
-		return e
-	}
-	if e = file.Close(); e != nil {
-		return e
-	}
-	return os.Rename(file.Name(), path)
 }
 func (h *OperationsHandler) visible(c *gin.Context, r evidence.Record) bool {
 	s, ok := security.CurrentSession(c)

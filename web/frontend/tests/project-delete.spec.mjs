@@ -1,4 +1,4 @@
-import { test, expect, ready, PROJECT, UI_PERMISSIONS } from './fixtures.mjs';
+import { test, expect, label, ready, PROJECT, UI_PERMISSIONS } from './fixtures.mjs';
 
 test.describe('permanent project deletion', () => {
     test.use({ appPermissions: [...UI_PERMISSIONS, 'project:delete'] });
@@ -46,4 +46,33 @@ test.describe('unbound filter guard', () => {
         const main = await ready(page);
         await expect(main.getByRole('button', { name: '删除项目', exact: true })).toHaveCount(0);
     });
+});
+
+test.describe('project cleanup status', () => {
+    test.use({ appPermissions: [...UI_PERMISSIONS, 'project:delete'] });
+    for (const status of [202, 403, 409]) {
+        test(`confirmed deletion reports HTTP ${status} without replay`, async ({ page, mockApi }) => {
+            const path = `/api/projects/${PROJECT.id}`;
+            const error = status === 403 ? 'Access denied' : 'Project busy';
+            let removed = false;
+            mockApi.respond('DELETE', path, () => {
+                removed = status === 202;
+                return { status, json: removed ? { cleanup_pending: true } : { error } };
+            });
+            mockApi.respond('GET', '/api/projects', () => ({
+                json: { projects: removed ? [] : [PROJECT], total: removed ? 0 : 1 }
+            }));
+            await page.goto(`/static/app/#/projects?id=${PROJECT.id}&tab=settings`);
+            const main = await ready(page);
+            const remove = main.getByRole('button', { name: label('projects.deleteProject'), exact: true });
+            await remove.click();
+            expect(mockApi.calls('DELETE', path)).toHaveLength(0);
+            await page.getByRole('button', { name: label('projects.deletePermanently'), exact: true }).click();
+            await expect(page.getByText(status === 202 ? label('projects.cleanupPending') : error, { exact: true })).toBeVisible();
+            await expect(page.getByText(label('projects.projectDeleted'), { exact: true })).toHaveCount(0);
+            if (status === 202) await expect(remove).toHaveCount(0);
+            else await expect(remove).toBeVisible();
+            expect(mockApi.calls('DELETE', path)).toHaveLength(1);
+        });
+    }
 });

@@ -113,6 +113,10 @@ Important distinctions:
 
 ## 5. Resource scopes
 
+The platform access page and its navigation entry both require `rbac:read`. Refreshing permissions from the user menu reloads administrative views when the account or the relevant scope changes. A denied read hides previously displayed audit records or directory entries.
+
+Backup export, backup inspection and changes to global operations settings require `config:write` with `all` scope. Applying a version change requires `update:apply` with `all` scope. The UI checks the matching entry in `permission_scopes` first and uses the account scope as the server does when that entry is absent. The server independently checks each request.
+
 Each role has one scope:
 
 | Scope | Meaning | Typical use |

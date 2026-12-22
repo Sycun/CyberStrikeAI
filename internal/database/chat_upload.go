@@ -1,6 +1,8 @@
 package database
 
 import (
+	"database/sql"
+	"errors"
 	"strings"
 	"time"
 )
@@ -21,8 +23,18 @@ func (db *DB) UpsertChatUploadArtifact(relativePath, conversationID, ownerUserID
 }
 
 func (db *DB) GetChatUploadArtifact(relativePath string) (conversationID, ownerUserID string, ok bool) {
-	err := db.QueryRow(`SELECT conversation_id, owner_user_id FROM chat_upload_artifacts WHERE relative_path = ?`, strings.TrimSpace(relativePath)).Scan(&conversationID, &ownerUserID)
-	return conversationID, ownerUserID, err == nil
+	conversationID, ownerUserID, ok, _ = db.LookupChatUploadArtifact(relativePath)
+	return
+}
+
+// LookupChatUploadArtifact distinguishes a legacy path from a failed lookup.
+// Callers must not infer ownership from a directory after a database error.
+func (db *DB) LookupChatUploadArtifact(relativePath string) (conversationID, ownerUserID string, found bool, err error) {
+	err = db.QueryRow(`SELECT conversation_id, owner_user_id FROM chat_upload_artifacts WHERE relative_path = ?`, strings.TrimSpace(relativePath)).Scan(&conversationID, &ownerUserID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", false, nil
+	}
+	return conversationID, ownerUserID, err == nil, err
 }
 
 func (db *DB) DeleteChatUploadArtifactPath(relativePath string) error {

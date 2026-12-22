@@ -18,6 +18,12 @@
 
 实现：`internal/multiagent/pi_runner.go`、`internal/database/model_token_usage.go`、前端用量页面。基础模型 usage 语义见 [Pi AI](https://github.com/earendil-works/pi/tree/v1.10.0/packages/ai)。
 
+## 统计时间和可见范围
+
+首页和会话详情共用统计窗口。默认取服务器所在时区最近 7 个日历日，最多 365 天。显式传入的日期按 UTC 零点解析，精确时间可使用带偏移量的 RFC 3339 格式。两端都计入。每日趋势按服务器当地日期分组。今日统计从当地零点起算，保留指定的结束时间。
+
+同一次响应里的总量、趋势和最近记录使用同一份数据快照。最近记录和分组默认最多 10 条，上限 500 条，截取后的明细之和可能小于总量。首页按仪表盘读取权限筛选，单会话接口还要核对该会话的访问权。无可见记录时返回零和空列表，权限不足返回 403。页面用横线表示显式空值，重新读取失败后隐藏旧数值。
+
 ## DeepSeek
 
 在 AI 通道的推理设置中，可用 `off` 处理简单问答和格式转换，或用 `auto` 配合 `low` 保留低强度推理。官方接口未指定强度时默认使用 `high`，`medium` 也映射到 `high`。通道的「单次输出上限」通过 `max_tokens` 发送，推理和正文共用额度。对照面板里的输出、推理 Token 和缓存命中率，可比较相同任务在不同强度下的用量。[DeepSeek 推理模式](https://api-docs.deepseek.com/guides/thinking_mode/) · [Chat Completions](https://api-docs.deepseek.com/api/create-chat-completion/)

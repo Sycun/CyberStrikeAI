@@ -2,12 +2,15 @@ package database
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"go.uber.org/zap"
 )
 
 func TestProjectCleanupPaths(t *testing.T) {
@@ -121,5 +124,123 @@ func TestProjectCleanupKnowledgeFile(t *testing.T) {
 	}
 	if _, err := os.Stat(plan.KnowledgeDB); !os.IsNotExist(err) {
 		t.Fatalf("missing knowledge database was recreated: %v", err)
+	}
+}
+
+func TestProjectCleanupRetryProtectsReusedPath(t *testing.T) {
+	db := newRBACTestDB(t)
+	root := t.TempDir()
+	keep := filepath.Join(root, "keep.txt")
+	used := filepath.Join(root, "reused.txt")
+	blocked := filepath.Join(root, "pending.txt")
+	for _, path := range []string{keep, used} {
+		if err := os.WriteFile(path, []byte("before"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A nonempty directory instead of an expected file forces a partial failure.
+	if err := os.Mkdir(blocked, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(blocked, "owner"), []byte("protected"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var plan projectCleanup
+	if err := plan.add(root, nil, []string{"reused.txt", "pending.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("INSERT INTO project_deletion_cleanup(project_id,manifest) VALUES (?,?)", "fixture", string(raw)); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.FinishProjectDeletion("fixture"); !errors.Is(err, ErrProjectCleanupPending) {
+		t.Fatalf("first pass: %v", err)
+	}
+	if _, err := os.Stat(used); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("first file still pending")
+	}
+	if err := os.WriteFile(used, []byte("new owner"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(blocked, blocked+".retained"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(blocked, []byte("old"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := db.FinishProjectDeletion("fixture"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for here, want := range map[string]string{used: "new owner", keep: "before", filepath.Join(blocked+".retained", "owner"): "protected"} {
+		if data, err := os.ReadFile(here); err != nil || string(data) != want {
+			t.Errorf("unexpected change to %s: %v", filepath.Base(here), err)
+		}
+	}
+	if _, err := os.Stat(blocked); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("pending file was not handled")
+	}
+}
+
+func TestProjectCleanupRestartAfterQueueFailure(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "records.db")
+	db, err := NewDB(path, zap.NewNop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	file := filepath.Join(root, "one.txt")
+	if err := os.WriteFile(file, []byte("obsolete"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var plan projectCleanup
+	if err := plan.add(root, nil, []string{"one.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schemaExec(t, db, `CREATE TRIGGER hold_queue BEFORE DELETE ON project_deletion_cleanup BEGIN SELECT RAISE(ABORT, 'preserve queue row'); END`)
+	if _, err := db.Exec("INSERT INTO project_deletion_cleanup(project_id,manifest) VALUES ('demo',?)", string(raw)); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.FinishProjectDeletion("demo"); !errors.Is(err, ErrProjectCleanupPending) {
+		t.Fatal(err)
+	}
+	var pending string
+	if err := db.QueryRow("SELECT manifest FROM project_deletion_cleanup WHERE project_id='demo'").Scan(&pending); err != nil {
+		t.Fatal(err)
+	}
+	var remaining projectCleanup
+	if err := json.Unmarshal([]byte(pending), &remaining); err != nil || remaining.remainingPaths() != 0 {
+		t.Fatalf("retry still references old path: %v", err)
+	}
+	if err := os.WriteFile(file, []byte("new"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	schemaExec(t, db, `DROP TRIGGER hold_queue`)
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := NewDB(path, zap.NewNop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if err := reopened.retryProjectDeletions(); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != "new" {
+		t.Fatal("replayed finished file removal after restart")
+	}
+	var count int
+	if err := reopened.QueryRow("SELECT count(*) FROM project_deletion_cleanup").Scan(&count); err != nil || count != 0 {
+		t.Fatal("finished queue row retained")
 	}
 }

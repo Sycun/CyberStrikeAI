@@ -81,7 +81,7 @@ export const NAV_TREE = [
             { id: 'roles-management', i18n: 'nav.rolesManagement', fallback: '角色管理' }
         ]
     },
-    { id: 'platform-rbac', i18n: 'nav.platformRbac', fallback: '平台权限', icon: IconLock },
+    { id: 'platform-rbac', i18n: 'nav.platformRbac', fallback: '平台权限', icon: IconLock, permission: 'rbac:read' },
     { id: 'settings', i18n: 'nav.settings', fallback: '系统设置', icon: IconSetting },
     { id: 'api-docs', i18n: 'apiDocs.title', fallback: 'API 文档', icon: IconArticle }
 ];

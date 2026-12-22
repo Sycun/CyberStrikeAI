@@ -20,6 +20,7 @@ export function readStoredAuth() {
             user: stored.user || null,
             roles: Array.isArray(stored.roles) ? stored.roles : [],
             permissions: Array.isArray(stored.permissions) ? stored.permissions : [],
+            permissionScopes: stored.permissionScopes ?? {},
             scope: stored.scope || ''
         };
     } catch (error) {

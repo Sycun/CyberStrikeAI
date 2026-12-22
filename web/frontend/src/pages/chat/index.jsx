@@ -11,7 +11,7 @@ import { consumeAgentHandoff, peekAgentHandoff } from '../../lib/agent-handoff';
 import { useDebounced, useInterval, useLocalStorage, useResource } from '../../components/hooks';
 import { toastError, toastSuccess, toastWarning } from '../../components/ui';
 import ProjectFormModal from '../projects/project-form';
-import ArchiveLedgerDrawer from '../projects/ArchiveLedgerDrawer';
+import ArchiveLedgerDrawer from '../../features/conversation-archive/ArchiveLedgerDrawer';
 import ActiveTasksBar, { FINAL_TASK_STATUSES } from './ActiveTasksBar';
 import ChatHeader from './ChatHeader';
 import ChatSettings from './ChatSettings';
@@ -437,8 +437,8 @@ export default function Page() {
         setSidebarOpen(false);
     }, [setSearchParams]);
 
-    const reloadList = useCallback(() => {
-        reloadConversations.current?.({ silent: true });
+    const reloadList = useCallback(({ force = false } = {}) => {
+        reloadConversations.current?.({ silent: true, force });
     }, []);
 
     const changeProject = async value => {
@@ -506,7 +506,7 @@ export default function Page() {
     }, [conversations.data, detail.conversation]);
 
     const {
-        createConversation, renameConversation, togglePin, toggleArchive,
+        createConversation, renameConversation, togglePin, toggleArchive, archivePending,
         deleteConversation, batchDelete, batchArchive, deleteTurn
     } = useConversationActions({
         t,
@@ -849,6 +849,7 @@ export default function Page() {
             onCreate={startNewChat}
             onRename={renameConversation}
             onPin={togglePin}
+            archivePending={archivePending}
             onToggleArchive={toggleArchive}
             onOpenLedger={item => setLedgerTarget(item)}
             onDelete={deleteConversation}
@@ -889,6 +890,7 @@ export default function Page() {
                     onToggleSidebar={() => setSidebarOpen(true)}
                     canWrite={canWrite}
                     canWriteProject={canCreateProject}
+                    archivePending={archivePending}
                     onToggleArchive={toggleArchive}
                     onOpenLedger={item => setLedgerTarget(item)}
                     onRefresh={() => {

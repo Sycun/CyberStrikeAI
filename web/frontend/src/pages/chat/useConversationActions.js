@@ -1,5 +1,6 @@
 /** 会话级写操作：新建、重命名、置顶、删除、批量删除、删除某一轮。 */
 import { useCallback } from 'react';
+import { useConversationArchive } from '../../features/conversation-archive/useConversationArchive';
 import { api } from '../../lib/http';
 import { confirmAction, toastError, toastSuccess, toastWarning } from '../../components/ui';
 
@@ -49,55 +50,14 @@ export function useConversationActions({
         }
     }, [reloadList, t]);
 
-    const toggleArchive = useCallback(async item => {
-        if (!item?.id) return;
-        const nextArchived = !item.archived;
-        try {
-            await api.put(`/conversations/${encodeURIComponent(item.id)}/archive`, { archived: nextArchived });
-            toastSuccess(nextArchived
-                ? t('chat.archived', null, '对话已归档')
-                : t('chat.restored', null, '对话已恢复'));
-            reloadList();
-            if (item.id === conversationRef.current) {
-                requestDetailReload(item.id, { silent: true, force: true });
-            }
-        } catch (error) {
-            toastError(error, t('chat.archiveFailed', null, '归档操作失败'));
+    const refreshHistory = useCallback(ids => {
+        reloadList({ force: true });
+        const current = conversationRef.current;
+        if (current && ids.includes(current)) {
+            requestDetailReload(current, { silent: true, force: true });
         }
-    }, [conversationRef, reloadList, requestDetailReload, t]);
-
-    const batchArchive = useCallback(async (ids, { archived = true, summarize = false, projectId = '', aiChannelId = '' } = {}) => {
-        if (!Array.isArray(ids) || !ids.length) return;
-        try {
-            const res = await api.post('/conversations/batch-archive', {
-                ids,
-                archived,
-                summarize,
-                projectId: projectId || undefined,
-                aiChannelId: aiChannelId || undefined
-            });
-            const succeeded = Array.isArray(res?.succeeded) ? res.succeeded.length : 0;
-            const failed = Array.isArray(res?.failed) ? res.failed.length : 0;
-            const created = Number(res?.facts_created || 0);
-            const updated = Number(res?.facts_updated || 0);
-            if (failed > 0) {
-                toastWarning(t('chat.batchArchivePartial', { succeeded, failed }, `已完成 ${succeeded} 个，${failed} 个失败`));
-            } else if (summarize) {
-                toastSuccess(t('chat.batchSummarizedArchived', { count: succeeded, created, updated },
-                    `已归档 ${succeeded} 个对话，沉淀新建 ${created} / 更新 ${updated} 条账本事实`));
-            } else if (archived) {
-                toastSuccess(t('chat.batchArchived', { count: succeeded }, `已归档 ${succeeded} 个对话`));
-            } else {
-                toastSuccess(t('chat.batchRestored', { count: succeeded }, `已恢复 ${succeeded} 个对话`));
-            }
-            reloadList();
-            if (ids.includes(conversationRef.current)) {
-                requestDetailReload(conversationRef.current, { silent: true, force: true });
-            }
-        } catch (error) {
-            toastError(error, t('chat.archiveFailed', null, '归档操作失败'));
-        }
-    }, [conversationRef, reloadList, requestDetailReload, t]);
+    }, [conversationRef, reloadList, requestDetailReload]);
+    const { toggleArchive, batchArchive, pending: archivePending } = useConversationArchive(t, refreshHistory);
 
     const deleteConversation = useCallback(async item => {
         try {
@@ -146,7 +106,7 @@ export function useConversationActions({
     }, [conversationRef, reloadList, requestDetailReload, t]);
 
     return {
-        createConversation, renameConversation, togglePin, toggleArchive,
+        createConversation, renameConversation, togglePin, toggleArchive, archivePending,
         deleteConversation, batchDelete, batchArchive, deleteTurn
     };
 }

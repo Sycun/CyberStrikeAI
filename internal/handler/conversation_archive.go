@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"cyberstrike-ai/internal/config"
+	"cyberstrike-ai/internal/conversation/archive"
 	"cyberstrike-ai/internal/database"
 	"cyberstrike-ai/internal/multiagent"
 	"cyberstrike-ai/internal/openai"
@@ -17,11 +18,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
-)
-
-const (
-	maxBatchPlainArchiveCount     = 100
-	maxBatchSummarizeArchiveCount = 20
 )
 
 // ConversationLedgerSummarizer abstracts Pi-backed LLM generation for project ledger extraction.
@@ -105,12 +101,11 @@ func (h *ConversationHandler) SetConversationArchived(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "archived 字段必填（true 或 false）"})
 		return
 	}
-	if *req.Archived && h.isConversationTaskRunning(id) {
+	conv, err := h.archiveChanges().Set(id, *req.Archived)
+	if errors.Is(err, archive.ErrRunning) {
 		c.JSON(http.StatusConflict, gin.H{"error": "对话正在运行任务，请先停止任务后再归档"})
 		return
 	}
-
-	conv, err := h.db.SetConversationArchived(id, *req.Archived)
 	if err != nil {
 		h.writeArchiveError(c, err)
 		return
@@ -307,9 +302,8 @@ type batchArchiveConversationsRequest struct {
 	AIChannelID string   `json:"aiChannelId"`
 }
 
-type batchArchiveFailure struct {
-	ID    string `json:"id"`
-	Error string `json:"error"`
+func (h *ConversationHandler) archiveChanges() archive.Changes[database.Conversation] {
+	return archive.Changes[database.Conversation]{Running: h.isConversationTaskRunning, Save: h.db.SetConversationArchived}
 }
 
 // BatchArchiveConversations POST /api/conversations/batch-archive
@@ -323,39 +317,25 @@ func (h *ConversationHandler) BatchArchiveConversations(c *gin.Context) {
 	if req.Archived != nil {
 		archived = *req.Archived
 	}
-	if req.Summarize && !archived {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "取消归档时不支持同时执行账本总结"})
+	ids, err := archive.IDs(req.IDs, archived, req.Summarize)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-
-	var ids []string
-	seen := map[string]bool{}
-	for _, raw := range req.IDs {
-		id := strings.TrimSpace(raw)
-		if id == "" || seen[id] {
-			continue
-		}
-		seen[id] = true
-		ids = append(ids, id)
+	session, hasSession := security.CurrentSession(c)
+	allowed := func(id string) bool {
+		return !hasSession || h.db.UserCanAccessResource(session.UserID, session.ScopeFor("chat:write"), "conversation", id)
 	}
-	if len(ids) == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "请至少选择一条对话"})
+	if !req.Summarize {
+		result := h.archiveChanges().Batch(ids, archived, allowed)
+		h.writeBatchArchiveResult(c, result, archived, false, 0, 0)
 		return
 	}
-	limit := maxBatchPlainArchiveCount
-	if req.Summarize {
-		limit = maxBatchSummarizeArchiveCount
-	}
-	if len(ids) > limit {
-		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("单次批量操作最多支持 %d 条对话", limit)})
-		return
-	}
-	if req.Summarize && h.summarizer == nil {
+	if h.summarizer == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "账本摘要服务尚未初始化"})
 		return
 	}
 
-	session, hasSession := security.CurrentSession(c)
 	canReadChat := !hasSession || security.SessionHasPermission(c, "chat:read")
 	canWriteProject := !hasSession || security.SessionHasPermission(c, "project:write")
 	allowAssetWrite := !hasSession || security.SessionHasPermission(c, "asset:write")
@@ -379,40 +359,31 @@ func (h *ConversationHandler) BatchArchiveConversations(c *gin.Context) {
 	}
 
 	succeeded := make([]string, 0, len(ids))
-	failed := make([]batchArchiveFailure, 0)
+	failed := make([]archive.Failure, 0)
 	factsCreated := 0
 	factsUpdated := 0
 
 	for _, id := range ids {
-		if hasSession && !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("chat:write"), "conversation", id) {
-			failed = append(failed, batchArchiveFailure{ID: id, Error: "无权修改该对话"})
+		if !allowed(id) {
+			failed = append(failed, archive.Failure{ID: id, Error: "无权修改该对话"})
 			continue
 		}
 		if archived && h.isConversationTaskRunning(id) {
-			failed = append(failed, batchArchiveFailure{ID: id, Error: "对话正在运行任务"})
-			continue
-		}
-
-		if !req.Summarize {
-			if _, err := h.db.SetConversationArchived(id, archived); err != nil {
-				failed = append(failed, batchArchiveFailure{ID: id, Error: err.Error()})
-				continue
-			}
-			succeeded = append(succeeded, id)
+			failed = append(failed, archive.Failure{ID: id, Error: "对话正在运行任务"})
 			continue
 		}
 
 		if !canReadChat || (hasSession && !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("chat:read"), "conversation", id)) {
-			failed = append(failed, batchArchiveFailure{ID: id, Error: "无权读取该对话内容"})
+			failed = append(failed, archive.Failure{ID: id, Error: "无权读取该对话内容"})
 			continue
 		}
 		conv, err := h.db.GetConversationLite(id)
 		if err != nil {
-			failed = append(failed, batchArchiveFailure{ID: id, Error: err.Error()})
+			failed = append(failed, archive.Failure{ID: id, Error: err.Error()})
 			continue
 		}
 		if busyErr := h.db.CheckConversationAssessmentBusy(id); busyErr != nil {
-			failed = append(failed, batchArchiveFailure{ID: id, Error: busyErr.Error()})
+			failed = append(failed, archive.Failure{ID: id, Error: busyErr.Error()})
 			continue
 		}
 
@@ -421,11 +392,11 @@ func (h *ConversationHandler) BatchArchiveConversations(c *gin.Context) {
 			targetProjectID = strings.TrimSpace(req.ProjectID)
 		}
 		if targetProjectID == "" {
-			failed = append(failed, batchArchiveFailure{ID: id, Error: "对话未绑定项目，无法提炼至项目账本"})
+			failed = append(failed, archive.Failure{ID: id, Error: "对话未绑定项目，无法提炼至项目账本"})
 			continue
 		}
 		if !canWriteProject || (hasSession && !h.db.UserCanAccessResource(session.UserID, session.ScopeFor("project:write"), "project", targetProjectID)) {
-			failed = append(failed, batchArchiveFailure{ID: id, Error: "无目标项目写入权限"})
+			failed = append(failed, archive.Failure{ID: id, Error: "无目标项目写入权限"})
 			continue
 		}
 
@@ -441,7 +412,7 @@ func (h *ConversationHandler) BatchArchiveConversations(c *gin.Context) {
 			},
 		)
 		if genErr != nil {
-			failed = append(failed, batchArchiveFailure{ID: id, Error: genErr.Error()})
+			failed = append(failed, archive.Failure{ID: id, Error: genErr.Error()})
 			continue
 		}
 		commitRes, commitErr := project.CommitConversationLedger(h.db, project.ConversationLedgerCommitOptions{
@@ -456,7 +427,7 @@ func (h *ConversationHandler) BatchArchiveConversations(c *gin.Context) {
 			AllowGlobalAssets:    allowGlobalAssets,
 		})
 		if commitErr != nil {
-			failed = append(failed, batchArchiveFailure{ID: id, Error: commitErr.Error()})
+			failed = append(failed, archive.Failure{ID: id, Error: commitErr.Error()})
 			continue
 		}
 		factsCreated += commitRes.FactsCreated
@@ -464,17 +435,22 @@ func (h *ConversationHandler) BatchArchiveConversations(c *gin.Context) {
 		succeeded = append(succeeded, id)
 	}
 
+	h.writeBatchArchiveResult(c, archive.Result{Succeeded: succeeded, Failed: failed}, archived, true, factsCreated, factsUpdated)
+}
+
+func (h *ConversationHandler) writeBatchArchiveResult(c *gin.Context, result archive.Result, archived, summarize bool, factsCreated, factsUpdated int) {
+	succeeded, failed := result.Succeeded, result.Failed
 	if h.audit != nil && len(succeeded) > 0 {
 		action := "batch_archive"
 		if !archived {
 			action = "batch_restore"
-		} else if req.Summarize {
+		} else if summarize {
 			action = "batch_summarize_archive"
 		}
 		h.audit.RecordOK(c, "conversation", action, "批量归档/恢复对话", "conversation", strings.Join(succeeded, ","), map[string]any{
 			"count":         len(succeeded),
 			"failed":        len(failed),
-			"summarize":     req.Summarize,
+			"summarize":     summarize,
 			"facts_created": factsCreated,
 			"facts_updated": factsUpdated,
 		})

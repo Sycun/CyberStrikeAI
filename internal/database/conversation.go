@@ -11,6 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"cyberstrike-ai/internal/conversation"
+
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 )
@@ -18,10 +20,7 @@ import (
 // ProjectFilterUnbound 列表 API 中 project_id=__none__ 表示仅未绑定项目的对话。
 const ProjectFilterUnbound = "__none__"
 
-type ConversationProjectGroup struct {
-	ProjectID string `json:"projectId"`
-	Total     int    `json:"total"`
-}
+type ConversationProjectGroup = conversation.ProjectGroup
 
 // ListConversationProjectGroups counts matching, accessible conversations by project.
 func (db *DB) ListConversationProjectGroups(search, userID, scope string, archiveFilter ...string) ([]ConversationProjectGroup, error) {

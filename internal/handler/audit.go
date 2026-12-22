@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"cyberstrike-ai/internal/audit"
+	"cyberstrike-ai/internal/audit/query"
 	"cyberstrike-ai/internal/database"
-	"cyberstrike-ai/internal/security"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -14,14 +14,14 @@ import (
 
 // AuditHandler serves platform audit log APIs.
 type AuditHandler struct {
-	db     *database.DB
-	audit  *audit.Service
-	logger *zap.Logger
+	history audit.History
+	audit   *audit.Service
+	logger  *zap.Logger
 }
 
 // NewAuditHandler creates an audit log handler.
 func NewAuditHandler(db *database.DB, auditSvc *audit.Service, logger *zap.Logger) *AuditHandler {
-	return &AuditHandler{db: db, audit: auditSvc, logger: logger}
+	return &AuditHandler{history: audit.History{DB: db}, audit: auditSvc, logger: logger}
 }
 
 // Meta GET /api/audit/meta
@@ -35,43 +35,27 @@ func (h *AuditHandler) Meta(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"enabled":           enabled,
 		"retention_days":    retentionDays,
-		"default_page_size": 20,
-		"max_page_size":     100,
-		"max_export":        5000,
+		"default_page_size": query.DefaultPageSize,
+		"max_page_size":     query.MaxPageSize,
+		"max_export":        query.MaxExport,
 	})
 }
 
 // Summary GET /api/audit/summary
 func (h *AuditHandler) Summary(c *gin.Context) {
-	if h.db == nil {
+	if h.history.DB == nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database unavailable"})
 		return
 	}
-	base := auditFilterForAccess(c, auditFilterFromQuery(c))
-	total, err := h.db.CountAuditLogs(base)
+	stats, err := query.Summary(h.history, auditAccess(c), auditFilterFromQuery(c), time.Now())
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	failFilter := base
-	failFilter.Result = "failure"
-	failures, err := h.db.CountAuditLogs(failFilter)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	since := time.Now().AddDate(0, 0, -7)
-	recentFilter := base
-	recentFilter.Since = &since
-	recent7d, err := h.db.CountAuditLogs(recentFilter)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		auditQueryError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"total":     total,
-		"failures":  failures,
-		"recent_7d": recent7d,
+		"total":     stats.Total,
+		"failures":  stats.Failures,
+		"recent_7d": stats.Recent7d,
 		"has_filters": c.Query("category") != "" || c.Query("action") != "" || c.Query("result") != "" ||
 			c.Query("q") != "" || c.Query("since") != "" || c.Query("until") != "",
 	})
@@ -79,69 +63,49 @@ func (h *AuditHandler) Summary(c *gin.Context) {
 
 // ListLogs GET /api/audit/logs
 func (h *AuditHandler) ListLogs(c *gin.Context) {
-	if h.db == nil {
+	if h.history.DB == nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database unavailable"})
 		return
 	}
-	filter := auditFilterForAccess(c, auditFilterFromQuery(c))
-	page, pageSize := auditPaginationFromQuery(c)
-	filter.Limit = pageSize
-	filter.Offset = (page - 1) * pageSize
-
-	logs, err := h.db.ListAuditLogs(filter)
+	page, size := auditPaginationFromQuery(c)
+	result, err := query.List(h.history, auditAccess(c), auditFilterFromQuery(c), page, size)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		auditQueryError(c, err)
 		return
 	}
-	total, err := h.db.CountAuditLogs(filter)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{
-		"logs":      logs,
-		"total":     total,
-		"page":      page,
-		"page_size": pageSize,
-	})
+	c.JSON(http.StatusOK, result)
 }
 
 // GetLog GET /api/audit/logs/:id
 func (h *AuditHandler) GetLog(c *gin.Context) {
-	if h.db == nil {
+	if h.history.DB == nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database unavailable"})
 		return
 	}
-	row, err := h.db.GetAuditLogByID(c.Param("id"))
+	row, err := query.Detail(h.history, auditAccess(c), c.Param("id"))
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "审计记录不存在"})
+		auditQueryError(c, err)
 		return
 	}
-	if session, ok := security.CurrentSession(c); !ok || (session.Scope != database.RBACScopeAll && row.Actor != session.Username) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "无权访问该资源"})
-		return
-	}
-	audit.ApplyResourceAvailability(h.db, row)
+	audit.ApplyResourceAvailability(h.history.DB, row)
 	c.JSON(http.StatusOK, gin.H{"log": row})
 }
 
 // ExportLogs GET /api/audit/logs/export — JSON or CSV (?format=csv), max 5000 rows.
 func (h *AuditHandler) ExportLogs(c *gin.Context) {
-	if h.db == nil {
+	if h.history.DB == nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database unavailable"})
 		return
 	}
-	filter := auditFilterForAccess(c, auditFilterFromQuery(c))
-	filter.Limit = 5000
-	filter.Offset = 0
-
-	logs, err := h.db.ListAuditLogs(filter)
+	logs, err := query.Export(h.history, auditAccess(c), auditFilterFromQuery(c))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		auditQueryError(c, err)
 		return
 	}
 	if c.Query("format") == "csv" {
-		writeAuditLogsCSV(c, logs)
+		if err := writeAuditLogsCSV(c, logs); err != nil && h.logger != nil {
+			h.logger.Warn("writing audit CSV", zap.Error(err))
+		}
 		return
 	}
 	c.Header("Content-Disposition", `attachment; filename="audit-logs.json"`)
@@ -151,9 +115,11 @@ func (h *AuditHandler) ExportLogs(c *gin.Context) {
 	})
 }
 
-func auditFilterForAccess(c *gin.Context, filter database.ListAuditLogsFilter) database.ListAuditLogsFilter {
-	if session, ok := security.CurrentSession(c); ok && session.Scope != database.RBACScopeAll {
-		filter.Actor = session.Username
-	}
-	return filter
+// RegisterAuditRoutes mounts the existing read-only endpoints on the protected group.
+func RegisterAuditRoutes(protected gin.IRoutes, h *AuditHandler) {
+	protected.GET("/audit/meta", h.Meta)
+	protected.GET("/audit/summary", h.Summary)
+	protected.GET("/audit/logs", h.ListLogs)
+	protected.GET("/audit/logs/export", h.ExportLogs)
+	protected.GET("/audit/logs/:id", h.GetLog)
 }

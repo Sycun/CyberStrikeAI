@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"cyberstrike-ai/internal/conversation"
 )
 
 const (
-	ConversationArchiveActive   = "active"
-	ConversationArchiveArchived = "archived"
-	ConversationArchiveAll      = "all"
+	ConversationArchiveActive   = conversation.Active
+	ConversationArchiveArchived = conversation.Archived
+	ConversationArchiveAll      = conversation.All
 )
 
 var (
@@ -21,19 +23,9 @@ var (
 	ErrWebShellConversationArchiveUnsupported = errors.New("WebShell 终端专属会话不支持归档")
 )
 
-// ParseConversationArchiveFilter parses HTTP query values ("", "false", "0", "active",
-// "true", "1", "archived", "all") into a canonical archive filter mode.
+// ParseConversationArchiveFilter keeps the original database API for callers.
 func ParseConversationArchiveFilter(raw string) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "", "false", "0", "no", ConversationArchiveActive:
-		return ConversationArchiveActive, nil
-	case "true", "1", "yes", ConversationArchiveArchived:
-		return ConversationArchiveArchived, nil
-	case ConversationArchiveAll:
-		return ConversationArchiveAll, nil
-	default:
-		return "", fmt.Errorf("invalid archived filter: %s", strings.TrimSpace(raw))
-	}
+	return conversation.ParseArchiveFilter(raw)
 }
 
 func resolveConversationArchiveFilter(filters ...string) string {
@@ -183,7 +175,9 @@ func (db *DB) SetConversationArchived(id string, archived bool) (*Conversation, 
 			return nil, fmt.Errorf("归档对话失败: %w", err)
 		}
 		// Detach active robot pointer so subsequent robot messages open a fresh session.
-		_, _ = tx.Exec(`DELETE FROM robot_user_sessions WHERE conversation_id = ?`, id)
+		if _, err := tx.Exec(`DELETE FROM robot_user_sessions WHERE conversation_id = ?`, id); err != nil {
+			return nil, fmt.Errorf("解除对话绑定失败: %w", err)
+		}
 	} else {
 		if _, err := tx.Exec(
 			`UPDATE conversations SET archived = 0, archived_at = NULL WHERE id = ?`,

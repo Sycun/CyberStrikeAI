@@ -30,6 +30,10 @@ Endpoints:
 - `GET /api/audit/logs/:id`
 - `GET /api/audit/logs/export`
 
+The list defaults to 20 records per page and allows up to 100. List, detail, summary and export all respect the current audit read scope. For personal access, choosing a different actor cannot expand visibility. Sensitive detail keys are masked again on read without changing the stored record.
+
+Exports use the current filters, ignore pagination and return at most the newest 5,000 records. Earlier versions could return only 50 due to the interactive list limit. JSON is the default. Use `?format=csv` for the same records in 12 columns without the detail field. The failure count uses the failure result filter. The seven-day count starts seven calendar days before the current time and keeps the selected end time.
+
 Watch for login failures, password changes, config updates, external MCP changes, WebShell/C2 actions, and HITL rejections.
 
 ## Tool Monitoring

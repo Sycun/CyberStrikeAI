@@ -80,44 +80,102 @@ func RecoverInterrupted(cfg *config.Config, configPath string) error {
 	if e = json.Unmarshal(raw, &moves); e != nil {
 		return e
 	}
-	for i := len(moves) - 1; i >= 0; i-- {
-		m := moves[i]
-		rootPath, relative, e := destinationRoot(cfg, configPath, m.Dest)
-		if e != nil {
-			return e
+	// Preflight the whole journal. A missing original must stop startup
+	// before any other files are replaced or the journal is discarded.
+	targets := make([]restoreTarget, len(moves))
+	for i, move := range moves {
+		target, err := checkRestoreTarget(cfg, configPath, move)
+		if err != nil {
+			return err
 		}
-		oldRelative, e := filepath.Rel(rootPath, m.Old)
-		if e != nil || !strings.HasPrefix(oldRelative, ".restore-previous-") || !strings.Contains(oldRelative, string(filepath.Separator)) || strings.Contains(oldRelative, ".."+string(filepath.Separator)) {
-			return errors.New("恢复日志路径校验失败")
-		}
-		root, e := os.OpenRoot(rootPath)
-		if e != nil {
-			return e
-		}
-		_ = root.Remove(filepath.Join(filepath.Dir(relative), ".restore-new-"+filepath.Base(m.Old)))
-		if m.Existed {
-			if _, e := root.Lstat(oldRelative); os.IsNotExist(e) {
-				root.Close()
-				continue
-			} else if e != nil {
-				root.Close()
-				return e
-			}
-			if e = root.Remove(relative); e != nil && !os.IsNotExist(e) {
-				root.Close()
-				return e
-			}
-			e = root.Rename(oldRelative, relative)
-		} else {
-			e = root.Remove(relative)
-			if os.IsNotExist(e) {
-				e = nil
-			}
-		}
-		root.Close()
-		if e != nil {
-			return e
+		targets[i] = target
+	}
+	for i := len(targets) - 1; i >= 0; i-- {
+		if err := targets[i].rollback(); err != nil {
+			return err
 		}
 	}
 	return os.Remove(journalPath(configPath))
+}
+
+type restoreTarget struct {
+	root, destination, previous string
+	existed                     bool
+}
+
+func checkRestoreTarget(cfg *config.Config, configPath string, move restoreMove) (restoreTarget, error) {
+	var target restoreTarget
+	rootPath, relative, err := destinationRoot(cfg, configPath, move.Dest)
+	if err != nil {
+		return target, err
+	}
+	old, err := filepath.Rel(rootPath, move.Old)
+	if err != nil || !strings.HasPrefix(old, ".restore-previous-") || !strings.Contains(old, string(filepath.Separator)) || !filepath.IsLocal(old) || old == relative {
+		return target, errors.New("恢复日志路径校验失败")
+	}
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
+		return target, err
+	}
+	defer root.Close()
+	target = restoreTarget{rootPath, relative, old, move.Existed}
+	if _, err := target.hasOriginal(root); err != nil {
+		return target, err
+	}
+	return target, nil
+}
+
+// A move is journaled before touching the original. The old name can be
+// absent both before the first move and after an earlier successful retry.
+func (t restoreTarget) hasOriginal(root *os.Root) (bool, error) {
+	dest, err := root.Lstat(t.destination)
+	if err != nil && !os.IsNotExist(err) {
+		return false, err
+	}
+	if dest != nil && !dest.Mode().IsRegular() {
+		return false, errors.New("恢复目标不是普通文件")
+	}
+	if !t.existed {
+		return false, nil
+	}
+	prev, err := root.Lstat(t.previous)
+	if os.IsNotExist(err) {
+		if dest == nil {
+			return false, errors.New("原文件与回退副本均缺失，已保留恢复日志")
+		}
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !prev.Mode().IsRegular() {
+		return false, errors.New("回退副本不是普通文件")
+	}
+	return true, nil
+}
+
+func (t restoreTarget) rollback() error {
+	root, err := os.OpenRoot(t.root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	hasOriginal, err := t.hasOriginal(root)
+	if err != nil {
+		return err
+	}
+	temp := filepath.Join(filepath.Dir(t.destination), ".restore-new-"+filepath.Base(t.previous))
+	if err := root.Remove(temp); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if t.existed && !hasOriginal {
+		return nil
+	}
+	if err := root.Remove(t.destination); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if hasOriginal {
+		return root.Rename(t.previous, t.destination)
+	}
+	return nil
 }

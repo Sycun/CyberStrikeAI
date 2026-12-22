@@ -126,9 +126,11 @@ type Cleaner struct {
 	// running 保证同一时刻只有一轮清理，避免两个管理员同时点「立即清理」互相踩。
 	running atomic.Bool
 
-	mu       sync.Mutex
-	cached   *Report
-	cachedAt time.Time
+	mu           sync.Mutex
+	cached       *Report
+	cachedAt     time.Time
+	cachedPolicy config.StorageConfig
+	generation   uint64
 }
 
 // NewCleaner 创建清理器。cfg 为 nil 时使用零值配置（等价于全部默认策略）。
@@ -160,7 +162,7 @@ func (c *Cleaner) storageConfig() config.StorageConfig {
 	if c.cfg == nil {
 		return config.StorageConfig{}
 	}
-	return c.cfg.Storage
+	return c.cfg.StorageSnapshot()
 }
 
 // rootOf 返回类别根目录的绝对路径；未配置时返回空串。
@@ -177,13 +179,13 @@ func (c *Cleaner) rootOf(cat category) string {
 }
 
 // selectCategories 按注册表顺序返回待处理类别，保证报表顺序稳定。
-// onlyEnabled 为 true 时跳过被显式关闭的类别。
-func (c *Cleaner) selectCategories(keys []string, onlyEnabled bool) ([]category, error) {
+// 预览和执行使用同一套启用规则。容量统计不使用此筛选。
+func selectCategories(keys []string, st config.StorageConfig) ([]category, error) {
 	all := categories()
 	if len(keys) == 0 {
 		out := make([]category, 0, len(all))
 		for _, cat := range all {
-			if onlyEnabled && !c.storageConfig().CategoryEnabled(cat.key) {
+			if !st.CategoryEnabled(cat.key) {
 				continue
 			}
 			out = append(out, cat)
@@ -213,7 +215,7 @@ func (c *Cleaner) selectCategories(keys []string, onlyEnabled bool) ([]category,
 		if !wanted[cat.key] {
 			continue
 		}
-		if onlyEnabled && !c.storageConfig().CategoryEnabled(cat.key) {
+		if !st.CategoryEnabled(cat.key) {
 			continue
 		}
 		out = append(out, cat)
@@ -228,8 +230,7 @@ type scanResult struct {
 }
 
 // scan 枚举类别下全部单元并逐个判定，同时产出统计与可删除清单。
-func (c *Cleaner) scan(cat category, now time.Time) scanResult {
-	st := c.storageConfig()
+func (c *Cleaner) scan(cat category, now time.Time, st config.StorageConfig) scanResult {
 	rep := CategoryReport{
 		Key:           cat.key,
 		Label:         cat.label,
@@ -265,7 +266,7 @@ func (c *Cleaner) scan(cat category, now time.Time) scanResult {
 			rep.SkippedUnsafe++
 			continue
 		}
-		d := c.evaluate(u, rep.RetentionDays, now)
+		d := c.evaluate(u, rep.RetentionDays, now, st)
 		if !d.eligible {
 			if d.reason == reasonActive || d.reason == reasonUnknown {
 				rep.SkippedActive++
@@ -291,14 +292,13 @@ type decision struct {
 
 // evaluate 判定单元是否可删除。
 // 优先级：崩溃残留标记 > 最近活动保护 > 会话存活状态 > 保留期。
-func (c *Cleaner) evaluate(u Unit, retentionDays int, now time.Time) decision {
+func (c *Cleaner) evaluate(u Unit, retentionDays int, now time.Time, st config.StorageConfig) decision {
 	// 上一轮清理中途崩溃留下的标记目录：无条件补删。
 	// 必须放在最前面，否则它的 mtime 是刚刚改名的时间，会被活跃保护永久挡住。
 	if strings.HasSuffix(filepath.Base(u.Path), deletionMarkerSuffix) {
 		return decision{eligible: true, reason: reasonLeftover}
 	}
 
-	st := c.storageConfig()
 	activeGrace := time.Duration(st.ActiveGraceHoursEffective()) * time.Hour
 	age := u.Age(now)
 	if age < activeGrace {
@@ -350,33 +350,6 @@ func (c *Cleaner) lastActivity(u Unit) (time.Time, bool, error) {
 	}
 }
 
-// Inspect 统计全部类别的占用与可回收量，不删除任何文件。
-// 结果按 CacheTTL 缓存，refresh 为 true 时强制重算。
-func (c *Cleaner) Inspect(refresh bool) *Report {
-	c.mu.Lock()
-	if !refresh && c.cacheTTL > 0 && c.cached != nil && c.now().Sub(c.cachedAt) < c.cacheTTL {
-		cached := c.cached
-		c.mu.Unlock()
-		return cached
-	}
-	c.mu.Unlock()
-
-	rep := c.buildReport(CleanRequest{DryRun: true, Trigger: "inspect"}, true)
-
-	c.mu.Lock()
-	c.cached = rep
-	c.cachedAt = c.now()
-	c.mu.Unlock()
-	return rep
-}
-
-// invalidateCache 让下一次 Inspect 重新遍历。
-func (c *Cleaner) invalidateCache() {
-	c.mu.Lock()
-	c.cached = nil
-	c.mu.Unlock()
-}
-
 // Clean 执行一次清理；DryRun 为 true 时只统计。
 // 只处理已启用的类别，且同一时刻只允许一轮执行。
 func (c *Cleaner) Clean(req CleanRequest) (*Report, error) {
@@ -389,40 +362,23 @@ func (c *Cleaner) Clean(req CleanRequest) (*Report, error) {
 	if req.Trigger == "" {
 		req.Trigger = "manual"
 	}
-	if _, err := c.selectCategories(req.Categories, false); err != nil {
+	st := c.storageConfig()
+	cats, err := selectCategories(req.Categories, st)
+	if err != nil {
 		return nil, err
 	}
-	rep := c.buildReport(req, false)
-	c.invalidateCache()
-
-	if !req.DryRun {
-		c.logClean(rep, req)
+	defer c.invalidateCache()
+	if req.DryRun {
+		return c.preview(cats, st, req.Trigger), nil
 	}
-	return rep, nil
-}
 
-// buildReport 是 Inspect 与 Clean 的共用主体。
-// inspectAll 为 true 时统计全部类别（含被关闭的），供状态页展示；
-// 为 false 时只处理已启用类别并真正执行删除。
-func (c *Cleaner) buildReport(req CleanRequest, inspectAll bool) *Report {
 	startedAt := c.now()
-	cats, err := c.selectCategories(req.Categories, !inspectAll)
-	rep := &Report{
-		DryRun:    req.DryRun,
-		Trigger:   req.Trigger,
-		StartedAt: startedAt,
-	}
-	if err != nil {
-		rep.Note = err.Error()
-		rep.Categories = []CategoryReport{}
-		return rep
-	}
-
+	rep := &Report{StartedAt: startedAt, Trigger: req.Trigger}
 	for _, cat := range cats {
-		res := c.scan(cat, startedAt)
+		res := c.scan(cat, startedAt, st)
 		cr := res.report
 
-		if !req.DryRun && cr.Enabled {
+		if cr.Enabled {
 			root := cr.Root
 			for _, u := range res.eligible {
 				if rmErr := removeUnit(u); rmErr != nil {
@@ -440,24 +396,27 @@ func (c *Cleaner) buildReport(req CleanRequest, inspectAll bool) *Report {
 
 		rep.Categories = append(rep.Categories, cr)
 	}
-	if rep.Categories == nil {
-		rep.Categories = []CategoryReport{}
-	}
+	c.finishReport(rep)
+	c.logClean(rep, req)
+	return rep, nil
+}
 
-	for _, cr := range rep.Categories {
-		rep.Totals.Units += cr.Units
-		rep.Totals.Bytes += cr.Bytes
-		rep.Totals.ReclaimableUnits += cr.ReclaimableUnits
-		rep.Totals.ReclaimableBytes += cr.ReclaimableBytes
-		rep.Totals.RemovedUnits += cr.RemovedUnits
-		rep.Totals.FreedBytes += cr.FreedBytes
-		rep.Totals.SkippedActive += cr.SkippedActive
-		rep.Totals.Errors += len(cr.Errors)
-	}
+// ManualRequest requires two explicit signals for irreversible cleanup.
+// The zero value is a preview, including when only confirm is supplied.
+type ManualRequest struct {
+	DryRun     *bool    `json:"dry_run"`
+	Confirm    bool     `json:"confirm"`
+	Categories []string `json:"categories"`
+}
 
-	rep.Filesystem = c.filesystem()
-	rep.DurationMS = time.Since(startedAt).Milliseconds()
-	return rep
+var ErrConfirmationRequired = errors.New("删除不可逆，执行真实清理必须同时传 dry_run=false 与 confirm=true")
+
+func (c *Cleaner) Manual(req ManualRequest) (*Report, error) {
+	preview := req.DryRun == nil || *req.DryRun
+	if !preview && !req.Confirm {
+		return nil, ErrConfirmationRequired
+	}
+	return c.Clean(CleanRequest{DryRun: preview, Categories: req.Categories, Trigger: "manual"})
 }
 
 // filesystem 取第一个存在的类别根目录所在文件系统，作为概览卡片的容量来源。

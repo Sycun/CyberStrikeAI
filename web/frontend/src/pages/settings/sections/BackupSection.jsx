@@ -7,12 +7,13 @@ import { ErrorBanner, SectionCard } from '../../../components/ui';
 
 export default function BackupSection() {
     const t = useT();
-    const { hasPermission } = useAuth();
-    const canWrite = hasPermission('config:write');
+    const { hasGlobalPermission } = useAuth();
+    const canWrite = hasGlobalPermission('config:write');
     const [busy, setBusy] = useState(''), [error, setError] = useState(null), [result, setResult] = useState(null), [file, setFile] = useState(null);
     const [exportPass, setExportPass] = useState(''), [exportConfirm, setExportConfirm] = useState('');
     const [inspectPass, setInspectPass] = useState('');
     const run = async action => {
+        if (!canWrite || busy) return;
         setError(null);
         if (action === 'export') {
             if (exportPass.trim().length < 8) {

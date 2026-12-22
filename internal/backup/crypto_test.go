@@ -18,6 +18,7 @@ import (
 func TestEncryptedBackupExcludesAndPreservesSecretKey(t *testing.T) {
 	t.Setenv("CSAI_SECRET_KEY", "")
 	dir := t.TempDir()
+	t.Chdir(dir)
 	dataDir := filepath.Join(dir, "data")
 	os.MkdirAll(dataDir, 0700)
 	dbPath := filepath.Join(dataDir, "conversations.db")

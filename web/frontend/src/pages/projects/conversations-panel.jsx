@@ -7,10 +7,11 @@ import { useT } from '../../lib/i18n';
 import { useAuth } from '../../lib/auth';
 import { useResource } from '../../components/hooks';
 import {
-    DataTable, ErrorBanner, SectionCard, confirmAction, toastError, toastSuccess, toastWarning
+    DataTable, ErrorBanner, SectionCard, confirmAction, toastError, toastSuccess
 } from '../../components/ui';
 import { formatDateTime } from '../../lib/format';
-import ArchiveLedgerDrawer from './ArchiveLedgerDrawer';
+import ArchiveLedgerDrawer from '../../features/conversation-archive/ArchiveLedgerDrawer';
+import { useConversationArchive } from '../../features/conversation-archive/useConversationArchive';
 import { errorProp, errText } from './helpers';
 
 const { Text } = Typography;
@@ -23,7 +24,6 @@ export default function ConversationsPanel({ projectId, canWrite, onChanged }) {
 
     const [archiveFilter, setArchiveFilter] = useState('active');
     const [selectedRowKeys, setSelectedRowKeys] = useState([]);
-    const [batchBusy, setBatchBusy] = useState('');
     const [ledgerTarget, setLedgerTarget] = useState(null);
 
     const conversations = useResource(
@@ -42,53 +42,15 @@ export default function ConversationsPanel({ projectId, canWrite, onChanged }) {
     const activeTotal = conversations.data?.active_total ?? (archiveFilter === 'active' ? rows.length : 0);
     const archivedTotal = conversations.data?.archived_total ?? (archiveFilter === 'archived' ? rows.length : 0);
 
-    const toggleArchive = async (record) => {
-        const nextArchived = !record.archived;
-        try {
-            await api.put(`/conversations/${encodeURIComponent(record.id)}/archive`, { archived: nextArchived });
-            toastSuccess(nextArchived
-                ? t('chat.archived', null, '对话已归档')
-                : t('chat.restored', null, '对话已恢复'));
-            conversations.reload({ silent: true });
-            onChanged?.();
-        } catch (error) {
-            toastError(errText(error, t('chat.archiveFailed', null, '归档操作失败')));
-        }
+    const refresh = () => {
+        conversations.reload({ silent: true, force: true });
+        onChanged?.();
     };
-
-    const runBatchArchive = async ({ archived, summarize = false }) => {
-        if (!selectedRowKeys.length || batchBusy) return;
-        setBatchBusy(summarize ? 'summarize' : archived ? 'archive' : 'restore');
-        try {
-            const res = await api.post('/conversations/batch-archive', {
-                ids: selectedRowKeys,
-                archived,
-                summarize,
-                projectId
-            });
-            const succeeded = Array.isArray(res?.succeeded) ? res.succeeded.length : 0;
-            const failed = Array.isArray(res?.failed) ? res.failed.length : 0;
-            const created = Number(res?.facts_created || 0);
-            const updated = Number(res?.facts_updated || 0);
-            if (failed > 0) {
-                toastWarning(t('chat.batchArchivePartial', { succeeded, failed }, `已完成 ${succeeded} 个，${failed} 个失败`));
-            } else if (summarize) {
-                toastSuccess(t('chat.batchSummarizedArchived', { count: succeeded, created, updated },
-                    `已归档 ${succeeded} 个对话，沉淀新建 ${created} / 更新 ${updated} 条账本事实`));
-            } else if (archived) {
-                toastSuccess(t('chat.batchArchived', { count: succeeded }, `已归档 ${succeeded} 个对话`));
-            } else {
-                toastSuccess(t('chat.batchRestored', { count: succeeded }, `已恢复 ${succeeded} 个对话`));
-            }
-            setSelectedRowKeys([]);
-            conversations.reload({ silent: true });
-            onChanged?.();
-        } catch (error) {
-            toastError(errText(error, t('chat.archiveFailed', null, '归档操作失败')));
-        } finally {
-            setBatchBusy('');
-        }
-    };
+    const { toggleArchive, batchArchive, pending } = useConversationArchive(t, (_, batch) => {
+        if (batch) setSelectedRowKeys([]);
+        refresh();
+    });
+    const runBatchArchive = options => batchArchive(selectedRowKeys, { ...options, projectId });
 
     const promote = (record) => {
         confirmAction({
@@ -182,7 +144,7 @@ export default function ConversationsPanel({ projectId, canWrite, onChanged }) {
                         size="small"
                         theme="borderless"
                         type="primary"
-                        disabled={!canWrite || !canWriteChat}
+                        disabled={!canWrite || !canWriteChat || Boolean(pending)}
                         onClick={() => setLedgerTarget(record)}
                     >
                         {record.archived
@@ -192,7 +154,7 @@ export default function ConversationsPanel({ projectId, canWrite, onChanged }) {
                     <Button
                         size="small"
                         theme="borderless"
-                        disabled={!canWriteChat}
+                        disabled={!canWriteChat || Boolean(pending)}
                         onClick={() => toggleArchive(record)}
                     >
                         {record.archived
@@ -211,7 +173,7 @@ export default function ConversationsPanel({ projectId, canWrite, onChanged }) {
                     <Button
                         size="small"
                         theme="borderless"
-                        disabled={!canWriteChat}
+                        disabled={!canWriteChat || Boolean(pending)}
                         title={t('projects.unbindProjectTitle', null, '解除项目绑定')}
                         onClick={() => unbind(record)}
                     >
@@ -226,6 +188,7 @@ export default function ConversationsPanel({ projectId, canWrite, onChanged }) {
         <Space wrap>
             <Select
                 value={archiveFilter}
+                disabled={Boolean(pending)}
                 onChange={setArchiveFilter}
                 style={{ width: 175 }}
                 optionList={[
@@ -241,8 +204,8 @@ export default function ConversationsPanel({ projectId, canWrite, onChanged }) {
                             size="small"
                             type="primary"
                             theme="solid"
-                            loading={batchBusy === 'summarize'}
-                            disabled={Boolean(batchBusy)}
+                            loading={pending === 'summarize'}
+                            disabled={Boolean(pending)}
                             onClick={() => runBatchArchive({ archived: true, summarize: true })}
                         >
                             {t('chat.batchSummarizeArchive', null, '总结并归档')} ({selectedRowKeys.length})
@@ -251,8 +214,8 @@ export default function ConversationsPanel({ projectId, canWrite, onChanged }) {
                     {archiveFilter !== 'archived' && (
                         <Button
                             size="small"
-                            loading={batchBusy === 'archive'}
-                            disabled={Boolean(batchBusy)}
+                            loading={pending === 'archive'}
+                            disabled={Boolean(pending)}
                             onClick={() => runBatchArchive({ archived: true, summarize: false })}
                         >
                             {t('chat.batchArchive', null, '批量归档')} ({selectedRowKeys.length})
@@ -261,8 +224,8 @@ export default function ConversationsPanel({ projectId, canWrite, onChanged }) {
                     {archiveFilter !== 'active' && (
                         <Button
                             size="small"
-                            loading={batchBusy === 'restore'}
-                            disabled={Boolean(batchBusy)}
+                            loading={pending === 'restore'}
+                            disabled={Boolean(pending)}
                             onClick={() => runBatchArchive({ archived: false, summarize: false })}
                         >
                             {t('chat.batchRestore', null, '批量恢复')} ({selectedRowKeys.length})
@@ -292,7 +255,7 @@ export default function ConversationsPanel({ projectId, canWrite, onChanged }) {
                 toolbar={toolbar}
                 rowSelection={canWriteChat ? {
                     selectedRowKeys,
-                    onChange: keys => setSelectedRowKeys(keys || [])
+                    onChange: keys => { if (!pending) setSelectedRowKeys(keys || []); }
                 } : undefined}
                 pagination={{ pageSize: 10 }}
                 emptyText={emptyText}
@@ -304,10 +267,7 @@ export default function ConversationsPanel({ projectId, canWrite, onChanged }) {
                 defaultProjectId={projectId}
                 fixedProject
                 onClose={() => setLedgerTarget(null)}
-                onCompleted={() => {
-                    conversations.reload({ silent: true });
-                    onChanged?.();
-                }}
+                onCompleted={refresh}
             />
         </SectionCard>
     );
