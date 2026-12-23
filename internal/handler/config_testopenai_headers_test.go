@@ -124,3 +124,83 @@ func TestTestOpenAIWithoutHeadersKeepsBuiltinAuth(t *testing.T) {
 		t.Fatalf("Authorization = %q, want Bearer plain-key", gotAuth)
 	}
 }
+
+func TestListModelsRespectsHeaderDraft(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	received := make(chan http.Header, 8)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received <- r.Header.Clone()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"object":"list","data":[{"id":"fixture"}]}`))
+	}))
+	defer server.Close()
+	ch := config.AIChannelConfig{Provider: "openai", BaseURL: server.URL, APIKey: "fixture-key", Headers: map[string]string{"X-Tenant": "fixture-saved"}}
+	h := &ConfigHandler{config: &config.Config{AI: config.AIConfig{Channels: map[string]config.AIChannelConfig{"demo": ch}}}, logger: zap.NewNop()}
+	for _, tc := range []struct {
+		name    string
+		headers map[string]string
+		want    string
+		invalid bool
+	}{
+		{"old client", nil, "fixture-saved", false},
+		{"cleared draft", map[string]string{}, "", false},
+		{"fresh draft", map[string]string{"X-Tenant": "new-%session_id%"}, "new-connect-test", false},
+		{"masked with alias", map[string]string{"x-tenant": maskedSecret}, "fixture-saved", false},
+		{"unknown name", map[string]string{"X-Other": maskedSecret}, "", true},
+		{"case conflict", map[string]string{"X-Tenant": "fixture-new", "x-tenant": "other"}, "", true},
+		{"bad value", map[string]string{"X-Tenant": "fixture-new\r\n"}, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := map[string]any{"channel_id": "demo", "api_key": maskedSecret, "provider": "openai_compatible", "base_url": server.URL}
+			if tc.headers != nil {
+				body["headers"] = tc.headers
+			}
+			raw, _ := json.Marshal(body)
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequest(http.MethodPost, "/api/config/list-models", strings.NewReader(string(raw)))
+			h.ListModels(c)
+			if strings.Contains(w.Body.String(), "fixture-") {
+				t.Fatal("probe result disclosed a private value")
+			}
+			if tc.invalid {
+				if w.Code != http.StatusBadRequest || len(received) != 0 {
+					t.Fatal("invalid draft was forwarded")
+				}
+				return
+			}
+			if w.Code != 200 || len(received) != 1 {
+				t.Fatalf("unexpected probe result: %d", w.Code)
+			}
+			if (<-received).Get("X-Tenant") != tc.want {
+				t.Error("incorrect selected header value")
+			}
+		})
+	}
+}
+
+func TestModelProbeMasksEchoedCustomHeaders(t *testing.T) {
+	for _, status := range []int{http.StatusForbidden, http.StatusOK} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.Method != http.MethodPost {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(status)
+			_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{
+				"message": "Provider rejected " + r.Header.Get("X-Private"),
+			}})
+		}))
+		defer srv.Close()
+		req := TestOpenAIRequest{BaseURL: srv.URL, Model: "fixture", APIKey: "fixture-api", Headers: map[string]string{"X-Private": "private-value-%session_id%"}}
+		h := &ConfigHandler{config: &config.Config{}, logger: zap.NewNop()}
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodPost, "/api/config/test-openai", nil)
+		h.testOpenAI(c, req)
+		if !strings.Contains(w.Body.String(), "Provider rejected") || strings.Contains(w.Body.String(), "private-value") {
+			t.Errorf("probe status %d: expected a useful diagnostic with the header value removed", status)
+		}
+	}
+}

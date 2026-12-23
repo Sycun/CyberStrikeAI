@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -854,10 +855,12 @@ func AIChannelFromOpenAI(id, name string, oa OpenAIConfig) AIChannelConfig {
 		ImageInput:          oa.ImageInput,
 		MaxTotalTokens:      oa.MaxTotalTokens,
 		MaxCompletionTokens: oa.MaxCompletionTokens,
-		Headers:             ExpandHeaderMap(oa.Headers),
-		ContextWindow:       oa.ContextWindow,
-		ContextProfile:      oa.ContextProfile,
-		Reasoning:           oa.Reasoning,
+		// Keep environment references in the persisted channel. ToOpenAIConfig
+		// expands them when resolving the effective runtime configuration.
+		Headers:        maps.Clone(oa.Headers),
+		ContextWindow:  oa.ContextWindow,
+		ContextProfile: oa.ContextProfile,
+		Reasoning:      oa.Reasoning,
 	}
 }
 

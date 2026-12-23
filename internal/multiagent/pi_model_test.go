@@ -432,3 +432,28 @@ func TestRunSingleAgentFailsOverBetweenSameModelMultiAccountKeysAndEmitsFailover
 		t.Fatalf("expected pi_model_failover progress event naming 备用账号二, got: %#v", failoverNotes)
 	}
 }
+
+func TestPiModelOpenCodeGoHeaders(t *testing.T) {
+	for _, cfg := range []config.OpenAIConfig{
+		{Provider: "openai_compatible", BaseURL: "https://opencode.ai/zen/go/v1", Model: "fixture"},
+		{Provider: "claude", BaseURL: "https://opencode.ai/inference/go/anthropic", Model: "fixture"},
+	} {
+		h := func(id string) map[string]string { return piModelConfig(cfg, nil, id).Headers }
+		first := h("chat-a")
+		const key = "x-opencode-session"
+		if first[key] == "" || first[key] != h("chat-a")[key] || first[key] == h("chat-b")[key] || first["User-Agent"] == "" {
+			t.Fatal("Pi model did not preserve per-conversation routing")
+		}
+		if h("")[key] == "" || h("")[key] == h("")[key] {
+			t.Fatal("one-shot calls must have separate routing IDs")
+		}
+		cfg.Headers = map[string]string{"X-OpenCode-Session": "%session_id%", "User-Agent": "fixture"}
+		if got := h("chat-a"); got[key] != "chat-a" || got["User-Agent"] != "fixture" || len(got) != 2 {
+			t.Fatal("Pi model failed to apply explicit overrides")
+		}
+		cfg.BaseURL = "https://unrelated.example.test/v1"
+		if got := h(""); len(got) != 1 || got["User-Agent"] != "fixture" {
+			t.Fatal("non-Go channel gained an automatic routing ID")
+		}
+	}
+}

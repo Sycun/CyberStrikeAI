@@ -7,6 +7,8 @@ import { api } from '../../../lib/http';
 import { useT } from '../../../lib/i18n';
 import { modelChannelName, modelChannelOptions, normalizeModelChannelId, selectedModelChannelName } from '../../../lib/model-channel';
 import { ErrorBanner, KeyValueList, SectionCard, confirmAction, toastSuccess } from '../../../components/ui';
+import { channelHeaderErrors, channelHeaderRows, sameHeaderRows } from '../lib/channel-headers';
+import ChannelHeaders from './ChannelHeaders';
 import { Hint } from './common';
 
 const { Text } = Typography;
@@ -77,7 +79,7 @@ function channelValues(channel) {
         context_window: channel.context_window > 0 ? String(channel.context_window) : '',
         max_total_tokens: channel.max_total_tokens || 0,
         max_completion_tokens: channel.max_completion_tokens || 0,
-        headers: channel.headers || undefined
+        headers: channelHeaderRows(channel.headers)
     };
 }
 
@@ -237,6 +239,12 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
     const [drafts, setDrafts] = useState({});
     const draft = drafts[draftKey] || {};
     const form = { ...baseline, ...draft };
+    const headerErrors = channelHeaderErrors(t, form, baseline);
+    const headersInvalid = headerErrors.some(Boolean);
+    // An explicit empty map clears stored headers, including during a probe.
+    const headers = draft.headers || form.headers.length
+        ? Object.fromEntries(form.headers.map(({ name, value }) => [name, value]))
+        : undefined;
     const [listedDefaults, setListedDefaults] = useState(null);
     const listedModel = listedDefaults && Object.hasOwn(listedDefaults, form.model) ? listedDefaults[form.model] : undefined;
     const sameModelEndpoint = !creating && ['model', 'base_url', 'provider'].every(field => form[field] === baseline[field]);
@@ -295,7 +303,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
         });
     };
     const update = (key, value) => {
-        const listChanged = ['provider', 'base_url', 'api_key', 'context_profile'].includes(key);
+        const listChanged = ['provider', 'base_url', 'api_key', 'headers', 'context_profile'].includes(key);
         if (listChanged) setListedDefaults(null);
         if (state.key !== 'list' || !state.payload?.success || listChanged) {
             setState(EMPTY_PROBE);
@@ -305,7 +313,8 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
             const modelFields = ['model', 'base_url', 'provider'];
             if (modelFields.includes(key) && value !== form[key]) delete next.image_input;
             const baselineValue = key === 'image_input' && !sameModelEndpoint ? '' : baseline[key];
-            if (value === String(baselineValue)) delete next[key];
+            const restored = key === 'headers' ? sameHeaderRows(value, baselineValue) : value === String(baselineValue);
+            if (restored) delete next[key];
             else next[key] = value;
             return { ...current, [draftKey]: next };
         });
@@ -345,7 +354,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
     };
 
     const save = async (makeDefault = false) => {
-        if (locked || busy || (!dirty && !makeDefault)) return;
+        if (locked || busy || headersInvalid || (!dirty && !makeDefault)) return;
         setSaveError(null);
         const targetId = creating ? newChannelId.trim() : legacy ? '' : channelId;
         if (creating) {
@@ -370,11 +379,13 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
             return;
         }
         const changes = { ...draft };
+        if (draft.headers) changes.headers = headers;
         for (const [key] of TOKEN_LIMITS) {
             if (Object.hasOwn(changes, key)) changes[key] = numberValue(form[key]);
         }
 
-        if (dirty && needsDefaultWindow && !matchesServerDefault) {
+        const updateWindow = creating || Object.keys(draft).some(key => key !== 'headers');
+        if (updateWindow && needsDefaultWindow && !matchesServerDefault) {
             changes.context_window = DEFAULT_FORM_CONTEXT_WINDOW;
         }
 
@@ -439,7 +450,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
     };
 
     const run = async (key, path, body) => {
-        if (locked || busy) return;
+        if (locked || busy || headersInvalid) return;
         setBusy(key);
         if (key === 'list') setListedDefaults(null);
         setState(EMPTY_PROBE);
@@ -472,7 +483,8 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
 
     const probeChannel = {
         channel_id: creating || legacy ? undefined : channelId,
-        credential_scope: creating ? 'new_channel' : legacy ? 'openai' : undefined
+        credential_scope: creating ? 'new_channel' : legacy ? 'openai' : undefined,
+        headers
     };
     const probeBody = () => ({
         provider: form.provider,
@@ -480,7 +492,6 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
         base_url: form.base_url,
         api_key: form.api_key,
         model: form.model,
-        headers: form.headers,
         context_window: probeFallbackWindow || undefined,
         max_total_tokens: numberValue(form.max_total_tokens),
         max_completion_tokens: numberValue(form.max_completion_tokens),
@@ -736,7 +747,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
                         </Button>
                     )}
                     {!creating && !legacy && channelId !== defaultId && (
-                        <Button disabled={saving || !!busy} onClick={() => save(true)}>
+                        <Button disabled={saving || !!busy || headersInvalid} onClick={() => save(true)}>
                             {t('settingsBasic.aiChannelSetDefault', null, '设为默认')}
                         </Button>
                     )}
@@ -747,7 +758,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
                             </Button>
                         </span>
                     )}
-                    <Button theme="solid" type="primary" loading={saving} disabled={!dirty || !!busy} onClick={() => save()}>
+                    <Button theme="solid" type="primary" loading={saving} disabled={!dirty || !!busy || headersInvalid} onClick={() => save()}>
                         {t('settingsProbe.saveChannel', null, '保存通道')}
                     </Button>
                 </Space>
@@ -862,6 +873,15 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
                 })}
             </div>
 
+            <ChannelHeaders
+                key={creating ? 'new' : 'saved-' + channelId}
+                rows={form.headers}
+                errors={headerErrors}
+                onChange={rows => update('headers', rows)}
+                canWrite={canWrite}
+                disabled={locked || !!busy}
+            />
+
             {(applyPending || saveError) && (
                 <div className="settings-channel-notices">
                     {applyPending && (
@@ -881,21 +901,21 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
             <Space wrap className="settings-probe-actions">
                 <Button
                     loading={busy === 'test'}
-                    disabled={locked || !!busy}
+                    disabled={locked || !!busy || headersInvalid}
                     onClick={() => run('test', '/config/test-openai', probeBody())}
                 >
                     {t('settingsBasic.test', null, '测试连接')}
                 </Button>
                 <Button
                     loading={busy === 'context'}
-                    disabled={locked || !!busy}
+                    disabled={locked || !!busy || headersInvalid}
                     onClick={() => run('context', '/config/detect-context', probeBody())}
                 >
                     {t('settingsBasic.detectContext', null, '探测上下文窗口')}
                 </Button>
                 <Button
                     loading={busy === 'list'}
-                    disabled={locked || !!busy}
+                    disabled={locked || !!busy || headersInvalid}
                     onClick={() => run('list', '/config/list-models', {
                         context_profile: form.context_profile,
                         provider: form.provider,

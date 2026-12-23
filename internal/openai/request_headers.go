@@ -2,17 +2,23 @@ package openai
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
+	"net/url"
+	"path"
+	"sort"
 	"strings"
 
 	"cyberstrike-ai/internal/config"
+	"github.com/google/uuid"
 )
 
 // sessionHeaderPlaceholder 是自定义请求头值里代表「当前对话 ID」的占位符。
 // 写入方式（配置文件或设置页）示例：
 //
 //	headers:
-//	  x-opencode-session: %session_id%
+//	  x-opencode-session: "%session_id%"
 //
 // 实际下发时会替换为当前对话的 conversation id。
 // 注意：不要使用 {{...}} 语法，index.html 是 Go 模板，会被当作模板函数解析。
@@ -56,19 +62,65 @@ func renderHeaderValue(value, sessionID string) (string, bool) {
 	return strings.ReplaceAll(value, sessionHeaderPlaceholder, id), true
 }
 
-// normalizedCustomHeaders 返回规范化后的自定义请求头：
-// 去掉名称两端空白，丢弃空名称/空值，便于安全地写入 http.Header。
-func normalizedCustomHeaders(cfg *config.OpenAIConfig) map[string]string {
-	if cfg == nil || len(cfg.Headers) == 0 {
+// Only the official Go service gets automatic routing metadata. Model names,
+// URL substrings and compatible third-party gateways are not sufficient.
+func isOpenCodeGo(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Scheme != "https" || u.User != nil ||
+		(!strings.EqualFold(u.Host, "opencode.ai") && !strings.EqualFold(u.Host, "opencode.ai:443")) {
+		return false
+	}
+	p := path.Clean(u.Path) + "/"
+	return strings.HasPrefix(p, "/inference/go/") || strings.HasPrefix(p, "/zen/go/")
+}
+
+// ProbeSessionID keeps a single probe's metadata and completion together
+// without pooling independent OpenCode Go probes into one conversation.
+func ProbeSessionID(baseURL, fallback string) string {
+	if isOpenCodeGo(baseURL) {
+		return uuid.NewString()
+	}
+	return fallback
+}
+
+// ModelRequestHeaders renders a fresh map for both the HTTP and Pi adapters.
+// Never persist the per-request defaults or mutate a shared channel map.
+func ModelRequestHeaders(baseURL string, configured map[string]string, sessionID string) map[string]string {
+	goService := isOpenCodeGo(baseURL)
+	if !goService && len(configured) == 0 {
 		return nil
 	}
-	out := make(map[string]string, len(cfg.Headers))
-	for name, value := range cfg.Headers {
+	sessionID = strings.TrimSpace(sessionID)
+	out := make(map[string]string, len(configured)+2)
+	if goService {
+		if sessionID == "" {
+			// A standalone generation has no parent conversation.
+			sessionID = uuid.NewString()
+		}
+		// A local conversation key may include user or project identifiers.
+		// Keep the routing ID stable without exporting those identifiers.
+		digest := sha256.Sum256([]byte("opencode-go\x00" + sessionID))
+		out["x-opencode-session"] = hex.EncodeToString(digest[:16])
+		out["User-Agent"] = "CyberStrikeAI"
+	}
+	for name, value := range configured {
 		name = strings.TrimSpace(name)
 		if name == "" || strings.TrimSpace(value) == "" {
 			continue
 		}
-		out[name] = value
+		rendered, ok := renderHeaderValue(value, sessionID)
+		if !ok {
+			continue
+		}
+		// Pi merges JavaScript objects before constructing HTTP headers.
+		// Match its exact key spelling so an override cannot create two values.
+		switch {
+		case strings.EqualFold(name, "x-opencode-session"):
+			name = "x-opencode-session"
+		case strings.EqualFold(name, "User-Agent"):
+			name = "User-Agent"
+		}
+		out[name] = rendered
 	}
 	if len(out) == 0 {
 		return nil
@@ -80,22 +132,54 @@ func normalizedCustomHeaders(cfg *config.OpenAIConfig) map[string]string {
 // 同名的内置头（Authorization、Content-Type 等）会被配置值覆盖，
 // 因此只接受私有鉴权头的第三方 OpenAI 兼容网关也能正常调用。
 // 值中的 %session_id% 会替换为请求上下文里的当前对话 ID。
-func applyCustomHeaders(req *http.Request, cfg *config.OpenAIConfig) {
-	if req == nil || req.Header == nil {
-		return
+func applyCustomHeaders(req *http.Request, cfg *config.OpenAIConfig) map[string]string {
+	if req == nil || req.Header == nil || req.URL == nil || cfg == nil {
+		return nil
 	}
-	headers := normalizedCustomHeaders(cfg)
-	if len(headers) == 0 {
-		return
-	}
-	sessionID := SessionIDFromContext(req.Context())
+	headers := ModelRequestHeaders(req.URL.String(), cfg.Headers, SessionIDFromContext(req.Context()))
 	for name, value := range headers {
-		rendered, ok := renderHeaderValue(value, sessionID)
-		if !ok {
-			continue
-		}
-		req.Header.Set(name, rendered)
+		req.Header.Set(name, value)
 	}
+	return headers
+}
+
+// Do not pass header templates to the diagnostic recorder. It needs the
+// values actually sent on this request in order to redact reflected data.
+func (c *Client) doModelRequest(req *http.Request) (*http.Response, error) {
+	cfg := *c.config
+	cfg.Headers = applyCustomHeaders(req, &cfg)
+	return customHeaderHTTPClient(c.httpClient, &cfg).Do(req)
+}
+
+// RedactDiagnostic masks values that a provider may echo in error messages.
+// Never apply this to successful model output.
+func (c *Client) RedactDiagnostic(ctx context.Context, text string) string {
+	if c.config == nil || text == "" {
+		return text
+	}
+	// Longest matches first, in one pass. Short values must not replace
+	// pieces of a longer private value or of the redaction marker itself.
+	var values []string
+	for _, value := range c.config.Headers {
+		if v, ok := renderHeaderValue(value, SessionIDFromContext(ctx)); ok && v != "" {
+			values = append(values, v)
+			if token, bearer := strings.CutPrefix(v, "Bearer "); bearer && token != "" {
+				values = append(values, token)
+			}
+		}
+	}
+	if len(c.config.APIKey) >= 4 {
+		values = append(values, c.config.APIKey)
+	}
+	if len(values) == 0 {
+		return text
+	}
+	sort.Slice(values, func(i, j int) bool { return len(values[i]) > len(values[j]) })
+	pairs := make([]string, 0, 2*len(values))
+	for _, v := range values {
+		pairs = append(pairs, v, "[REDACTED]")
+	}
+	return strings.NewReplacer(pairs...).Replace(text)
 }
 
 // headersRoundTripper 为经过 Agent ChatModel 的请求注入渠道自定义请求头。

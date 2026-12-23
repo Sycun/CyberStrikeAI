@@ -87,10 +87,9 @@ func (c *Client) ChatCompletion(ctx context.Context, payload interface{}, out in
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+c.config.APIKey)
-	applyCustomHeaders(req, c.config)
 
 	requestStart := time.Now()
-	resp, err := customHeaderHTTPClient(c.httpClient, c.config).Do(req)
+	resp, err := c.doModelRequest(req)
 	if err != nil {
 		return fmt.Errorf("call openai api: %w", err)
 	}
@@ -127,11 +126,10 @@ func (c *Client) ChatCompletion(ctx context.Context, payload interface{}, out in
 	if resp.StatusCode != http.StatusOK {
 		c.logger.Warn("OpenAI chat completion returned non-200",
 			zap.Int("status", resp.StatusCode),
-			zap.String("body", string(respBody)),
 		)
 		return &APIError{
 			StatusCode: resp.StatusCode,
-			Body:       string(respBody),
+			Body:       c.RedactDiagnostic(ctx, string(respBody)),
 		}
 	}
 
@@ -139,7 +137,6 @@ func (c *Client) ChatCompletion(ctx context.Context, payload interface{}, out in
 		if err := json.Unmarshal(respBody, out); err != nil {
 			c.logger.Error("failed to unmarshal OpenAI response",
 				zap.Error(err),
-				zap.String("body", string(respBody)),
 			)
 			return fmt.Errorf("unmarshal openai response: %w", err)
 		}
@@ -183,9 +180,8 @@ func (c *Client) ListModels(ctx context.Context) ([]string, error) {
 		return nil, fmt.Errorf("build openai models request: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+c.config.APIKey)
-	applyCustomHeaders(req, c.config)
 
-	resp, err := customHeaderHTTPClient(c.httpClient, c.config).Do(req)
+	resp, err := c.doModelRequest(req)
 	if err != nil {
 		return nil, fmt.Errorf("call openai models api: %w", err)
 	}
@@ -198,7 +194,7 @@ func (c *Client) ListModels(ctx context.Context) ([]string, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, &APIError{
 			StatusCode: resp.StatusCode,
-			Body:       string(respBody),
+			Body:       c.RedactDiagnostic(ctx, string(respBody)),
 		}
 	}
 

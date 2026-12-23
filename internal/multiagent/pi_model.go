@@ -3,6 +3,7 @@ package multiagent
 import (
 	"cyberstrike-ai/internal/agentruntime"
 	"cyberstrike-ai/internal/config"
+	"cyberstrike-ai/internal/openai"
 	"cyberstrike-ai/internal/reasoning"
 	"maps"
 	"strings"
@@ -53,13 +54,7 @@ func piModelConfig(oa config.OpenAIConfig, intent *reasoning.ClientIntent, conve
 		thinkingLevelMap = map[string]any{"off": rc.OffEffort}
 	}
 
-	headers := map[string]string{}
-	for key, value := range oa.Headers {
-		if strings.Contains(value, "%session_id%") && conversationID == "" {
-			continue
-		}
-		headers[key] = strings.ReplaceAll(value, "%session_id%", conversationID)
-	}
+	headers := openai.ModelRequestHeaders(base, oa.Headers, conversationID)
 	budget := oa.EffectiveMaxTotalTokens()
 	window := oa.EffectiveContextWindow()
 	if window <= 0 {

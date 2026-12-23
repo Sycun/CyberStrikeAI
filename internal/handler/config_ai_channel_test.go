@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -145,5 +147,120 @@ func TestCreateChannelAlongsideLegacyMain(t *testing.T) {
 	h := &ConfigHandler{config: cfg}
 	if _, err := h.resolveProbeSecret(maskedSecret, "", cfg.OpenAI.BaseURL, "new_channel"); err == nil {
 		t.Fatal("unsaved channel probe inherited the main credential")
+	}
+}
+
+func TestChannelHeadersPersistWithoutExposingSecrets(t *testing.T) {
+	t.Setenv("CSAI_TEST_HEADER", "fixture-expanded")
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	const initial = `openai:
+  model: legacy
+  base_url: https://models.invalid/v1
+  api_key: fixture-key
+  headers:
+    X-Token: ${CSAI_TEST_HEADER}
+    X-Remove: fixture-remove
+`
+	if err := os.WriteFile(path, []byte(initial), 0600); err != nil {
+		t.Fatal(err)
+	}
+	initialConfig, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &ConfigHandler{configPath: path, config: initialConfig, logger: zap.NewNop()}
+	router := gin.New()
+	router.PUT("/config", h.UpdateConfig)
+	update := func(patch string, status int) {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodPut, "/config", strings.NewReader(`{"ai_channel":`+patch+`}`))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, r)
+		if w.Code != status || strings.Contains(w.Body.String(), "fixture-") {
+			t.Fatalf("unexpected response (status %d, want %d) or exposed value", w.Code, status)
+		}
+	}
+	update(`{"channel_id":"default","api_key":"********","provider":"openai_compatible","base_url":"https://models.invalid/v1/","headers":{"x-token":"********","X-Session":"%session_id%"}}`, 200)
+	update(`{"channel_id":"second","create":true,"model":"other","headers":{"X-Token":"fixture-other"}}`, 200)
+	update(`{"channel_id":"default","model":"updated"}`, 200)
+	update(`{"channel_id":"second","delete":true,"headers":{}}`, 400)
+	update(`{"channel_id":"second","headers":{"X-Session":"********"}}`, 400)
+	update(`{"channel_id":"default","base_url":"https://other.invalid/"}`, 400)
+	update(`{"channel_id":"default","headers":{"Y":"fixture-invalid\r\n"}}`, 400)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "fixture-expanded") || strings.Contains(string(raw), maskedSecret) {
+		t.Fatal("saved YAML contains an expanded environment value or a mask")
+	}
+	saved, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !maps.Equal(saved.AI.Channels["default"].Headers, map[string]string{"x-token": "${CSAI_TEST_HEADER}", "X-Session": "%session_id%"}) ||
+		saved.OpenAI.Headers["x-token"] != "fixture-expanded" || saved.OpenAI.Model != "updated" ||
+		saved.AI.Channels["second"].Headers["X-Token"] != "fixture-other" {
+		t.Fatal("headers were lost, expanded on disk or moved between channels")
+	}
+	masked, err := maskedConfigResponse(configSecretSnapshot(saved))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(masked)
+	if err != nil || strings.Contains(string(body), "fixture-") || strings.Contains(string(body), "CSAI_TEST_HEADER") || strings.Contains(string(body), "%session_id%") {
+		t.Fatal("config response disclosed a header")
+	}
+	update(`{"channel_id":"default","base_url":"https://new.invalid","headers":{}}`, 200)
+	update(`{"channel_id":"second","api_key":"fixture-new","headers":{"X-Token":"fixture-fresh"}}`, 200)
+	saved, err = config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.OpenAI.Headers) != 0 || len(saved.AI.Channels["default"].Headers) != 0 ||
+		saved.AI.Channels["second"].Headers["X-Token"] != "fixture-fresh" {
+		t.Fatal("explicit clear or replacement did not survive reload")
+	}
+}
+
+func TestChannelHeaderMergeBoundaries(t *testing.T) {
+	cfg := &config.Config{OpenAI: config.OpenAIConfig{
+		Provider: "openai", BaseURL: "https://a.invalid/v1", APIKey: "fixture-api", Model: "m",
+		Headers: map[string]string{"X-Key": "fixture-saved"},
+	}}
+	var legacy AIChannelUpdate
+	if err := json.Unmarshal([]byte(`{"api_key":"********","headers":{"x-key":"********","X-Extra":"fixture-extra"}}`), &legacy); err != nil {
+		t.Fatal(err)
+	}
+	ai, err := legacy.merge(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ai.Channels["default"].Headers["x-key"] != "fixture-saved" || ai.Channels["default"].APIKey != "fixture-api" ||
+		!maps.Equal(cfg.OpenAI.Headers, map[string]string{"X-Key": "fixture-saved"}) {
+		t.Fatal("legacy secrets were lost or changed in place")
+	}
+	for _, patch := range []string{
+		`{"create":true,"channel_id":"other","model":"other","headers":{"X-Key":"********"}}`,
+		`{"headers":{"Rename":"********"}}`,
+		`{"headers":{"X-Key":"********","x-key":"fixture-other"}}`,
+		`{"headers":{"Bad Key":"fixture-a"}}`,
+		`{"headers":{"X-Key":" "}}`,
+		`{"headers":{"X-Key":"fixture-value\u0000"}}`,
+		`{"headers":{"X-Key":"fixture-a\tb"}}`,
+		`{"headers":{"X-Key":"fixture-********"}}`,
+		`{"base_url":"https://a.invalid/other","headers":{"X-Key":"********"}}`,
+		`{"provider":"claude","headers":{"X-Key":"********"}}`,
+		`{"api_key":"fixture-new","headers":{"X-Key":"********"}}`,
+		`{"api_key":"fixture-new"}`,
+	} {
+		var req AIChannelUpdate
+		if err := json.Unmarshal([]byte(patch), &req); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := req.merge(cfg); err == nil || strings.Contains(err.Error(), "fixture-") {
+			t.Fatalf("unsafe patch accepted or included in error: %s", patch)
+		}
 	}
 }

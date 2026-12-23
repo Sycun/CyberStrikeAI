@@ -156,15 +156,14 @@ func (c *Client) claudeRequest(ctx context.Context, payload any) (*http.Response
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("x-api-key", c.config.APIKey)
 	req.Header.Set("anthropic-version", "2023-06-01")
-	applyCustomHeaders(req, c.config)
-	res, err := customHeaderHTTPClient(c.httpClient, c.config).Do(req)
+	res, err := c.doModelRequest(req)
 	if err != nil {
 		return nil, err
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		defer res.Body.Close()
 		b, _ := io.ReadAll(io.LimitReader(res.Body, 16384))
-		return nil, &APIError{StatusCode: res.StatusCode, Body: string(b)}
+		return nil, &APIError{StatusCode: res.StatusCode, Body: c.RedactDiagnostic(ctx, string(b))}
 	}
 	return res, nil
 }

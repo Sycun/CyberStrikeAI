@@ -1,29 +1,29 @@
 package handler
 
 import (
-	"cyberstrike-ai/internal/config"
 	"fmt"
 	"net/http"
 	"strings"
+
+	"cyberstrike-ai/internal/config"
+	"cyberstrike-ai/internal/openai"
 )
 
 // resolveProbeHeaders restores only explicitly scoped, same-target secrets.
 // Missing/ambiguous markers fail before any outbound HTTP request is made.
 func (h *ConfigHandler) resolveProbeHeaders(req TestOpenAIRequest) (map[string]string, error) {
+	if err := validateChannelHeaders(req.Headers); err != nil {
+		return nil, err
+	}
 	needsStored := false
-	seen := map[string]bool{}
-	for name, value := range req.Headers {
-		key := strings.ToLower(strings.TrimSpace(name))
-		if seen[key] {
-			return nil, fmt.Errorf("重复的请求头名称")
-		}
-		seen[key] = true
-		if strings.Contains(value, maskedSecret) {
+	for _, value := range req.Headers {
+		if value == maskedSecret {
 			needsStored = true
+			break
 		}
 	}
 	if !needsStored {
-		return config.ExpandHeaderMap(req.Headers), nil
+		return expandedProbeHeaders(req.Headers)
 	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -50,39 +50,31 @@ func (h *ConfigHandler) resolveProbeHeaders(req TestOpenAIRequest) (map[string]s
 	default:
 		return nil, fmt.Errorf("请指定通道或模型凭据范围以恢复请求头")
 	}
-	if probeHeaderProvider(req.Provider) != probeHeaderProvider(stored.Provider) || probeHeaderURL(req.Provider, req.BaseURL) != probeHeaderURL(stored.Provider, stored.BaseURL) || strings.TrimSpace(req.APIKey) != strings.TrimSpace(stored.APIKey) {
+	if !sameChannelHeaderIdentity(req.Provider, req.BaseURL, req.APIKey, stored.Provider, stored.BaseURL, stored.APIKey) {
 		return nil, fmt.Errorf("模型身份或地址已改变，请重新填写请求头凭据")
 	}
 	out := make(map[string]string, len(req.Headers))
 	for name, value := range req.Headers {
-		if strings.Contains(value, maskedSecret) {
-			if value != maskedSecret {
-				return nil, fmt.Errorf("无效的请求头凭据占位符")
-			}
-			found := ""
-			count := 0
-			for savedName, savedValue := range stored.Headers {
-				if strings.EqualFold(strings.TrimSpace(savedName), strings.TrimSpace(name)) {
-					found = savedValue
-					count++
-				}
-			}
-			if count != 1 || strings.TrimSpace(found) == "" || strings.Contains(found, maskedSecret) {
-				return nil, fmt.Errorf("没有唯一的已保存请求头凭据")
+		if value == maskedSecret {
+			found, err := storedHeaderValue(stored.Headers, name)
+			if err != nil {
+				return nil, err
 			}
 			value = found
 		}
 		out[name] = value
 	}
-	return config.ExpandHeaderMap(out), nil
+	return expandedProbeHeaders(out)
 }
-func probeHeaderProvider(provider string) string {
-	provider = strings.ToLower(strings.TrimSpace(provider))
-	if provider == "" {
-		return "openai"
+
+func expandedProbeHeaders(headers map[string]string) (map[string]string, error) {
+	expanded := config.ExpandHeaderMap(headers)
+	if err := validateChannelHeaders(expanded); err != nil {
+		return nil, err
 	}
-	return provider
+	return expanded, nil
 }
+
 func probeHeaderURL(provider, raw string) string {
 	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
 	if raw == "" {
@@ -96,15 +88,64 @@ func probeHeaderURL(provider, raw string) string {
 
 // Metadata probes use the same resolved headers as connection tests. Redirects
 // are disabled by the caller so provider credentials cannot change origin.
-type contextProbeTransport struct{ headers map[string]string }
+type contextProbeTransport struct {
+	headers   map[string]string
+	sessionID string
+}
 
 func (t contextProbeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	copy := req.Clone(req.Context())
-	copy.Header = req.Header.Clone()
-	for key, value := range t.headers {
-		if strings.TrimSpace(value) != "" {
-			copy.Header.Set(key, strings.ReplaceAll(value, "%session_id%", "connect-test"))
-		}
+	for key, value := range openai.ModelRequestHeaders(req.URL.String(), t.headers, t.sessionID) {
+		copy.Header.Set(key, value)
 	}
 	return http.DefaultTransport.RoundTrip(copy)
+}
+
+func probeHeaderProvider(raw string) string {
+	switch p := strings.ToLower(strings.TrimSpace(raw)); p {
+	case "", "openai", "openai_compatible":
+		return "openai"
+	case "claude", "anthropic":
+		return "claude"
+	default:
+		return p
+	}
+}
+
+func sameChannelHeaderIdentity(providerA, urlA, keyA, providerB, urlB, keyB string) bool {
+	pa := probeHeaderProvider(providerA)
+	pb := probeHeaderProvider(providerB)
+	return pa == pb &&
+		probeHeaderURL(pa, urlA) == probeHeaderURL(pb, urlB) &&
+		strings.TrimSpace(keyA) == strings.TrimSpace(keyB)
+}
+
+// Older model-list clients omit headers and expect the saved values. An
+// explicit object (even {}) always describes the entire current draft.
+func (h *ConfigHandler) listModelHeaders(req ListModelsRequest) (map[string]string, error) {
+	if req.Headers != nil {
+		return h.resolveProbeHeaders(req)
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if h.config == nil {
+		return nil, nil
+	}
+	var stored config.OpenAIConfig
+	switch {
+	case req.ChannelID != "":
+		ch, ok := h.config.AI.Channels[req.ChannelID]
+		if !ok {
+			return nil, nil
+		}
+		stored = ch.ToOpenAIConfig()
+	case req.CredentialScope == "openai":
+		stored = h.config.OpenAI
+	default:
+		return nil, nil
+	}
+	if !sameChannelHeaderIdentity(req.Provider, req.BaseURL, req.APIKey, stored.Provider, stored.BaseURL, stored.APIKey) {
+		return nil, nil
+	}
+	return expandedProbeHeaders(stored.Headers)
 }

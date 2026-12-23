@@ -5,6 +5,7 @@ import (
 
 	"cyberstrike-ai/internal/agentruntime"
 	"cyberstrike-ai/internal/config"
+	"cyberstrike-ai/internal/openai"
 
 	"github.com/google/uuid"
 )
@@ -14,7 +15,7 @@ func ProbeImageInput(ctx context.Context, runtime config.AgentRuntimeConfig, oa 
 	oa.ImageInput = "enabled"
 	oa.Reasoning.Mode = "off"
 	oa.MaxCompletionTokens = 128
-	model := piModelConfig(oa, nil, "image-test")
+	model := piModelConfig(oa, nil, openai.ProbeSessionID(oa.BaseURL, "image-test"))
 	req := agentruntime.Request{
 		RunID: uuid.NewString(), GenerateOnly: true, Model: model,
 		Message: "Read the six digits printed in the supplied image. Reply with only those digits. If there is no image, reply NO_IMAGE.",

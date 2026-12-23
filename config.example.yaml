@@ -145,11 +145,13 @@ ai:
       max_total_tokens: 120000
       max_completion_tokens: 32768
       # headers: 可选。追加或覆盖发给模型网关的 HTTP 请求头，值支持 ${ENV_VAR} 与 ${ENV_VAR:-默认值}。
-      # 用于兼容要求私有鉴权头、版本头或组织头的第三方 OpenAI 兼容供应商（如 opencode 等聚合网关）。
+      # 也可以在「系统设置 → 模型与工具 → 自定义请求头」逐项编辑，留空的通道使用默认行为。
+      # OpenCode Go 官方 HTTPS 地址（opencode.ai/inference/go 和旧版 /zen/go）默认生成
+      # x-opencode-session 和 User-Agent。同一对话使用相同的匿名路由标识，独立请求各自生成。
       # 配置后会覆盖同名的内置头（Authorization、User-Agent 等），空值项会被忽略。
       # headers:
       #   X-Api-Key: ${OPENCODE_API_KEY}
-      #   x-opencode-session: "%session_id%" # 自动替换为当前对话 ID
+      #   X-Conversation: "%session_id%" # 显式使用此占位符会发送原始对话 ID
       #   X-Client-Name: cyberstrike-ai
       #   HTTP-Referer: https://example.com
       # 配置自定义头时，仅允许同源重定向，跨主机、端口或协议的重定向会被拒绝。

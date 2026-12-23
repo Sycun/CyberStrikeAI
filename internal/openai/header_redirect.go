@@ -35,7 +35,7 @@ func customHeaderHTTPClient(base *http.Client, cfg *config.OpenAIConfig) *http.C
 		p, _ := authctx.PrincipalFromContext(ctx)
 		return evidence.Identity{OwnerID: p.UserID, ConversationID: SessionIDFromContext(ctx), ProjectID: mcp.MCPProjectIDFromContext(ctx), ExecutionID: mcp.MCPExecutionIDFromContext(ctx)}
 	}, secrets...)
-	if cfg == nil || (len(cfg.Headers) == 0 && cfg.APIKey == "") {
+	if cfg == nil || (len(cfg.Headers) == 0 && cfg.APIKey == "" && !isOpenCodeGo(cfg.BaseURL)) {
 		return &cloned
 	}
 	previous := base.CheckRedirect

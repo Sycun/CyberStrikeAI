@@ -1459,11 +1459,15 @@ func probeModelContext(ctx context.Context, provider, baseURL, apiKey, model str
 	if llm.IsClaudeProvider(provider) {
 		return modelmeta.ContextInfo{}
 	}
+	sessionID := openai.SessionIDFromContext(ctx)
+	if sessionID == "" {
+		sessionID = openai.ProbeSessionID(baseURL, "connect-test")
+	}
 	probeCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	return modelmeta.DetectContext(probeCtx, baseURL, model, apiKey, &http.Client{
 		Timeout:       5 * time.Second,
-		Transport:     contextProbeTransport{headers: headers},
+		Transport:     contextProbeTransport{headers: headers, sessionID: sessionID},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	})
 }
@@ -1655,8 +1659,9 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 
 	// Identify local servers before the completion so the first connection
 	// test already uses the output-limit field supported by that backend.
+	probeCtx := openai.WithSessionID(c.Request.Context(), openai.ProbeSessionID(baseURL, "connect-test"))
 	metadata := gin.H{}
-	addModelContextToResponseWithConfigured(metadata, probeModelContext(c.Request.Context(), req.Provider, baseURL, req.APIKey, req.Model, resolvedHeaders), req.ContextWindow, req.MaxTotalTokens, req.MaxCompletionTokens, req.ContextProfile)
+	addModelContextToResponseWithConfigured(metadata, probeModelContext(probeCtx, req.Provider, baseURL, req.APIKey, req.Model, resolvedHeaders), req.ContextWindow, req.MaxTotalTokens, req.MaxCompletionTokens, req.ContextProfile)
 	detectedProfile, _ := metadata["context_profile"].(string)
 	maxTokensField := (config.OpenAIConfig{ContextProfile: detectedProfile}).OutputLimitField()
 	payload := map[string]interface{}{
@@ -1677,11 +1682,8 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 	}
 	client := openai.NewClient(tmpCfg, nil, h.logger)
 
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(probeCtx, 30*time.Second)
 	defer cancel()
-	// 连接测试没有真实对话上下文，用一个明确的探测值填充 %session_id%，
-	// 这样带会话占位符的渠道也能在测试时把自定义头真实发出去。
-	ctx = openai.WithSessionID(ctx, "connect-test")
 
 	start := time.Now()
 
@@ -1736,7 +1738,7 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 		}
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
-			"error":   fmt.Sprintf("Model %q: %s", req.Model, message),
+			"error":   fmt.Sprintf("Model %q: %s", req.Model, client.RedactDiagnostic(ctx, message)),
 		})
 		return
 	}
@@ -1748,7 +1750,7 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 			}
 			c.JSON(http.StatusOK, gin.H{
 				"success": false,
-				"error":   fmt.Sprintf("Model %q: %s", req.Model, message),
+				"error":   fmt.Sprintf("Model %q: %s", req.Model, client.RedactDiagnostic(ctx, message)),
 			})
 			return
 		}
@@ -1778,7 +1780,7 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 		}
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
-			"error":   fmt.Sprintf("Model %q: generation failed (finish_reason=%s)", req.Model, reason),
+			"error":   fmt.Sprintf("Model %q: generation failed (finish_reason=%s)", req.Model, client.RedactDiagnostic(ctx, reason)),
 		})
 		return
 	}
@@ -1807,7 +1809,7 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 		}
 		c.JSON(http.StatusOK, gin.H{
 			"success": false,
-			"error":   fmt.Sprintf("Model %q: %s", req.Model, detail),
+			"error":   fmt.Sprintf("Model %q: %s", req.Model, client.RedactDiagnostic(ctx, detail)),
 		})
 		return
 	}
@@ -1886,14 +1888,7 @@ func (h *ConfigHandler) testTypeSafe(c *gin.Context, req TestTypeSafeRequest) {
 }
 
 // ListModelsRequest 获取模型列表请求（OpenAI 兼容 GET /models）。
-type ListModelsRequest struct {
-	ContextProfile  string `json:"context_profile,omitempty"`
-	CredentialScope string `json:"credential_scope,omitempty"`
-	ChannelID       string `json:"channel_id,omitempty"`
-	Provider        string `json:"provider"`
-	BaseURL         string `json:"base_url"`
-	APIKey          string `json:"api_key"`
-}
+type ListModelsRequest = TestOpenAIRequest
 
 // ListModels 代理调用上游 GET /models，返回可用模型 id 列表。
 func (h *ConfigHandler) ListModels(c *gin.Context) {
@@ -1932,37 +1927,24 @@ func (h *ConfigHandler) ListModels(c *gin.Context) {
 		baseURL = "https://api.openai.com/v1"
 	}
 
-	var storedHeaders map[string]string
-	h.mu.RLock()
-	if h.config != nil {
-		var stored config.OpenAIConfig
-		var hasStored bool
-		if chID := strings.TrimSpace(req.ChannelID); chID != "" {
-			if ch, ok := h.config.AI.Channels[chID]; ok {
-				stored = ch.ToOpenAIConfig()
-				hasStored = true
-			}
-		} else if req.CredentialScope == "openai" {
-			stored = h.config.OpenAI
-			hasStored = true
-		}
-		if hasStored && sameChannelHeaderIdentity(provider, baseURL, req.APIKey, stored.Provider, stored.BaseURL, stored.APIKey) {
-			storedHeaders = config.ExpandHeaderMap(stored.Headers)
-		}
+	headers, err := h.listModelHeaders(req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
-	h.mu.RUnlock()
 
 	tmpCfg := &config.OpenAIConfig{
 		Provider: provider,
 		BaseURL:  baseURL,
 		APIKey:   strings.TrimSpace(req.APIKey),
-		Headers:  storedHeaders,
+		Headers:  headers,
 	}
 	client := openai.NewClient(tmpCfg, nil, h.logger)
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
 	defer cancel()
 
+	ctx = openai.WithSessionID(ctx, openai.ProbeSessionID(baseURL, "connect-test"))
 	models, err := client.ListModels(ctx)
 	if err != nil {
 		if apiErr, ok := err.(*openai.APIError); ok {
@@ -2001,25 +1983,6 @@ func (h *ConfigHandler) ListModels(c *gin.Context) {
 		"model_defaults": defaults,
 		"count":          len(models),
 	})
-}
-
-func normalizeChannelProbeProvider(raw string) string {
-	switch p := strings.ToLower(strings.TrimSpace(raw)); p {
-	case "", "openai", "openai_compatible":
-		return "openai"
-	case "claude", "anthropic":
-		return "claude"
-	default:
-		return p
-	}
-}
-
-func sameChannelHeaderIdentity(providerA, urlA, keyA, providerB, urlB, keyB string) bool {
-	pa := normalizeChannelProbeProvider(providerA)
-	pb := normalizeChannelProbeProvider(providerB)
-	return pa == pb &&
-		probeHeaderURL(pa, urlA) == probeHeaderURL(pb, urlB) &&
-		strings.TrimSpace(keyA) == strings.TrimSpace(keyB)
 }
 
 // TestVisionRequest 测试 Vision 模型连接与图片识别能力；支持直接复用任意已配置 AI 通道或使用独立覆盖参数。
