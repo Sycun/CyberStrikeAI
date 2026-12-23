@@ -1,9 +1,16 @@
 /** 任务专属加密测试凭据库（AES-256-GCM 静态加密，前端永不回显明文，支撑多账号越权对照）。 */
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Form, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { IconDelete, IconPlus } from '@douyinfe/semi-icons';
 import { useResource } from '../../components/hooks';
+import { CredentialScopeSelect, CredentialScopeTags } from '../../components/CredentialScopeSelect';
 import { confirmAction, DataTable, Drawer, ErrorBanner, SectionCard, toastError, toastSuccess } from '../../components/ui';
+import {
+    MAX_CREDENTIAL_SCOPE_LENGTH,
+    buildCredentialScopeCandidates,
+    joinCredentialScopes,
+    parseCredentialScopes
+} from '../../lib/credential-scope';
 import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
 
@@ -19,14 +26,57 @@ const AUTH_KIND_LABELS = {
 };
 const authKindText = (t, value) => (AUTH_KIND_LABELS[value] ? AUTH_KIND_LABELS[value](t) : value);
 
-function CredentialEditor({ endpoint, item, onClose, onSaved }) {
+function CredentialEditor({ endpoint, item, task, assetGraph, existingCredentials, onClose, onSaved }) {
     const t = useT();
     const formRef = useRef(null);
+    const scopeSelectRef = useRef(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState(null);
+    const [projectAssets, setProjectAssets] = useState([]);
+    const [targetScopes, setTargetScopes] = useState(() =>
+        parseCredentialScopes(item?.target_scopes?.length ? item.target_scopes : item?.target_scope)
+    );
     const isEdit = Boolean(item?.id);
 
+    useEffect(() => {
+        setTargetScopes(parseCredentialScopes(item?.target_scopes?.length ? item.target_scopes : item?.target_scope));
+    }, [item]);
+
+    useEffect(() => {
+        let cancelled = false;
+        const projectId = String(task?.project_id || '').trim();
+        if (!projectId) {
+            setProjectAssets([]);
+            return undefined;
+        }
+        api.get('/assets', { project_id: projectId, page: 1, page_size: 50 })
+            .then(data => {
+                if (!cancelled) setProjectAssets(Array.isArray(data?.assets) ? data.assets : []);
+            })
+            .catch(() => {
+                if (!cancelled) setProjectAssets([]);
+            });
+        return () => { cancelled = true; };
+    }, [task?.project_id]);
+
+    const scopeOptions = useMemo(() => buildCredentialScopeCandidates({
+        assets: [...(Array.isArray(assetGraph?.assets) ? assetGraph.assets : []), ...projectAssets],
+        graphNodes: assetGraph?.nodes || [],
+        declaredTexts: [task?.objective, task?.scope],
+        existingCredentials
+    }), [assetGraph?.assets, assetGraph?.nodes, projectAssets, task?.objective, task?.scope, existingCredentials]);
+
     const submit = async values => {
+        const finalScopes = scopeSelectRef.current ? scopeSelectRef.current.flush() : targetScopes;
+        const normalizedScope = joinCredentialScopes(finalScopes);
+        if (normalizedScope.length > MAX_CREDENTIAL_SCOPE_LENGTH) {
+            setError(new Error(t(
+                'deepAssessments.credentials.targetScopeTooLong',
+                { max: MAX_CREDENTIAL_SCOPE_LENGTH },
+                `适用目标或登录入口总长度不能超过 ${MAX_CREDENTIAL_SCOPE_LENGTH} 字符`
+            )));
+            return;
+        }
         setSaving(true);
         setError(null);
         try {
@@ -35,7 +85,8 @@ function CredentialEditor({ endpoint, item, onClose, onSaved }) {
                 role_tag: String(values.role_tag || '').trim(),
                 auth_kind: values.auth_kind || 'password',
                 username: String(values.username || '').trim(),
-                target_scope: String(values.target_scope || '').trim(),
+                target_scope: normalizedScope,
+                target_scopes: finalScopes,
                 secret: String(values.secret || ''),
                 notes: String(values.notes || '').trim()
             };
@@ -113,12 +164,22 @@ function CredentialEditor({ endpoint, item, onClose, onSaved }) {
                         maxLength={200}
                     />
                 </div>
-                <Form.Input
-                    field="target_scope"
-                    label={t('deepAssessments.credentials.targetScope', null, '适用目标或登录入口（选填）')}
-                    placeholder={t('deepAssessments.credentials.targetScopePlaceholder', null, '例如：https://app.example.com/api/login')}
-                    maxLength={240}
-                />
+                <Form.Slot label={t('deepAssessments.credentials.targetScope', null, '适用目标或登录入口（选填）')}>
+                    <CredentialScopeSelect
+                        ref={scopeSelectRef}
+                        value={targetScopes}
+                        onChange={setTargetScopes}
+                        options={scopeOptions}
+                        disabled={saving}
+                        ariaLabel={t('deepAssessments.credentials.targetScope', null, '适用目标或登录入口（选填）')}
+                        placeholder={t('deepAssessments.credentials.targetScopePlaceholder', null, '可多选关联目标，或输入/粘贴多个登录入口（支持 ; / ； 分隔）')}
+                    />
+                    <div style={{ marginTop: 4 }}>
+                        <Text type="tertiary" size="small">
+                            {t('deepAssessments.credentials.targetScopeHint', null, '统一账号可同时勾选或输入多个登录入口与适用子站，输入 ; / ； 或粘贴多行会自动拆分为多个标签。')}
+                        </Text>
+                    </div>
+                </Form.Slot>
                 <Form.Input
                     field="secret"
                     mode="password"
@@ -137,7 +198,7 @@ function CredentialEditor({ endpoint, item, onClose, onSaved }) {
     );
 }
 
-export default function TaskCredentialsCard({ id, canWrite, reloadToken }) {
+export default function TaskCredentialsCard({ id, task, assetGraph, canWrite, reloadToken }) {
     const t = useT();
     const endpoint = `/deep-assessments/${id}/credentials`;
     const resource = useResource(() => api.get(endpoint), [endpoint, reloadToken]);
@@ -177,7 +238,11 @@ export default function TaskCredentialsCard({ id, canWrite, reloadToken }) {
         },
         { title: t('deepAssessments.credentials.colUsername', null, '账号 / 标识'), dataIndex: 'username', render: v => v || '—' },
         { title: t('deepAssessments.credentials.colSecretHint', null, '密文掩码'), dataIndex: 'secret_hint', width: 120, render: v => <Text code>{v || '••••'}</Text> },
-        { title: t('deepAssessments.credentials.colScope', null, '适用范围'), dataIndex: 'target_scope', render: v => v || '—' },
+        {
+            title: t('deepAssessments.credentials.colScope', null, '适用范围'),
+            dataIndex: 'target_scope',
+            render: (v, r) => <CredentialScopeTags scope={v} scopes={r.target_scopes} emptyText="—" />
+        },
         ...(canWrite ? [{
             title: t('common.actions', null, '操作'),
             width: 140,
@@ -213,6 +278,9 @@ export default function TaskCredentialsCard({ id, canWrite, reloadToken }) {
                 <CredentialEditor
                     endpoint={endpoint}
                     item={editing}
+                    task={task}
+                    assetGraph={assetGraph}
+                    existingCredentials={items}
                     onClose={() => setEditing(null)}
                     onSaved={() => {
                         setEditing(null);

@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Divider, Input, Select, Space, Table, Tag, Typography } from '@douyinfe/semi-ui';
+import { CredentialScopeSelect, CredentialScopeTags } from '../../components/CredentialScopeSelect';
+import {
+    MAX_CREDENTIAL_SCOPE_LENGTH,
+    buildCredentialScopeCandidates,
+    joinCredentialScopes,
+    parseCredentialScopes
+} from '../../lib/credential-scope';
 import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
 import { confirmAction, toastError, toastSuccess } from '../../components/ui';
@@ -25,18 +32,21 @@ const EMPTY_DRAFT = {
     auth_kind: 'bearer',
     role_tag: '',
     username: '',
-    target_scope: '',
+    target_scopes: [],
     allowed_purposes: '',
     expires_at: '',
     secret: '',
     notes: ''
 };
 
-export default function ProjectCredentialsSection({ projectId, canWrite }) {
+export default function ProjectCredentialsSection({ projectId, scopeTargets = [], canWrite }) {
     const t = useT();
+    const scopeSelectRef = useRef(null);
     const [items, setItems] = useState([]);
+    const [projectAssets, setProjectAssets] = useState([]);
     const [loading, setLoading] = useState(false);
     const [showCreate, setShowCreate] = useState(false);
+    const [editingItem, setEditingItem] = useState(null);
     const [draft, setDraft] = useState(EMPTY_DRAFT);
     const [busy, setBusy] = useState(false);
 
@@ -55,34 +65,99 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
 
     useEffect(() => { load(); }, [load]);
 
-    const createCredential = async () => {
-        if (!draft.label.trim() || !draft.secret.trim()) {
+    useEffect(() => {
+        if (!showCreate || !projectId) return undefined;
+        let cancelled = false;
+        api.get('/assets', { project_id: projectId, page: 1, page_size: 50 })
+            .then(data => {
+                if (!cancelled) setProjectAssets(Array.isArray(data?.assets) ? data.assets : []);
+            })
+            .catch(() => {
+                if (!cancelled) setProjectAssets([]);
+            });
+        return () => { cancelled = true; };
+    }, [showCreate, projectId]);
+
+    const scopeOptions = useMemo(() => buildCredentialScopeCandidates({
+        assets: projectAssets,
+        scopeTargets,
+        existingCredentials: items
+    }), [projectAssets, scopeTargets, items]);
+
+    const resetEditor = () => {
+        setDraft(EMPTY_DRAFT);
+        setEditingItem(null);
+        setShowCreate(false);
+    };
+
+    const startEdit = item => {
+        setEditingItem(item);
+        setDraft({
+            label: item.label || '',
+            auth_kind: item.auth_kind || 'bearer',
+            role_tag: item.role_tag || '',
+            username: item.username || '',
+            target_scopes: parseCredentialScopes(item.target_scopes?.length ? item.target_scopes : item.target_scope),
+            allowed_purposes: Array.isArray(item.allowed_purposes) ? item.allowed_purposes.join(', ') : '',
+            expires_at: item.expires_at ? String(item.expires_at).slice(0, 10) : '',
+            secret: '',
+            notes: item.notes || ''
+        });
+        setShowCreate(true);
+    };
+
+    const saveCredential = async () => {
+        const isEdit = Boolean(editingItem?.id);
+        if (!draft.label.trim() || (!isEdit && !draft.secret.trim())) {
             toastError(t('projects.credRequired', null, '请填写凭据名称与密钥/密码值'));
+            return;
+        }
+        const finalScopes = scopeSelectRef.current ? scopeSelectRef.current.flush() : draft.target_scopes;
+        const normalizedScope = joinCredentialScopes(finalScopes);
+        if (normalizedScope.length > MAX_CREDENTIAL_SCOPE_LENGTH) {
+            toastError(t(
+                'deepAssessments.credentials.targetScopeTooLong',
+                { max: MAX_CREDENTIAL_SCOPE_LENGTH },
+                `适用目标或登录入口总长度不能超过 ${MAX_CREDENTIAL_SCOPE_LENGTH} 字符`
+            ));
             return;
         }
         setBusy(true);
         try {
             const purposes = draft.allowed_purposes
-                .split(/[,，\s]+/)
+                .split(/[;；,，\s]+/)
                 .map(s => s.trim())
                 .filter(Boolean);
-            await api.post(`/projects/${projectId}/credentials`, {
+            const payload = {
                 label: draft.label.trim(),
                 auth_kind: draft.auth_kind,
                 role_tag: draft.role_tag.trim(),
                 username: draft.username.trim(),
-                target_scope: draft.target_scope.trim(),
+                target_scope: normalizedScope,
+                target_scopes: finalScopes,
                 allowed_purposes: purposes,
-                expires_at: draft.expires_at.trim(),
+                expires_at: isEdit && !draft.expires_at.trim() && editingItem?.expires_at ? 'clear' : draft.expires_at.trim(),
                 secret: draft.secret,
                 notes: draft.notes.trim()
-            });
+            };
+            if (isEdit) {
+                await api.put(`/projects/${projectId}/credentials/${encodeURIComponent(editingItem.id)}`, {
+                    ...payload,
+                    expected_revision: editingItem.revision
+                });
+            } else {
+                await api.post(`/projects/${projectId}/credentials`, payload);
+            }
             toastSuccess(t('projects.credCreated', null, '项目加密凭据已保存'));
-            setDraft(EMPTY_DRAFT);
-            setShowCreate(false);
+            resetEditor();
             await load();
         } catch (err) {
-            toastError(errText(err, t('projects.credCreateFail', null, '创建凭据失败')));
+            toastError(errText(
+                err,
+                isEdit
+                    ? t('projects.credUpdateFail', null, '更新凭据失败')
+                    : t('projects.credCreateFail', null, '创建凭据失败')
+            ));
         } finally {
             setBusy(false);
         }
@@ -136,7 +211,17 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
                         </div>
                     </div>
                     {canWrite && (
-                        <Button size="small" onClick={() => setShowCreate(v => !v)}>
+                        <Button
+                            size="small"
+                            onClick={() => {
+                                if (showCreate) resetEditor();
+                                else {
+                                    setEditingItem(null);
+                                    setDraft(EMPTY_DRAFT);
+                                    setShowCreate(true);
+                                }
+                            }}
+                        >
                             {showCreate ? t('common.cancel', null, '取消') : t('projects.credAddBtn', null, '新增凭据')}
                         </Button>
                     )}
@@ -151,14 +236,31 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
                             <Input placeholder={t('projects.credUsernamePlaceholder', null, '用户名（可选）')} value={draft.username} onChange={v => setDraft(p => ({ ...p, username: v }))} style={{ width: 160 }} />
                         </Space>
                         <Space wrap style={{ width: '100%', marginBottom: 8 }}>
-                            <Input placeholder={t('projects.credTargetScopePlaceholder', null, '绑定目标范围（如 app.example.com, 10.0.0.0/24）')} value={draft.target_scope} onChange={v => setDraft(p => ({ ...p, target_scope: v }))} style={{ width: 320 }} />
+                            <CredentialScopeSelect
+                                ref={scopeSelectRef}
+                                value={draft.target_scopes}
+                                onChange={scopes => setDraft(p => ({ ...p, target_scopes: scopes }))}
+                                options={scopeOptions}
+                                disabled={busy}
+                                ariaLabel={t('projects.credColTargetScope', null, '目标范围')}
+                                placeholder={t('projects.credTargetScopePlaceholder', null, '绑定目标范围（可多选或用 ; / ； / 逗号分隔，如 app.example.com; 10.0.0.0/24）')}
+                                style={{ width: 380, maxWidth: '100%' }}
+                            />
                             <Input placeholder={t('projects.credPurposesPlaceholder', null, '用途白名单（逗号分隔，如 http_auth,idor_compare）')} value={draft.allowed_purposes} onChange={v => setDraft(p => ({ ...p, allowed_purposes: v }))} style={{ width: 280 }} />
                             <Input placeholder={t('projects.credExpiresPlaceholder', null, '过期日期（YYYY-MM-DD 或 RFC3339，可选）')} value={draft.expires_at} onChange={v => setDraft(p => ({ ...p, expires_at: v }))} style={{ width: 240 }} />
                         </Space>
                         <Space wrap style={{ width: '100%', marginBottom: 8 }}>
-                            <Input mode="password" placeholder={t('projects.credSecretPlaceholder', null, '密钥 / Token / Cookie / 密码值（加密保存，不回显）')} value={draft.secret} onChange={v => setDraft(p => ({ ...p, secret: v }))} style={{ width: 380 }} />
+                            <Input
+                                mode="password"
+                                placeholder={editingItem
+                                    ? t('projects.credSecretKeepPlaceholder', null, '密钥 / 密码（不修改请留空）')
+                                    : t('projects.credSecretPlaceholder', null, '密钥 / Token / Cookie / 密码值（加密保存，不回显）')}
+                                value={draft.secret}
+                                onChange={v => setDraft(p => ({ ...p, secret: v }))}
+                                style={{ width: 380 }}
+                            />
                             <Input placeholder={t('projects.credNotesPlaceholder', null, '备注（可选）')} value={draft.notes} onChange={v => setDraft(p => ({ ...p, notes: v }))} style={{ width: 240 }} />
-                            <Button theme="solid" loading={busy} onClick={createCredential}>
+                            <Button theme="solid" loading={busy} onClick={saveCredential}>
                                 {t('projects.credSaveBtn', null, '加密保存')}
                             </Button>
                         </Space>
@@ -186,7 +288,11 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
                         },
                         { title: t('projects.credColKind', null, '类型'), dataIndex: 'auth_kind', width: 95 },
                         { title: t('projects.credColMask', null, '掩码'), dataIndex: 'secret_hint', width: 100 },
-                        { title: t('projects.credColTargetScope', null, '目标范围'), dataIndex: 'target_scope', render: v => v || '-' },
+                        {
+                            title: t('projects.credColTargetScope', null, '目标范围'),
+                            dataIndex: 'target_scope',
+                            render: (v, r) => <CredentialScopeTags scope={v} scopes={r.target_scopes} emptyText="-" />
+                        },
                         {
                             title: t('projects.credColPurposes', null, '用途限制'),
                             dataIndex: 'allowed_purposes',
@@ -206,9 +312,12 @@ export default function ProjectCredentialsSection({ projectId, canWrite }) {
                         },
                         {
                             title: t('common.actions', null, '操作'),
-                            width: 130,
+                            width: 175,
                             render: (_, r) => canWrite ? (
                                 <Space spacing={6}>
+                                    {r.status !== 'revoked' && (
+                                        <Button size="small" onClick={() => startEdit(r)}>{t('common.edit', null, '编辑')}</Button>
+                                    )}
                                     {r.status !== 'revoked' && (
                                         <Button size="small" type="warning" onClick={() => revokeCredential(r)}>{t('rbac.revoke', null, '撤销')}</Button>
                                     )}

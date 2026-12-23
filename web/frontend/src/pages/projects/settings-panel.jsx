@@ -299,7 +299,11 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
                 ) : null}
             </div>
 
-            <ProjectCredentialsSection projectId={project?.id} canWrite={canWrite} />
+            <ProjectCredentialsSection
+                projectId={project?.id}
+                scopeTargets={Array.isArray(scope?.targets) ? scope.targets : []}
+                canWrite={canWrite}
+            />
 
             <Divider margin="12px" />
             <div className="project-danger-zone">

@@ -288,7 +288,7 @@ export default function AssetsTab({ id, task, observation, reloadToken }) {
             </SectionCard>
 
             <SurfaceItems id={id} canWrite={canWrite && !task?.archived} reloadToken={reloadToken} />
-            <TaskCredentialsCard id={id} canWrite={canWrite && !task?.archived} reloadToken={reloadToken} />
+            <TaskCredentialsCard id={id} task={task} assetGraph={graph} canWrite={canWrite && !task?.archived} reloadToken={reloadToken} />
             <AssetPicker
                 visible={pickerOpen}
                 task={task}

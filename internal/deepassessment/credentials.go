@@ -14,32 +14,35 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"cyberstrike-ai/internal/database"
 	"github.com/google/uuid"
 )
 
 type CredentialInput struct {
-	Label       string `json:"label"`
-	RoleTag     string `json:"role_tag"`
-	AuthKind    string `json:"auth_kind"` // password | cookie | bearer | header | api_key | other
-	Username    string `json:"username"`
-	TargetScope string `json:"target_scope"`
-	Secret      string `json:"secret"`
-	Notes       string `json:"notes"`
+	Label        string   `json:"label"`
+	RoleTag      string   `json:"role_tag"`
+	AuthKind     string   `json:"auth_kind"` // password | cookie | bearer | header | api_key | other
+	Username     string   `json:"username"`
+	TargetScope  string   `json:"target_scope"`
+	TargetScopes []string `json:"target_scopes,omitempty"`
+	Secret       string   `json:"secret"`
+	Notes        string   `json:"notes"`
 }
 
 // CredentialSummary never exposes plaintext secrets; only masked SecretHint is returned.
 type CredentialSummary struct {
-	ID          string    `json:"id"`
-	TaskID      string    `json:"task_id"`
-	Label       string    `json:"label"`
-	RoleTag     string    `json:"role_tag,omitempty"`
-	AuthKind    string    `json:"auth_kind"`
-	Username    string    `json:"username,omitempty"`
-	TargetScope string    `json:"target_scope,omitempty"`
-	SecretHint  string    `json:"secret_hint"`
-	Notes       string    `json:"notes,omitempty"`
-	Revision    int64     `json:"revision"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID           string    `json:"id"`
+	TaskID       string    `json:"task_id"`
+	Label        string    `json:"label"`
+	RoleTag      string    `json:"role_tag,omitempty"`
+	AuthKind     string    `json:"auth_kind"`
+	Username     string    `json:"username,omitempty"`
+	TargetScope  string    `json:"target_scope,omitempty"`
+	TargetScopes []string  `json:"target_scopes,omitempty"`
+	SecretHint   string    `json:"secret_hint"`
+	Notes        string    `json:"notes,omitempty"`
+	Revision     int64     `json:"revision"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 // CredentialRevealed is returned exclusively to an active Worker executing an intent.
@@ -118,11 +121,12 @@ func (s *Store) SaveCredential(taskID, credID string, revision int64, in Credent
 		return CredentialSummary{}, fmt.Errorf("无效的凭据类型 auth_kind")
 	}
 	in.Username = strings.TrimSpace(in.Username)
-	in.TargetScope = strings.TrimSpace(in.TargetScope)
+	normScope, normScopes := database.MergeCredentialTargetScopes(in.TargetScope, in.TargetScopes)
+	in.TargetScope = normScope
 	in.Notes = strings.TrimSpace(in.Notes)
 	if in.Label == "" || utf8.RuneCountInString(in.Label) > 120 ||
 		utf8.RuneCountInString(in.RoleTag) > 80 || utf8.RuneCountInString(in.Username) > 200 ||
-		utf8.RuneCountInString(in.TargetScope) > 240 || utf8.RuneCountInString(in.Notes) > 1000 ||
+		utf8.RuneCountInString(in.TargetScope) > database.MaxCredentialTargetScopeRunes || utf8.RuneCountInString(in.Notes) > 1000 ||
 		len(in.Secret) > 8192 {
 		return CredentialSummary{}, fmt.Errorf("请填写有效的凭据名称，且各字段不超过长度上限")
 	}
@@ -158,9 +162,10 @@ func (s *Store) SaveCredential(taskID, credID string, revision int64, in Credent
 		Label:       in.Label,
 		RoleTag:     in.RoleTag,
 		AuthKind:    in.AuthKind,
-		Username:    in.Username,
-		TargetScope: in.TargetScope,
-		Notes:       in.Notes,
+		Username:     in.Username,
+		TargetScope:  in.TargetScope,
+		TargetScopes: normScopes,
+		Notes:        in.Notes,
 		UpdatedAt:   now,
 	}
 
@@ -247,6 +252,7 @@ func (s *Store) ListCredentials(taskID string) ([]CredentialSummary, error) {
 		if err = rows.Scan(&c.ID, &c.TaskID, &c.Label, &c.RoleTag, &c.AuthKind, &c.Username, &c.TargetScope, &c.SecretHint, &c.Notes, &c.Revision, &c.UpdatedAt); err != nil {
 			return nil, err
 		}
+		c.TargetScopes = database.ParseCredentialTargetScopes(c.TargetScope)
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -265,6 +271,7 @@ func (s *Store) RevealCredentialForWorker(taskID, credID string) (*CredentialRev
 	if err != nil {
 		return nil, err
 	}
+	c.TargetScopes = database.ParseCredentialTargetScopes(c.TargetScope)
 	plain, err := decryptCredentialSecret(key, taskID, c.ID, ct)
 	if err != nil {
 		return nil, fmt.Errorf("解密测试凭据失败: %w", err)

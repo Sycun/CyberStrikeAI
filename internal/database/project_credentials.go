@@ -25,6 +25,7 @@ type ProjectCredentialInput struct {
 	AuthKind         string   `json:"auth_kind"` // password | cookie | bearer | header | api_key | other
 	Username         string   `json:"username"`
 	TargetScope      string   `json:"target_scope"`
+	TargetScopes     []string `json:"target_scopes,omitempty"`
 	AllowedPurposes  []string `json:"allowed_purposes"`
 	Secret           string   `json:"secret"`
 	Notes            string   `json:"notes"`
@@ -41,6 +42,7 @@ type ProjectCredentialSummary struct {
 	AuthKind        string     `json:"auth_kind"`
 	Username        string     `json:"username,omitempty"`
 	TargetScope     string     `json:"target_scope,omitempty"`
+	TargetScopes    []string   `json:"target_scopes,omitempty"`
 	AllowedPurposes []string   `json:"allowed_purposes,omitempty"`
 	SecretHint      string     `json:"secret_hint"`
 	Notes           string     `json:"notes,omitempty"`
@@ -204,6 +206,7 @@ func scanProjectCredentialRow(row interface{ Scan(...any) error }, now time.Time
 	if err != nil {
 		return item, "", err
 	}
+	item.TargetScopes = ParseCredentialTargetScopes(item.TargetScope)
 	if strings.TrimSpace(purposesJSON) != "" {
 		_ = json.Unmarshal([]byte(purposesJSON), &item.AllowedPurposes)
 	}
@@ -261,6 +264,10 @@ func (db *DB) CreateProjectCredential(projectID string, in ProjectCredentialInpu
 	if err != nil {
 		return nil, err
 	}
+	targetScope, _ := MergeCredentialTargetScopes(in.TargetScope, in.TargetScopes)
+	if utf8.RuneCountInString(targetScope) > MaxCredentialTargetScopeRunes {
+		return nil, fmt.Errorf("目标范围不能超过 %d 字符", MaxCredentialTargetScopeRunes)
+	}
 	key, err := db.SecretKey()
 	if err != nil {
 		return nil, err
@@ -280,7 +287,7 @@ func (db *DB) CreateProjectCredential(projectID string, in ProjectCredentialInpu
 	_, err = db.Exec(`INSERT INTO project_credentials(id, project_id, label, role_tag, auth_kind, username, target_scope, allowed_purposes, secret_enc, secret_hint, notes, expires_at, revoked_at, revoked_reason, revision, created_at, updated_at)
 		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,NULL,'',1,?,?)`,
 		id, projectID, label, strings.TrimSpace(in.RoleTag), normalizeProjectCredAuthKind(in.AuthKind),
-		strings.TrimSpace(in.Username), strings.TrimSpace(in.TargetScope), string(purposesJSON),
+		strings.TrimSpace(in.Username), targetScope, string(purposesJSON),
 		enc, maskProjectSecretHint(in.Secret), strings.TrimSpace(in.Notes), expArg, now, now)
 	if err != nil {
 		return nil, err
@@ -312,6 +319,10 @@ func (db *DB) UpdateProjectCredential(projectID, credID string, in ProjectCreden
 	}
 	if utf8.RuneCountInString(label) > 120 {
 		return nil, errors.New("凭据名称不超过 120 字符")
+	}
+	targetScope, _ := MergeCredentialTargetScopes(in.TargetScope, in.TargetScopes)
+	if utf8.RuneCountInString(targetScope) > MaxCredentialTargetScopeRunes {
+		return nil, fmt.Errorf("目标范围不能超过 %d 字符", MaxCredentialTargetScopeRunes)
 	}
 	hint := existing.SecretHint
 	if strings.TrimSpace(in.Secret) != "" {
@@ -353,7 +364,7 @@ func (db *DB) UpdateProjectCredential(projectID, credID string, in ProjectCreden
 		SET label=?, role_tag=?, auth_kind=?, username=?, target_scope=?, allowed_purposes=?, secret_enc=?, secret_hint=?, notes=?, expires_at=?, revision=revision+1, updated_at=?
 		WHERE id=? AND project_id=?`,
 		label, strings.TrimSpace(in.RoleTag), normalizeProjectCredAuthKind(in.AuthKind),
-		strings.TrimSpace(in.Username), strings.TrimSpace(in.TargetScope), string(purposesJSON),
+		strings.TrimSpace(in.Username), targetScope, string(purposesJSON),
 		secretEnc, hint, strings.TrimSpace(in.Notes), expArg, now, credID, projectID)
 	if err != nil {
 		return nil, err
@@ -453,31 +464,31 @@ func credentialTargetMatchesScope(scope, target string) bool {
 		return false
 	}
 	candIP, isIP := parseCredentialIP(candHost)
-	for _, token := range strings.FieldsFunc(scope, func(r rune) bool {
-		return r == ',' || r == ';' || r == ' ' || r == '\n' || r == '\t'
-	}) {
-		t := strings.TrimSpace(token)
-		if t == "" {
-			continue
-		}
-		if pfx, err := netip.ParsePrefix(t); err == nil {
-			if isIP && pfx.Contains(candIP) {
+	for _, entry := range ParseCredentialTargetScopes(scope) {
+		for _, token := range strings.Fields(entry) {
+			t := strings.TrimSpace(token)
+			if t == "" {
+				continue
+			}
+			if pfx, err := netip.ParsePrefix(t); err == nil {
+				if isIP && pfx.Contains(candIP) {
+					return true
+				}
+				continue
+			}
+			ruleHost := strings.TrimPrefix(extractCredentialHost(t), "*.")
+			if ruleHost == "" {
+				continue
+			}
+			if ruleIP, ok := parseCredentialIP(ruleHost); ok {
+				if isIP && candIP == ruleIP {
+					return true
+				}
+				continue
+			}
+			if candHost == ruleHost || strings.HasSuffix(candHost, "."+ruleHost) {
 				return true
 			}
-			continue
-		}
-		ruleHost := strings.TrimPrefix(extractCredentialHost(t), "*.")
-		if ruleHost == "" {
-			continue
-		}
-		if ruleIP, ok := parseCredentialIP(ruleHost); ok {
-			if isIP && candIP == ruleIP {
-				return true
-			}
-			continue
-		}
-		if candHost == ruleHost || strings.HasSuffix(candHost, "."+ruleHost) {
-			return true
 		}
 	}
 	return false

@@ -55,19 +55,35 @@ func TestEncryptedCredentialsAADAndReceiptRedaction(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Updating metadata with empty Secret preserves existing secret.
+	// Updating metadata with empty Secret preserves existing secret, normalizes multi-entry scopes (>240 runes), and populates TargetScopes.
+	multiEntries := []string{
+		"https://account.ninebot.example.test/oauth/authorize?scope=openid,profile",
+		"https://mall.ninebot.example.test/api/v1/auth/login",
+		"https://bbs.ninebot.example.test/member/signin",
+		"https://open.ninebot.example.test/developer/portal/login",
+		"https://admin-gateway.ninebot.example.test/sso/callback",
+		"https://iot-cloud.ninebot.example.test/device-center/login",
+	}
 	updated, err := s.SaveCredential(task.ID, saved.ID, saved.Revision, CredentialInput{
-		Label:    "User A Updated",
-		RoleTag:  "user_a",
-		AuthKind: "bearer",
-		Secret:   "",
+		Label:        "User A Updated",
+		RoleTag:      "user_a",
+		AuthKind:     "bearer",
+		TargetScope:  multiEntries[0] + "；" + multiEntries[1] + "; " + multiEntries[2] + "\n" + multiEntries[3],
+		TargetScopes: []string{multiEntries[4] + "，" + multiEntries[5], multiEntries[1]},
+		Secret:       "",
 	})
 	if err != nil || updated.Revision != 2 {
 		t.Fatalf("expected revision 2 update, got %+v, err=%v", updated, err)
 	}
+	if len(updated.TargetScope) <= 240 {
+		t.Fatalf("expected >240 rune multi-entry target_scope to succeed, len=%d", len(updated.TargetScope))
+	}
+	if len(updated.TargetScopes) != len(multiEntries) {
+		t.Fatalf("unexpected TargetScopes count: got=%v", updated.TargetScopes)
+	}
 	revAfter, err := s.RevealCredentialForWorker(task.ID, saved.ID)
-	if err != nil || revAfter.Secret != rawSecret {
-		t.Fatalf("secret lost after metadata update: %+v, err=%v", revAfter, err)
+	if err != nil || revAfter.Secret != rawSecret || len(revAfter.TargetScopes) != len(multiEntries) {
+		t.Fatalf("secret or target_scopes lost after metadata update: %+v, err=%v", revAfter, err)
 	}
 
 	// Tool call arguments and results automatically redact plaintext and URL-encoded secrets!

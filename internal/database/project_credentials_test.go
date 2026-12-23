@@ -81,4 +81,40 @@ func TestProjectCredentialsLifecycleAndScopeEnforcement(t *testing.T) {
 	if _, err := db.RevealProjectCredential(proj.ID, expired.ID, "", ""); err == nil {
 		t.Fatal("expected expired credential to block reveal")
 	}
+
+	// Full-width semicolons/commas, target_scopes array, and URLs with query commas work cleanly.
+	ssoCred, err := db.CreateProjectCredential(proj.ID, ProjectCredentialInput{
+		Label:        "Unified SSO",
+		AuthKind:     "cookie",
+		TargetScope:  "https://sso.example.test/oauth?scope=openid,profile；mall.example.test，10.20.0.0/16",
+		TargetScopes: []string{"https://api.example.test/login; mall.example.test"},
+		Secret:       "SessionCookie#123456",
+	})
+	if err != nil {
+		t.Fatalf("CreateProjectCredential multi-scope failed: %v", err)
+	}
+	wantScopes := []string{
+		"https://api.example.test/login",
+		"mall.example.test",
+		"https://sso.example.test/oauth?scope=openid,profile",
+		"10.20.0.0/16",
+	}
+	if len(ssoCred.TargetScopes) != len(wantScopes) {
+		t.Fatalf("unexpected TargetScopes: got=%v want=%v", ssoCred.TargetScopes, wantScopes)
+	}
+	for i, w := range wantScopes {
+		if ssoCred.TargetScopes[i] != w {
+			t.Fatalf("TargetScopes[%d]=%q, want %q", i, ssoCred.TargetScopes[i], w)
+		}
+	}
+	for _, okURL := range []string{
+		"https://sso.example.test/user",
+		"https://shop.mall.example.test/orders",
+		"https://api.example.test/v1/me",
+		"http://10.20.3.9/internal",
+	} {
+		if _, err := db.RevealProjectCredential(proj.ID, ssoCred.ID, okURL, ""); err != nil {
+			t.Fatalf("expected %s to match multi-scope credential: %v", okURL, err)
+		}
+	}
 }

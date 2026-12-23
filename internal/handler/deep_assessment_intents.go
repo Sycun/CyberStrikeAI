@@ -416,11 +416,11 @@ func assessmentPhaseTools(phase string) []agentruntime.Tool {
 	}
 	if worker {
 		defs = append(defs,
-			agentruntime.Tool{Name: "assessment_credentials", Description: "List masked test credentials configured for this assessment, or pass credential_id to retrieve the decrypted credential for authenticated/IDOR comparison testing. Never echo raw secrets into summaries.", Parameters: assessmentObject(map[string]any{"credential_id": assessmentString()}), Annotations: map[string]bool{"readOnlyHint": true}},
+			agentruntime.Tool{Name: "assessment_credentials", Description: "List masked test credentials configured for this assessment (target_scopes lists applicable targets or login entry points, e.g. an SSO login URL plus multiple services), or pass credential_id to retrieve the decrypted credential for authenticated/IDOR comparison testing. Never echo raw secrets into summaries.", Parameters: assessmentObject(map[string]any{"credential_id": assessmentString()}), Annotations: map[string]bool{"readOnlyHint": true}},
 		)
 	} else {
 		defs = append(defs,
-			agentruntime.Tool{Name: "assessment_credentials", Description: "List masked test credential roles/metadata configured for this assessment (secrets are hidden outside worker execution).", Parameters: assessmentObject(map[string]any{}), Annotations: map[string]bool{"readOnlyHint": true}},
+			agentruntime.Tool{Name: "assessment_credentials", Description: "List masked test credential roles/metadata and target_scopes (applicable targets or login entry points) configured for this assessment (secrets are hidden outside worker execution).", Parameters: assessmentObject(map[string]any{}), Annotations: map[string]bool{"readOnlyHint": true}},
 		)
 	}
 	if worker || reviewer {
