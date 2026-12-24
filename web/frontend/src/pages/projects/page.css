@@ -91,6 +91,9 @@
 }
 
 .project-tabs { margin-bottom: 12px; }
+.project-scope { overflow-wrap: anywhere; }
+.project-scope-list { margin: 4px 0 0; padding-inline-start: 1.5rem; }
+.project-scope-notes { margin-top: 4px; white-space: pre-wrap; }
 
 .project-fact-key { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .project-fact-key-chip {

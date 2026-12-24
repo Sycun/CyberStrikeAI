@@ -12,6 +12,7 @@ import { formatDateTime } from '../../lib/format';
 import FactsPanel from './facts-panel';
 import FactGraphPanel from './fact-graph';
 import ConversationsPanel from './conversations-panel';
+import ScopePanel from './scope-panel';
 import SettingsPanel from './settings-panel';
 import FactFormModal from './fact-form';
 import FactDetailSheet from './fact-detail';
@@ -47,6 +48,7 @@ export default function ProjectDetail({ projectId, tab, refreshToken = 0, onTabC
         { itemKey: 'facts', tab: t('projects.tabFacts', null, '事实黑板') },
         { itemKey: 'graph', tab: t('projects.tabGraph', null, '攻击路径') },
         { itemKey: 'conversations', tab: t('projects.tabConversations', null, '关联对话') },
+        { itemKey: 'scope', tab: t('projects.tabScope', null, '授权范围') },
         { itemKey: 'settings', tab: t('projects.tabSettings', null, '设置') }
     ]), [t]);
 
@@ -162,6 +164,10 @@ export default function ProjectDetail({ projectId, tab, refreshToken = 0, onTabC
 
             {tab === 'conversations' && (
                 <ConversationsPanel projectId={projectId} canWrite={canWrite} onChanged={bump} />
+            )}
+
+            {tab === 'scope' && current?.id === projectId && !project.error && (
+                <ScopePanel scopeJSON={current.scope_json} />
             )}
 
             {tab === 'settings' && (

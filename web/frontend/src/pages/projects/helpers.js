@@ -38,6 +38,15 @@ export function projectStatusOptions(t) {
     ];
 }
 
+export function readScopeObject(raw) {
+    try {
+        const scope = raw.trim() ? JSON.parse(raw) : {};
+        return scope && typeof scope === 'object' && !Array.isArray(scope) ? scope : null;
+    } catch {
+        return null;
+    }
+}
+
 /** 图谱节点配色：与后端 GraphNodeType 对齐。 */
 export const NODE_COLORS = {
     target: '#2563eb',

@@ -41,3 +41,43 @@ test('structured scope writes back to the existing JSON object', async ({ page, 
     await expect(audit).toHaveAttribute('aria-checked', 'true');
     await audit.scrollIntoViewIfNeeded();
 });
+
+test('project scope shows the saved declaration independently of asset records', async ({ page, mockApi }) => {
+    const path = `/api/projects/${PROJECT.id}`;
+    const project = { ...PROJECT, scope_json: '' };
+    mockApi.respond('GET', path, () => ({ json: project }));
+    mockApi.respond('PUT', path, ({ body }) => {
+        Object.assign(project, body);
+        return { json: project };
+    });
+    const scope = {
+        targets: ['one.example.com', 'two.example.net', 'three.example.org'],
+        exclude: ['none'],
+        notes: '示例范围备注'
+    };
+
+    await page.goto(`/static/app/#/projects?id=${PROJECT.id}&tab=scope`);
+    const main = await ready(page);
+    const rangeTab = main.getByRole('tab', { name: '授权范围', exact: true });
+    await expect(rangeTab).toHaveAttribute('aria-selected', 'true');
+    await expect(main.getByText('尚未配置目标、排除项或备注。')).toBeVisible();
+
+    await main.getByRole('tab', { name: '设置', exact: true }).click();
+    await main.getByRole('textbox', { name: '范围 JSON' }).fill(JSON.stringify(scope));
+    await rangeTab.click();
+    await expect(main.getByText('尚未配置目标、排除项或备注。')).toBeVisible();
+
+    await main.getByRole('tab', { name: '设置', exact: true }).click();
+    await main.getByRole('textbox', { name: '范围 JSON' }).fill(JSON.stringify(scope));
+    const saved = page.waitForResponse(response => new URL(response.url()).pathname === path &&
+        response.request().method() === 'GET' && response.ok());
+    await main.getByRole('button', { name: '保存更改' }).click();
+    await saved;
+    await rangeTab.click();
+
+    for (const value of [...scope.targets, ...scope.exclude, scope.notes]) {
+        await expect(main.getByText(value, { exact: true })).toBeVisible();
+    }
+    expect(mockApi.writes().map(({ method, path }) => [method, path])).toEqual([['PUT', path]]);
+    expect(mockApi.calls('GET', '/api/assets')).toHaveLength(0);
+});

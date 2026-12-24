@@ -4,7 +4,7 @@ import { Button, Divider, Input, Radio, RadioGroup, Select, Space, Switch, TextA
 import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
 import { SectionCard, confirmAction, toastError, toastSuccess } from '../../components/ui';
-import { projectStatusOptions, errText } from './helpers';
+import { projectStatusOptions, errText, readScopeObject } from './helpers';
 import ProjectCredentialsSection from './credentials-section';
 
 const { Text } = Typography;
@@ -15,15 +15,6 @@ function scopeExample(t) {
         exclude: ['*.cdn.example.com'],
         notes: t('projects.scopeNoteAuthorizedWebOnly', null, '仅授权 Web 应用层测试')
     };
-}
-
-function readScopeObject(raw) {
-    try {
-        const scope = raw.trim() ? JSON.parse(raw) : {};
-        return scope && typeof scope === 'object' && !Array.isArray(scope) ? scope : null;
-    } catch {
-        return null;
-    }
 }
 
 export default function SettingsPanel({ project, canWrite, canDelete, onChanged, onDelete }) {
@@ -146,7 +137,7 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
     return (
         <SectionCard
             title={t('projects.settingsIntroTitle', null, '项目设置')}
-            description={t('projects.settingsIntroHint', null, '配置项目元数据与 Agent 授权边界，保存后即时生效于绑定对话。')}
+            description={t('projects.settingsIntroHint', null, '维护项目资料和授权范围。')}
             extra={(
                 <Button type="primary" loading={saving} disabled={!canWrite} onClick={save}>
                     {t('projects.saveSettings', null, '保存更改')}
@@ -189,7 +180,7 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
 
             <div className="project-form-field">
                 <Space>
-                    <Text strong size="small">{t('projects.scopeJsonLabel', null, '范围 JSON')}</Text>
+                    <Text strong size="small"><span id={`${labelId}-scope`}>{t('projects.scopeJsonLabel', null, '范围 JSON')}</span></Text>
                     <Button size="small" theme="borderless" disabled={!canWrite} onClick={formatScope}>
                         {t('projects.formatJson', null, '格式化')}
                     </Button>
@@ -198,6 +189,7 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
                     </Button>
                 </Space>
                 <TextArea
+                    aria-labelledby={`${labelId}-scope`}
                     value={form.scope_json}
                     rows={8}
                     disabled={!canWrite}
@@ -205,7 +197,7 @@ export default function SettingsPanel({ project, canWrite, canDelete, onChanged,
                     onChange={value => update({ scope_json: value })}
                 />
                 <Text type="tertiary" size="small">
-                    {t('projects.scopeStructuredHint', null, '范围、排除项和操作约束保存在同一份 JSON。新增目标需明确授权。')}
+                    {t('projects.scopeStructuredHint', null, '保存后可在「授权范围」查看目标、排除项和备注。新增目标需明确授权。')}
                 </Text>
                 {!scope || !editableConstraints ? (
                     <Text type="warning" size="small">
