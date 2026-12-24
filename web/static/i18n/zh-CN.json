@@ -4831,8 +4831,12 @@
     "nothingToClean": "当前没有符合清理条件的内容。",
     "skippedActiveNote": "已跳过最近仍在活动的会话：",
     "failed": "操作失败",
-    "confirmClean": "将永久删除约 {size}（{count} 项）运行空间文件，无法恢复。建议先执行「预览可清理项」。确认继续？",
+    "confirmClean": "将永久删除约 {{size}}（{{count}} 项）运行空间文件，无法恢复。建议先执行「预览可清理项」。确认继续？",
     "saveFailed": "保存失败",
+    "rescanFailed": "操作已完成，但容量刷新失败。请重新扫描，无需重复提交。",
+    "cleanupUnknown": "无法确认清理结果。请先重新扫描并核对审计记录。",
+    "cleanupPartial": "清理结束，部分项目未能处理",
+    "unverified": "策略已保存，但未能确认当前生效值。请刷新后核对。",
     "saved": "清理策略已保存",
     "cat": {
       "workspace": "Agent 工作区",

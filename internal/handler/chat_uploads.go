@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"cyberstrike-ai/internal/attachment"
 	"cyberstrike-ai/internal/audit"
 	"cyberstrike-ai/internal/database"
 	"cyberstrike-ai/internal/security"
@@ -65,23 +66,17 @@ func NewChatUploadsHandler(logger *zap.Logger, databases ...*database.DB) *ChatU
 }
 
 func (h *ChatUploadsHandler) pathAllowed(c *gin.Context, relativePath string) bool {
+	_, allowed, err := h.uploadReference(c, relativePath)
+	return err == nil && allowed
+}
+
+func (h *ChatUploadsHandler) uploadReference(c *gin.Context, relativePath string) (string, bool, error) {
 	session, ok := security.CurrentSession(c)
 	if !ok || h.db == nil {
-		return false
+		return "", false, nil
 	}
-	if session.Scope == database.RBACScopeAll {
-		return true
-	}
-	rel := filepath.ToSlash(filepath.Clean(filepath.FromSlash(strings.TrimSpace(relativePath))))
-	rel = strings.Trim(rel, "/")
-	if conversationID, ownerUserID, found := h.db.GetChatUploadArtifact(rel); found {
-		return strings.TrimSpace(ownerUserID) == session.UserID || h.db.UserCanAccessResource(session.UserID, session.Scope, "conversation", conversationID)
-	}
-	parts := strings.Split(strings.Trim(rel, "/"), "/")
-	if len(parts) < 2 || parts[1] == "" || parts[1] == "_manual" {
-		return false
-	}
-	return h.db.UserCanAccessResource(session.UserID, session.Scope, "conversation", parts[1])
+	access := attachment.Access{UserID: session.UserID, Scope: session.Scope, All: session.Scope == database.RBACScopeAll}
+	return access.Resolve(h.db, relativePath)
 }
 
 func (h *ChatUploadsHandler) reductionPathAllowed(c *gin.Context, scope, id string) bool {
@@ -256,6 +251,21 @@ func (h *ChatUploadsHandler) resolveUnderChatUploads(relativePath string) (abs s
 	if full != rootAbs && !strings.HasPrefix(full, rootAbs+string(filepath.Separator)) {
 		return "", fmt.Errorf("path escapes chat_uploads root")
 	}
+	// A link can name a different project even when its path is under root.
+	current := rootAbs
+	for _, part := range strings.Split(rel, string(filepath.Separator)) {
+		current = filepath.Join(current, part)
+		info, err := os.Lstat(current)
+		if os.IsNotExist(err) {
+			break
+		}
+		if err != nil {
+			return "", err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("invalid attachment path")
+		}
+	}
 	return full, nil
 }
 
@@ -354,16 +364,26 @@ func (h *ChatUploadsHandler) collectFiles(c *gin.Context, conversationFilter, pr
 			folders = append(folders, relSlash)
 			return nil
 		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		convID, allowed, err := h.uploadReference(c, relSlash)
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			return nil
+		}
 		info, err := d.Info()
 		if err != nil {
 			return err
 		}
 		parts := strings.Split(relSlash, "/")
-		var dateStr, convID string
+		var dateStr string
 		if len(parts) >= 2 {
 			dateStr = parts[0]
 		}
-		if len(parts) >= 3 {
+		if convID == "" && len(parts) >= 3 && (parts[1] == "_manual" || parts[1] == "_new") {
 			convID = parts[1]
 		}
 		projectID := h.conversationProjectID(convID, projectCache)
@@ -417,9 +437,6 @@ func (h *ChatUploadsHandler) collectFiles(c *gin.Context, conversationFilter, pr
 		}
 		folders = filteredFolders
 	}
-	files = filterSlice(files, func(file ChatUploadFileItem) bool {
-		return h.pathAllowed(c, file.RelativePath)
-	})
 	folders = filterSlice(folders, func(folder string) bool {
 		if h.pathAllowed(c, folder) {
 			return true

@@ -82,40 +82,48 @@ test('chat: summarize to project ledger, archive conversation, view archived lis
     await expect(main.getByText(label('chat.archivedReadOnlyBanner'))).toBeHidden();
 });
 
-test('deep assessments: completed assessment syncs coverage ledger and archives step chats', async ({ page, mockApi }) => {
-    const completedTask = {
-        ...ASSESSMENT,
-        status: 'completed',
-        revision: 4,
-        project_id: PROJECT.id,
-        steps: [
-            { id: 'step-1', title: '接口枚举与鉴权核查', status: 'completed', conversation_id: 'step-conv-1', summary: '已完成' }
-        ]
-    };
-    mockApi.respond('GET', `/api/deep-assessments/${completedTask.id}`, { json: { task: completedTask } });
-    mockApi.respond('GET', `/api/deep-assessments/${completedTask.id}/events`, { json: { events: [] } });
-    mockApi.respond('POST', `/api/deep-assessments/${completedTask.id}/sync-ledger`, {
-        json: {
-            project_id: PROJECT.id,
-            facts_created: 2,
-            facts_updated: 0,
-            fact_keys: ['test/surface-api.example.com', 'test/hypotheses-fixture'],
-            conversations_archived: 1,
-            conversations_skipped: 0
-        }
+for (const linked of [true, false]) {
+    test(`history: archived chat and ledger counts with project=${linked}`, async ({ page, mockApi }) => {
+        const completedTask = {
+            ...ASSESSMENT,
+            status: 'completed',
+            revision: 4,
+            project_id: linked ? PROJECT.id : '',
+            steps: [
+                { id: 'step-1', title: '历史记录', status: 'completed', conversation_id: 'step-conv-1', summary: '已完成' }
+            ]
+        };
+        mockApi.respond('GET', `/api/deep-assessments/${completedTask.id}`, { json: { task: completedTask } });
+        mockApi.respond('GET', `/api/deep-assessments/${completedTask.id}/events`, { json: { events: [] } });
+        mockApi.respond('POST', `/api/deep-assessments/${completedTask.id}/sync-ledger`, {
+            json: {
+                project_id: linked ? PROJECT.id : '',
+                facts_created: linked ? 2 : 0,
+                facts_updated: linked ? 3 : 0,
+                fact_keys: linked ? ['note/one', 'note/two'] : [],
+                conversations_archived: 1,
+                conversations_skipped: 0
+            }
+        });
+
+        const main = await visit(page, `deep-assessments?id=${completedTask.id}`);
+        const syncBtn = main.getByRole('button', { name: label('deepAssessments.syncLedgerBtn') });
+        await expect(syncBtn).toBeVisible();
+        await syncBtn.click();
+
+        const modal = page.getByRole('dialog');
+        await expect(modal).toBeVisible();
+        await modal.getByRole('button', { name: label('deepAssessments.syncLedgerBtn') }).click();
+
+        await expect.poll(() => mockApi.calls('POST', `/api/deep-assessments/${completedTask.id}/sync-ledger`).length).toBe(1);
+        const text = label('deepAssessments.syncLedgerSuccess')
+            .replace('{{archived}}', '1')
+            .replace('{{created}}', linked ? '2' : '0')
+            .replace('{{updated}}', linked ? '3' : '0');
+        await expect(page.getByText(text, { exact: true })).toBeVisible();
+        expect(mockApi.writes()).toHaveLength(1);
     });
-
-    const main = await visit(page, `deep-assessments?id=${completedTask.id}`);
-    const syncBtn = main.getByRole('button', { name: label('deepAssessments.syncLedgerBtn') });
-    await expect(syncBtn).toBeVisible();
-    await syncBtn.click();
-
-    const modal = page.getByRole('dialog');
-    await expect(modal).toBeVisible();
-    await modal.getByRole('button', { name: label('deepAssessments.syncLedgerBtn') }).click();
-
-    await expect.poll(() => mockApi.calls('POST', `/api/deep-assessments/${completedTask.id}/sync-ledger`).length).toBe(1);
-});
+}
 
 test('projects: bound conversations panel filters active/archived and batch archives with ledger summary', async ({ page, mockApi }) => {
     let rows = [

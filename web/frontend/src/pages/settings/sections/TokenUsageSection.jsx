@@ -13,15 +13,22 @@ import { LoadingBlock, PermissionBanner } from './common';
 
 const { Text } = Typography;
 
-function count(value) {
+function count(value = 0) {
+    // Older responses omit optional counters. An explicit null means unavailable.
+    if (value === null || value === '') return null;
     const number = Number(value);
-    return Number.isFinite(number) && number > 0 ? Math.trunc(number) : 0;
+    return Number.isFinite(number) && number >= 0 ? Math.trunc(number) : null;
+}
+
+function displayCount(value) {
+    const number = count(value);
+    return number === null ? '—' : formatNumber(number);
 }
 
 function cacheRate(summary) {
     const input = count(summary?.promptTokens);
     const cached = count(summary?.cachedTokens);
-    if (!input) return '—';
+    if (!input || cached === null) return '—';
     return `${(Math.min(cached, input) / input * 100).toFixed(1)}%`;
 }
 
@@ -41,7 +48,7 @@ function breakdownColumns(t, firstTitle) {
             title: t(key, null, fallback),
             dataIndex,
             align: 'right',
-            render: value => formatNumber(count(value))
+            render: value => displayCount(value)
         }))
     ];
 }
@@ -81,7 +88,7 @@ export default function TokenUsageSection() {
         : pickerOptions;
 
     const usageProjectId = conversationId ? undefined : projectId || undefined;
-    const scopeKey = conversationId ? ['conversation', conversationId].join(':') : usageProjectId || '';
+    const scopeKey = JSON.stringify([conversationId, usageProjectId, days, limit]);
     const loader = useCallback(async () => ({
         scopeKey,
         result: conversationId
@@ -89,17 +96,18 @@ export default function TokenUsageSection() {
             : await api.get('/usage/tokens', { days, limit, project_id: usageProjectId })
     }), [conversationId, days, limit, scopeKey, usageProjectId]);
     const usage = useResource(loader, [loader, canQueryUsage], { skip: !canQueryUsage });
-    const data = canQueryUsage && scopeKey === usage.data?.scopeKey ? usage.data.result : null;
+    const data = canQueryUsage && !usage.error && !usage.loading && scopeKey === usage.data?.scopeKey
+        ? usage.data.result : null;
 
     const summary = data?.summary || {};
     const metrics = useMemo(() => ([
-        { id: 'total', label: t('tokenUsageUI.usageTotal', null, '总 Token'), value: formatNumber(count(summary.totalTokens)) },
-        { id: 'input', label: t('tokenUsageUI.usageInput', null, '输入 Token'), value: formatNumber(count(summary.promptTokens)) },
-        { id: 'output', label: t('tokenUsageUI.usageOutput', null, '输出 Token'), value: formatNumber(count(summary.completionTokens)) },
-        { id: 'cache', label: t('tokenUsageUI.usageCacheRead', null, '缓存读取'), value: formatNumber(count(summary.cachedTokens)) },
-        { id: 'cacheWrite', label: t('tokenUsageUI.usageCacheWrite', null, '缓存写入'), value: formatNumber(count(summary.cacheWriteTokens)) },
-        { id: 'reasoning', label: t('tokenUsageUI.usageReasoning', null, '推理 Token'), value: formatNumber(count(summary.reasoningTokens)) },
-        { id: 'calls', label: t('tokenUsageUI.usageCalls', null, '模型调用'), value: formatNumber(count(summary.modelCalls)) },
+        { id: 'total', label: t('tokenUsageUI.usageTotal', null, '总 Token'), value: displayCount(summary.totalTokens) },
+        { id: 'input', label: t('tokenUsageUI.usageInput', null, '输入 Token'), value: displayCount(summary.promptTokens) },
+        { id: 'output', label: t('tokenUsageUI.usageOutput', null, '输出 Token'), value: displayCount(summary.completionTokens) },
+        { id: 'cache', label: t('tokenUsageUI.usageCacheRead', null, '缓存读取'), value: displayCount(summary.cachedTokens) },
+        { id: 'cacheWrite', label: t('tokenUsageUI.usageCacheWrite', null, '缓存写入'), value: displayCount(summary.cacheWriteTokens) },
+        { id: 'reasoning', label: t('tokenUsageUI.usageReasoning', null, '推理 Token'), value: displayCount(summary.reasoningTokens) },
+        { id: 'calls', label: t('tokenUsageUI.usageCalls', null, '模型调用'), value: displayCount(summary.modelCalls) },
         {
             id: 'rate',
             label: t('tokenUsageUI.usageCacheRate', null, '缓存命中率'),
@@ -187,10 +195,10 @@ export default function TokenUsageSection() {
                         <StatGrid metrics={metrics} columns={4} />
                         <Space spacing={8} wrap>
                             <Tag size="small" color="blue">
-                                {t('tokenUsageUI.todayTotal', { total: formatNumber(count(today.totalTokens)) }, `今日 ${formatNumber(count(today.totalTokens))} tokens`)}
+                                {t('tokenUsageUI.todayTotal', { total: displayCount(today.totalTokens) }, `今日 ${displayCount(today.totalTokens)} tokens`)}
                             </Tag>
                             <Tag size="small" color="grey">
-                                {t('tokenUsageUI.todayCalls', { calls: formatNumber(count(today.modelCalls)) }, `今日 ${formatNumber(count(today.modelCalls))} 次模型调用`)}
+                                {t('tokenUsageUI.todayCalls', { calls: displayCount(today.modelCalls) }, `今日 ${displayCount(today.modelCalls)} 次模型调用`)}
                             </Tag>
                             <Tag size="small" color="green">
                                 {t('tokenUsageUI.todayCache', { rate: cacheRate(today) }, `今日缓存命中 ${cacheRate(today)}`)}
@@ -239,7 +247,7 @@ export default function TokenUsageSection() {
                                 {
                                     title: t('settingsDisplay.tokensBreakdown', null, '输入 / 输出 / 总令牌数'),
                                     align: 'right',
-                                    render: (_, row) => `${formatNumber(count(row.promptTokens))} / ${formatNumber(count(row.completionTokens))} / ${formatNumber(count(row.totalTokens))}`
+                                    render: (_, row) => `${displayCount(row.promptTokens)} / ${displayCount(row.completionTokens)} / ${displayCount(row.totalTokens)}`
                                 },
                                 {
                                     title: t('settingsDisplay.conversation', null, '对话'),

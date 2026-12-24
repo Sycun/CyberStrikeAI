@@ -1,24 +1,9 @@
-/**
- * 项目页私有工具：分类/置信度字典、错误文本归一化、图谱配色。
- * 仅本项目目录内使用，不进入公共模块。
- */
+/** 项目页私有工具与共享展示函数。 */
 import { translate } from '../../lib/messages.js';
+import { errText } from '../../lib/api-error-text.js';
 
-export const FACT_CATEGORIES = [
-    { value: 'target' },
-    { value: 'auth' },
-    { value: 'infra' },
-    { value: 'business' },
-    { value: 'finding' },
-    { value: 'chain' },
-    { value: 'exploit' },
-    { value: 'poc' },
-    { value: 'note' }
-];
-
-const CATEGORY_IDS = new Set([
-    'target', 'auth', 'infra', 'business', 'finding', 'chain', 'exploit', 'poc', 'note', 'vuln', 'missing'
-]);
+export { errText };
+export { FACT_CATEGORIES, categoryLabel, categoryOptionsFor } from '../../lib/project-categories.js';
 
 export const CONFIDENCE_OPTIONS = [
     { value: 'tentative' },
@@ -31,33 +16,6 @@ export const CONFIDENCE_META = {
     tentative: { color: 'amber' },
     deprecated: { color: 'grey' }
 };
-
-export function categoryLabel(t, value) {
-    const id = String(value || '').toLowerCase();
-    switch (id) {
-        case 'target': return t('projects.graphNodeTypes.target', null, '目标');
-        case 'auth': return t('projects.graphNodeTypes.auth', null, '认证');
-        case 'infra': return t('projects.graphNodeTypes.infra', null, '基础设施');
-        case 'business': return t('projects.graphNodeTypes.business', null, '业务');
-        case 'finding': return t('projects.graphNodeTypes.finding', null, '发现');
-        case 'chain': return t('projects.graphNodeTypes.chain', null, '攻击链');
-        case 'exploit': return t('projects.graphNodeTypes.exploit', null, '利用');
-        case 'poc': return 'POC';
-        case 'note': return t('projects.graphNodeTypes.note', null, '备注');
-        case 'vuln': return t('projects.graphNodeTypes.vulnerability', null, '漏洞');
-        case 'missing': return t('projects.graphNodeTypes.missing', null, '缺失');
-        default: return value || '—';
-    }
-}
-
-export function categoryOptionsFor(t, options = FACT_CATEGORIES) {
-    return options.map(({ value }) => ({
-        value,
-        label: CATEGORY_IDS.has(value)
-            ? t('projects.categoryWithCode', { code: value, label: categoryLabel(t, value) })
-            : t('projects.customCategory', { category: value })
-    }));
-}
 
 export function confidenceLabel(t, value) {
     const id = String(value || '').toLowerCase();
@@ -112,28 +70,6 @@ export function nodeTypeLabel(t, type) {
 }
 
 export const EDGE_TYPE_HINTS = ['discovered_on', 'depends_on', 'leads_to', 'enables', 'exploits'];
-
-/**
- * ApiError 的 message 可能是对象（工作流包等接口返回 {error:{code,message}}）。
- * 统一压成可展示字符串，避免把对象塞进 Banner/Toast。
- */
-export function errText(error, fallback = translate('projects.operationFailed', null, '操作失败')) {
-    if (!error) return fallback;
-    if (typeof error === 'string') return error;
-    const payload = error.payload;
-    if (payload && typeof payload === 'object') {
-        const body = payload.error;
-        if (typeof body === 'string' && body) return body;
-        if (body && typeof body === 'object') {
-            const message = typeof body.message === 'string' ? body.message : '';
-            const code = typeof body.code === 'string' ? body.code : '';
-            if (message) return code ? translate('projects.errorWithCode', { message, code }, '{{message}}（{{code}}）') : message;
-        }
-        if (typeof payload.message === 'string' && payload.message) return payload.message;
-    }
-    if (typeof error.message === 'string' && error.message && error.message !== '[object Object]') return error.message;
-    return fallback;
-}
 
 /** ErrorBanner 只接受带 message 的错误对象。 */
 export function errorProp(error, fallback = translate('common.loadFailed', null, '加载失败')) {

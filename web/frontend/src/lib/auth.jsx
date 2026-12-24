@@ -4,6 +4,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, readStoredAuth, setAuthToken, writeStoredAuth } from './http';
+import { permissionScope, visibilityKey } from './permission-scope';
 import { translate } from './messages.js';
 
 const AuthContext = createContext(null);
@@ -17,6 +18,7 @@ function normalizeSession(raw, token) {
         user: raw.user || null,
         roles: Array.isArray(raw.roles) ? raw.roles : [],
         permissions: Array.isArray(raw.permissions) ? raw.permissions : [],
+        permissionScopes: raw.permission_scopes ?? raw.permissionScopes ?? {},
         scope: raw.scope || ''
     };
 }
@@ -24,6 +26,7 @@ function normalizeSession(raw, token) {
 export function AuthProvider({ children }) {
     const stored = useRef(readStoredAuth()).current;
     const [session, setSession] = useState(stored);
+    const refreshId = useRef(0);
     const [checking, setChecking] = useState(Boolean(stored));
 
     useEffect(() => {
@@ -48,6 +51,7 @@ export function AuthProvider({ children }) {
     }, []);
 
     const clear = useCallback(() => {
+        refreshId.current++;
         setSession(null);
         setAuthToken(null);
         writeStoredAuth(null);
@@ -89,7 +93,9 @@ export function AuthProvider({ children }) {
     }, [permissions]);
     const refresh = useCallback(async () => {
         if (!session?.token) return null;
+        const id = ++refreshId.current;
         const payload = await api.get('/auth/validate');
+        if (id !== refreshId.current) return null;
         const next = normalizeSession(payload, session.token);
         setSession(next);
         writeStoredAuth(next);
@@ -103,6 +109,8 @@ export function AuthProvider({ children }) {
         permissions,
         hasPermission,
         hasAnyPermission,
+        hasGlobalPermission: permission => permissionScope(session, permission) === 'all',
+        accessKey: (...keys) => visibilityKey(session, ...keys),
         checking,
         authenticated: Boolean(session?.token),
         login,

@@ -232,6 +232,7 @@ func TestRBACMiddlewareRejectsAssignedScopeForGlobalMonitorAggregates(t *testing
 		permission string
 	}{
 		{method: http.MethodGet, path: "/api/monitor/stats", permission: "monitor:read"},
+		{method: http.MethodGet, path: "/api/monitor/calls-timeline", permission: "monitor:read"},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			router := gin.New()

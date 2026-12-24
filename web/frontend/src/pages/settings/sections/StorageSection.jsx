@@ -2,7 +2,7 @@
  * 存储清理：GET /storage/status、GET /storage/meta、POST /storage/cleanup（预览/执行）、
  * PUT /config（storage 段）保存保留策略。
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     Banner, Button, Input, Progress, Space, Switch, Tooltip, Typography
 } from '@douyinfe/semi-ui';
@@ -12,17 +12,14 @@ import { useAuth } from '../../../lib/auth';
 import { useT } from '../../../lib/i18n';
 import { useResource } from '../../../components/hooks';
 import {
-    DataTable, ErrorBanner, KeyValueList, SectionCard, confirmAction, toastError, toastSuccess
+    DataTable, ErrorBanner, KeyValueList, SectionCard, toastError, toastSuccess
 } from '../../../components/ui';
 import { formatBytes, formatDateTime, formatNumber } from '../../../lib/format';
+import { intOr, policyApplied, policyChanges, policyFromMeta } from './storage-policy';
+import StorageCleanupActions from './StorageCleanupActions';
 import { Hint, LoadingBlock, Mono, PermissionBanner } from './common';
 
 const { Text } = Typography;
-
-function intOr(raw, fallback) {
-    const value = parseInt(raw, 10);
-    return Number.isFinite(value) && value >= 0 ? value : fallback;
-}
 
 function categoryLabel(t, item) {
     return t(`settingsStorage.cat.${item.key}`, null, item.label || item.key);
@@ -40,87 +37,67 @@ export default function StorageSection() {
     const canSavePolicy = hasPermission('config:write');
 
     const meta = useResource(() => api.get('/storage/meta'), [canRead], { skip: !canRead });
-    const status = useResource(() => api.get('/storage/status'), [canRead], { skip: !canRead });
+    const forceScan = useRef(false);
+    const status = useResource(
+        () => api.get('/storage/status', forceScan.current ? { refresh: 1 } : undefined),
+        [canRead], { skip: !canRead }
+    );
 
     const [policy, setPolicy] = useState(null);
     const [busy, setBusy] = useState('');
     const [actionError, setActionError] = useState(null);
     const [report, setReport] = useState(null);
 
+    const [unverified, setUnverified] = useState(false);
+    const policyLocked = !canSavePolicy || Boolean(busy) || unverified;
+
     useEffect(() => {
-        if (!meta.data) return;
-        const categories = {};
-        for (const item of meta.data.categories || []) {
-            categories[item.key] = { enabled: Boolean(item.enabled), retention_days: Number(item.retention_days) || 0 };
-        }
-        setPolicy({
-            auto_clean: Boolean(meta.data.auto_clean),
-            interval_minutes: Number(meta.data.interval_minutes) || 0,
-            orphan_grace_days: Number(meta.data.orphan_grace_days) || 0,
-            active_grace_hours: Number(meta.data.active_grace_hours) || 0,
-            categories
-        });
+        if (meta.data) setPolicy(policyFromMeta(meta.data));
     }, [meta.data]);
 
-    const refreshStatus = useCallback(async () => {
-        if (!canRead) return;
+    const rescan = async () => {
+        forceScan.current = true;
+        const fresh = await status.reload({ silent: true, force: true });
+        if (!fresh) status.setData(null);
+        return fresh;
+    };
+
+    const refreshStatus = async () => {
+        if (!canRead || busy) return;
         setBusy('status');
         setActionError(null);
         try {
-            const fresh = await api.get('/storage/status', { refresh: 1 });
-            status.setData(fresh);
-        } catch (error) {
-            setActionError(error);
-        } finally {
-            setBusy('');
-        }
-    }, [canRead, status.setData]);
-
-    const savePolicy = async () => {
-        if (!canSavePolicy || !policy) return;
-        setBusy('policy');
-        setActionError(null);
-        const categories = {};
-        for (const [key, value] of Object.entries(policy.categories || {})) {
-            categories[key] = { enabled: Boolean(value.enabled), retention_days: intOr(value.retention_days, 0) };
-        }
-        const payload = {
-            auto_clean: Boolean(policy.auto_clean),
-            interval_minutes: intOr(policy.interval_minutes, 5),
-            orphan_grace_days: intOr(policy.orphan_grace_days, 0),
-            active_grace_hours: intOr(policy.active_grace_hours, 1),
-            categories
-        };
-        try {
-            await api.put('/config', { storage: payload });
-            toastSuccess(t('settingsStorage.saved', null, '清理策略已保存'));
-            await meta.reload();
-        } catch (error) {
-            setActionError(error);
-            toastError(error, t('settingsStorage.saveFailed', null, '保存失败'));
+            await rescan();
         } finally {
             setBusy('');
         }
     };
 
-    const runCleanup = async (dryRun) => {
-        if (!canClean) return;
-        setBusy(dryRun ? 'preview' : 'clean');
+    const refreshPolicy = async () => {
+        if (await meta.reload()) {
+            setUnverified(false);
+            await refreshStatus();
+        }
+    };
+
+    const savePolicy = async () => {
+        if (policyLocked || !policy || !meta.data) return;
+        const { patch, base } = policyChanges(meta.data, policy);
+        setBusy('policy');
         setActionError(null);
         try {
-            const payload = dryRun
-                ? await api.post('/storage/cleanup', { dry_run: true })
-                : await api.post('/storage/cleanup', { dry_run: false, confirm: true });
-            setReport(payload);
-            if (dryRun) toastSuccess(t('settingsStorage.previewTitle', null, '预览完成（未删除任何文件）'));
-            else {
-                toastSuccess(t('settingsStorage.cleanDone', null, '清理完成'));
-                const fresh = await api.get('/storage/status', { refresh: 1 });
-                status.setData(fresh);
+            await api.put('/config', { storage: patch }, { headers: { 'X-Storage-Base': JSON.stringify(base) } });
+            setReport(null);
+            const fresh = await meta.reload();
+            if (!policyApplied(fresh, patch)) {
+                setUnverified(true);
+                return;
             }
+            toastSuccess(t('settingsStorage.saved', null, '清理策略已保存'));
+            if (!await rescan()) setActionError(new Error(t('settingsStorage.rescanFailed')));
         } catch (error) {
             setActionError(error);
-            toastError(error, t('settingsStorage.cleanupFailed', null, '清理请求失败'));
+            toastError(error, t('settingsStorage.saveFailed', null, '保存失败'));
         } finally {
             setBusy('');
         }
@@ -218,7 +195,7 @@ export default function StorageSection() {
             render: (_, row) => (
                 <Input
                     value={String(policy?.categories?.[row.key]?.retention_days ?? 0)}
-                    disabled={!canSavePolicy || busy === 'policy'}
+                    disabled={policyLocked}
                     onChange={value => setPolicy(current => current && ({
                         ...current,
                         categories: {
@@ -240,7 +217,7 @@ export default function StorageSection() {
                 <Switch
                     size="small"
                     checked={Boolean(policy?.categories?.[row.key]?.enabled)}
-                    disabled={!canSavePolicy || busy === 'policy'}
+                    disabled={policyLocked}
                     onChange={next => setPolicy(current => current && ({
                         ...current,
                         categories: {
@@ -256,43 +233,34 @@ export default function StorageSection() {
 
     return (
         <>
-            <ErrorBanner error={meta.error} onRetry={meta.reload} />
-            <ErrorBanner error={status.error} onRetry={status.reload} />
+            <ErrorBanner error={unverified ? null : meta.error} onRetry={meta.reload} />
+            <ErrorBanner error={actionError ? null : status.error} onRetry={refreshStatus} />
             <ErrorBanner error={actionError} />
+            {unverified && (
+                <ErrorBanner
+                    error={{ message: t('settingsStorage.unverified', null, '策略已保存，但未能确认当前生效值。请刷新后核对。') }}
+                    onRetry={refreshPolicy}
+                />
+            )}
 
             <SectionCard
                 title={t('settingsStorage.title', null, '存储清理')}
                 description={t('settingsStorage.subtitle', null, '统计并清理运行期间产生的磁盘垃圾。删除不可逆，建议先预览再执行。')}
                 extra={(
                     <Space>
-                        <Button icon={<IconRefresh />} loading={busy === 'status'} onClick={refreshStatus}>
+                        <Button icon={<IconRefresh />} loading={busy === 'status'} disabled={Boolean(busy)} onClick={refreshStatus}>
                             {t('settingsStorage.refresh', null, '重新扫描')}
                         </Button>
-                        <Button
-                            loading={busy === 'preview'}
-                            disabled={!canClean}
-                            onClick={() => runCleanup(true)}
-                        >
-                            {t('settingsStorage.preview', null, '预览可清理项')}
-                        </Button>
-                        <Button
-                            type="danger"
-                            theme="light"
-                            loading={busy === 'clean'}
-                            disabled={!canClean}
-                            onClick={() => confirmAction({
-                                title: t('settingsStorage.cleanNow', null, '立即清理'),
-                                content: t(
-                                    'settingsStorage.confirmClean',
-                                    { size: formatBytes(totals.reclaimable_bytes), count: formatNumber(totals.reclaimable_units) },
-                                    `将永久删除约 ${formatBytes(totals.reclaimable_bytes)}（${formatNumber(totals.reclaimable_units)} 项）运行空间文件，无法恢复。确认继续？`
-                                ),
-                                okText: t('settingsStorage.cleanNow', null, '立即清理'),
-                                onOk: () => runCleanup(false)
-                            })}
-                        >
-                            {t('settingsStorage.cleanNow', null, '立即清理')}
-                        </Button>
+                        <StorageCleanupActions
+                            status={status.data}
+                            allowed={canClean && !unverified}
+                            clearStatus={() => status.setData(null)}
+                            busy={busy}
+                            setBusy={setBusy}
+                            setReport={setReport}
+                            setError={setActionError}
+                            rescan={rescan}
+                        />
                     </Space>
                 )}
             >
@@ -321,7 +289,7 @@ export default function StorageSection() {
                         theme="solid"
                         type="primary"
                         loading={busy === 'policy'}
-                        disabled={!canSavePolicy || !policy}
+                        disabled={policyLocked || !policy}
                         onClick={savePolicy}
                     >
                         {t('settingsStorage.save', null, '保存策略')}
@@ -333,7 +301,7 @@ export default function StorageSection() {
                         <Text type="tertiary" size="small">{t('settingsStorage.autoClean', null, '开启后台定时清理')}</Text>
                         <Switch
                             checked={Boolean(policy?.auto_clean)}
-                            disabled={!canSavePolicy}
+                            disabled={policyLocked}
                             onChange={next => setPolicy(current => current && ({ ...current, auto_clean: next }))}
                         />
                     </label>
@@ -341,7 +309,7 @@ export default function StorageSection() {
                         <Text type="tertiary" size="small">{t('settingsStorage.intervalMinutes', null, '清理间隔（分钟）')}</Text>
                         <Input
                             value={String(policy?.interval_minutes ?? '')}
-                            disabled={!canSavePolicy}
+                            disabled={policyLocked}
                             onChange={value => setPolicy(current => current && ({ ...current, interval_minutes: value === '' ? '' : intOr(value, 5) }))}
                         />
                     </label>
@@ -349,7 +317,7 @@ export default function StorageSection() {
                         <Text type="tertiary" size="small">{t('settingsStorage.orphanGraceDays', null, '孤儿目录宽限（天）')}</Text>
                         <Input
                             value={String(policy?.orphan_grace_days ?? '')}
-                            disabled={!canSavePolicy}
+                            disabled={policyLocked}
                             onChange={value => setPolicy(current => current && ({ ...current, orphan_grace_days: value === '' ? '' : intOr(value, 0) }))}
                         />
                     </label>
@@ -357,7 +325,7 @@ export default function StorageSection() {
                         <Text type="tertiary" size="small">{t('settingsStorage.activeGraceHours', null, '活跃会话保护（小时）')}</Text>
                         <Input
                             value={String(policy?.active_grace_hours ?? '')}
-                            disabled={!canSavePolicy}
+                            disabled={policyLocked}
                             onChange={value => setPolicy(current => current && ({ ...current, active_grace_hours: value === '' ? '' : intOr(value, 1) }))}
                         />
                     </label>
@@ -380,7 +348,7 @@ export default function StorageSection() {
                 <SectionCard
                     title={report.dry_run
                         ? t('settingsStorage.previewTitle', null, '预览结果（未删除任何文件）')
-                        : t('settingsStorage.cleanDone', null, '清理完成')}
+                        : report.totals?.errors ? t('settingsStorage.cleanupPartial') : t('settingsStorage.cleanDone', null, '清理完成')}
                 >
                     <KeyValueList
                         columns={3}

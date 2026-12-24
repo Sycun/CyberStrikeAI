@@ -20,7 +20,6 @@ import (
 	"cyberstrike-ai/internal/asm"
 	"cyberstrike-ai/internal/audit"
 	"cyberstrike-ai/internal/authctx"
-	"cyberstrike-ai/internal/backup"
 	"cyberstrike-ai/internal/c2"
 	"cyberstrike-ai/internal/config"
 	"cyberstrike-ai/internal/database"
@@ -109,30 +108,20 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	router.Use(corsMiddleware(cfg.Server.CORSAllowedOrigins))
 	router.Use(gzipMiddleware())
 
-	// 初始化数据库前先申请排他实例锁，防止重复启动的新进程在端口绑定失败前提前执行
-	// HITL / MCP / 深度测评的重启恢复逻辑，篡改正在运行实例的活跃任务状态。
-	dbPath := cfg.Database.Path
-	if dbPath == "" {
-		dbPath = "data/conversations.db"
-	}
-	instanceUnlock, err := lockDatabaseInstance(dbPath)
+	db, instanceUnlock, err := openApplicationDatabase(cfg, configPath, log.Logger)
 	if err != nil {
 		return nil, err
 	}
-	keepInstanceLock := false
+	var knowledgeDBConn *database.DB
+	handedOff := false
 	defer func() {
-		if !keepInstanceLock {
-			instanceUnlock()
+		if !handedOff {
+			if err := closeApplicationDatabases(db, knowledgeDBConn, instanceUnlock); err != nil {
+				log.Warn("初始化失败后关闭数据库连接失败", zap.Error(err))
+			}
 		}
 	}()
-
-	if err := backup.RecoverInterrupted(cfg, configPath); err != nil {
-		return nil, fmt.Errorf("recover interrupted restore: %w", err)
-	}
-	db, err := database.NewDB(dbPath, log.Logger)
-	if err != nil {
-		return nil, fmt.Errorf("初始化数据库失败: %w", err)
-	}
+	dbPath := db.DBPath()
 	asmService, err := asm.NewService(db, dbPath, log.Logger)
 	if err != nil {
 		return nil, fmt.Errorf("初始化 ASM 资源服务失败: %w", err)
@@ -242,7 +231,6 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	var knowledgeIndexer *knowledge.Indexer
 	var knowledgeHandler *handler.KnowledgeHandler
 
-	var knowledgeDBConn *database.DB
 	if !cfg.Knowledge.Enabled {
 		knowledge.RegisterTaxonomyTool(mcpServer, log.Logger)
 	}
@@ -854,7 +842,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	)
 
 	agentHandler.StartDeepAssessmentRecovery()
-	keepInstanceLock = true
+	handedOff = true
 	return app, nil
 
 }
@@ -1081,23 +1069,10 @@ func (a *App) shutdown() {
 	}
 	agentruntime.CloseIdleWorkers()
 
-	// 关闭知识库数据库连接（如果使用独立数据库）
-	if a.knowledgeDB != nil {
-		if err := a.knowledgeDB.Close(); err != nil {
-			a.logger.Logger.Warn("关闭知识库数据库连接失败", zap.Error(err))
-		}
+	if err := closeApplicationDatabases(a.db, a.knowledgeDB, a.instanceUnlock); err != nil && a.logger != nil {
+		a.logger.Warn("关闭数据库连接失败", zap.Error(err))
 	}
-
-	// 关闭主数据库连接
-	if a.db != nil {
-		if err := a.db.Close(); err != nil {
-			a.logger.Logger.Warn("关闭主数据库连接失败", zap.Error(err))
-		}
-	}
-	if a.instanceUnlock != nil {
-		a.instanceUnlock()
-		a.instanceUnlock = nil
-	}
+	a.instanceUnlock = nil
 }
 
 // startRobotConnections 根据当前配置启动钉钉/飞书长连接（不先关闭已有连接，仅用于首次启动）
@@ -1416,7 +1391,7 @@ func setupRoutes(
 		// 对话历史
 		protected.GET("/usage/tokens", conversationHandler.GetTokenUsageStats)
 		protected.POST("/conversations", conversationHandler.CreateConversation)
-		protected.GET("/conversations", conversationHandler.ListConversations)
+		handler.RegisterConversationListRoutes(protected, conversationHandler, projectHandler)
 		protected.GET("/conversations/:id", conversationHandler.GetConversation)
 		protected.GET("/conversations/:id/token-usage", conversationHandler.GetConversationTokenUsageStats)
 		protected.GET("/conversations/:id/plan-tasks", conversationHandler.GetConversationPlanTasks)
@@ -1483,11 +1458,7 @@ func setupRoutes(
 		protected.GET("/terminal/ws", terminalHandler.RunCommandWS)
 
 		// 平台审计日志
-		protected.GET("/audit/meta", auditHandler.Meta)
-		protected.GET("/audit/summary", auditHandler.Summary)
-		protected.GET("/audit/logs", auditHandler.ListLogs)
-		protected.GET("/audit/logs/export", auditHandler.ExportLogs)
-		protected.GET("/audit/logs/:id", auditHandler.GetLog)
+		handler.RegisterAuditRoutes(protected, auditHandler)
 
 		// 运行空间占用与垃圾清理
 		protected.GET("/storage/meta", app.storageHandler.Meta)
@@ -1702,7 +1673,6 @@ func setupRoutes(
 		protected.GET("/projects", projectHandler.ListProjects)
 		protected.POST("/projects", projectHandler.CreateProject)
 		protected.GET("/projects/:id/stats", projectHandler.GetProjectStats)
-		protected.GET("/projects/:id/conversations", projectHandler.ListProjectConversations)
 		protected.GET("/projects/:id", projectHandler.GetProject)
 		protected.PUT("/projects/:id", projectHandler.UpdateProject)
 		protected.GET("/projects/:id/lessons", projectHandler.ListLessons)

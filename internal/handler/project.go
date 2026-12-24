@@ -10,6 +10,7 @@ import (
 
 	"cyberstrike-ai/internal/attackchain"
 	"cyberstrike-ai/internal/audit"
+	"cyberstrike-ai/internal/conversation/list"
 	"cyberstrike-ai/internal/database"
 	"cyberstrike-ai/internal/multiagent"
 	"cyberstrike-ai/internal/project"
@@ -31,6 +32,7 @@ func clampProjectDescription(s string) string {
 
 // ProjectHandler 项目管理处理器。
 type ProjectHandler struct {
+	history list.ProjectReader
 	audit   *audit.Service
 	runtime *AgentHandler
 	c2      *C2Handler
@@ -40,7 +42,7 @@ type ProjectHandler struct {
 
 // NewProjectHandler 创建项目管理处理器。
 func NewProjectHandler(db *database.DB, logger *zap.Logger) *ProjectHandler {
-	return &ProjectHandler{db: db, logger: logger}
+	return &ProjectHandler{db: db, logger: logger, history: database.ConversationLists{DB: db}}
 }
 
 type createProjectRequest struct {
@@ -168,41 +170,6 @@ func (h *ProjectHandler) GetProjectStats(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, stats)
-}
-
-// ListProjectConversations GET /api/projects/:id/conversations
-func (h *ProjectHandler) ListProjectConversations(c *gin.Context) {
-	projectID := c.Param("id")
-	if _, err := h.db.GetProject(projectID); err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "项目不存在"})
-		return
-	}
-	archiveMode, archErr := database.ParseConversationArchiveFilter(c.Query("archived"))
-	if archErr != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": archErr.Error()})
-		return
-	}
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "100"))
-	offset, _ := strconv.Atoi(c.Query("offset"))
-	list, err := h.db.ListConversationsByProjectID(projectID, limit, offset, archiveMode)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	if list == nil {
-		list = []*database.Conversation{}
-	}
-	total, _ := h.db.CountConversationsByProjectID(projectID, archiveMode)
-	activeTotal, _ := h.db.CountConversationsByProjectID(projectID, database.ConversationArchiveActive)
-	archivedTotal, _ := h.db.CountConversationsByProjectID(projectID, database.ConversationArchiveArchived)
-	c.JSON(http.StatusOK, gin.H{
-		"conversations":  list,
-		"total":          total,
-		"active_total":   activeTotal,
-		"archived_total": archivedTotal,
-		"limit":          limit,
-		"offset":         offset,
-	})
 }
 
 // GetProject GET /api/projects/:id

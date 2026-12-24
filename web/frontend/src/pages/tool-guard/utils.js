@@ -1,4 +1,5 @@
 /** 调用拦截页的工具函数：配置归一化、字节长度、规则校验与草稿比较。 */
+import { permissionScope } from '../../lib/permission-scope.js';
 import { translate } from '../../lib/messages.js';
 
 export const MAX_RULES = 100;
@@ -7,10 +8,7 @@ const TEXT_LIMIT = 4096;
 
 /** 与服务端 Session.ScopeFor 一致，多个角色的总范围不能扩大写权限范围。 */
 export function configWriteScope(access) {
-    if (!Array.isArray(access?.permissions)) return null;
-    if (!access.permissions.includes('config:write')) return 'none';
-    const scope = access.permission_scopes?.['config:write']?.trim() || access.scope?.trim();
-    return ['all', 'assigned', 'own'].includes(scope) ? scope : null;
+    return permissionScope(access, 'config:write');
 }
 
 export function normalizeConfig(raw) {

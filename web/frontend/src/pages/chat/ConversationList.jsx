@@ -44,7 +44,7 @@ function isUnreadRow(item, active, running, seen, baseline) {
 function ConversationRow({
     item, active, editing, editingTitle, onStartEdit, onEditingTitle, onCommitEdit, onCancelEdit,
     onSelect, onPin, onToggleArchive, onOpenLedger, onDelete, canWrite, canWriteProject, canDelete,
-    selected, onToggleSelect, batchMode, running, unread
+    selected, onToggleSelect, batchMode, archiveBusy, running, unread
 }) {
     const navigate = useNavigate();
     const { hasPermission } = useAuth();
@@ -73,6 +73,7 @@ function ConversationRow({
                 <Checkbox
                     className="chat-conv-check"
                     aria-label={`${t('chat.selectConversation', null, '选择对话')}：${title}`}
+                    disabled={archiveBusy}
                     checked={selected}
                     onChange={event => onToggleSelect(item.id, event.target.checked)}
                 />
@@ -150,6 +151,7 @@ function ConversationRow({
                                     } }] : []),
                                     ...(canWrite && canWriteProject ? [{
                                         node: 'item',
+                                        disabled: archiveBusy,
                                         name: item.archived
                                             ? t('chat.summarizeToLedger', null, '提炼至项目账本…')
                                             : t('chat.summarizeAndArchive', null, '总结入账并归档…'),
@@ -160,6 +162,7 @@ function ConversationRow({
                                     }] : []),
                                     ...(canWrite ? [{
                                         node: 'item',
+                                        disabled: archiveBusy,
                                         name: item.archived
                                             ? t('chat.restoreConversation', null, '恢复对话')
                                             : t('chat.archiveConversation', null, '归档对话'),
@@ -217,7 +220,7 @@ export default function ConversationList({
     selectedId, onSelect, onCreate,
     onRename, onPin, onToggleArchive, onOpenLedger, onDelete, onBatchDelete, onBatchArchive,
     canWrite, canWriteProject = false, canDelete,
-    activeTasks = [], knownConversations
+    archivePending: batchBusy, activeTasks = [], knownConversations
 }) {
     const t = useT();
     const list = items;
@@ -226,7 +229,6 @@ export default function ConversationList({
     const [editingId, setEditingId] = useState('');
     const [editingTitle, setEditingTitle] = useState('');
     const [batchMode, setBatchMode] = useState(false);
-    const [batchBusy, setBatchBusy] = useState('');
     const [selectedIds, setSelectedIds] = useState([]);
     const [seen, setSeen] = useState(readSeen);
     const [seenAt, setSeenAt] = useState(readSeenAt);
@@ -323,6 +325,13 @@ export default function ConversationList({
         setEditingTitle(String(item.title || ''));
     };
 
+    const submitBatch = async options => {
+        if (await onBatchArchive(selectedIds, options)) {
+            setSelectedIds([]);
+            setBatchMode(false);
+        }
+    };
+
     const commitEdit = () => {
         const id = editingId;
         const title = editingTitle.trim();
@@ -368,6 +377,7 @@ export default function ConversationList({
                         canWriteProject={canWriteProject}
                         canDelete={canDelete}
                         batchMode={batchMode}
+                        archiveBusy={Boolean(batchBusy)}
                         selected={selectedIds.includes(item.id)}
                         onToggleSelect={toggleSelect}
                     />
@@ -426,6 +436,7 @@ export default function ConversationList({
                     {(canWrite || canDelete) && list.length > 0 && (
                         <Button
                             size="small"
+                            disabled={Boolean(batchBusy)}
                             theme={batchMode ? 'solid' : 'borderless'}
                             onClick={() => {
                                 setBatchMode(!batchMode);
@@ -464,16 +475,7 @@ export default function ConversationList({
                                 type="primary"
                                 loading={batchBusy === 'summarize'}
                                 disabled={!selectedIds.length || Boolean(batchBusy)}
-                                onClick={async () => {
-                                    setBatchBusy('summarize');
-                                    try {
-                                        await onBatchArchive(selectedIds, { archived: true, summarize: true });
-                                        setSelectedIds([]);
-                                        setBatchMode(false);
-                                    } finally {
-                                        setBatchBusy('');
-                                    }
-                                }}
+                                onClick={() => submitBatch({ archived: true, summarize: true })}
                             >
                                 {t('chat.batchSummarizeArchive', null, '总结并归档')}
                             </Button>
@@ -483,16 +485,7 @@ export default function ConversationList({
                                 size="small"
                                 loading={batchBusy === 'archive'}
                                 disabled={!selectedIds.length || Boolean(batchBusy)}
-                                onClick={async () => {
-                                    setBatchBusy('archive');
-                                    try {
-                                        await onBatchArchive(selectedIds, { archived: true, summarize: false });
-                                        setSelectedIds([]);
-                                        setBatchMode(false);
-                                    } finally {
-                                        setBatchBusy('');
-                                    }
-                                }}
+                                onClick={() => submitBatch({ archived: true, summarize: false })}
                             >
                                 {t('chat.batchArchive', null, '批量归档')}
                             </Button>
@@ -502,16 +495,7 @@ export default function ConversationList({
                                 size="small"
                                 loading={batchBusy === 'restore'}
                                 disabled={!selectedIds.length || Boolean(batchBusy)}
-                                onClick={async () => {
-                                    setBatchBusy('restore');
-                                    try {
-                                        await onBatchArchive(selectedIds, { archived: false, summarize: false });
-                                        setSelectedIds([]);
-                                        setBatchMode(false);
-                                    } finally {
-                                        setBatchBusy('');
-                                    }
-                                }}
+                                onClick={() => submitBatch({ archived: false, summarize: false })}
                             >
                                 {t('chat.batchRestore', null, '批量恢复')}
                             </Button>

@@ -13,11 +13,7 @@ func RestoreBackup(ctx context.Context, cfg *config.Config, configPath, archive 
 
 // RestoreBackupWithPassphrase restores an encrypted or legacy backup under the instance lock.
 func RestoreBackupWithPassphrase(ctx context.Context, cfg *config.Config, configPath, archive, passphrase string) error {
-	path := cfg.Database.Path
-	if path == "" {
-		path = "data/conversations.db"
-	}
-	unlock, e := lockDatabaseInstance(path)
+	unlock, e := lockDatabaseInstance(applicationDatabasePath(cfg))
 	if e != nil {
 		return e
 	}

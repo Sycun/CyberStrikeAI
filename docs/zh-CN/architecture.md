@@ -2,6 +2,8 @@
 
 CyberStrikeAI 是一个以 Web 管理面为入口、以 Agent 和 MCP 工具为执行核心的安全测试编排平台。
 
+管理端的数据归属、权限和失败恢复见[管理端模块与回退](./management-architecture.md)。
+
 ## 总览
 
 ```mermaid

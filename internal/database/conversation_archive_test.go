@@ -134,3 +134,32 @@ func TestConversationArchiveLifecycleAndFiltering(t *testing.T) {
 		t.Fatalf("unarchive mismatch: %+v, err=%v", restored, err)
 	}
 }
+
+func TestConversationArchiveDetachAtomicity(t *testing.T) {
+	db, err := NewDB(filepath.Join(t.TempDir(), "binding.db"), zap.NewNop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	c, err := db.CreateConversation("meeting notes", ConversationCreateMeta{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.UpsertRobotSessionBinding("local:fixture", c.ID, "", "single"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TRIGGER reject_detach BEFORE DELETE ON robot_user_sessions
+		BEGIN SELECT RAISE(ABORT,'detach rejected'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.SetConversationArchived(c.ID, true); err == nil {
+		t.Error("archive incorrectly reported success despite failed detach")
+	}
+	after, err := db.GetConversationLite(c.ID)
+	if err != nil || after.Archived || after.ArchivedAt != nil || !after.UpdatedAt.Equal(c.UpdatedAt) {
+		t.Fatalf("partial commit after failed detach: %+v, err=%v", after, err)
+	}
+	if binding, err := db.GetRobotSessionBinding("local:fixture"); err != nil || binding == nil {
+		t.Fatalf("original binding should remain: %v, err=%v", binding, err)
+	}
+}

@@ -75,6 +75,7 @@ export default function AuditSection() {
     const [pageSize, setPageSize] = useState(20);
     const [detailId, setDetailId] = useState('');
     const [exporting, setExporting] = useState('');
+    const [exportDenied, setExportDenied] = useState(null);
 
     const query = useMemo(() => buildQuery(applied), [applied]);
     const summaryLoader = useCallback(() => api.get('/audit/summary', query), [query]);
@@ -122,7 +123,16 @@ export default function AuditSection() {
         setPage(1);
     };
 
+    const denied = [meta.error, summary.error, logs.error, exportDenied].find(error => error?.status === 403);
     const refreshAll = () => {
+        if (denied) {
+            setExportDenied(null);
+            setDetailId('');
+            meta.setData(null);
+            summary.setData(null);
+            logs.setData(null);
+            meta.reload();
+        }
         summary.reload();
         logs.reload();
     };
@@ -139,6 +149,7 @@ export default function AuditSection() {
             });
             toastSuccess(t('settingsAudit.exportDone', null, '导出完成'));
         } catch (error) {
+            if (error?.status === 403) setExportDenied(error);
             toastError(error, t('common.downloadFailed', null, '导出失败'));
         } finally {
             setExporting('');
@@ -148,6 +159,7 @@ export default function AuditSection() {
     if (!canRead) {
         return <PermissionBanner permission="audit:read" label={t('settings.nav.audit', null, '读取审计日志')} />;
     }
+    if (denied) return <ErrorBanner error={denied} onRetry={refreshAll} />;
     if (meta.loading && !meta.data) return <LoadingBlock rows={6} />;
 
     const total = Number(summary.data?.total) || 0;

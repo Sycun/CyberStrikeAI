@@ -106,7 +106,7 @@ function makeReads(session) {
     return new Map(Object.entries({
         '/api/auth/validate': {
             expires_at: session.expiresAt, user: session.user, roles: session.roles,
-            permissions: session.permissions, app_version: APP_VERSION
+            permissions: session.permissions, scope: session.scope, app_version: APP_VERSION
         },
         '/api/notifications/summary': { items: [] },
         '/api/agent-loop/tasks': { tasks: [1, 2].map(id => ({
@@ -300,11 +300,12 @@ class MockApi {
 export const test = base.extend({
     authenticated: [true, { option: true }],
     appPermissions: [UI_PERMISSIONS, { option: true }],
-    mockApi: [async ({ context, authenticated, appPermissions }, use, testInfo) => {
+    appScope: ['all', { option: true }],
+    mockApi: [async ({ context, authenticated, appPermissions, appScope }, use, testInfo) => {
         const session = {
             token: FAKE_TOKEN, expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
             user: { id: 'FAKE-PLAYWRIGHT-USER', username: 'FAKE_TEST_USER', display_name: '示例用户' },
-            roles: ['FAKE_TEST_ROLE'], permissions: [...appPermissions]
+            roles: ['FAKE_TEST_ROLE'], permissions: [...appPermissions], scope: appScope
         };
         const mock = new MockApi(session);
         context.on('weberror', event => mock.pageErrors.push(event.error().stack || event.error().message));

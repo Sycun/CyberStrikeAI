@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { Tabs } from '@douyinfe/semi-ui';
 import { PageHeader } from '../../components/ui';
+import { useAuth } from '../../lib/auth';
 import { useT } from '../../lib/i18n';
 import RobotAlerts from '../../components/RobotAlerts';
 import BasicSection from './sections/BasicSection';
@@ -25,6 +26,7 @@ const SECTION_KEYS = ['basic', 'models', 'web-search', 'operations', 'backup', '
 
 export default function SettingsPage() {
     const t = useT();
+    const { accessKey } = useAuth();
     const { mobile } = useOutletContext();
     const [params, setParams] = useSearchParams();
 
@@ -65,22 +67,22 @@ export default function SettingsPage() {
                 <Tabs.TabPane itemKey="web-search" tab={t('settings.nav.webSearch', null, '联网搜索')}>
                     <WebSearchSection />
                 </Tabs.TabPane>
-                <Tabs.TabPane itemKey="operations" tab={t('settings.nav.operations', null, '全局能力')}><OperationsSection /></Tabs.TabPane>
-                <Tabs.TabPane itemKey="backup" tab={t('settings.nav.backup', null, '备份迁移')}><BackupSection /></Tabs.TabPane>
+                <Tabs.TabPane itemKey="operations" tab={t('settings.nav.operations', null, '全局能力')}><OperationsSection key={accessKey('config:read', 'config:write')} /></Tabs.TabPane>
+                <Tabs.TabPane itemKey="backup" tab={t('settings.nav.backup', null, '备份迁移')}><BackupSection key={accessKey('config:write')} /></Tabs.TabPane>
                 <Tabs.TabPane itemKey="knowledge" tab={t('settings.nav.knowledge', null, '知识库')}>
                     <KnowledgeSection />
                 </Tabs.TabPane>
                 <Tabs.TabPane itemKey="token-usage" tab={t('settings.nav.tokenUsage', null, 'Token 用量')}>
-                    <TokenUsageSection />
+                    <TokenUsageSection key={accessKey('dashboard:read', 'chat:read')} />
                 </Tabs.TabPane>
                 <Tabs.TabPane itemKey="storage" tab={t('settings.nav.storage', null, '存储清理')}>
-                    <StorageSection />
+                    <StorageSection key={accessKey('storage:read', 'storage:write', 'config:write')} />
                 </Tabs.TabPane>
                 <Tabs.TabPane itemKey="update" tab={t('settings.nav.update', null, '更新状态')}>
-                    <UpdateSection />
+                    <UpdateSection key={accessKey('update:read', 'update:apply')} />
                 </Tabs.TabPane>
                 <Tabs.TabPane itemKey="audit" tab={t('settings.nav.audit', null, '审计日志')}>
-                    <AuditSection />
+                    <AuditSection key={accessKey('audit:read')} />
                 </Tabs.TabPane>
                 <Tabs.TabPane itemKey="alerts" tab={t('vulnerabilityPage.alertTitle')}>
                     {activeKey === 'alerts' && <RobotAlerts />}

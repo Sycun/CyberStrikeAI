@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"cyberstrike-ai/internal/audit"
+	"cyberstrike-ai/internal/conversation/list"
 	"cyberstrike-ai/internal/database"
 	"cyberstrike-ai/internal/security"
 	"github.com/gin-gonic/gin"
@@ -29,6 +30,7 @@ type ConversationTaskStateProvider interface {
 
 // ConversationHandler 对话处理器
 type ConversationHandler struct {
+	history     list.ChatReader
 	db          *database.DB
 	logger      *zap.Logger
 	audit       *audit.Service
@@ -56,8 +58,9 @@ func (h *ConversationHandler) SetTaskStateProvider(provider ConversationTaskStat
 // NewConversationHandler 创建新的对话处理器
 func NewConversationHandler(db *database.DB, logger *zap.Logger) *ConversationHandler {
 	return &ConversationHandler{
-		db:     db,
-		logger: logger,
+		history: database.ConversationLists{DB: db},
+		db:      db,
+		logger:  logger,
 	}
 }
 
@@ -178,63 +181,6 @@ func (h *ConversationHandler) conversationProjectAllowed(c *gin.Context, project
 		return false
 	}
 	return h.db.UserCanAccessResource(session.UserID, session.Scope, "project", projectID)
-}
-
-// ListConversations 列出对话
-func (h *ConversationHandler) ListConversations(c *gin.Context) {
-	limitStr := c.DefaultQuery("limit", "50")
-	offsetStr := c.DefaultQuery("offset", "0")
-	search := c.Query("search") // 获取搜索参数
-	projectID := strings.TrimSpace(c.Query("project_id"))
-
-	limit, _ := strconv.Atoi(limitStr)
-	offset, _ := strconv.Atoi(offsetStr)
-
-	if limit <= 0 {
-		limit = 50
-	}
-	if limit > 1000 {
-		limit = 1000
-	}
-
-	sortBy := strings.TrimSpace(c.Query("sort_by"))
-	archiveMode, archErr := database.ParseConversationArchiveFilter(c.Query("archived"))
-	if archErr != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": archErr.Error()})
-		return
-	}
-	session, _ := security.CurrentSession(c)
-	grouped := c.Query("group_by_project") == "1"
-
-	var conversations []*database.Conversation
-	var groups []database.ConversationProjectGroup
-	var total int
-	var err error
-	conversations, err = h.db.ListConversationsForAccess(limit, offset, search, sortBy, projectID, session.UserID, session.Scope, archiveMode)
-	if err == nil {
-		total, err = h.db.CountConversationsForAccess(search, projectID, session.UserID, session.Scope, archiveMode)
-	}
-	if err == nil && grouped {
-		groups, err = h.db.ListConversationProjectGroups(search, session.UserID, session.Scope, archiveMode)
-	}
-	if err != nil {
-		h.logger.Error("获取对话列表失败", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	if conversations == nil {
-		conversations = []*database.Conversation{}
-	}
-	response := gin.H{
-		"conversations": conversations,
-		"total":         total,
-		"limit":         limit,
-		"offset":        offset,
-	}
-	if grouped {
-		response["projectGroups"] = groups
-	}
-	c.JSON(http.StatusOK, response)
 }
 
 // UpdateConversationPinnedRequest 更新对话置顶状态请求

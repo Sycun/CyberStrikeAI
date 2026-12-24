@@ -53,6 +53,45 @@ function buildNavItems(tree, t, hasPermission, hasAnyPermission) {
         .filter(Boolean);
 }
 
+function useActionPopup() {
+    const [visible, setVisible] = useState(false);
+    const triggerRef = useRef(null);
+    const close = () => setVisible(false);
+    const onTriggerClick = event => {
+        triggerRef.current = event.currentTarget;
+        setVisible(open => !open);
+    };
+    const onEscKeyDown = event => {
+        event.stopPropagation();
+        close();
+        triggerRef.current?.focus();
+    };
+    return {
+        popupProps: { trigger: 'custom', visible, onClickOutSide: close, onEscKeyDown },
+        onTriggerClick,
+        close
+    };
+}
+
+function ActionDropdown({ menu, position, ...buttonProps }) {
+    const { popupProps, onTriggerClick, close } = useActionPopup();
+    // Semi Dropdown already clicks its trigger on Enter and Space.
+    const onKeyDown = event => {
+        if (event.key === 'Enter' || event.key === ' ') event.preventDefault();
+    };
+    return (
+        <Dropdown
+            {...popupProps}
+            position={position}
+            menu={menu}
+            clickToHide
+            onVisibleChange={open => { if (!open) close(); }}
+        >
+            <Button theme="borderless" type="tertiary" {...buttonProps} onClick={onTriggerClick} onKeyDown={onKeyDown} />
+        </Dropdown>
+    );
+}
+
 function ThemeMenu({ position = 'bottomRight' }) {
     const { preference, setPreference } = useTheme();
     const t = useT();
@@ -63,8 +102,9 @@ function ThemeMenu({ position = 'bottomRight' }) {
     ];
     const current = options.find(option => option.key === preference) || options[0];
     return (
-        <Dropdown
-            trigger="click"
+        <ActionDropdown
+            icon={preference === 'dark' ? <IconMoon /> : <IconSun />}
+            aria-label={current.label}
             position={position}
             menu={options.map(option => ({
                 node: 'item',
@@ -72,17 +112,16 @@ function ThemeMenu({ position = 'bottomRight' }) {
                 active: option.key === preference,
                 onClick: () => setPreference(option.key)
             }))}
-        >
-            <Button theme="borderless" type="tertiary" icon={preference === 'dark' ? <IconMoon /> : <IconSun />} aria-label={current.label} />
-        </Dropdown>
+        />
     );
 }
 
 function LanguageMenu({ position = 'bottomRight' }) {
     const { lang, setLanguage } = useI18n();
     return (
-        <Dropdown
-            trigger="click"
+        <ActionDropdown
+            icon={<IconLanguage />}
+            aria-label={lang}
             position={position}
             menu={LANGUAGES.map(item => ({
                 node: 'item',
@@ -90,9 +129,7 @@ function LanguageMenu({ position = 'bottomRight' }) {
                 active: item.id === lang,
                 onClick: () => setLanguage(item.id)
             }))}
-        >
-            <Button theme="borderless" type="tertiary" icon={<IconLanguage />} aria-label={lang} />
-        </Dropdown>
+        />
     );
 }
 
@@ -100,7 +137,7 @@ function NotificationsBell({ navigate, position = 'bottomRight' }) {
     const { t, lang } = useI18n();
     const [items, setItems] = useState([]);
     const [pending, setPending] = useState(0);
-    const [visible, setVisible] = useState(false);
+    const { popupProps, onTriggerClick, close } = useActionPopup();
     const [marking, setMarking] = useState(false);
     const loadAbortRef = useRef(null);
     const loadInFlightRef = useRef(false);
@@ -156,7 +193,7 @@ function NotificationsBell({ navigate, position = 'bottomRight' }) {
     };
 
     const openItem = item => {
-        setVisible(false);
+        close();
         if (item.type === 'vulnerability_created' && item.vulnerabilityId) navigate(`/vulnerabilities?id=${encodeURIComponent(item.vulnerabilityId)}`);
         else if ((item.type === 'task_completed' || item.type === 'long_running_tasks') && item.conversationId) navigate(`/chat?conversation=${encodeURIComponent(item.conversationId)}`);
         else if (item.type === 'task_failed') navigate('/mcp-monitor');
@@ -189,10 +226,15 @@ function NotificationsBell({ navigate, position = 'bottomRight' }) {
     );
 
     return (
-        <Popover content={content} trigger="click" position={position} visible={visible} onVisibleChange={setVisible}>
-            <Badge count={pending || null} overflowCount={99} type="danger">
-                <Button theme="borderless" type="tertiary" icon={<IconBell />} aria-label={t('notifications.title', null, '通知')} />
-            </Badge>
+        <Popover {...popupProps} content={content} position={position} spacing={pending && position === 'topLeft' ? 12 : undefined}>
+            <Button
+                className="cs-notification-trigger"
+                theme="borderless"
+                type="tertiary"
+                icon={<Badge count={pending || null} overflowCount={99} type="danger"><IconBell /></Badge>}
+                aria-label={t('notifications.title', null, '通知')}
+                onClick={onTriggerClick}
+            />
         </Popover>
     );
 }
@@ -222,8 +264,9 @@ function UserMenu({ navigate, position = 'bottomRight' }) {
 
     return (
         <>
-            <Dropdown
-                trigger="click"
+            <ActionDropdown
+                className="cs-user-trigger"
+                aria-label={t('auth.userMenu', null, '用户菜单')}
                 position={position}
                 menu={[
                         { node: 'title', name: user?.display_name || user?.username || 'admin' },
@@ -252,11 +295,9 @@ function UserMenu({ navigate, position = 'bottomRight' }) {
                         }
                 ]}
             >
-                <Button theme="borderless" type="tertiary" className="cs-user-trigger" aria-label={t('auth.userMenu', null, '用户菜单')}>
-                    <Avatar size="extra-small" color="blue">{(user?.display_name || user?.username || 'A').slice(0, 1).toUpperCase()}</Avatar>
-                    <span className="cs-user-name">{user?.display_name || user?.username || 'admin'}</span>
-                </Button>
-            </Dropdown>
+                <Avatar size="extra-small" color="blue">{(user?.display_name || user?.username || 'A').slice(0, 1).toUpperCase()}</Avatar>
+                <span className="cs-user-name">{user?.display_name || user?.username || 'admin'}</span>
+            </ActionDropdown>
             <SideSheet visible={alertsOpen} width={480} title={t('vulnerabilityPage.alertTitle')} onCancel={() => setAlertsOpen(false)}>
                 {alertsOpen && <RobotAlerts />}
             </SideSheet>
@@ -279,6 +320,28 @@ function UserMenu({ navigate, position = 'bottomRight' }) {
                 </Form>
             </Drawer>
         </>
+    );
+}
+
+function CompactAccount({ user, children }) {
+    const t = useT();
+    const { popupProps, onTriggerClick } = useActionPopup();
+    const label = t('auth.userMenu', null, '用户菜单');
+    return (
+        <Popover {...popupProps} position="rightBottom" content={<div className="cs-nav-footer-flyout">{children}</div>}>
+            <Button
+                theme="borderless"
+                type="tertiary"
+                className="cs-nav-compact-account"
+                aria-label={label}
+                title={label}
+                onClick={onTriggerClick}
+            >
+                <Avatar size="extra-small" color="blue">
+                    {(user?.display_name || user?.username || 'A').slice(0, 1).toUpperCase()}
+                </Avatar>
+            </Button>
+        </Popover>
     );
 }
 
@@ -323,6 +386,14 @@ export default function AppLayout() {
 
     const compact = collapsed && !mobile;
     const version = !compact && session?.appVersion;
+    const sidebarActions = (
+        <>
+            <NotificationsBell navigate={navigate} position="topLeft" />
+            <LanguageMenu position="topLeft" />
+            <ThemeMenu position="topLeft" />
+            <UserMenu navigate={navigate} position="topLeft" />
+        </>
+    );
     const navNode = (
         <div className={`cs-sidebar-inner ${compact ? 'is-compact' : ''}`}>
             <Button className="cs-brand" theme="borderless" type="tertiary" onClick={() => navigate('/dashboard')}
@@ -361,37 +432,9 @@ export default function AppLayout() {
             {!mobile && (
                 <div className="cs-nav-footer">
                     {compact ? (
-                        <Popover
-                            trigger="click"
-                            position="rightBottom"
-                            content={(
-                                <div className="cs-nav-footer-flyout">
-                                    <NotificationsBell navigate={navigate} position="rightBottom" />
-                                    <LanguageMenu position="rightBottom" />
-                                    <ThemeMenu position="rightBottom" />
-                                    <UserMenu navigate={navigate} position="rightBottom" />
-                                </div>
-                            )}
-                        >
-                            <Button
-                                theme="borderless"
-                                type="tertiary"
-                                className="cs-nav-compact-account"
-                                aria-label={t('auth.userMenu', null, '用户菜单')}
-                                title={t('auth.userMenu', null, '用户菜单')}
-                            >
-                                <Avatar size="extra-small" color="blue">
-                                    {(session?.user?.display_name || session?.user?.username || 'A').slice(0, 1).toUpperCase()}
-                                </Avatar>
-                            </Button>
-                        </Popover>
+                        <CompactAccount user={session?.user}>{sidebarActions}</CompactAccount>
                     ) : (
-                        <div className="cs-nav-footer-actions">
-                            <NotificationsBell navigate={navigate} position="topLeft" />
-                            <LanguageMenu position="topLeft" />
-                            <ThemeMenu position="topLeft" />
-                            <UserMenu navigate={navigate} position="topLeft" />
-                        </div>
+                        <div className="cs-nav-footer-actions">{sidebarActions}</div>
                     )}
                     <Button
                         className="cs-nav-collapse"

@@ -16,7 +16,7 @@ const MODE_TAG = {
 
 export default function ChatHeader({
     conversation, mode, hitlCount, conversationId, narrow, onToggleSidebar, onRefresh, projectName,
-    canWrite = false, canWriteProject = false, onToggleArchive, onOpenLedger
+    canWrite = false, canWriteProject = false, archivePending, onToggleArchive, onOpenLedger
 }) {
     const t = useT();
     const { hasPermission } = useAuth();
@@ -60,6 +60,7 @@ export default function ChatHeader({
                     <Button
                         theme="borderless"
                         type="tertiary"
+                        disabled={Boolean(archivePending)}
                         onClick={() => onOpenLedger(conversation)}
                     >
                         {conversation.archived
@@ -71,6 +72,7 @@ export default function ChatHeader({
                     <Button
                         theme="borderless"
                         type="tertiary"
+                        disabled={Boolean(archivePending)}
                         onClick={() => onToggleArchive(conversation)}
                     >
                         {conversation.archived

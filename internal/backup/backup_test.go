@@ -15,6 +15,7 @@ import (
 
 func TestSnapshotAndOfflineRestore(t *testing.T) {
 	dir := t.TempDir()
+	t.Chdir(dir)
 	dbPath := filepath.Join(dir, "data", "conversations.db")
 	os.MkdirAll(filepath.Dir(dbPath), 0700)
 	db, _ := sql.Open("sqlite3", dbPath)

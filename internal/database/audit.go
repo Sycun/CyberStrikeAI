@@ -5,43 +5,13 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"cyberstrike-ai/internal/audit/query"
 )
 
-// AuditLog platform operation audit record.
-type AuditLog struct {
-	ID                string                 `json:"id"`
-	CreatedAt         time.Time              `json:"createdAt"`
-	Level             string                 `json:"level"`
-	Category          string                 `json:"category"`
-	Action            string                 `json:"action"`
-	Result            string                 `json:"result"`
-	Actor             string                 `json:"actor"`
-	SessionHint       string                 `json:"sessionHint,omitempty"`
-	ClientIP          string                 `json:"clientIp,omitempty"`
-	UserAgent         string                 `json:"userAgent,omitempty"`
-	ResourceType      string                 `json:"resourceType,omitempty"`
-	ResourceID        string                 `json:"resourceId,omitempty"`
-	ResourceAvailable *bool                  `json:"resourceAvailable,omitempty"` // API-only: whether linked resource still exists
-	Message           string                 `json:"message"`
-	Detail            map[string]interface{} `json:"detail,omitempty"`
-}
-
-// ListAuditLogsFilter query parameters.
-type ListAuditLogsFilter struct {
-	Actor         string
-	Level         string
-	Category      string
-	Action        string
-	Result        string
-	Query         string
-	ResourceType  string
-	ResourceID    string
-	RelatedUserID string
-	Since         *time.Time
-	Until         *time.Time
-	Limit         int
-	Offset        int
-}
+// Retain the existing storage API for audit writers.
+type AuditLog = query.Log
+type ListAuditLogsFilter = query.Filter
 
 func buildAuditLogsWhere(filter ListAuditLogsFilter) (string, []interface{}) {
 	conditions := []string{"1=1"}
@@ -169,15 +139,22 @@ func (db *DB) CountAuditLogs(filter ListAuditLogsFilter) (int64, error) {
 
 // ListAuditLogs lists audit rows newest first.
 func (db *DB) ListAuditLogs(filter ListAuditLogsFilter) ([]*AuditLog, error) {
+	if filter.Limit <= 0 || filter.Limit > 500 {
+		filter.Limit = 50
+	}
+	filter.Offset = max(0, filter.Offset)
+	return db.readAuditLogs(filter)
+}
+
+// ListAuditLogsForExport reads one bounded snapshot. Interactive queries
+// keep their separate limit, including the legacy fallback of 50.
+func (db *DB) ListAuditLogsForExport(filter ListAuditLogsFilter) ([]*AuditLog, error) {
+	filter.Limit, filter.Offset = query.MaxExport, 0
+	return db.readAuditLogs(filter)
+}
+
+func (db *DB) readAuditLogs(filter ListAuditLogsFilter) ([]*AuditLog, error) {
 	where, args := buildAuditLogsWhere(filter)
-	limit := filter.Limit
-	if limit <= 0 || limit > 500 {
-		limit = 50
-	}
-	offset := filter.Offset
-	if offset < 0 {
-		offset = 0
-	}
 	query := `
 		SELECT id, created_at, level, category, action, result, actor,
 			COALESCE(session_hint, ''), COALESCE(client_ip, ''), COALESCE(user_agent, ''),
@@ -187,7 +164,7 @@ func (db *DB) ListAuditLogs(filter ListAuditLogsFilter) ([]*AuditLog, error) {
 		ORDER BY created_at DESC
 		LIMIT ? OFFSET ?
 	`
-	args = append(args, limit, offset)
+	args = append(args, filter.Limit, filter.Offset)
 	rows, err := db.Query(query, args...)
 	if err != nil {
 		return nil, err

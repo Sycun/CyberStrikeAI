@@ -57,6 +57,11 @@ function PermissionPicker({ value = [], options, onChange }) {
 }
 
 export default function PlatformRbacPage() {
+    const { accessKey } = useAuth();
+    return <Directory key={accessKey('rbac:read', 'rbac:write')} />;
+}
+
+function Directory() {
     const t = useT();
     const { hasPermission } = useAuth();
     const canWrite = hasPermission('rbac:write');
@@ -160,12 +165,25 @@ export default function PlatformRbacPage() {
         }
     });
 
+    const resources = [roles, users, assignments, metadata];
+    const denied = resources.find(resource => resource.error?.status === 403);
+    const reloadDirectory = () => {
+        if (denied) {
+            setRoleEditor(null);
+            setUserEditor(null);
+            setGrantOpen(false);
+            resources.forEach(resource => resource.setData(null));
+        }
+        resources.forEach(resource => resource.reload());
+    };
+    if (denied) return <ErrorBanner error={denied.error} onRetry={reloadDirectory} />;
+
     return (
         <div>
             <PageHeader
                 title={t('rbac.title', null, '平台权限')}
                 description={t('rbac.overview')}
-                extra={<Button icon={<IconRefresh />} onClick={() => { roles.reload(); users.reload(); assignments.reload(); metadata.reload(); }}>{t('common.refresh')}</Button>}
+                extra={<Button icon={<IconRefresh />} onClick={reloadDirectory}>{t('common.refresh')}</Button>}
             />
             <Tabs type="line" activeKey={tab} onChange={setTab}>
                 <Tabs.TabPane itemKey="roles" tab={t('common.countLabel', { label: t('rbac.tabRoles'), count: roleRows.length })}>

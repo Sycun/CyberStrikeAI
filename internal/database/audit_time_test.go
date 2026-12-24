@@ -1,7 +1,6 @@
 package database
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -45,19 +44,19 @@ func TestBuildAuditLogsWhere_relatedUserID(t *testing.T) {
 }
 
 func TestListAuditLogs_timeFilterMixedStorageFormats(t *testing.T) {
-	root, err := os.Getwd()
-	if err != nil {
-		t.Skip(err)
-	}
-	dbPath := filepath.Join(root, "..", "..", "data", "conversations.db")
-	if _, err := os.Stat(dbPath); err != nil {
-		t.Skip("conversations.db not found")
-	}
-	db, err := NewDB(dbPath, zap.NewNop())
+	db, err := NewDB(filepath.Join(t.TempDir(), "history.db"), zap.NewNop())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
+	for i, ts := range []string{
+		"2026-06-16 17:01:59", "2026-06-16 17:02:00", "2026-06-16T20:15:00Z",
+		"2026-06-17T11:03:00+08:00", "2026-06-17T03:03:01Z",
+	} {
+		if _, err := db.Exec("INSERT INTO audit_logs(id,created_at,category,action,result,message) VALUES(?,?,'test','read','success','example')", i, ts); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	since, _ := ParseRFC3339Time("2026-06-16T17:02:00Z")
 	until, _ := ParseRFC3339Time("2026-06-17T03:03:00Z")
@@ -65,6 +64,9 @@ func TestListAuditLogs_timeFilterMixedStorageFormats(t *testing.T) {
 	logs, err := db.ListAuditLogs(filter)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(logs) != 3 {
+		t.Fatalf("mixed time range returned %d records, want 3", len(logs))
 	}
 	for _, row := range logs {
 		at := row.CreatedAt.UTC()

@@ -301,7 +301,7 @@ func (db *DB) legacyProjectUploadDirs(tx *sql.Tx, chats, uploadDates []string) (
 
 // Remove only children of configured roots. A symlink at the leaf is unlinked,
 // and a symlink in a parent must never redirect deletion into a sibling project.
-func (entry deletionRoot) remove() error {
+func (entry *deletionRoot) remove() error {
 	root, err := os.OpenRoot(entry.Root)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -311,12 +311,13 @@ func (entry deletionRoot) remove() error {
 	}
 	defer root.Close()
 	for _, group := range []struct {
-		paths  []string
+		paths  *[]string
 		remove func(string) error
 	}{
-		{entry.Files, root.Remove}, {entry.Directories, root.RemoveAll},
+		{&entry.Files, root.Remove}, {&entry.Directories, root.RemoveAll},
 	} {
-		for _, path := range group.paths {
+		for len(*group.paths) > 0 {
+			path := (*group.paths)[0]
 			for dir := filepath.Dir(path); dir != "."; dir = filepath.Dir(dir) {
 				info, err := root.Lstat(dir)
 				if errors.Is(err, os.ErrNotExist) {
@@ -332,6 +333,8 @@ func (entry deletionRoot) remove() error {
 			if err := group.remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return err
 			}
+			// Even a missing path may later be reused by a different record.
+			*group.paths = (*group.paths)[1:]
 		}
 	}
 	return nil
@@ -347,7 +350,9 @@ func knowledgeCleanupDSN(name string) string {
 	return u.String()
 }
 
-func (plan projectCleanup) run() error {
+// run consumes only completed entries. On failure the remaining manifest can
+// be persisted without replaying paths that may already have changed owners.
+func (plan *projectCleanup) run() error {
 	// 重启后可能读取旧版本写入的清单。先校验全部路径，再处理任何文件。
 	if plan.KnowledgeDB != "" && !validCleanupRoot(plan.KnowledgeDB) {
 		return fmt.Errorf("invalid knowledge cleanup path %q", plan.KnowledgeDB)
@@ -357,10 +362,11 @@ func (plan projectCleanup) run() error {
 			return err
 		}
 	}
-	for _, entry := range plan.Roots {
-		if err := entry.remove(); err != nil {
+	for len(plan.Roots) > 0 {
+		if err := plan.Roots[0].remove(); err != nil {
 			return err
 		}
+		plan.Roots = plan.Roots[1:]
 	}
 	if plan.KnowledgeDB == "" {
 		return nil
@@ -403,14 +409,51 @@ func (db *DB) FinishProjectDeletion(id string) error {
 		err = json.Unmarshal([]byte(raw), &plan)
 	}
 	if err == nil {
+		before := plan.remainingPaths()
 		err = plan.run()
-	}
-	if err == nil {
-		_, err = db.Exec("DELETE FROM project_deletion_cleanup WHERE project_id=?", id)
+		if err == nil {
+			err = checkCleanupUpdate(db.Exec("DELETE FROM project_deletion_cleanup WHERE project_id=? AND manifest=?", id, raw))
+			// If removing the queue row failed, an empty plan is safe to retry.
+			plan = projectCleanup{}
+		}
+		if err != nil && plan.remainingPaths() < before {
+			err = errors.Join(err, db.saveRemainingCleanup(id, raw, plan))
+		}
 	}
 	if err != nil {
 		db.logger.Warn("项目清理待重试", zap.String("projectId", id), zap.Error(err))
 		return fmt.Errorf("%w: %v", ErrProjectCleanupPending, err)
+	}
+	return nil
+}
+
+func (plan projectCleanup) remainingPaths() int {
+	count := len(plan.Roots)
+	for _, entry := range plan.Roots {
+		count += len(entry.Files) + len(entry.Directories)
+	}
+	if plan.KnowledgeDB != "" {
+		count++
+	}
+	return count
+}
+
+func (db *DB) saveRemainingCleanup(id, previous string, plan projectCleanup) error {
+	data, err := json.Marshal(plan)
+	if err != nil {
+		return err
+	}
+	return checkCleanupUpdate(db.Exec("UPDATE project_deletion_cleanup SET manifest=? WHERE project_id=? AND manifest=?", string(data), id, previous))
+}
+
+func checkCleanupUpdate(result sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	if n, err := result.RowsAffected(); err != nil {
+		return err
+	} else if n != 1 {
+		return errors.New("项目清理清单已变更")
 	}
 	return nil
 }

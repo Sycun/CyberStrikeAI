@@ -4831,8 +4831,12 @@
     "nothingToClean": "Nothing currently matches the cleanup policy.",
     "skippedActiveNote": "Skipped sessions with recent activity: ",
     "failed": "Operation failed",
-    "confirmClean": "This permanently deletes about {size} ({count} items) of runtime files and cannot be undone. Run \"Preview reclaimable\" first. Continue?",
+    "confirmClean": "This permanently deletes about {{size}} ({{count}} items) of runtime files and cannot be undone. Run \"Preview reclaimable\" first. Continue?",
     "saveFailed": "Save failed",
+    "rescanFailed": "The operation finished, but storage usage could not be refreshed. Rescan without submitting again.",
+    "cleanupUnknown": "Cleanup could not be confirmed. Rescan and check the audit log before continuing.",
+    "cleanupPartial": "Cleanup finished with errors",
+    "unverified": "Policy saved. The active values could not be verified. Refresh to check them.",
     "saved": "Cleanup policy saved",
     "cat": {
       "workspace": "Agent workspace",

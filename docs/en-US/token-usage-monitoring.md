@@ -8,6 +8,12 @@ The dashboard and Settings usage view retain period, model and project filters. 
 
 Streaming updates carry deltas; complete messages are committed at message end. Implementation: `internal/multiagent/pi_runner.go` and `internal/database/model_token_usage.go`. See [Pi AI](https://github.com/earendil-works/pi/tree/v1.10.0/packages/ai).
 
+## Reporting window and visibility
+
+Both usage views default to seven server-local calendar days and accept up to 365. A date alone means midnight UTC. RFC 3339 timestamps can include an offset. Both endpoints of the interval are inclusive. Daily groups use the server’s local calendar. Today’s count starts at local midnight and keeps the requested end time.
+
+Totals, groups and recent entries share one read snapshot. Recent rows and grouped results default to 10 with a maximum of 500, so a truncated list can sum to less than the total. The dashboard uses dashboard read access. The conversation endpoint also checks access to that conversation. No visible records yields zero and empty lists. Denied access returns 403. The settings view displays a dash for explicit nulls and hides prior values on a failed refresh.
+
 ## DeepSeek
 
 In the channel’s reasoning settings, use `off` for simple Q&A and format conversions or pair `auto` with `low` to keep reasoning on at a lower effort. The official API defaults to `high` when effort is unspecified and maps `medium` to `high`. The channel sends its per-request output limit as `max_tokens`, shared by reasoning and the visible answer. Compare output tokens, reasoning tokens and the cache hit rate for the same tasks at different effort levels. [DeepSeek Thinking Mode](https://api-docs.deepseek.com/guides/thinking_mode/) · [Chat Completions](https://api-docs.deepseek.com/api/create-chat-completion/)

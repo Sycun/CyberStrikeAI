@@ -50,9 +50,9 @@ function updateBlocker(t, status) {
 
 export default function UpdateSection() {
     const t = useT();
-    const { hasPermission } = useAuth();
+    const { hasPermission, hasGlobalPermission } = useAuth();
     const canRead = hasPermission('update:read');
-    const canManage = hasPermission('update:apply');
+    const canManage = hasGlobalPermission('update:apply');
 
     const consoleRes = useResource(() => api.get('/system/update'), [canRead], { skip: !canRead });
     const [job, setJob] = useState(null);

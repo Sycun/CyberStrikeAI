@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -31,16 +33,6 @@ func (h *StorageHandler) SetAudit(s *audit.Service) {
 	if h != nil {
 		h.audit = s
 	}
-}
-
-// storageCleanupRequest 是 POST /api/storage/cleanup 的请求体。
-type storageCleanupRequest struct {
-	// DryRun 省略时按 true 处理：只统计不删除。真正删除必须显式传 false。
-	DryRun *bool `json:"dry_run"`
-	// Confirm 为 false 时即使 dry_run=false 也拒绝执行。
-	// 磁盘删除不可逆，确认必须是 API 层的显式动作，而不只依赖前端弹窗。
-	Confirm    bool     `json:"confirm"`
-	Categories []string `json:"categories"`
 }
 
 // Meta GET /api/storage/meta 返回清理策略与各类别元信息。
@@ -90,29 +82,25 @@ func (h *StorageHandler) Cleanup(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "存储清理未初始化"})
 		return
 	}
-	var req storageCleanupRequest
+	var req storage.ManualRequest
 	if c.Request.ContentLength > 0 {
-		if err := c.ShouldBindJSON(&req); err != nil {
+		decoder := json.NewDecoder(c.Request.Body)
+		if err := decoder.Decode(&req); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "无效的请求参数: " + err.Error()})
 			return
 		}
+		// Do not act on the first of several conflicting JSON documents.
+		if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "无效的请求参数"})
+			return
+		}
 	}
-	dryRun := req.DryRun == nil || *req.DryRun
-	if !dryRun && !req.Confirm {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "删除不可逆，执行真实清理必须同时传 dry_run=false 与 confirm=true"})
-		return
-	}
-
-	rep, err := h.cleaner.Clean(storage.CleanRequest{
-		DryRun:     dryRun,
-		Categories: req.Categories,
-		Trigger:    "manual",
-	})
+	rep, err := h.cleaner.Manual(req)
 	switch {
 	case errors.Is(err, storage.ErrCleanupInProgress):
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		return
-	case errors.Is(err, storage.ErrUnknownCategory):
+	case errors.Is(err, storage.ErrUnknownCategory), errors.Is(err, storage.ErrConfirmationRequired):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	case err != nil:
@@ -120,7 +108,7 @@ func (h *StorageHandler) Cleanup(c *gin.Context) {
 		return
 	}
 
-	if !dryRun {
+	if !rep.DryRun {
 		h.recordCleanup(c, rep)
 	}
 	c.JSON(http.StatusOK, gin.H{
@@ -152,5 +140,5 @@ func (h *StorageHandler) effectiveConfig() config.StorageConfig {
 	if h.cfg == nil {
 		return config.StorageConfig{}
 	}
-	return h.cfg.Storage
+	return h.cfg.StorageSnapshot()
 }
