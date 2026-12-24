@@ -179,8 +179,12 @@ func screenshotKey(key string) bool {
 }
 
 func screenshotLabel(object map[string]interface{}) string {
-	for _, key := range []string{"url", "site", "domain", "ip", "title", "name"} {
-		if value := meaningfulString(object[key]); value != "" {
+	for _, key := range []string{"url", "site", "domain", "dnsName", "ip", "title", "name"} {
+		value := meaningfulString(object[key])
+		if key == "name" && isLunaFoxResourcePath(value) {
+			continue
+		}
+		if value != "" {
 			if len(value) > 300 {
 				value = value[:300]
 			}
@@ -300,7 +304,7 @@ func (s *Service) screenshotSources(ctx context.Context, item *database.ASMTask)
 		return nil, err
 	}
 	resultTypes := []string{"site"}
-	if normalizeProvider(item.Provider) == ProviderXingRin {
+	if p := normalizeProvider(item.Provider); p == ProviderXingRin || p == ProviderLunaFox {
 		resultTypes = []string{"screenshot", "site"}
 	}
 	payloads := make([]interface{}, 0, len(resultTypes))

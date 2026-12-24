@@ -135,7 +135,7 @@ func findResultTotal(value interface{}, depth int) (int, bool) {
 	if !ok {
 		return 0, false
 	}
-	for _, key := range []string{"total", "count", "totalCount", "total_count"} {
+	for _, key := range []string{"total", "totalSize", "total_size", "count", "totalCount", "total_count"} {
 		if raw, exists := object[key]; exists {
 			value := numberInt(raw)
 			if value >= 0 {
@@ -154,7 +154,7 @@ func findResultTotal(value interface{}, depth int) (int, bool) {
 }
 
 func resultProviderKey(row map[string]interface{}) string {
-	for _, key := range []string{"hash", "_id", "id", "task_id", "url", "site", "domain", "ip", "host"} {
+	for _, key := range []string{"hash", "_id", "id", "task_id", "url", "site", "domain", "dnsName", "ip", "host"} {
 		if value := meaningfulString(row[key]); value != "" {
 			return value
 		}
@@ -163,8 +163,8 @@ func resultProviderKey(row map[string]interface{}) string {
 }
 
 func resultSearchText(row map[string]interface{}, raw []byte) string {
-	parts := make([]string, 0, 12)
-	for _, key := range []string{"url", "site", "domain", "ip", "host", "title", "name", "service", "service_name", "vulnerability", "vul_name", "severity", "status"} {
+	parts := make([]string, 0, 14)
+	for _, key := range []string{"url", "site", "domain", "dnsName", "ip", "host", "title", "name", "service", "service_name", "webserver", "vulnerability", "vul_name", "vuln_name", "vulnType", "severity", "status"} {
 		if value := meaningfulString(row[key]); value != "" {
 			parts = append(parts, value)
 		}

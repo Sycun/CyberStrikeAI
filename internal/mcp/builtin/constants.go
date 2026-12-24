@@ -17,7 +17,7 @@ const (
 	ToolDeleteAsset       = "delete_asset"
 	ToolCompleteAssetScan = "complete_asset_scan"
 
-	// 外部 ASM 统一适配工具（ARL / XingRin / ScopeSentry）及资产/漏洞入库联动
+	// 外部 ASM 统一适配工具（ARL / LunaFox / XingRin / ScopeSentry）及资产/漏洞入库联动
 	ToolASMListResources         = "asm_list_resources"
 	ToolASMTestConnection        = "asm_test_connection"
 	ToolASMGetTaskProfile        = "asm_get_task_profile"

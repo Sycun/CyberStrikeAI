@@ -228,3 +228,86 @@ test('asm-scan: unified source label in asset-library and one-click push to ASM 
     await expect(createDialog).toBeVisible();
     await expect(createDialog.locator('textarea').first()).toHaveValue('portal.localhost');
 });
+
+test('asm-scan: LunaFox resource workflow options, task dispatch, and asset-library source label', async ({ page, mockApi }) => {
+    const LUNAFOX_RESOURCE = {
+        id: 'asmres_lunafox_1',
+        name: '月狐生产集群',
+        provider: 'lunafox',
+        base_url: 'https://lunafox.example.internal',
+        auth_type: 'password',
+        username: 'admin',
+        verify_tls: false,
+        enabled: true,
+        status: 'connected',
+        last_test_at: STAMP,
+        has_credential: true,
+        agent_continuation: { behavior: 'auto', delivery_mode: 'after_turn' }
+    };
+
+    mockApi.respond('GET', '/api/asm/resources', {
+        json: {
+            resources: [LUNAFOX_RESOURCE],
+            providers: [{ id: 'lunafox', name: 'LunaFox / 月狐', implemented: true }]
+        }
+    });
+    mockApi.respond('GET', `/api/asm/resources/${LUNAFOX_RESOURCE.id}/task-options`, (_entry, url) => {
+        const kind = url.searchParams.get('kind');
+        if (kind === 'workflows') {
+            return { json: { items: [{ id: 'default', name: 'Default Scan', displayName: 'Default Scan', resource_name: 'scanWorkflows/default' }] } };
+        }
+        if (kind === 'agents') {
+            return { json: { items: [{ id: 3, name: 'agents/3', resource_name: 'agents/3', displayName: 'Agent-03', status: 'online' }] } };
+        }
+        return { json: { items: [] } };
+    });
+    mockApi.respond('GET', '/api/asm/tasks', { json: { tasks: [], total: 0, page: 1, page_size: 20 } });
+
+    let createdTaskBody = null;
+    mockApi.respond('POST', `/api/asm/resources/${LUNAFOX_RESOURCE.id}/tasks`, entry => {
+        createdTaskBody = entry.body;
+        return { status: 201, json: { provider: 'lunafox', resource_id: LUNAFOX_RESOURCE.id, local_task_id: '' } };
+    });
+
+    const main = await visit(page, 'asm-scan');
+    await main.getByRole('button', { name: '新建扫描' }).click();
+    const createDialog = page.getByRole('dialog', { name: '新建外部 ASM 扫描任务' });
+    await expect(createDialog).toBeVisible();
+    await expect(createDialog.getByText('LunaFox 工作流与扫描参数')).toBeVisible();
+    await expect(createDialog.getByText('Default Scan (default)')).toBeVisible();
+
+    await createDialog.locator('textarea').first().fill('lunafox.example.org');
+    await createDialog.getByPlaceholder('留空沿用工作流默认 Top 100，或填 80,443,8000-8100').fill('80,443,8443');
+    await createDialog.getByRole('button', { name: '提交扫描任务' }).click();
+
+    await expect.poll(() => createdTaskBody).not.toBeNull();
+    expect(createdTaskBody.target).toBe('lunafox.example.org');
+    expect(createdTaskBody.options.scan_workflow).toBe('default');
+    expect(createdTaskBody.options.input_source).toBe('scanSnapshot');
+    expect(createdTaskBody.options.ports).toBe('80,443,8443');
+
+    mockApi.respond('GET', '/api/assets', {
+        json: {
+            assets: [{
+                id: 'asset_lf_1',
+                host: 'lunafox.example.org',
+                domain: 'lunafox.example.org',
+                ip: '198.51.100.20',
+                port: 443,
+                protocol: 'https',
+                project_id: PROJECT.id,
+                project_name: PROJECT.name,
+                source: 'asm:lunafox',
+                status: 'active',
+                risk_level: 'medium',
+                vulnerability_count: 0,
+                last_seen_at: STAMP
+            }],
+            total: 1,
+            page: 1,
+            page_size: 20
+        }
+    });
+    const libMain = await visit(page, 'asset-library');
+    await expect(libMain.getByText('ASM · 月狐')).toBeVisible();
+});

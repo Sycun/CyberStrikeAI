@@ -1,7 +1,7 @@
 ---
 name: attack-surface-recon
 description: >-
-  侦察/攻击面测绘:被动whois/amass/crt.sh/FOFA/Shodan,主动优先使用ASM MCP（ARL/ScopeSentry/XingRin）并可补充subfinder/httpx/naabu/katana/nuclei,DNS地域/CDN/Nginx catch-all/宝塔/UniApp指纹。开局第一动作,认知写入项目黑板。Use when starting recon, asset mapping, fingerprinting, or CDN/DNS bypass discovery.
+  侦察/攻击面测绘:被动whois/amass/crt.sh/FOFA/Shodan,主动优先使用ASM MCP（ARL/LunaFox/ScopeSentry/XingRin）并可补充subfinder/httpx/naabu/katana/nuclei,DNS地域/CDN/Nginx catch-all/宝塔/UniApp指纹。开局第一动作,认知写入项目黑板。Use when starting recon, asset mapping, fingerprinting, or CDN/DNS bypass discovery.
 metadata:
   tags: [渗透测试, penetration-testing, 红队]
 ---
@@ -20,7 +20,7 @@ metadata:
   browser_navigate: https://fofa.info/result?qbase64=$(echo -n 'domain="{domain}"' | base64)
   browser_navigate: https://www.shodan.io/search?query=hostname:{domain}
 主动流水线(逐步执行):
-  mcp: asm_list_resources → asm_get_task_profile → asm_create_task (外部 ASM 暴露面扫描 ARL/XingRin/ScopeSentry：覆盖子域、IP/端口、服务与站点指纹、URL/目录、截图、敏感信息及漏洞发现；后台本地化完成后可用 asm_list_assets 查询，并用 asm_import_assets / asm_import_vulnerabilities 沉淀进统一资产库与漏洞库)
+  mcp: asm_list_resources → asm_get_task_profile → asm_create_task (外部 ASM 暴露面扫描 ARL/LunaFox/XingRin/ScopeSentry：覆盖子域、IP/端口、服务与站点指纹、URL/目录、截图、敏感信息及漏洞发现；后台本地化完成后可用 asm_list_assets 查询，并用 asm_import_assets / asm_import_vulnerabilities 沉淀进统一资产库与漏洞库)
   terminal: subfinder -d {domain} -silent | tee subs.txt; amass enum -d {domain} -passive >> subs.txt; sort -u subs.txt -o subs.txt
   terminal: cat subs.txt | dnsx -silent | tee alive_subs.txt
   terminal: cat alive_subs.txt | httpx -silent -title -status-code -tech-detect -cdn | tee httpx_out.txt

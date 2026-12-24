@@ -20,6 +20,7 @@ import (
 const (
 	ProviderARL         = "arl"
 	ProviderXingRin     = "xingrin"
+	ProviderLunaFox     = "lunafox"
 	ProviderScopeSentry = "scopesentry"
 )
 
@@ -145,6 +146,13 @@ func providerResultTypes(provider string) []ResultType {
 			{ID: "wih", Label: "WIH"},
 		}
 	case ProviderXingRin:
+		return []ResultType{
+			{ID: "site", Label: "站点", Default: true}, {ID: "domain", Label: "子域名"},
+			{ID: "ip", Label: "IP"}, {ID: "url", Label: "端点 / URL"},
+			{ID: "service", Label: "端口 / 服务"}, {ID: "directory", Label: "目录扫描"},
+			{ID: "vulnerability", Label: "漏洞"}, {ID: "screenshot", Label: "站点截图"},
+		}
+	case ProviderLunaFox:
 		return []ResultType{
 			{ID: "site", Label: "站点", Default: true}, {ID: "domain", Label: "子域名"},
 			{ID: "ip", Label: "IP"}, {ID: "url", Label: "端点 / URL"},
@@ -290,6 +298,7 @@ func NewService(db *database.DB, databasePath string, logger *zap.Logger) (*Serv
 		workerCtx:        context.Background(),
 	}
 	service.RegisterAdapter(NewARLAdapter())
+	service.RegisterAdapter(NewLunaFoxAdapter())
 	service.RegisterAdapter(NewXingRinAdapter())
 	service.RegisterAdapter(NewScopeSentryAdapter())
 	return service, nil
@@ -312,6 +321,8 @@ func normalizeProvider(value string) string {
 		return ProviderARL
 	case "xingrin", "xinghuan", "星环":
 		return ProviderXingRin
+	case "lunafox", "luna-fox", "luna_fox", "yuehu", "月狐":
+		return ProviderLunaFox
 	case "scope-sentry", "scope_sentry":
 		return ProviderScopeSentry
 	default:
@@ -325,6 +336,8 @@ func providerDisplayName(provider string) string {
 		return "ARL / 灯塔"
 	case ProviderXingRin:
 		return "XingRin / 星环"
+	case ProviderLunaFox:
+		return "LunaFox / 月狐"
 	case ProviderScopeSentry:
 		return "ScopeSentry"
 	default:
@@ -333,7 +346,7 @@ func providerDisplayName(provider string) string {
 }
 
 func (s *Service) Providers() []ProviderInfo {
-	providers := []string{ProviderARL, ProviderXingRin, ProviderScopeSentry}
+	providers := []string{ProviderARL, ProviderLunaFox, ProviderXingRin, ProviderScopeSentry}
 	result := make([]ProviderInfo, 0, len(providers))
 	for _, provider := range providers {
 		adapter, ok := s.adapters[provider]
@@ -396,7 +409,7 @@ func validateResourceFields(name, provider, baseURL, username, authType string) 
 	if name == "" || len(name) > 100 {
 		return "", "", "", "", "", fmt.Errorf("名称不能为空且不能超过 100 字符")
 	}
-	if provider != ProviderARL && provider != ProviderXingRin && provider != ProviderScopeSentry {
+	if provider != ProviderARL && provider != ProviderLunaFox && provider != ProviderXingRin && provider != ProviderScopeSentry {
 		return "", "", "", "", "", fmt.Errorf("不支持的 ASM 类型: %s", provider)
 	}
 	if len(baseURL) > 2048 {

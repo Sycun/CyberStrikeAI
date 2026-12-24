@@ -289,7 +289,7 @@ class MockApi {
         // Only local Vite modules/documents and static visual assets may reach the dev server.
         // fetch/XHR outside the explicitly mocked endpoints is never passed through.
         const staticPath = url.pathname.startsWith('/static/app/')
-            || /^\/static\/(logo\.png|favicon\.ico|site\.webmanifest|images\/asm\/(arl|xingrin|scopesentry)\.png)$/.test(url.pathname);
+            || /^\/static\/(logo\.png|favicon\.ico|site\.webmanifest|images\/asm\/(arl|lunafox|xingrin|scopesentry)\.png)$/.test(url.pathname);
         const assetType = ['document', 'script', 'stylesheet', 'image', 'font', 'manifest', 'other'].includes(request.resourceType());
         if (method === 'GET' && staticPath && assetType) return route.continue();
         this.unexpected.push(`Blocked non-fixture request: ${method} ${url.href}`);

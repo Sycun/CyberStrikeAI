@@ -199,6 +199,7 @@ export function sourceLabel(value, t = translate) {
     if (!raw) return '';
     const key = raw.toLowerCase();
     if (key === 'asm:arl') return t('assets.sourceAsmArl', null, 'ASM · 灯塔');
+    if (key === 'asm:lunafox') return t('assets.sourceAsmLunafox', null, 'ASM · 月狐');
     if (key === 'asm:xingrin') return t('assets.sourceAsmXingrin', null, 'ASM · 星环');
     if (key === 'manual') return t('assets.sourceManual', null, '手动录入');
     return PRODUCT_SOURCE_LABELS[key] || raw;

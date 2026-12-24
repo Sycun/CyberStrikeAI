@@ -469,6 +469,7 @@ mcp:
 # 外部 MCP 配置
 # 每个服务器可选 protocol：留空 = 2025-11-25（先 initialize，兼容旧服务器）；
 # "2026-07-28" = 对支持无状态新协议的服务器启用 server/discover 握手。
+# HTTP/SSE 服务器若使用自签名 HTTPS 证书（例如 LunaFox 默认 443 部署），可按需配置 insecure_skip_verify: true。
 external_mcp:
   servers: {}
 # 内置 C2：本机仅做对话/知识库时可设为 false，不启动监听器、不注册 C2 MCP 工具；省略本段时默认启用

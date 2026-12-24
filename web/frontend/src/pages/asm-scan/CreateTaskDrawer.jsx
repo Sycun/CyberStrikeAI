@@ -50,6 +50,24 @@ const DEFAULT_ARL_OPTIONS = {
     web_info_hunter: false
 };
 
+const DEFAULT_LUNAFOX_OPTIONS = {
+    scan_workflow: 'default',
+    input_source: 'scanSnapshot',
+    agent: '',
+    subdomain_discovery: true,
+    subdomain_bruteforce: false,
+    port_scan: true,
+    site_identify: true,
+    fingerprint_detection: true,
+    url_fetch: true,
+    directory_scan: true,
+    site_capture: true,
+    nuclei_scan: false,
+    ports: '',
+    rate_limit: 150,
+    concurrency: 25
+};
+
 const DEFAULT_XINGRIN_OPTIONS = {
     port_scan: true,
     site_identify: true,
@@ -95,11 +113,14 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
     const [autoIngest, setAutoIngest] = useState(true);
 
     const [arlOpts, setArlOpts] = useState(DEFAULT_ARL_OPTIONS);
+    const [lunafoxOpts, setLunafoxOpts] = useState(DEFAULT_LUNAFOX_OPTIONS);
     const [xingrinOpts, setXingrinOpts] = useState(DEFAULT_XINGRIN_OPTIONS);
     const [ssOpts, setSsOpts] = useState(DEFAULT_SCOPESENTRY_OPTIONS);
 
     const [loadingDynamic, setLoadingDynamic] = useState(false);
     const [policies, setPolicies] = useState([]);
+    const [workflows, setWorkflows] = useState([]);
+    const [lunafoxAgents, setLunafoxAgents] = useState([]);
     const [engines, setEngines] = useState([]);
     const [templates, setTemplates] = useState([]);
     const [nodes, setNodes] = useState([]);
@@ -141,6 +162,8 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
         let cancelled = false;
         setLoadingDynamic(true);
         setPolicies([]);
+        setWorkflows([]);
+        setLunafoxAgents([]);
         setEngines([]);
         setTemplates([]);
         setNodes([]);
@@ -151,6 +174,15 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                 if (provider === 'arl') {
                     const res = await asmApi.listTaskOptions(resourceId, { kind: 'policies', page: 1, page_size: 100 });
                     if (!cancelled) setPolicies(Array.isArray(res?.items) ? res.items : []);
+                } else if (provider === 'lunafox') {
+                    const [wfRes, agentRes] = await Promise.all([
+                        asmApi.listTaskOptions(resourceId, { kind: 'workflows', page: 1, page_size: 100 }),
+                        asmApi.listTaskOptions(resourceId, { kind: 'agents', page: 1, page_size: 100 }).catch(() => ({ items: [] }))
+                    ]);
+                    if (!cancelled) {
+                        setWorkflows(Array.isArray(wfRes?.items) ? wfRes.items : []);
+                        setLunafoxAgents(Array.isArray(agentRes?.items) ? agentRes.items : []);
+                    }
                 } else if (provider === 'xingrin') {
                     const res = await asmApi.listTaskOptions(resourceId, { kind: 'engines', page: 1, page_size: 100 });
                     if (!cancelled) setEngines(Array.isArray(res?.items) ? res.items : []);
@@ -197,6 +229,31 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
             }
             const out = { task_mode: 'direct', port_scan_type: arlOpts.port_scan_type, domain_brute_type: arlOpts.domain_brute_type };
             ARL_DIRECT_FLAGS.forEach(({ key }) => { out[key] = Boolean(arlOpts[key]); });
+            return out;
+        }
+        if (provider === 'lunafox') {
+            const out = {
+                scan_workflow: String(lunafoxOpts.scan_workflow || 'default').trim() || 'default',
+                input_source: lunafoxOpts.input_source || 'scanSnapshot',
+                subdomain_discovery: Boolean(lunafoxOpts.subdomain_discovery),
+                subdomain_bruteforce: Boolean(lunafoxOpts.subdomain_bruteforce),
+                port_scan: Boolean(lunafoxOpts.port_scan),
+                site_identify: Boolean(lunafoxOpts.site_identify),
+                fingerprint_detection: Boolean(lunafoxOpts.fingerprint_detection),
+                url_fetch: Boolean(lunafoxOpts.url_fetch),
+                directory_scan: Boolean(lunafoxOpts.directory_scan),
+                site_capture: Boolean(lunafoxOpts.site_capture),
+                nuclei_scan: Boolean(lunafoxOpts.nuclei_scan),
+                rate_limit: Number(lunafoxOpts.rate_limit || 150),
+                concurrency: Number(lunafoxOpts.concurrency || 25)
+            };
+            const trimmedPorts = String(lunafoxOpts.ports || '').trim();
+            if (trimmedPorts) {
+                out.ports = trimmedPorts;
+            }
+            if (lunafoxOpts.agent) {
+                out.agent = String(lunafoxOpts.agent).trim();
+            }
             return out;
         }
         if (provider === 'xingrin') {
@@ -445,6 +502,91 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
                                 </div>
                             </>
                         )}
+                    </div>
+                )}
+
+                {provider === 'lunafox' && (
+                    <div className="asm-subcard">
+                        <Text strong>{t('asmScan.create.lunafoxTitle', null, 'LunaFox 工作流与扫描参数')}</Text>
+                        <div className="asm-form-grid-2">
+                            <div className="asm-form-field">
+                                <Text size="small" strong>{t('asmScan.create.lfWorkflowLabel', null, '扫描工作流 (scanWorkflow)')}</Text>
+                                <Select
+                                    value={lunafoxOpts.scan_workflow}
+                                    onChange={v => setLunafoxOpts(p => ({ ...p, scan_workflow: v || 'default' }))}
+                                    optionList={(workflows.length > 0 ? workflows : [{ id: 'default', name: 'Default Scan' }]).map(wf => ({
+                                        value: String(wf.id || wf.resource_name || 'default'),
+                                        label: `${wf.displayName || wf.name || wf.id} (${wf.id || wf.resource_name || 'default'})`
+                                    }))}
+                                    filter
+                                    style={{ width: '100%' }}
+                                />
+                            </div>
+                            <div className="asm-form-field">
+                                <Text size="small" strong>{t('asmScan.create.lfInputSourceLabel', null, '执行输入源 (inputSource)')}</Text>
+                                <Select
+                                    value={lunafoxOpts.input_source}
+                                    onChange={v => setLunafoxOpts(p => ({ ...p, input_source: v || 'scanSnapshot' }))}
+                                    optionList={[
+                                        { value: 'scanSnapshot', label: t('asmScan.create.lfInputScanSnapshot', null, '本次扫描快照 (scanSnapshot)') },
+                                        { value: 'targetInventory', label: t('asmScan.create.lfInputTargetInventory', null, '目标存量资产库 (targetInventory)') }
+                                    ]}
+                                    style={{ width: '100%' }}
+                                />
+                            </div>
+                        </div>
+                        {lunafoxAgents.length > 0 && (
+                            <div className="asm-form-field">
+                                <Text size="small" strong>{t('asmScan.create.lfAgentLabel', null, '指定执行节点（可选，留空由集群自动调度）')}</Text>
+                                <Select
+                                    placeholder={t('asmScan.create.lfAgentAutoPlaceholder', null, '自动调度在线 Agent 节点')}
+                                    value={lunafoxOpts.agent}
+                                    onChange={v => setLunafoxOpts(p => ({ ...p, agent: v || '' }))}
+                                    showClear
+                                    optionList={lunafoxAgents.map(a => ({
+                                        value: String(a.resource_name || a.name || `agents/${a.id}`),
+                                        label: `${a.displayName || a.observedHostname || a.name || a.id}${a.status ? ` (${a.status})` : ''}`
+                                    }))}
+                                    style={{ width: '100%' }}
+                                />
+                            </div>
+                        )}
+                        <div className="asm-form-grid-3">
+                            <div className="asm-form-field">
+                                <Text size="small" strong>{t('asmScan.create.portsLabel', null, '扫描端口')}</Text>
+                                <Input
+                                    value={lunafoxOpts.ports}
+                                    onChange={v => setLunafoxOpts(p => ({ ...p, ports: v }))}
+                                    placeholder={t('asmScan.create.lfPortsPlaceholder', null, '留空沿用工作流默认 Top 100，或填 80,443,8000-8100')}
+                                />
+                            </div>
+                            <div className="asm-form-field">
+                                <Text size="small" strong>{t('asmScan.create.rateLimitLabel', null, '速率上限 (rate_limit)')}</Text>
+                                <InputNumber min={1} max={1000} value={lunafoxOpts.rate_limit} onChange={v => setLunafoxOpts(p => ({ ...p, rate_limit: v }))} style={{ width: '100%' }} />
+                            </div>
+                            <div className="asm-form-field">
+                                <Text size="small" strong>{t('asmScan.create.concurrencyLabel', null, '并发数 (concurrency)')}</Text>
+                                <InputNumber min={1} max={200} value={lunafoxOpts.concurrency} onChange={v => setLunafoxOpts(p => ({ ...p, concurrency: v }))} style={{ width: '100%' }} />
+                            </div>
+                        </div>
+                        <div className="asm-switch-grid">
+                            {[
+                                { key: 'subdomain_discovery', i18nKey: 'asmScan.create.xrSubdomain', fallback: '子域名枚举' },
+                                { key: 'subdomain_bruteforce', i18nKey: 'asmScan.create.lfSubdomainBrute', fallback: '子域主动字典爆破' },
+                                { key: 'port_scan', i18nKey: 'asmScan.create.xrNaabu', fallback: 'Naabu 端口扫描' },
+                                { key: 'site_identify', i18nKey: 'asmScan.create.xrHttpx', fallback: 'HTTPX 站点与指纹识别' },
+                                { key: 'fingerprint_detection', i18nKey: 'asmScan.create.lfFingerprint', fallback: '指纹识别 (ObserverWard)' },
+                                { key: 'url_fetch', i18nKey: 'asmScan.create.xrUrlFetch', fallback: 'URL 采集与爬虫' },
+                                { key: 'directory_scan', i18nKey: 'asmScan.create.xrDirScan', fallback: '目录扫描 (FFUF)' },
+                                { key: 'site_capture', i18nKey: 'asmScan.create.lfScreenshot', fallback: 'Chromium 站点截图' },
+                                { key: 'nuclei_scan', i18nKey: 'asmScan.create.xrNuclei', fallback: 'Nuclei 漏洞检测' }
+                            ].map(flag => (
+                                <div key={flag.key} className="asm-switch-item">
+                                    <span>{t(flag.i18nKey, null, flag.fallback)}</span>
+                                    <Switch size="small" checked={Boolean(lunafoxOpts[flag.key])} onChange={v => setLunafoxOpts(p => ({ ...p, [flag.key]: v }))} />
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 )}
 

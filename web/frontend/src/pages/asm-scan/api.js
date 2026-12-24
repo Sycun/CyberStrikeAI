@@ -11,6 +11,15 @@ export const PROVIDER_META = {
         get label() { return translate('asmScan.providers.arlLabel', null, 'ARL / 灯塔'); },
         get summary() { return translate('asmScan.providers.arlSummary', null, '资产灯塔系统，支持子域爆破、端口/服务指纹、站点识别、文件泄露、Nuclei 与弱口令策略。'); }
     },
+    lunafox: {
+        id: 'lunafox',
+        version: 'v1',
+        logo: '/static/images/asm/lunafox.png',
+        supportsPresets: false,
+        defaultAuthType: 'password',
+        get label() { return translate('asmScan.providers.lunafoxLabel', null, 'LunaFox / 月狐'); },
+        get summary() { return translate('asmScan.providers.lunafoxSummary', null, '月狐（XingRin 演进版）分布式攻击面管理平台，支持工作流编排、Subfinder/Naabu/HTTPX/Katana/FFUF/Chromium/Nuclei 与原生 MCP。'); }
+    },
     xingrin: {
         id: 'xingrin',
         version: 'v1.5.8',

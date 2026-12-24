@@ -104,6 +104,14 @@ func TestASMCreateTaskMCPExposesARLDirectAndPolicyModes(t *testing.T) {
 	if policyID["type"] != "string" {
 		t.Fatalf("ARL policy mode must expose policy_id: %#v", policyID)
 	}
+	for _, name := range []string{
+		"scan_workflow", "input_source", "agent", "port_mode", "subdomain_resolvers",
+		"website_discovery", "fingerprint_detection", "url_collection", "screenshot", "nuclei_vulnerability", "nuclei_scan_targets",
+	} {
+		if _, exists := optionProperties[name]; !exists {
+			t.Fatalf("LunaFox task option %q is missing from MCP schema", name)
+		}
+	}
 }
 
 func TestASMCreateTaskMCPExplainsSystemManagedContinuation(t *testing.T) {

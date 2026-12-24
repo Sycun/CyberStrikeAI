@@ -86,7 +86,7 @@ func registerASMTools(server *mcp.Server, service *asm.Service, db *database.DB,
 
 	register(mcp.Tool{
 		Name: builtin.ToolASMCreateTemplate, ShortDescription: "创建 ASM 扫描模板或策略",
-		Description: "在 ARL 上游创建扫描策略，或在 ScopeSentry 上游创建扫描模板。自定义创建前必须调用 asm_get_task_profile，并严格使用当前 provider 返回的 template_create_options；ARL 不得使用 ScopeSentry 的 ports、concurrency、enabled_capabilities 或 poc_ids，应分别使用 port_scan_type/port_custom、port_parallelism、原生能力开关和 poc_selection/brute_selection。推荐先用 asm_list_task_options(kind=template_presets) 获取四级内置预设，再只传 preset_id；内置预设是固定、可审计且可重复校准的，不允许同时覆盖 options。ARL 漏洞巡检会实时选择全部已安装 POC；全量扫描还会选择全部已安装弱口令插件，重复调用会修复同名旧策略的配置漂移。ScopeSentry 自定义模板只使用 available_template_capabilities；已安装但基模板未启用的插件会自动补齐，仍不接受任意插件命令行。若上游拒绝字段，必须重新读取 profile 并修正字段，禁止通过删除用户要求的选项来静默降级。成功后统一返回 template_id；ARL 返回 effective_policy 和 template_verified，ScopeSentry 返回 capability_summary 和 verification_token。XingRin 暂无原生模板创建能力。",
+		Description: "在 ARL 上游创建扫描策略，或在 ScopeSentry 上游创建扫描模板。自定义创建前必须调用 asm_get_task_profile，并严格使用当前 provider 返回的 template_create_options；ARL 不得使用 ScopeSentry 的 ports、concurrency、enabled_capabilities 或 poc_ids，应分别使用 port_scan_type/port_custom、port_parallelism、原生能力开关和 poc_selection/brute_selection。推荐先用 asm_list_task_options(kind=template_presets) 获取四级内置预设，再只传 preset_id；内置预设是固定、可审计且可重复校准的，不允许同时覆盖 options。ARL 漏洞巡检会实时选择全部已安装 POC；全量扫描还会选择全部已安装弱口令插件，重复调用会修复同名旧策略的配置漂移。ScopeSentry 自定义模板只使用 available_template_capabilities；已安装但基模板未启用的插件会自动补齐，仍不接受任意插件命令行。若上游拒绝字段，必须重新读取 profile 并修正字段，禁止通过删除用户要求的选项来静默降级。成功后统一返回 template_id；ARL 返回 effective_policy 和 template_verified，ScopeSentry 返回 capability_summary 和 verification_token。LunaFox 与旧版 XingRin 采用上游工作流 Profile / 引擎受控配置，暂无原生模板创建能力。",
 		InputSchema: resourceSchema(map[string]interface{}{
 			"preset_id": map[string]interface{}{
 				"type": "string", "enum": []string{"quick_discovery", "information_collection", "vulnerability_assessment", "full_scan"},
@@ -156,9 +156,16 @@ func registerASMTools(server *mcp.Server, service *asm.Service, db *database.DB,
 	for _, name := range []string{
 		"subdomain_discovery", "subdomain_bruteforce", "subdomain_permutation", "subdomain_resolve", "port_scan_passive",
 		"directory_scan", "url_fetch", "dalfox_scan", "all_nodes", "scheduled", "tls_probe",
+		"website_discovery", "fingerprint_detection", "url_collection", "screenshot", "nuclei_vulnerability",
 	} {
 		optionProperties[name] = map[string]interface{}{"type": "boolean"}
 	}
+	optionProperties["scan_workflow"] = map[string]interface{}{"type": "string", "description": "仅 LunaFox：工作流 ID 或 scanWorkflows/{id}，默认 default"}
+	optionProperties["input_source"] = map[string]interface{}{"type": "string", "enum": []string{"scanSnapshot", "targetInventory"}, "description": "仅 LunaFox：扫描输入源，默认 scanSnapshot"}
+	optionProperties["agent"] = map[string]interface{}{"type": "string", "description": "仅 LunaFox：可选指定执行节点 agents/{id}"}
+	optionProperties["port_mode"] = map[string]interface{}{"type": "string", "enum": []string{"top", "custom", "top-and-custom"}, "description": "仅 LunaFox：端口扫描模式"}
+	optionProperties["subdomain_resolvers"] = map[string]interface{}{"type": "string", "description": "仅 LunaFox：DNS 解析器字典文件名或 wordlists/{id}"}
+	optionProperties["nuclei_scan_targets"] = map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string", "enum": []string{"website", "endpoint"}}, "description": "仅 LunaFox：Nuclei 扫描目标源"}
 	optionProperties["task_mode"] = map[string]interface{}{"type": "string", "enum": []string{"direct", "policy"}, "description": "ARL 下发方式：direct=直接自定义扫描，policy=使用已有 ARL 策略模板"}
 	optionProperties["policy_id"] = map[string]interface{}{"type": "string", "description": "ARL policy 模式必填；由 asm_list_task_options(kind=policies) 返回的策略模板 ID"}
 	optionProperties["task_tag"] = map[string]interface{}{
@@ -205,7 +212,7 @@ func registerASMTools(server *mcp.Server, service *asm.Service, db *database.DB,
 
 	register(mcp.Tool{
 		Name: builtin.ToolASMCreateTask, ShortDescription: "向 ASM 下发扫描任务；系统按资源联动设置后台等待，禁止 sleep 或循环轮询",
-		Description: "向指定 ASM 创建资产发现任务。仅当用户明确授权目标并要求扫描时调用；若当前对话绑定项目，目标必须满足项目测试范围与排除边界。先调用 asm_get_task_profile，再查询所需实时选项。" + asmAgentContinuationMCPGuidance + "成功响应的 agent_continuation 会说明本次任务是否已绑定、当前策略以及后续等待方式。ARL 支持 task_mode=direct 直接自定义扫描，或 task_mode=policy 配合从 policies 实时取得的 policy_id 使用策略模板；两种模式不可混传配置。XingRin 多目标会返回多个远程子任务，成功响应的 history_records、local_task_ids 和 remote_task_ids 是完整落库清单，local_task_id 仅保留为旧调用兼容字段。ScopeSentry 使用 template_id 时，必须先单独查询 template_detail 并传回 template_verification_token；用户要求全端口时传 required_port_scope=all，要求的功能逐项写入 required_capabilities。MCP 会在上游创建前校验，成功响应中的 effective_template 才是最终配置依据；不得仅根据任务名或模板名宣称“全功能”。",
+		Description: "向指定 ASM 创建资产发现任务。仅当用户明确授权目标并要求扫描时调用；若当前对话绑定项目，目标必须满足项目测试范围与排除边界。先调用 asm_get_task_profile，再查询所需实时选项。" + asmAgentContinuationMCPGuidance + "成功响应的 agent_continuation 会说明本次任务是否已绑定、当前策略以及后续等待方式。ARL 支持 task_mode=direct 直接自定义扫描，或 task_mode=policy 配合从 policies 实时取得的 policy_id 使用策略模板；两种模式不可混传配置。LunaFox（月狐，XingRin 继任版）按 scan_workflow 读取上游实时 Profile 并自动解析 wordlists/{id}，默认工作流需传 nuclei_scan=true 才会开启 Nuclei 漏洞检测；LunaFox 与旧版 XingRin 多目标均会返回多个远程子任务，成功响应的 history_records、local_task_ids 和 remote_task_ids 是完整落库清单，local_task_id 仅保留为旧调用兼容字段。ScopeSentry 使用 template_id 时，必须先单独查询 template_detail 并传回 template_verification_token；用户要求全端口时传 required_port_scope=all，要求的功能逐项写入 required_capabilities。MCP 会在上游创建前校验，成功响应中的 effective_template 才是最终配置依据；不得仅根据任务名或模板名宣称“全功能”。",
 		InputSchema: resourceSchema(map[string]interface{}{
 			"name":    map[string]interface{}{"type": "string", "description": "任务名称"},
 			"target":  map[string]interface{}{"type": "string", "description": "已获授权的域名、IP 或 CIDR；多个目标按 ASM 支持的空格/换行格式传递"},

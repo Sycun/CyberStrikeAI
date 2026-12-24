@@ -671,6 +671,9 @@ func mapASMRowToAssets(provider, assetType string, row map[string]interface{}, p
 				break
 			}
 		}
+		if primaryDomain == "" {
+			primaryDomain = firstValidDomain(row, "domain", "dnsName", "host")
+		}
 		country, region, city := extractGeoFields(row)
 
 		// Expand ARL / ScopeSentry port_info or ports array when present.
@@ -713,7 +716,7 @@ func mapASMRowToAssets(provider, assetType string, row map[string]interface{}, p
 		return []*database.Asset{a}
 
 	case "domain":
-		domain := firstValidDomain(row, "domain", "name", "host", "subdomain")
+		domain := firstValidDomain(row, "domain", "dnsName", "name", "host", "subdomain")
 		if domain == "" {
 			return nil
 		}
@@ -990,7 +993,15 @@ func mapASMRowToVulnerability(task *database.ASMTask, resultType string, row map
 	if target == "" && detailMap != nil {
 		target = firstNonEmpty(detailMap, "url", "target", "addr", "host")
 	}
-	title := firstNonEmpty(row, "vul_name", "vuln_name", "template_name", "name", "title", "vulnerability", "template_id", "plg_name")
+	title := firstNonEmpty(row, "vul_name", "vuln_name", "template_name", "title", "vulnerability", "template_id", "plg_name")
+	if title == "" {
+		if rawName := meaningfulString(row["name"]); rawName != "" && !isLunaFoxResourcePath(rawName) {
+			title = rawName
+		}
+	}
+	if title == "" {
+		title = firstNonEmpty(row, "vulnType", "vuln_type")
+	}
 	if title == "" && detailMap != nil {
 		title = firstNonEmpty(detailMap, "vul_name", "name", "title")
 	}
@@ -1036,7 +1047,7 @@ func mapASMRowToVulnerability(task *database.ASMTask, resultType string, row map
 	}
 	severity := normalizeVulnSeverity(rawSev, resultType)
 
-	vulnType := firstNonEmpty(row, "plg_type", "vuln_type", "type", "category", "template_id", "cve", "cwe")
+	vulnType := firstNonEmpty(row, "plg_type", "vuln_type", "vulnType", "type", "category", "template_id", "cve", "cwe")
 	if vulnType == "" {
 		switch resultType {
 		case "takeover":

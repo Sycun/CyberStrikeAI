@@ -5,6 +5,7 @@ These assets are stored locally and are never loaded from an upstream URL at run
 | File | Upstream version | Source path | Local processing |
 | --- | --- | --- | --- |
 | `arl.png` | [Aabyss-Team/ARL 2.6.3](https://github.com/Aabyss-Team/ARL/tree/2.6.3) | `docker/frontend/favicon.ico` | Converted from the 32×32 favicon to PNG |
+| `lunafox.png` | [yyhuni/lunafox v0.0.1-alpha.244](https://github.com/yyhuni/lunafox/tree/v0.0.1-alpha.244) | `frontend/app/icon.png` | Direct copy of the 256×256 PNG icon |
 | `xingrin.png` | [yyhuni/xingrin v1.5.8](https://github.com/yyhuni/xingrin/tree/v1.5.8) | `frontend/app/favicon.ico` | Extracted the 256×256 favicon frame as PNG |
 | `scopesentry.png` | [Autumn-27/ScopeSentry v1.9.3](https://github.com/Autumn-27/ScopeSentry/tree/v1.9.3) | `frontend/public/logo.png` | Proportionally resized from 1024×1024 to 256×256 |
 

@@ -312,6 +312,38 @@ func taskExecutionProfile(provider string, options map[string]interface{}, detai
 			return nil
 		}
 		profile["kind"], profile["label"], profile["ids"], profile["names"] = "engine", "XingRin 引擎", ids, names
+	case ProviderLunaFox:
+		wfID := meaningfulString(profile["id"])
+		if wfID == "" {
+			wfID = meaningfulString(options["scan_workflow"])
+		}
+		if wfID == "" {
+			wfID = meaningfulString(firstTaskHistoryValue(detail,
+				[]interface{}{"execution_profile", "id"},
+				[]interface{}{"remote_task", "scanWorkflow"},
+				[]interface{}{"tasks", "results", 0, "scanWorkflow"},
+				[]interface{}{"response", "scans", 0, "scanWorkflow"},
+			))
+		}
+		wfName := meaningfulString(profile["name"])
+		if wfName == "" && wfID != "" {
+			wfName = strings.TrimPrefix(wfID, "scanWorkflows/")
+		}
+		engines := historyStringSlice(profile["planned_engine_ids"])
+		if len(engines) == 0 {
+			engines = historyStringSlice(firstTaskHistoryValue(detail,
+				[]interface{}{"remote_task", "plannedEngineIds"},
+				[]interface{}{"tasks", "results", 0, "plannedEngineIds"},
+				[]interface{}{"response", "scans", 0, "plannedEngineIds"},
+			))
+		}
+		if len(engines) > 0 {
+			profile["planned_engine_ids"] = engines
+		}
+		if wfID == "" && wfName == "" && len(engines) == 0 {
+			return nil
+		}
+		profile["kind"], profile["label"], profile["id"], profile["name"] = "workflow", "LunaFox 工作流", wfID, wfName
 	default:
 		return nil
 	}
@@ -338,6 +370,10 @@ func taskHistoryOptions(provider string, input map[string]interface{}, result in
 			if names := historyStringSlice(profile["names"]); len(names) > 0 {
 				options["engine_names"] = names
 			}
+		case ProviderLunaFox:
+			if wf := meaningfulString(profile["id"]); wf != "" && meaningfulString(options["scan_workflow"]) == "" {
+				options["scan_workflow"] = wf
+			}
 		}
 	}
 	return options
@@ -359,7 +395,7 @@ func remoteTaskID(provider string, result interface{}) string {
 			{"response", "items", 0, "_id"},
 			{"response", "task_id"},
 		}
-	case ProviderXingRin:
+	case ProviderXingRin, ProviderLunaFox:
 		paths = [][]interface{}{{"response", "scans", 0, "id"}, {"response", "id"}}
 	case ProviderScopeSentry:
 		paths = [][]interface{}{{"task", "id"}, {"task", "_id"}}
@@ -410,7 +446,7 @@ func creationStatus(provider string, result interface{}) string {
 	switch normalizeProvider(provider) {
 	case ProviderARL:
 		paths = append([][]interface{}{{"response", "data", "status"}, {"response", "items", 0, "status"}}, paths...)
-	case ProviderXingRin:
+	case ProviderXingRin, ProviderLunaFox:
 		paths = append([][]interface{}{{"response", "scans", 0, "status"}}, paths...)
 	case ProviderScopeSentry:
 		paths = append([][]interface{}{{"task", "status"}}, paths...)
@@ -441,12 +477,35 @@ func requestTargetList(value string) []string {
 	return strings.Fields(strings.NewReplacer(",", " ", "\r", " ", "\n", " ", "\t", " ").Replace(value))
 }
 
+func extractTaskTargetString(task map[string]interface{}) string {
+	if task == nil {
+		return ""
+	}
+	if tn := meaningfulString(task["targetName"]); tn != "" {
+		return tn
+	}
+	if targetObj, ok := task["target"].(map[string]interface{}); ok && targetObj != nil {
+		if name := firstNonEmpty(targetObj, "name", "displayName"); name != "" {
+			return name
+		}
+	}
+	for _, key := range []string{"target", "domain", "ip"} {
+		if _, isMap := task[key].(map[string]interface{}); isMap {
+			continue
+		}
+		if val := meaningfulString(task[key]); val != "" {
+			return val
+		}
+	}
+	return ""
+}
+
 func createdTaskEntries(provider string, req TaskRequest, result interface{}) []createdTaskEntry {
 	provider = normalizeProvider(provider)
 	object := valueMap(result)
 	var rawTasks []interface{}
 	switch provider {
-	case ProviderXingRin:
+	case ProviderXingRin, ProviderLunaFox:
 		rawTasks, _ = pathValue(object, "response", "scans").([]interface{})
 	case ProviderARL:
 		rawTasks, _ = pathValue(object, "response", "items").([]interface{})
@@ -465,7 +524,7 @@ func createdTaskEntries(provider string, req TaskRequest, result interface{}) []
 		if remoteID == "" {
 			continue
 		}
-		target := meaningfulString(mapValue(task, "targetName", "target", "domain", "ip"))
+		target := extractTaskTargetString(task)
 		if target == "" && index < len(requestTargets) {
 			target = requestTargets[index]
 		}
@@ -625,7 +684,7 @@ func taskCollection(provider string, payload interface{}) []interface{} {
 	}
 	paths := [][]interface{}{}
 	switch normalizeProvider(provider) {
-	case ProviderXingRin:
+	case ProviderXingRin, ProviderLunaFox:
 		paths = [][]interface{}{{"tasks", "results"}, {"tasks"}}
 	case ProviderARL:
 		paths = [][]interface{}{{"tasks", "items"}, {"tasks", "data", "items"}, {"tasks", "data", "results"}, {"tasks", "data", "list"}, {"tasks", "data"}}
@@ -667,7 +726,7 @@ func (s *Service) recordListedTasks(conn *Connection, payload interface{}) {
 		}
 		detailJSON, _ := json.Marshal(task)
 		summaryJSON := "{}"
-		if summary := valueMap(mapValue(task, "summary", "statistic", "statistics", "stats")); summary != nil {
+		if summary := valueMap(mapValue(task, "summary", "cachedStats", "statistic", "statistics", "stats")); summary != nil {
 			rawSummary, _ := json.Marshal(summary)
 			summaryJSON = string(rawSummary)
 		}
@@ -688,7 +747,7 @@ func (s *Service) recordListedTasks(conn *Connection, payload interface{}) {
 			ResourceID: conn.Resource.ID, ResourceName: conn.Resource.Name,
 			Provider: normalizeProvider(conn.Resource.Provider), CreationSource: "legacy", RemoteTaskID: remoteID,
 			Name:        meaningfulString(mapValue(task, "name", "taskName")),
-			Target:      meaningfulString(mapValue(task, "targetName", "target", "domain", "ip")),
+			Target:      extractTaskTargetString(task),
 			OptionsJSON: "{}", Status: status, Progress: progress,
 			Stage:       meaningfulString(mapValue(task, "currentStage", "current_stage", "stage")),
 			SummaryJSON: summaryJSON, DetailJSON: string(detailJSON),
@@ -715,10 +774,10 @@ func (s *Service) applyRemoteTaskState(item *database.ASMTask, task map[string]i
 		}
 	}
 	item.Status = normalizeProviderTaskStatus(item.Provider, statusValue)
-	if name := meaningfulString(mapValue(task, "name", "taskName")); name != "" {
+	if name := meaningfulString(mapValue(task, "name", "taskName")); name != "" && !isLunaFoxResourcePath(name) {
 		item.Name = name
 	}
-	if target := meaningfulString(mapValue(task, "targetName", "target", "domain", "ip")); target != "" {
+	if target := extractTaskTargetString(task); target != "" {
 		item.Target = target
 	}
 	item.Progress = numberInt(mapValue(task, "progress", "percent", "percentage"))
@@ -742,7 +801,7 @@ func (s *Service) applyRemoteTaskState(item *database.ASMTask, task map[string]i
 	if stage := meaningfulString(mapValue(task, "currentStage", "current_stage", "stage", "service_name")); stage != "" {
 		item.Stage = stage
 	}
-	if summary := valueMap(mapValue(task, "summary", "statistic", "statistics", "stats")); summary != nil {
+	if summary := valueMap(mapValue(task, "summary", "cachedStats", "statistic", "statistics", "stats")); summary != nil {
 		raw, _ := json.Marshal(summary)
 		item.SummaryJSON = string(raw)
 	}
@@ -880,7 +939,7 @@ func firstMap(value interface{}) map[string]interface{} {
 func normalizedTaskPayload(provider string, payload interface{}) map[string]interface{} {
 	object := valueMap(payload)
 	switch normalizeProvider(provider) {
-	case ProviderXingRin:
+	case ProviderXingRin, ProviderLunaFox:
 		if task := firstMap(pathValue(object, "tasks", "results")); task != nil {
 			return task
 		}

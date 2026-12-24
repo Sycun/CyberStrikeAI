@@ -1620,8 +1620,9 @@ type ExternalMCPServerConfig struct {
 	Env     map[string]string `yaml:"env,omitempty" json:"env,omitempty"`
 
 	// HTTP/SSE 模式配置
-	URL     string            `yaml:"url,omitempty" json:"url,omitempty"`
-	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
+	URL                string            `yaml:"url,omitempty" json:"url,omitempty"`
+	Headers            map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
+	InsecureSkipVerify bool              `yaml:"insecure_skip_verify,omitempty" json:"insecure_skip_verify,omitempty"` // 跳过上游自签名 HTTPS 证书校验（仅受控实验/内网环境按需开启）
 
 	// 官方标准字段
 	Disabled    bool     `yaml:"disabled,omitempty" json:"disabled,omitempty"`       // 禁用服务器（官方字段）

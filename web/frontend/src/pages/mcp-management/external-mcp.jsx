@@ -56,6 +56,9 @@ function validateConfigMap(raw, { editingName, t }) {
         if ((transport === 'http' || transport === 'sse') && !config.url) {
             return { error: t('mcp.validateTransportNeedUrl', { name, transport }, `"${name}" 的 ${transport} 模式需要 url`) };
         }
+        if (config.insecure_skip_verify !== undefined && typeof config.insecure_skip_verify !== 'boolean') {
+            return { error: t('mcp.validateSkipTlsBoolean', { name }, `"${name}" 的 insecure_skip_verify 必须是布尔值`) };
+        }
     }
     return { error: '', names };
 }
@@ -223,6 +226,9 @@ export default function ExternalMcpPanel({ canWrite, onChanged, refreshKey = 0 }
                                     <Text strong>{name}</Text>
                                     <Tag size="small" color={meta.color}>{meta.label}</Tag>
                                     <Tag size="small" color="grey">{transport.toUpperCase()}</Tag>
+                                    {transport !== 'stdio' && config.insecure_skip_verify && (
+                                        <Tag size="small" color="amber">{t('mcp.skipTlsVerify', null, '跳过 TLS 校验')}</Tag>
+                                    )}
                                     {Number(server?.tool_count) > 0 && (
                                         <Tag size="small" color="blue">{t('dashboard.toolsCountLabel', { count: server.tool_count })}</Tag>
                                     )}

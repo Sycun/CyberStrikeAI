@@ -448,6 +448,9 @@ func updateExternalMCPConfig(doc *yaml.Node, cfg config.ExternalMCPConfig) {
 				setStringInMap(headersNode, k, v)
 			}
 		}
+		if serverCfg.InsecureSkipVerify {
+			setBoolInMap(serverNode, "insecure_skip_verify", true)
+		}
 		if serverCfg.Description != "" {
 			setStringInMap(serverNode, "description", serverCfg.Description)
 		}

@@ -18,6 +18,7 @@ const { Text, Paragraph } = Typography;
 function buildProviderOptions(t) {
     return [
         { value: 'arl', label: t('asmScan.resources.providerArlOption', null, 'ARL / 灯塔 (2.6.3)') },
+        { value: 'lunafox', label: t('asmScan.resources.providerLunafoxOption', null, 'LunaFox / 月狐 (v1)') },
         { value: 'xingrin', label: t('asmScan.resources.providerXingrinOption', null, 'XingRin / 星环 (v1.5.8)') },
         { value: 'scopesentry', label: 'ScopeSentry (v1.9.3)' }
     ];
@@ -192,7 +193,7 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
 
             const upstreamKind = item.provider === 'arl'
                 ? 'policies'
-                : (item.provider === 'scopesentry' ? 'templates' : 'engines');
+                : (item.provider === 'scopesentry' ? 'templates' : (item.provider === 'lunafox' ? 'workflows' : 'engines'));
             const upRes = await asmApi.listTaskOptions(item.id, { kind: upstreamKind, page: 1, page_size: 50 });
             const upList = Array.isArray(upRes?.items)
                 ? upRes.items
@@ -234,7 +235,7 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
         }
         const detailKind = templateResource.provider === 'arl'
             ? 'policy_detail'
-            : (templateResource.provider === 'scopesentry' ? 'template_detail' : 'engines');
+            : (templateResource.provider === 'scopesentry' ? 'template_detail' : (templateResource.provider === 'lunafox' ? 'workflow_detail' : 'engines'));
         try {
             const detail = await asmApi.listTaskOptions(templateResource.id, { kind: detailKind, option_id: String(id) });
             setInspectTarget({ title: t('asmScan.resources.liveDetail', { name: row.name || id }, '{{name}} 实时详情'), data: detail });
@@ -528,7 +529,14 @@ export default function ResourcesTab({ resourcesRes, canManage, openCreateSignal
                                 </div>
                             </SectionCard>
                         ) : (
-                            <Banner type="info" bordered closeIcon={null} description={t('asmScan.resources.xingrinNoTemplate', null, 'XingRin 平台使用受控 YAML 与上游扫描引擎配置，不开放模板克隆保存接口。')} />
+                            <Banner
+                                type="info"
+                                bordered
+                                closeIcon={null}
+                                description={templateResource?.provider === 'lunafox'
+                                    ? t('asmScan.resources.lunafoxNoTemplate', null, 'LunaFox 使用上游扫描工作流（ScanWorkflow）与实时 Profile 强校验 JSON 配置；可在下方查看现有工作流及步骤默认配置。')
+                                    : t('asmScan.resources.xingrinNoTemplate', null, 'XingRin 平台使用受控 YAML 与上游扫描引擎配置，不开放模板克隆保存接口。')}
+                            />
                         )}
 
                         <SectionCard

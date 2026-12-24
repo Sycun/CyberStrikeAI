@@ -16,6 +16,7 @@ function buildProviderFilterOptions(t) {
     return [
         { value: '', label: t('asmScan.tasks.filterAllProviders', null, '全部平台') },
         { value: 'arl', label: t('asmScan.providers.arlLabel', null, 'ARL / 灯塔') },
+        { value: 'lunafox', label: t('asmScan.providers.lunafoxLabel', null, 'LunaFox / 月狐') },
         { value: 'xingrin', label: t('asmScan.providers.xingrinLabel', null, 'XingRin / 星环') },
         { value: 'scopesentry', label: 'ScopeSentry' }
     ];

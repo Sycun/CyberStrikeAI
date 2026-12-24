@@ -3,6 +3,7 @@ package mcp
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -406,7 +407,7 @@ func createSDKClient(ctx context.Context, serverCfg config.ExternalMCPServerConf
 		}
 		// SSE 是长连接（GET 流持续打开），不能设置 http.Client.Timeout（会在超时后杀掉整个连接导致 EOF）。
 		// 超时由每次 ListTools/CallTool 的 context 单独控制。
-		httpClient := httpClientForLongLived(serverCfg.Headers)
+		httpClient := httpClientForLongLived(serverCfg.Headers, serverCfg.InsecureSkipVerify)
 		t = &mcp.SSEClientTransport{
 			Endpoint:   serverCfg.URL,
 			HTTPClient: httpClient,
@@ -415,7 +416,7 @@ func createSDKClient(ctx context.Context, serverCfg config.ExternalMCPServerConf
 		if serverCfg.URL == "" {
 			return nil, fmt.Errorf("http 模式需要配置 url")
 		}
-		httpClient := httpClientWithTimeoutAndHeaders(timeout, serverCfg.Headers)
+		httpClient := httpClientWithTimeoutAndHeaders(timeout, serverCfg.Headers, serverCfg.InsecureSkipVerify)
 		st := &mcp.StreamableClientTransport{
 			Endpoint:   serverCfg.URL,
 			HTTPClient: httpClient,
@@ -485,12 +486,32 @@ func envMapToSlice(env map[string]string) []string {
 	return out
 }
 
-func httpClientWithTimeoutAndHeaders(timeout time.Duration, headers map[string]string) *http.Client {
-	transport := http.DefaultTransport
+func baseExternalMCPTransport(insecureSkipVerify bool) http.RoundTripper {
+	if !insecureSkipVerify {
+		return http.DefaultTransport
+	}
+	base, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return &http.Transport{
+			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true}, // #nosec G402 -- explicit per-server opt-in for self-signed lab MCP endpoints (e.g. LunaFox default TLS).
+		}
+	}
+	cloned := base.Clone()
+	if cloned.TLSClientConfig == nil {
+		cloned.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	} else {
+		cloned.TLSClientConfig = cloned.TLSClientConfig.Clone()
+	}
+	cloned.TLSClientConfig.InsecureSkipVerify = true // #nosec G402 -- explicit per-server opt-in for self-signed lab MCP endpoints.
+	return cloned
+}
+
+func httpClientWithTimeoutAndHeaders(timeout time.Duration, headers map[string]string, insecureSkipVerify bool) *http.Client {
+	transport := baseExternalMCPTransport(insecureSkipVerify)
 	if len(headers) > 0 {
 		transport = &headerRoundTripper{
 			headers: headers,
-			base:    http.DefaultTransport,
+			base:    transport,
 		}
 	}
 	return &http.Client{
@@ -502,12 +523,12 @@ func httpClientWithTimeoutAndHeaders(timeout time.Duration, headers map[string]s
 // httpClientForLongLived 创建不设超时的 HTTP 客户端，用于 SSE 等长连接传输。
 // SSE 的 GET 流会持续打开，http.Client.Timeout 会在超时后强制关闭连接导致 EOF。
 // 超时由调用方通过 context 控制。
-func httpClientForLongLived(headers map[string]string) *http.Client {
-	transport := http.DefaultTransport
+func httpClientForLongLived(headers map[string]string, insecureSkipVerify bool) *http.Client {
+	transport := baseExternalMCPTransport(insecureSkipVerify)
 	if len(headers) > 0 {
 		transport = &headerRoundTripper{
 			headers: headers,
-			base:    http.DefaultTransport,
+			base:    transport,
 		}
 	}
 	return &http.Client{

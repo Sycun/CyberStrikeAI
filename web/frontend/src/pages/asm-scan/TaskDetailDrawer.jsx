@@ -63,15 +63,15 @@ function AuthenticatedScreenshot({ screenshot, onPreview }) {
 }
 
 function summarizeResultItem(assetType, row) {
-    const primary = row.site || row.vuln_url || row.url || row.domain || row.ip || row.host || row.name || row.cidr_ip || '—';
-    const title = row.vul_name || row.vuln_name || row.title || row.service_name || row.service || row.template_id || row.cname || '';
-    const extra = row.server || row.webServer || (Array.isArray(row.ips) ? row.ips.join(', ') : '') || row.port || '';
+    const primary = row.site || row.vuln_url || row.url || row.domain || row.dnsName || row.ip || row.host || row.name || row.cidr_ip || '—';
+    const title = row.vul_name || row.vuln_name || row.vulnType || row.title || row.service_name || row.service || row.template_id || row.cname || '';
+    const extra = row.server || row.webServer || row.webserver || (Array.isArray(row.ips) ? row.ips.join(', ') : '') || row.port || '';
     const severity = row.severity || row.level || row.vuln_level || '';
     return { primary: String(primary), title: String(title || ''), extra: String(extra || ''), severity: String(severity || '') };
 }
 
 function rowIdentifier(row, index) {
-    return String(row.hash || row._id || row.id || row.url || row.site || row.domain || row.ip || `idx-${index}`);
+    return String(row.hash || row._id || row.id || row.url || row.site || row.domain || row.dnsName || row.ip || `idx-${index}`);
 }
 
 export default function TaskDetailDrawer({
@@ -484,7 +484,7 @@ export default function TaskDetailDrawer({
                                             return (
                                                 <Space wrap spacing={4}>
                                                     {s.severity && <SeverityTag severity={s.severity.toLowerCase()} />}
-                                                    {row.status_code && <Tag size="small" color="cyan">HTTP {row.status_code}</Tag>}
+                                                    {(row.status_code || row.statusCode) && <Tag size="small" color="cyan">HTTP {row.status_code ?? row.statusCode}</Tag>}
                                                     {s.extra && <Text type="tertiary" size="small">{s.extra}</Text>}
                                                 </Space>
                                             );

@@ -198,6 +198,37 @@ func TestExternalMCPHandler_AddOrUpdateExternalMCP_HTTP(t *testing.T) {
 	}
 }
 
+func TestExternalMCPHandler_AddOrUpdateExternalMCP_HTTPSInsecureSkipVerifyPersisted(t *testing.T) {
+	router, _, configPath := setupTestRouter()
+	defer cleanupTestConfig(configPath)
+
+	reqBody := AddOrUpdateExternalMCPRequest{
+		Config: config.ExternalMCPServerConfig{
+			Type:               "http",
+			URL:                "https://lunafox.example.internal/mcp",
+			Headers:            map[string]string{"Authorization": "Bearer lf_key"},
+			InsecureSkipVerify: true,
+		},
+	}
+	body, _ := json.Marshal(reqBody)
+	req := httptest.NewRequest("PUT", "/api/external-mcp/lunafox-mcp", bytes.NewBuffer(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("期望状态码200，实际%d: %s", w.Code, w.Body.String())
+	}
+
+	reloaded, err := config.Load(configPath)
+	if err != nil {
+		t.Fatalf("重新加载配置失败: %v", err)
+	}
+	saved, ok := reloaded.ExternalMCP.Servers["lunafox-mcp"]
+	if !ok || !saved.InsecureSkipVerify {
+		t.Fatalf("期望 insecure_skip_verify 持久化为 true，实际: %#v", saved)
+	}
+}
+
 func TestExternalMCPHandler_AddOrUpdateExternalMCP_InvalidConfig(t *testing.T) {
 	router, _, configPath := setupTestRouter()
 	defer cleanupTestConfig(configPath)
