@@ -1,7 +1,7 @@
 /**
  * C2 六个页面共用的接口层：监听器、会话、任务、载荷、事件、流量伪装。
  */
-import { api, downloadFile } from '../../../lib/http';
+import { api, downloadFile, getStream } from '../../../lib/http';
 
 const enc = encodeURIComponent;
 
@@ -33,6 +33,9 @@ export const waitTask = (id, timeout = 30) => api.get(`/c2/tasks/${enc(id)}/wait
 export const deleteTasks = ids => api.del('/c2/tasks', { body: { ids } });
 export const downloadTaskResult = (id, filename) => downloadFile(`/c2/tasks/${enc(id)}/result-file`, { filename });
 
+/* -------------------------------- 文件 -------------------------------- */
+export const uploadImplantFile = formData => api.post('/c2/files/upload', formData, { timeout: 180000 });
+
 /* -------------------------------- 载荷 -------------------------------- */
 export const buildOneliner = body => api.post('/c2/payloads/oneliner', body);
 export const buildPayload = body => api.post('/c2/payloads/build', body);
@@ -41,6 +44,7 @@ export const downloadPayload = (id, filename) => downloadFile(`/c2/payloads/${en
 /* -------------------------------- 事件 -------------------------------- */
 export const listEvents = query => api.get('/c2/events', query);
 export const deleteEvents = ids => api.del('/c2/events', { body: { ids } });
+export const subscribeEvents = handlers => getStream('/c2/events/stream', null, handlers);
 
 /* ------------------------------ 流量伪装 ------------------------------ */
 export const listProfiles = () => api.get('/c2/profiles');

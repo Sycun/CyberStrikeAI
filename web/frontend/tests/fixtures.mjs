@@ -194,6 +194,10 @@ class MockApi {
         this.requests = [];
         this.unexpected = [];
         this.pageErrors = [];
+        this.respond('GET', '/api/c2/events/stream', {
+            contentType: 'text/event-stream; charset=utf-8',
+            body: 'data: [DONE]\n\n'
+        });
     }
 
     // Overrides are persistent until restored: React StrictMode may issue a GET twice.

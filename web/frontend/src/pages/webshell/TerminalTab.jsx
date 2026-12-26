@@ -1,130 +1,62 @@
 /**
- * WebShell 虚拟终端：逐条下发命令并把回显写回输出区。
- * 输出只保留在内存中，命令历史由上层持久化到连接状态。
+ * WebShell 虚拟终端：基于 xterm.js 的内联交互式控制台，按连接缓存终端缓冲区与历史命令。
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Input, Space, Tag } from '@douyinfe/semi-ui';
-import { IconSend } from '@douyinfe/semi-icons';
+import { useCallback, useMemo } from 'react';
 import { useT } from '../../lib/i18n';
-import { toastError, toastSuccess, toastWarning } from '../../components/ui';
+import { toastError } from '../../components/ui';
+import XtermLineShell from '../../components/XtermShell';
 import { execCommand } from './api';
 
-let seq = 0;
-const nextId = () => { seq += 1; return seq; };
-
-export default function TerminalTab({ connection, canWrite, onRecordCommand, externalRun }) {
+export default function TerminalTab({ connection, active = true, canWrite, history = [], onRecordCommand, externalRun }) {
     const t = useT();
-    const [entries, setEntries] = useState([]);
-    const [command, setCommand] = useState('');
-    const [running, setRunning] = useState(false);
-    const logRef = useRef(null);
-    const lastExternalIdRef = useRef('');
 
-    const append = useCallback(entry => {
-        setEntries(current => [...current, { id: nextId(), ...entry }]);
-    }, []);
-
-    useEffect(() => {
-        setEntries([]);
-        setCommand('');
-    }, [connection?.id]);
-
-    useEffect(() => {
-        const node = logRef.current;
-        if (node) node.scrollTop = node.scrollHeight;
-    }, [entries]);
-
-    const run = async raw => {
-        const cmd = String(raw ?? command).trim();
-        if (!cmd) return;
-        if (!canWrite) {
-            toastWarning(t('webshell.webshellWriteRequired', null, '当前账号没有执行权限'));
-            return;
-        }
-        setCommand('');
-        append({ kind: 'cmd', text: cmd });
+    const execute = useCallback(async (cmd, { writeLine, writeError }) => {
         onRecordCommand?.(cmd);
-        setRunning(true);
         try {
             const result = await execCommand({ connection, command: cmd });
-            if (result?.output) append({ kind: 'out', text: result.output });
-            if (result?.error) append({ kind: 'err', text: result.error });
+            if (result?.output) writeLine(result.output);
+            if (result?.error) writeError(result.error);
             if (!result?.ok && !result?.error) {
-                append({ kind: 'err', text: t('webshell.execError', null, '执行失败') });
+                writeError(t('webshell.execError', null, '执行失败'));
+                return { status: 'err' };
             }
+            return { status: result?.ok === false ? 'err' : 'ready' };
         } catch (error) {
-            append({ kind: 'err', text: error?.message || t('webshell.execError', null, '执行失败') });
+            writeError(error?.message || t('webshell.execError', null, '执行失败'));
             toastError(error);
-        } finally {
-            setRunning(false);
+            return { status: 'err' };
         }
-    };
+    }, [connection, onRecordCommand, t]);
 
-    useEffect(() => {
-        if (!externalRun?.id || externalRun.id === lastExternalIdRef.current) return;
-        lastExternalIdRef.current = externalRun.id;
-        if (!running && externalRun.command) run(externalRun.command);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [externalRun]);
-
-    const copyLog = async () => {
-        const text = entries.map(entry => (entry.kind === 'cmd' ? `$ ${entry.text}` : entry.text)).join('\n');
-        try {
-            await navigator.clipboard.writeText(text);
-            toastSuccess(t('webshell.terminalCopyOk', null, '日志已复制'));
-        } catch (error) {
-            toastError(error, t('webshell.terminalCopyFail', null, '复制失败'));
-        }
-    };
+    const labels = useMemo(() => ({
+        ready: t('webshell.terminalIdle', null, '空闲'),
+        running: t('webshell.terminalRunning', null, '执行中'),
+        error: t('webshell.execError', null, '执行失败'),
+        clear: t('webshell.clearScreen', null, '清屏'),
+        copy: t('webshell.copyTerminalLog', null, '复制日志'),
+        waitFinish: t('webshell.waitFinish', null, '请等待当前命令执行完成'),
+        queued: t('c2.sessions.termQueued', null, '[上一条命令仍在执行，已加入队列]'),
+        ctrlC: t('c2.sessions.termCtrlC', null, '远程任务不可用 Ctrl+C 中断'),
+        noSelection: t('c2.sessions.termNoSelection', null, '未选中文本'),
+        copied: t('webshell.terminalCopyOk', null, '日志已复制'),
+        copyFailed: t('webshell.terminalCopyFail', null, '复制失败'),
+        writeRequired: t('webshell.webshellWriteRequired', null, '当前账号没有执行权限')
+    }), [t]);
 
     return (
-        <div className="webshell-terminal">
-            <div className="webshell-terminal-bar">
-                <Space spacing={8}>
-                    <Tag size="small" color={running ? 'amber' : 'green'}>
-                        {running ? t('webshell.terminalRunning', null, '执行中') : t('webshell.terminalIdle', null, '空闲')}
-                    </Tag>
-                    <Button size="small" theme="borderless" onClick={() => setEntries([])}>{t('webshell.clearScreen', null, '清屏')}</Button>
-                    <Button size="small" theme="borderless" onClick={copyLog}>{t('webshell.copyTerminalLog', null, '复制日志')}</Button>
-                </Space>
-            </div>
-            <div className="webshell-terminal-log" ref={logRef}>
-                <div className="webshell-terminal-welcome">
-                    {t('webshell.terminalWelcome', null, 'WebShell 虚拟终端 — 输入命令后按回车执行（Ctrl+L 清屏）')}
-                </div>
-                {entries.map(entry => (
-                    <pre key={entry.id} className={`webshell-terminal-line kind-${entry.kind}`}>
-                        {entry.kind === 'cmd' ? `$ ${entry.text}` : entry.text}
-                    </pre>
-                ))}
-                {running && <div className="webshell-terminal-pending">{t('webshell.running', null, '执行中…')}</div>}
-            </div>
-            <div className="webshell-terminal-input">
-                <Input
-                    value={command}
-                    onChange={setCommand}
-                    onEnterPress={() => (running ? toastWarning(t('webshell.waitFinish', null, '请等待当前命令执行完成')) : run())}
-                    onKeyDown={event => {
-                        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'l') {
-                            event.preventDefault();
-                            setEntries([]);
-                        }
-                    }}
-                    placeholder={t('webshell.commandPlaceholder', null, '输入命令后回车执行')}
-                    disabled={running || !canWrite}
-                    prefix="$"
-                />
-                <Button
-                    theme="solid"
-                    type="primary"
-                    icon={<IconSend />}
-                    loading={running}
-                    disabled={!canWrite}
-                    onClick={() => run()}
-                >
-                    {t('webshell.runCommand', null, '执行')}
-                </Button>
-            </div>
-        </div>
+        <XtermLineShell
+            cacheKey={`webshell:${connection.id}`}
+            active={active}
+            canWrite={canWrite}
+            prompt="$ "
+            cursorStyle="underline"
+            welcomeText={t('webshell.terminalWelcome', null, 'WebShell 虚拟终端 — 输入命令后按回车执行（Ctrl+L 清屏）')}
+            seedHistory={history}
+            labels={labels}
+            onExecute={execute}
+            externalRun={externalRun}
+            className="webshell-terminal"
+            containerClassName="webshell-terminal-container webshell-terminal-log"
+        />
     );
 }

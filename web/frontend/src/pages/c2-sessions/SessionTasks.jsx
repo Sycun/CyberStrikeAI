@@ -1,7 +1,7 @@
 /**
  * C2 会话任务列表：查看结果、取消与删除单条任务。
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Space, Tag } from '@douyinfe/semi-ui';
 import { useT } from '../../lib/i18n';
 import { useInterval, useResource } from '../../components/hooks';
@@ -10,7 +10,7 @@ import { formatDateTime } from '../../lib/format';
 import * as c2 from './components/c2-api';
 import { TASK_STATUS_COLOR, TimeText, formatDurationMs } from './components/c2-shared';
 
-export default function SessionTasks({ session, canDelete, onChanged }) {
+export default function SessionTasks({ session, canDelete, refreshTick = 0, onChanged }) {
     const t = useT();
     const [detail, setDetail] = useState(null);
     const { data, loading, error, reload } = useResource(
@@ -18,6 +18,11 @@ export default function SessionTasks({ session, canDelete, onChanged }) {
         [session.id]
     );
     const tasks = Array.isArray(data?.tasks) ? data.tasks : [];
+
+    useEffect(() => {
+        if (refreshTick > 0) reload({ silent: true });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [refreshTick]);
 
     useInterval(() => reload({ silent: true }), 5000);
 

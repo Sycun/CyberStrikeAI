@@ -310,7 +310,9 @@ export default function WebshellPage() {
                                 <Tabs.TabPane tab={t('webshell.tabTerminal', null, '虚拟终端')} itemKey="terminal">
                                     <TerminalTab
                                         connection={selected}
+                                        active={activeTab === 'terminal'}
                                         canWrite={canWrite}
+                                        history={history}
                                         onRecordCommand={recordCommand}
                                         externalRun={queuedRun}
                                     />

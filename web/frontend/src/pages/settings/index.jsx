@@ -20,9 +20,10 @@ import StorageSection from './sections/StorageSection';
 import UpdateSection from './sections/UpdateSection';
 import AuditSection from './sections/AuditSection';
 import AppearanceSection from './sections/AppearanceSection';
+import TerminalSection from './sections/TerminalSection';
 import './page.css';
 
-const SECTION_KEYS = ['basic', 'models', 'web-search', 'operations', 'backup', 'knowledge', 'token-usage', 'storage', 'update', 'audit', 'alerts', 'appearance'];
+const SECTION_KEYS = ['basic', 'models', 'web-search', 'operations', 'backup', 'knowledge', 'token-usage', 'storage', 'update', 'audit', 'alerts', 'terminal', 'appearance'];
 
 export default function SettingsPage() {
     const t = useT();
@@ -86,6 +87,9 @@ export default function SettingsPage() {
                 </Tabs.TabPane>
                 <Tabs.TabPane itemKey="alerts" tab={t('vulnerabilityPage.alertTitle')}>
                     {activeKey === 'alerts' && <RobotAlerts />}
+                </Tabs.TabPane>
+                <Tabs.TabPane itemKey="terminal" tab={t('settings.nav.terminal', null, '终端')}>
+                    <TerminalSection active={activeKey === 'terminal'} key={accessKey('terminal:execute')} />
                 </Tabs.TabPane>
                 <Tabs.TabPane itemKey="appearance" tab={t('settings.nav.appearance', null, '外观')}>
                     <AppearanceSection />

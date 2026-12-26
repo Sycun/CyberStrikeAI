@@ -1,0 +1,127 @@
+/* 共享 xterm.js 终端容器与底部工具栏样式（C2 会话终端、WebShell 虚拟终端、系统设置终端共用）。 */
+
+.cs-xterm-shell {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--semi-color-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #0d1117;
+}
+
+.cs-xterm-viewport-wrap {
+    position: relative;
+    width: 100%;
+    height: 420px;
+    min-height: 320px;
+    padding: 10px 12px 6px;
+    box-sizing: border-box;
+    background: #0d1117;
+    cursor: text;
+}
+
+.cs-xterm-viewport-wrap:focus-within {
+    box-shadow: inset 0 0 0 1px rgba(88, 166, 255, 0.38);
+}
+
+.cs-xterm-viewport-wrap .xterm {
+    height: 100%;
+}
+
+.cs-xterm-viewport-wrap .xterm-viewport {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+}
+
+.cs-xterm-viewport-wrap:hover .xterm-viewport,
+.cs-xterm-viewport-wrap.is-scrollbar-visible .xterm-viewport {
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.cs-xterm-viewport-wrap .xterm-viewport::-webkit-scrollbar {
+    width: 8px;
+}
+
+.cs-xterm-viewport-wrap .xterm-viewport::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.cs-xterm-viewport-wrap .xterm-viewport::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 4px;
+}
+
+.cs-xterm-viewport-wrap:hover .xterm-viewport::-webkit-scrollbar-thumb,
+.cs-xterm-viewport-wrap.is-scrollbar-visible .xterm-viewport::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+}
+
+.cs-xterm-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+    background: #111827;
+}
+
+.cs-xterm-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.cs-xterm-btn {
+    padding: 4px 12px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #cbd5e1;
+    background: rgba(30, 41, 59, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.cs-xterm-btn:hover:not(:disabled) {
+    color: #f8fafc;
+    background: rgba(51, 65, 85, 0.9);
+    border-color: rgba(148, 163, 184, 0.45);
+}
+
+.cs-xterm-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.cs-xterm-btn.is-danger {
+    color: #fca5a5;
+    border-color: rgba(248, 113, 113, 0.38);
+    background: rgba(127, 29, 29, 0.32);
+}
+
+.cs-xterm-btn.is-danger:hover:not(:disabled) {
+    color: #fee2e2;
+    background: rgba(153, 27, 27, 0.52);
+    border-color: rgba(248, 113, 113, 0.6);
+}
+
+.cs-xterm-status {
+    font-size: 12px;
+    color: #94a3b8;
+    user-select: none;
+}
+
+.cs-xterm-status.is-running {
+    color: #fbbf24;
+}
+
+.cs-xterm-status.is-error {
+    color: #f87171;
+}
+
+.cs-xterm-status.is-timeout {
+    color: #fb923c;
+}
