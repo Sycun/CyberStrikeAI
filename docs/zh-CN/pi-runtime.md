@@ -27,9 +27,9 @@ agent_runtime:
 
 源码安装拉取 Worker 修复后，请在该安装目录执行 `bash scripts/build-pi-runtime.sh` 再重启服务。如果设置了 `agent_runtime.worker_path`，请确认它指向新构建。保留原有会话文件：Worker 会在发送 OpenAI 兼容请求时整理被插话打断的工具批次。
 
-模型请求使用 HTTP/1.1，遵循服务进程环境里的 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`。重定向只允许在原站点内跳转，避免模型凭据外传。
+模型请求使用 HTTP/1.1，遵循服务进程环境里的 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`（单次流响应头与分段空闲超时默认 240 秒，可通过环境变量 `CYBERSTRIKE_PI_HTTP_TIMEOUT_MS` 在 `10000`–`1800000` 毫秒范围内调整）。重定向只允许在原站点内跳转，避免模型凭据外传。
 
-针对部分 Chat Completions 网关省略 `finish_reason` 的情况，Worker 在已经收到文本且 SSE 明确发送 `[DONE]` 时补充文本结束事件，避免 Pi 将其误报为 `Stream ended without finish_reason`。补充事件带有 `_cyberstrike_compat: done_without_finish_reason` 标记，便于在模型诊断记录中区分。连接直接关闭、空响应、仅思考、拒答、工具调用或错误事件不会据此补全；原有 `length`、`content_filter` 等结束原因保持不变。若仍报错，需要检查实际流式响应是否完整，仅验证非流式 API 可用不足以排除断流。
+针对部分 Chat Completions 网关省略 `finish_reason` 的情况，Worker 在已经收到文本且 SSE 明确发送 `[DONE]` 时补充文本结束事件（忽略空字符串 `native_finish_reason` 与空 `tool_calls: []` 占位），避免 Pi 将其误报为 `Stream ended without finish_reason`。补充事件带有 `_cyberstrike_compat: done_without_finish_reason` 标记，便于在模型诊断记录中区分。连接直接关闭、空响应、仅思考、拒答、非空工具调用或错误事件不会据此补全；若某兼容网关在工具调用流中也固定省略 `finish_reason`，可在通道 `reasoning.extra_request_fields` 中配置 `{supports_finish_reason: false}` 交由 Pi 原生推断 `stop`/`toolUse`。原有 `length`、`content_filter` 等结束原因保持不变。若仍报错，需要检查实际流式响应是否完整，仅验证非流式 API 可用不足以排除断流。
 
 非 OpenAI 官方渠道的 Chat Completions 请求使用 `system` 发送系统指令，避免启用思考后被 Pi 自动改成部分兼容接口不支持的 `developer` 角色。推理控制参数由 Pi 原生按协议与 `compat.thinkingFormat`（如 `deepseek`、`openai`、`qwen`、`qwen-chat-template`、`chat-template`、`zai`、`openrouter`、`together`、`string-thinking`；`output_config_effort` 继续经 `extra_request_fields` 下发 `output_config`）以及 `thinkingLevelMap`（保留 `xhigh`/`max` 原样下发，已知支持 `none` 的官方 OpenAI 模型在关闭时映射 `off -> none`）统一生成，Go 不再重复双写 `thinking` 或 `reasoning_effort`；`mode: auto` 且未配置 `effort` 时不附加推理参数，沿用服务端默认行为。主模型、备用模型及后台生成共用同一套映射。OpenAI 官方渠道和 Responses／Anthropic 原生协议保留 SDK 的角色与推理处理。外部 MCP 工具在传入 Pi 时携带服务器 `namespace`，供 `codemode`（`api()` 与延迟工具命名空间清单）及 `tool_search` 原生分组。
 

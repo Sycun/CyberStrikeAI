@@ -787,6 +787,9 @@ func (m *AgentTaskManager) FinishTaskRun(conversationID, runID, finalStatus stri
 	})
 	m.cleanupHistory()
 	delete(m.tasks, conversationID)
+	if bus != nil {
+		defer bus.CloseConversation(conversationID)
+	}
 	if waiters := m.idleWaiters[conversationID]; len(waiters) > 0 {
 		delete(m.idleWaiters, conversationID)
 		for _, ch := range waiters {

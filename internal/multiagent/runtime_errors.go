@@ -69,6 +69,8 @@ func piModelTransportFailure(raw string) (code, detail string) {
 	text := strings.ToLower(raw)
 	hint := formatModelEndpointHint(raw)
 	switch {
+	case strings.Contains(text, "javascript heap out of memory"):
+		return "worker_oom", "Pi 运行时进程内存不足退出（JavaScript heap out of memory），建议压缩会话历史、检查超大工具输出或调大运行环境内存"
 	case strings.Contains(text, "und_err_headers_timeout"):
 		return "model_headers_timeout", "等待模型服务" + hint + "响应头超时"
 	case strings.Contains(text, "und_err_body_timeout"):

@@ -141,12 +141,28 @@ func (p Pi) Run(ctx context.Context, req Request, execute ToolExecutor, emit fun
 	if err != nil {
 		return nil, err
 	}
+	wasReused := w.runs > 0
 	res, runErr := w.run(ctx, req, execute, emit, bind)
 	w.runs++
 	if runErr == nil && ctx.Err() == nil && !w.writeFailed.Load() && len(w.incoming) == 0 && w.runs < poolMaxRunsPerWorker {
 		pool.release(node, workerPath, w)
-	} else {
-		w.destroy()
+		return res, nil
+	}
+	w.destroy()
+	// If a warm pooled worker died on idle pipe/heap limits before emitting any
+	// event or tool call, transparently replace it with one fresh worker process.
+	if wasReused && ctx.Err() == nil && isPreExecutionWorkerCrash(runErr) {
+		fresh, freshErr := startPiWorker(ctx, node, workerPath)
+		if freshErr != nil {
+			return nil, runErr
+		}
+		res, runErr = fresh.run(ctx, req, execute, emit, bind)
+		fresh.runs++
+		if runErr == nil && ctx.Err() == nil && !fresh.writeFailed.Load() && len(fresh.incoming) == 0 && fresh.runs < poolMaxRunsPerWorker {
+			pool.release(node, workerPath, fresh)
+		} else {
+			fresh.destroy()
+		}
 	}
 	return res, runErr
 }

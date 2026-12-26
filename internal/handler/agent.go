@@ -1880,12 +1880,19 @@ func (h *AgentHandler) SubscribeAgentTaskEvents(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "无权访问该资源"})
 		return
 	}
+	if h.taskEventBus == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "task event bus unavailable"})
+		return
+	}
 	if h.tasks.GetTask(conversationID) == nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "no active task for this conversation"})
 		return
 	}
-	if h.taskEventBus == nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "task event bus unavailable"})
+
+	sub, ch := h.taskEventBus.Subscribe(conversationID)
+	defer h.taskEventBus.Unsubscribe(conversationID, sub)
+	if h.tasks.GetTask(conversationID) == nil && len(ch) == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "no active task for this conversation"})
 		return
 	}
 
@@ -1893,9 +1900,6 @@ func (h *AgentHandler) SubscribeAgentTaskEvents(c *gin.Context) {
 	c.Header("Cache-Control", "no-cache")
 	c.Header("Connection", "keep-alive")
 	c.Header("X-Accel-Buffering", "no")
-
-	sub, ch := h.taskEventBus.Subscribe(conversationID)
-	defer h.taskEventBus.Unsubscribe(conversationID, sub)
 
 	flusher, _ := c.Writer.(http.Flusher)
 	ctx := c.Request.Context()

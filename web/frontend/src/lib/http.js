@@ -175,33 +175,26 @@ export async function downloadFile(path, { query, filename, method = 'GET', body
     return name;
 }
 
-/**
- * 消费服务端 SSE 流。服务端每行以 `data: ` 前缀发送 JSON 对象。
- * onEvent(payload) 逐条回调，返回 abort 函数。
- */
-export function postStream(path, body, { onEvent, onError, onClose, signal } = {}) {
+function openEventStream(url, init, pathLabel, { onOpen, onEvent, onError, onClose, signal } = {}) {
     const controller = new AbortController();
     if (signal) {
         if (signal.aborted) controller.abort();
         else signal.addEventListener('abort', () => controller.abort(), { once: true });
     }
-    const headers = { 'Content-Type': 'application/json', Accept: 'text/event-stream' };
-    if (currentToken) headers.Authorization = `Bearer ${currentToken}`;
 
     (async () => {
         try {
-            const response = await fetch(buildUrl(path), {
-                method: 'POST',
-                headers,
-                body: JSON.stringify(body || {}),
+            const response = await fetch(url, {
+                ...init,
                 signal: controller.signal
             });
             if (response.status === 401) window.dispatchEvent(new CustomEvent('csai:unauthorized'));
             if (!response.ok) {
                 const { message } = await readError(response);
-                throw new ApiError(message, { status: response.status, path });
+                throw new ApiError(message, { status: response.status, path: pathLabel });
             }
-            if (!response.body) throw new ApiError(translate('common.noStream'), { path });
+            if (!response.body) throw new ApiError(translate('common.noStream'), { path: pathLabel });
+            onOpen?.();
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
             let buffer = '';
@@ -235,6 +228,32 @@ export function postStream(path, body, { onEvent, onError, onClose, signal } = {
     })();
 
     return () => controller.abort();
+}
+
+/**
+ * 消费服务端 POST SSE 流。服务端每行以 `data: ` 前缀发送 JSON 对象。
+ * onEvent(payload) 逐条回调，返回 abort 函数。
+ */
+export function postStream(path, body, handlers = {}) {
+    const headers = { 'Content-Type': 'application/json', Accept: 'text/event-stream' };
+    if (currentToken) headers.Authorization = `Bearer ${currentToken}`;
+    return openEventStream(buildUrl(path), {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body || {})
+    }, path, handlers);
+}
+
+/**
+ * 消费服务端 GET SSE 流（例如断线后重连 `/agent-loop/task-events`）。
+ */
+export function getStream(path, query, handlers = {}) {
+    const headers = { Accept: 'text/event-stream' };
+    if (currentToken) headers.Authorization = `Bearer ${currentToken}`;
+    return openEventStream(buildUrl(path, query), {
+        method: 'GET',
+        headers
+    }, path, handlers);
 }
 
 export function errorMessage(error, fallback = translate('common.failed', null, '操作失败')) {

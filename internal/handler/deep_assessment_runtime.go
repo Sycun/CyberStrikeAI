@@ -564,8 +564,8 @@ func autoLinkControlTools() []agentruntime.Tool {
 
 func (r *deepAssessmentRuntime) runAutoLinkControl(ctx context.Context, candidates []assessmentCandidateConfig, t *deepassessment.Task, evidence string, out *acceptanceAutoLinkDecision) error {
 	ctx = multiagent.WithControlLimits(ctx, multiagent.ControlLimits{
-		IdleTimeout:    90 * time.Second,
-		MaxDuration:    6 * time.Minute,
+		IdleTimeout:    270 * time.Second,
+		MaxDuration:    10 * time.Minute,
 		SegmentSeconds: 180,
 		WrapupTurns:    2,
 	})

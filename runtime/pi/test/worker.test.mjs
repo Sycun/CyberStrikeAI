@@ -12,6 +12,7 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import {
+  DEFAULT_HTTP_STREAM_TIMEOUT_MS,
   isDomesticModelHost,
   isFakeIpAddress,
   isLocalClientProxy,
@@ -21,7 +22,9 @@ import {
   parseDarwinScutilProxy,
   parseWindowsRegProxy,
   resolveEnvProxySettings,
+  resolveHttpStreamTimeoutMs,
 } from "../dist/network.js";
+import { isCyberStrikeRetryableError } from "../dist/retry-compat.js";
 import { RecordReader } from "../dist/protocol.js";
 
 test("JSONL preserves Unicode separators and fragmented UTF-8", () => {
@@ -1271,4 +1274,42 @@ test("failover switches on quota exhaustion, 401 auth errors, structured delta.r
   assert.equal(refusalRun.result.status, "completed", refusalRun.result.error);
   assert.equal(refusalRun.result.response, "authorized backup response");
   assert.ok(refusalRun.records.some(r => r.event?.type === "model_failover"));
+});
+
+test("single-channel runs retry Chinese gateway transient saturation but fail fast on quota exhaustion", { timeout: 30000 }, async t => {
+  assert.equal(DEFAULT_HTTP_STREAM_TIMEOUT_MS, 240_000);
+  assert.equal(resolveHttpStreamTimeoutMs({}), 240_000);
+  assert.equal(resolveHttpStreamTimeoutMs({ CYBERSTRIKE_PI_HTTP_TIMEOUT_MS: "5000" }), 10_000);
+  assert.equal(resolveHttpStreamTimeoutMs({ CYBERSTRIKE_PI_HTTP_TIMEOUT_MS: "360000" }), 360_000);
+
+  const errMsg = text => ({ role: "assistant", content: [], stopReason: "error", errorMessage: text });
+  assert.equal(isCyberStrikeRetryableError(errMsg("400 当前分组上游负载已饱和，请稍后再试")), true);
+  assert.equal(isCyberStrikeRetryableError(errMsg("系统繁忙，渠道暂时不可用")), true);
+  assert.equal(isCyberStrikeRetryableError(errMsg("Request failed: UND_ERR_BODY_TIMEOUT")), true);
+  assert.equal(isCyberStrikeRetryableError(errMsg("预扣费额度失败，用户剩余额度不足")), false);
+  assert.equal(isCyberStrikeRetryableError(errMsg("该令牌已过期")), false);
+
+  for (const generateOnly of [false, true]) {
+    let attempts = 0;
+    const transient = await startFixture(t, (_body, res) => {
+      attempts++;
+      if (attempts === 1) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: { message: "当前分组上游负载已饱和，请稍后再试" } }));
+        return;
+      }
+      sse(res, { role: "assistant", content: "重试后成功返回" }, "stop");
+    });
+    const run = await invoke(t, {
+      ...request(transient.url),
+      tools: [],
+      generateOnly,
+      retryMax: 2,
+      retryMaxDelayMs: 50,
+    });
+    assert.equal(run.result.status, "completed", run.result.error);
+    assert.equal(run.result.response, "重试后成功返回");
+    assert.equal(attempts, 2);
+    assert.ok(run.records.some(r => r.event?.type === "auto_retry_start"));
+  }
 });

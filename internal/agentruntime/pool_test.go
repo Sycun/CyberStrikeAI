@@ -3,6 +3,7 @@ package agentruntime
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -136,5 +137,44 @@ if(r.type==='tool_result'&&r.id==='fast'){
 	}
 	if first.Response == "" || second.Response == "" || first.Response == second.Response {
 		t.Fatalf("expected tainted worker to be replaced, first=%q second=%q", first.Response, second.Response)
+	}
+}
+
+func TestPoolAutoHealsWarmWorkerCrashBeforeExecution(t *testing.T) {
+	p := fixtureWorker(t, `let runs=0;input.on('line',line=>{const r=JSON.parse(line);
+if(r.type!=='run')return;
+if(++runs===2){process.exit(1);}
+send({type:'result',result:{status:'completed',response:String(process.pid),history:[]}});});`)
+
+	ctx := context.Background()
+	first, err := p.Run(ctx, Request{RunID: "warm-1"}, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := p.Run(ctx, Request{RunID: "warm-2-healed"}, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("expected warm worker pre-execution crash to auto-heal, got err=%v", err)
+	}
+	if first.Response == "" || second.Response == "" || first.Response == second.Response {
+		t.Fatalf("expected healed run on fresh worker PID, first=%q second=%q", first.Response, second.Response)
+	}
+}
+
+func TestPoolClassifiesWorkerOOMWithoutLeakingStderrSecrets(t *testing.T) {
+	p := fixtureWorker(t, `input.on('line',()=>{
+process.stderr.write('FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory Authorization: Bearer sk-FAKE-SECRET-DO-NOT-LEAK\n', ()=>process.exit(134));
+});`)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, err := p.Run(ctx, Request{RunID: "oom"}, nil, nil, nil)
+	if err == nil {
+		t.Fatal("expected worker crash error")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "JavaScript heap out of memory") {
+		t.Fatalf("expected OOM classification in error, got %q", msg)
+	}
+	if strings.Contains(msg, "sk-FAKE-SECRET") || strings.Contains(msg, "Bearer") {
+		t.Fatalf("raw stderr secret leaked into error: %q", msg)
 	}
 }

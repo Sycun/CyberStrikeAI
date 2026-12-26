@@ -224,8 +224,8 @@ func (r *deepAssessmentRuntime) runDecomposeOnce(ctx context.Context, cfg anyCon
 		questionOut = ""
 		metricsErr = nil
 		candCtx, candCancel := context.WithCancel(multiagent.WithControlLimits(ctx, multiagent.ControlLimits{
-			IdleTimeout:    3 * time.Minute,
-			MaxDuration:    10 * time.Minute,
+			IdleTimeout:    5 * time.Minute,
+			MaxDuration:    15 * time.Minute,
 			SegmentSeconds: 240,
 			WrapupTurns:    2,
 		}))

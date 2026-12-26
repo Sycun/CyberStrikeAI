@@ -3,6 +3,8 @@ package handler
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -12,7 +14,9 @@ import (
 	"cyberstrike-ai/internal/config"
 	"cyberstrike-ai/internal/database"
 	"cyberstrike-ai/internal/openai"
+	"cyberstrike-ai/internal/security"
 
+	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 )
 
@@ -310,4 +314,80 @@ func TestEnrichProgressEventData(t *testing.T) {
 			t.Fatalf("should not overwrite existing ids: %+v", m)
 		}
 	})
+}
+
+func TestSubscribeAgentTaskEvents_StreamsAndClosesOnFinish(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, err := database.NewDB(filepath.Join(t.TempDir(), "test.sqlite"), zap.NewNop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	idleConv, err := db.CreateConversation("idle", database.ConversationCreateMeta{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	liveConv, err := db.CreateConversation("live", database.ConversationCreateMeta{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := security.Session{UserID: "reader", Scope: database.RBACScopeAll}
+
+	bus := NewTaskEventBus()
+	tasks := NewAgentTaskManager()
+	tasks.eventBus = bus
+	h := &AgentHandler{logger: zap.NewNop(), db: db, tasks: tasks, taskEventBus: bus}
+
+	// Missing active task returns 404.
+	w404 := httptest.NewRecorder()
+	c404, _ := gin.CreateTestContext(w404)
+	c404.Set(security.ContextSessionKey, session)
+	c404.Request = httptest.NewRequest(http.MethodGet, "/api/agent-loop/task-events?conversationId="+idleConv.ID, nil)
+	h.SubscribeAgentTaskEvents(c404)
+	if w404.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for idle conversation, got %d", w404.Code)
+	}
+
+	// Active task streams mirrored events and terminates cleanly when FinishTaskRun completes.
+	started, err := tasks.StartTask(liveConv.ID, "running task", func(error) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wLive := httptest.NewRecorder()
+	cLive, _ := gin.CreateTestContext(wLive)
+	cLive.Set(security.ContextSessionKey, session)
+	cLive.Request = httptest.NewRequest(http.MethodGet, "/api/agent-loop/task-events?conversationId="+liveConv.ID, nil)
+
+	streamDone := make(chan struct{})
+	go func() {
+		defer close(streamDone)
+		h.SubscribeAgentTaskEvents(cLive)
+	}()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		bus.mu.RLock()
+		count := len(bus.subs[liveConv.ID])
+		bus.mu.RUnlock()
+		if count == 1 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	bus.Publish(liveConv.ID, []byte("data: {\"type\":\"response_delta\",\"message\":\"chunk\"}\n\n"))
+	if err := tasks.FinishTaskRun(liveConv.ID, started.RunID, "completed"); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case <-streamDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("SubscribeAgentTaskEvents did not close after FinishTaskRun")
+	}
+
+	body := wLive.Body.String()
+	if !strings.Contains(body, `"type":"response_delta"`) || !strings.Contains(body, `"type":"done"`) {
+		t.Fatalf("expected mirrored delta and terminal done event in SSE stream, got %q", body)
+	}
 }

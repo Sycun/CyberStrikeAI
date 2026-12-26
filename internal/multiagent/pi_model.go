@@ -64,13 +64,26 @@ func piModelConfig(oa config.OpenAIConfig, intent *reasoning.ClientIntent, conve
 	if api == "openai-responses" || nativeVendor {
 		extra = oa.Reasoning.ExtraRequestFields
 	}
+	if len(extra) > 0 {
+		extra = maps.Clone(extra)
+	}
 	compat := map[string]any{}
 	// Omission is opt-in: removing an explicit store:false globally could
 	// change retention behavior on otherwise working compatible gateways.
-	// ProviderExtraFields returns a copy, so this cannot mutate channel config.
 	if value, exists := extra["store"]; api == "openai-completions" && exists && value == nil {
 		compat["supportsStore"] = false
 		delete(extra, "store")
+	}
+	for _, key := range []string{"supports_finish_reason", "supportsFinishReason"} {
+		if raw, exists := extra[key]; api == "openai-completions" && exists {
+			if b, ok := raw.(bool); ok {
+				compat["supportsFinishReason"] = b
+			}
+			delete(extra, key)
+		}
+	}
+	if len(extra) == 0 {
+		extra = nil
 	}
 	if api == "openai-completions" {
 		// Pi's custom provider defaults unknown endpoints to developer messages

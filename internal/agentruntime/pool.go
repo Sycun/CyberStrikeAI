@@ -14,6 +14,8 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"regexp"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -23,7 +25,86 @@ const (
 	poolMaxIdle          = 4
 	poolIdleTTL          = 2 * time.Minute
 	poolMaxRunsPerWorker = 64
+	maxWorkerStderrBytes = 4096
 )
+
+var nodeErrCodePattern = regexp.MustCompile(`\b(ERR_[A-Z0-9_]{3,64})\b`)
+
+type tailBuffer struct {
+	mu  sync.Mutex
+	buf []byte
+	max int
+}
+
+func (b *tailBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.max <= 0 {
+		return len(p), nil
+	}
+	if len(p) >= b.max {
+		b.buf = append(b.buf[:0], p[len(p)-b.max:]...)
+		return len(p), nil
+	}
+	if overflow := len(b.buf) + len(p) - b.max; overflow > 0 {
+		copy(b.buf, b.buf[overflow:])
+		b.buf = b.buf[:len(b.buf)-overflow]
+	}
+	b.buf = append(b.buf, p...)
+	return len(p), nil
+}
+
+func (b *tailBuffer) Reset() {
+	b.mu.Lock()
+	b.buf = b.buf[:0]
+	b.mu.Unlock()
+}
+
+func (b *tailBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return string(b.buf)
+}
+
+// classifyWorkerStderr extracts only allowlisted, secret-free Node/V8 crash
+// categories so provider keys or headers in raw stack dumps can never leak.
+func classifyWorkerStderr(raw string) string {
+	if strings.TrimSpace(raw) == "" {
+		return ""
+	}
+	lower := strings.ToLower(raw)
+	switch {
+	case strings.Contains(lower, "javascript heap out of memory") ||
+		strings.Contains(lower, "reached heap limit") ||
+		strings.Contains(lower, "err_worker_out_of_memory") ||
+		strings.Contains(lower, "allocation failed - process out of memory") ||
+		strings.Contains(lower, "fatal process out of memory"):
+		return "JavaScript heap out of memory"
+	case strings.Contains(lower, "segmentation fault") || strings.Contains(lower, "sigsegv"):
+		return "native segmentation fault"
+	}
+	if m := nodeErrCodePattern.FindStringSubmatch(raw); len(m) == 2 {
+		return m[1]
+	}
+	for _, class := range []string{"SyntaxError", "ReferenceError", "TypeError", "RangeError", "FATAL ERROR"} {
+		if strings.Contains(raw, class) {
+			return class
+		}
+	}
+	return ""
+}
+
+type preExecutionWorkerCrashError struct {
+	err error
+}
+
+func (e preExecutionWorkerCrashError) Error() string { return e.err.Error() }
+func (e preExecutionWorkerCrashError) Unwrap() error { return e.err }
+
+func isPreExecutionWorkerCrash(err error) bool {
+	var target preExecutionWorkerCrashError
+	return errors.As(err, &target)
+}
 
 type poolKey struct {
 	node   string
@@ -35,6 +116,7 @@ type piWorker struct {
 	cmd           *exec.Cmd
 	stdin         io.WriteCloser
 	stdout        io.ReadCloser
+	stderr        *tailBuffer
 	incoming      chan record
 	readDone      chan error
 	writeMu       sync.Mutex
@@ -71,8 +153,10 @@ func startPiWorker(ctx context.Context, node, workerPath string) (*piWorker, err
 		os.RemoveAll(scratchParent)
 		return nil, err
 	}
-	// Worker protocol carries failures. Never forward arbitrary stderr (which may include provider secrets).
-	cmd.Stderr = io.Discard
+	// Worker protocol carries failures. Capture only a bounded tail buffer for
+	// allowlisted crash classification (e.g. V8 OOM); raw stderr is never forwarded.
+	stderrBuf := &tailBuffer{max: maxWorkerStderrBytes}
+	cmd.Stderr = stderrBuf
 	if err = cmd.Start(); err != nil {
 		stdin.Close()
 		stdout.Close()
@@ -80,7 +164,7 @@ func startPiWorker(ctx context.Context, node, workerPath string) (*piWorker, err
 		return nil, fmt.Errorf("start Pi worker: %w", err)
 	}
 	ioCtx, ioCancel := context.WithCancel(context.Background())
-	w := &piWorker{cmd: cmd, stdin: stdin, stdout: stdout, incoming: make(chan record, 32),
+	w := &piWorker{cmd: cmd, stdin: stdin, stdout: stdout, stderr: stderrBuf, incoming: make(chan record, 32),
 		readDone: make(chan error, 1), ioCancel: ioCancel, scratchParent: scratchParent}
 	go w.readLoop(ioCtx)
 	readyTimeout := time.NewTimer(20 * time.Second)
@@ -92,9 +176,16 @@ func startPiWorker(ctx context.Context, node, workerPath string) (*piWorker, err
 			return nil, errors.New("Pi runtime protocol mismatch")
 		}
 	case err := <-w.readDone:
+		hint := ""
+		if w.stderr != nil {
+			hint = classifyWorkerStderr(w.stderr.String())
+		}
 		w.destroy()
 		if err != nil {
 			return nil, fmt.Errorf("read Pi worker handshake: %w", err)
+		}
+		if hint != "" {
+			return nil, fmt.Errorf("Pi worker closed stdout before handshake (%s)", hint)
 		}
 		return nil, errors.New("Pi worker closed stdout before handshake")
 	case <-readyTimeout.C:
@@ -230,13 +321,17 @@ func (w *piWorker) run(ctx context.Context, req Request, execute ToolExecutor, e
 	runCtx, cancel := context.WithCancel(ctx)
 	var toolWG sync.WaitGroup
 	var inFlightTools atomic.Int32
+	var runProgressed atomic.Bool
+	if w.stderr != nil {
+		w.stderr.Reset()
+	}
 	defer func() {
 		cancel()
 		toolWG.Wait()
 	}()
 	run := runRequest{Request: req, LegacyProfile: json.RawMessage(`{"enabled":false}`)}
 	if err := w.write(record{Type: "run", Version: ProtocolVersion, KeepAlive: true, Request: &run}); err != nil {
-		return nil, err
+		return nil, preExecutionWorkerCrashError{err: err}
 	}
 	if bind != nil {
 		unbind := bind(Control{
@@ -288,6 +383,7 @@ func (w *piWorker) run(ctx context.Context, req Request, execute ToolExecutor, e
 	for {
 		select {
 		case r := <-w.incoming:
+			runProgressed.Store(true)
 			switch r.Type {
 			case "native_operation":
 				nativeMu.Lock()
@@ -428,9 +524,23 @@ func (w *piWorker) run(ctx context.Context, req Request, execute ToolExecutor, e
 				continue
 			}
 			if err != nil {
-				return nil, fmt.Errorf("read Pi worker output: %w", err)
+				outErr := fmt.Errorf("read Pi worker output: %w", err)
+				if !runProgressed.Load() {
+					return nil, preExecutionWorkerCrashError{err: outErr}
+				}
+				return nil, outErr
 			}
-			return nil, errors.New("Pi worker closed stdout without a result")
+			msg := "Pi worker closed stdout without a result"
+			if w.stderr != nil {
+				if hint := classifyWorkerStderr(w.stderr.String()); hint != "" {
+					msg += " (" + hint + ")"
+				}
+			}
+			outErr := errors.New(msg)
+			if !runProgressed.Load() {
+				return nil, preExecutionWorkerCrashError{err: outErr}
+			}
+			return nil, outErr
 		case <-ctxDone:
 			ctxDone = nil
 			_ = w.write(map[string]any{"type": "cancel"})

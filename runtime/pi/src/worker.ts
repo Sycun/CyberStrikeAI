@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { InMemoryCredentialStore, isContextOverflow, isRetryableAssistantError, retryDelayMs, type Model, type Api, type AssistantMessage, type ImageContent, type Message, type RetryPolicy } from "@earendil-works/pi-ai";
+import { InMemoryCredentialStore, isContextOverflow, retryDelayMs, type Model, type Api, type AssistantMessage, type ImageContent, type Message, type RetryPolicy } from "@earendil-works/pi-ai";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
 import {
   createAgentSession, createExtensionRuntime, ModelRuntime, SessionManager, SettingsManager,
@@ -13,6 +13,7 @@ import { nativeHostTool, schemaTool } from "./native-tools.js";
 import { createProviderDiagnostics } from "./diagnostics.js";
 import { installModelFetchPolicy } from "./network.js";
 import { withOpenAITextStreamCompatibility } from "./openai-stream.js";
+import { isCyberStrikeRetryableError } from "./retry-compat.js";
 import { compactToolJSON } from "./tool-output.js";
 
 installModelFetchPolicy();
@@ -521,7 +522,7 @@ async function run(req: RunRequest, current: ActiveRun): Promise<void> {
         }
         const errorMessage = answer.errorMessage || "Unknown error";
         const hasNextChannel = channelIndex + 1 < physical.length && canFailoverMessage(answer, target);
-        const retryableSameChannel = isRetryableAssistantError(answer);
+        const retryableSameChannel = isCyberStrikeRetryableError(answer);
         if (attempt >= maxAttempts || (!hasNextChannel && !retryableSameChannel)) {
           if (hadRetry) await send({ type: "event", event: { type: "auto_retry_end", data: { success: false, attempt, finalError: errorMessage } } }).catch(() => {});
           break;
@@ -612,16 +613,18 @@ async function run(req: RunRequest, current: ActiveRun): Promise<void> {
       resourceLoader: loader,
     }));
     if (searchEnabled || workflow || codemodeEnabled || req.diagnosticBytes) await current.session!.bindExtensions({});
-    if (physical.length > 1) {
-      const sessionAny = current.session as any;
-      if (typeof sessionAny._isRetryableError === "function") {
-        const origIsRetryable = sessionAny._isRetryableError.bind(sessionAny);
-        sessionAny._isRetryableError = (message: AssistantMessage) => {
-          if (origIsRetryable(message)) return true;
-          if (activeChannelIndex >= physical.length - 1) return false;
-          return canFailoverMessage(message, physical[activeChannelIndex]);
-        };
-      }
+    const sessionAny = current.session as any;
+    if (typeof sessionAny._isRetryableError === "function") {
+      const origIsRetryable = sessionAny._isRetryableError.bind(sessionAny);
+      sessionAny._isRetryableError = (message: AssistantMessage) => {
+        const currentPhysical = physical[activeChannelIndex] ?? physical[0];
+        if (currentPhysical && isContextOverflow(message, currentPhysical.contextWindow)) return false;
+        if (origIsRetryable(message) || isCyberStrikeRetryableError(message)) return true;
+        if (physical.length > 1 && activeChannelIndex < physical.length - 1) {
+          return canFailoverMessage(message, currentPhysical);
+        }
+        return false;
+      };
     }
     current.session!.agent.toolExecution = "sequential";
     let turns = 0;

@@ -3,9 +3,40 @@
  * 页面只负责选择会话与展示，运行状态全部由这里的 ref + 受控节流刷出。
  */
 import { useCallback, useRef, useState } from 'react';
-import { api, errorMessage, postStream } from '../../lib/http';
+import { ApiError, api, errorMessage, getStream, postStream } from '../../lib/http';
 import { toastSuccess, toastWarning } from '../../components/ui';
+import { FINAL_TASK_STATUSES } from './ActiveTasksBar';
 import { PLAN_TOOL_NAMES, applyStreamEvent, createLiveState } from './stream';
+
+const MAX_STREAM_RECONNECTS = 4;
+const RECONNECT_BASE_DELAY_MS = 250;
+
+function hasActiveConversationTask(payload, conversationId) {
+    if (!conversationId || !Array.isArray(payload?.tasks)) return false;
+    return payload.tasks.some(task =>
+        task
+        && task.conversationId === conversationId
+        && !FINAL_TASK_STATUSES.has(String(task.status || '').toLowerCase())
+    );
+}
+
+function isCompletedReplyPersisted(live, payload) {
+    const messages = Array.isArray(payload?.messages) ? payload.messages : [];
+    if (!messages.length) return false;
+    if (live.messageId) {
+        const match = messages.find(item => item && item.id === live.messageId);
+        return Boolean(match && String(match.content || '').trim() && match.content !== '处理中...');
+    }
+    if (live.userMessageId) {
+        const idx = messages.findIndex(item => item && item.id === live.userMessageId);
+        if (idx >= 0) {
+            return messages.slice(idx + 1).some(item =>
+                item && item.role === 'assistant' && String(item.content || '').trim() && item.content !== '处理中...'
+            );
+        }
+    }
+    return false;
+}
 
 function isRunPersistedInPayload(live, payload) {
     if (!payload) return false;
@@ -63,9 +94,17 @@ export function useAgentRun({
         flushTimer.current = setTimeout(commit, 80);
     }, []);
 
+    const clearReconnectTimer = useCallback(run => {
+        if (run?.reconnectTimer) {
+            clearTimeout(run.reconnectTimer);
+            run.reconnectTimer = null;
+        }
+    }, []);
+
     const finishRun = useCallback(run => {
         if (!run || run.markedFinished || runRef.current !== run) return;
         run.markedFinished = true;
+        clearReconnectTimer(run);
         clearTaskSyncTimer();
         if (run.live.status === 'streaming') {
             run.live.status = run.live.error ? 'error' : 'done';
@@ -94,7 +133,7 @@ export function useAgentRun({
                 setLive(null);
             }
         });
-    }, [clearTaskSyncTimer, conversationRef, flushLive, onSettled, requestDetailReload]);
+    }, [clearReconnectTimer, clearTaskSyncTimer, conversationRef, flushLive, onSettled, requestDetailReload]);
 
     const send = useCallback(({ message, attachments, mode, agentProfile, projectId, role, aiChannelId, reasoning, hitl, requireHumanApproval }) => {
         clearTaskSyncTimer();
@@ -102,6 +141,9 @@ export function useAgentRun({
             live: createLiveState({ conversationId: conversationRef.current }),
             markedFinished: false,
             stopRequested: false,
+            streamOpened: false,
+            reconnectAttempts: 0,
+            reconnectTimer: null,
             abort: null
         };
         runRef.current = run;
@@ -138,11 +180,41 @@ export function useAgentRun({
             }));
         }
 
-        run.abort = postStream(streaming ? '/multi-agent/stream' : '/agent/stream', body, {
+        const markDisconnected = () => {
+            if (run.markedFinished || runRef.current !== run) return;
+            run.live.status = 'disconnected';
+            run.live.statusText = '';
+            run.live.endedAt = Date.now();
+            if (!run.stopRequested) {
+                run.live.notice = t('chat.streamEndedWithoutDone', null,
+                    '连接提前结束，未收到任务完成信号。任务可能仍在后端执行。');
+                toastWarning(run.live.notice);
+            }
+            finishRun(run);
+        };
+
+        const markStreamError = error => {
+            if (run.markedFinished || runRef.current !== run) return;
+            run.live.status = 'error';
+            run.live.statusText = '';
+            run.live.error = errorMessage(error, t('chat.streamFailed', null, '流式连接失败'));
+            run.live.endedAt = Date.now();
+            finishRun(run);
+        };
+
+        const createHandlers = ({ reconnected = false } = {}) => ({
+            onOpen() {
+                if (run.markedFinished || runRef.current !== run) return;
+                run.streamOpened = true;
+            },
             onEvent(event) {
                 if (run.markedFinished || runRef.current !== run) return;
-                applyStreamEvent(run.live, event);
+                run.streamOpened = true;
                 const type = event?.type;
+                if (type && type !== 'heartbeat') {
+                    run.reconnectAttempts = 0;
+                }
+                applyStreamEvent(run.live, event);
                 if (type === 'conversation' && event?.data?.conversationId) {
                     const bound = String(event.data.conversationId);
                     run.live.conversationId = bound;
@@ -161,28 +233,68 @@ export function useAgentRun({
             },
             onError(error) {
                 if (run.markedFinished || runRef.current !== run) return;
-                run.live.status = 'error';
-                run.live.statusText = '';
-                run.live.error = errorMessage(error, t('chat.streamFailed', null, '流式连接失败'));
-                run.live.endedAt = Date.now();
-                finishRun(run);
+                if (reconnected && error instanceof ApiError && error.status === 404) {
+                    const activeId = String(run.live.conversationId || conversationRef.current || '').trim();
+                    Promise.resolve(activeId ? requestDetailReload?.(activeId, { silent: true, force: true }) : null)
+                        .then(payload => {
+                            if (run.markedFinished || runRef.current !== run) return;
+                            if (isCompletedReplyPersisted(run.live, payload)) {
+                                finishRun(run);
+                            } else {
+                                markDisconnected();
+                            }
+                        });
+                    return;
+                }
+                if (!run.streamOpened || (error instanceof ApiError && error.status >= 400 && error.status < 500)) {
+                    markStreamError(error);
+                    return;
+                }
+                tryReconnect(() => markStreamError(error));
             },
             onClose() {
                 if (run.markedFinished || runRef.current !== run) return;
-                run.live.status = 'disconnected';
-                run.live.statusText = '';
-                run.live.endedAt = Date.now();
-                if (!run.stopRequested) {
-                    run.live.notice = t('chat.streamEndedWithoutDone', null,
-                        '连接提前结束，未收到任务完成信号。任务可能仍在后端执行。');
-                    toastWarning(run.live.notice);
+                if (run.stopRequested) {
+                    markDisconnected();
+                    return;
                 }
-                finishRun(run);
+                tryReconnect(markDisconnected);
             }
         });
+
+        function tryReconnect(fallback) {
+            if (run.markedFinished || runRef.current !== run || run.stopRequested) return;
+            const activeId = String(run.live.conversationId || conversationRef.current || '').trim();
+            if (!run.streamOpened || !activeId || run.reconnectAttempts >= MAX_STREAM_RECONNECTS) {
+                fallback();
+                return;
+            }
+            api.get('/agent-loop/tasks').then(payload => {
+                if (run.markedFinished || runRef.current !== run || run.stopRequested) return;
+                if (!hasActiveConversationTask(payload, activeId)) {
+                    fallback();
+                    return;
+                }
+                run.reconnectAttempts += 1;
+                const delay = RECONNECT_BASE_DELAY_MS * Math.pow(2, run.reconnectAttempts - 1);
+                clearReconnectTimer(run);
+                run.reconnectTimer = setTimeout(() => {
+                    run.reconnectTimer = null;
+                    if (run.markedFinished || runRef.current !== run || run.stopRequested) return;
+                    onHitlEvent?.();
+                    onPlanTool?.();
+                    run.abort = getStream('/agent-loop/task-events', { conversationId: activeId }, createHandlers({ reconnected: true }));
+                }, delay);
+            }).catch(() => {
+                if (run.markedFinished || runRef.current !== run) return;
+                fallback();
+            });
+        }
+
+        run.abort = postStream(streaming ? '/multi-agent/stream' : '/agent/stream', body, createHandlers());
     }, [
-        bindConversation, clearTaskSyncTimer, conversationRef, finishRun, flushLive,
-        onHitlEvent, onPlanTool, onTaskStarted, t
+        bindConversation, clearReconnectTimer, clearTaskSyncTimer, conversationRef,
+        finishRun, flushLive, onHitlEvent, onPlanTool, onTaskStarted, requestDetailReload, t
     ]);
 
     const stop = useCallback(async (explicitId = '') => {
@@ -210,6 +322,7 @@ export function useAgentRun({
     const reset = useCallback(() => {
         clearTaskSyncTimer();
         const run = runRef.current;
+        clearReconnectTimer(run);
         if (run && !run.markedFinished) run.abort?.();
         runRef.current = null;
         liveRef.current = null;
@@ -220,7 +333,7 @@ export function useAgentRun({
         setLive(null);
         setSending(false);
         setLastEvents([]);
-    }, []);
+    }, [clearReconnectTimer, clearTaskSyncTimer]);
 
     const isStreaming = useCallback(id => {
         const run = runRef.current;

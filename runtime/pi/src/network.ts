@@ -12,6 +12,17 @@ const redirects = new Set([301, 302, 303, 307, 308]);
 const PRE_TLS_RETRY_DELAYS_MS = [150, 350, 600];
 const AUTO_SELECT_FAMILY_TIMEOUT_MS = 2_000;
 const CONNECT_TIMEOUT_MS = 20_000;
+export const DEFAULT_HTTP_STREAM_TIMEOUT_MS = 240_000;
+const MIN_HTTP_STREAM_TIMEOUT_MS = 10_000;
+const MAX_HTTP_STREAM_TIMEOUT_MS = 1_800_000;
+
+export function resolveHttpStreamTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.CYBERSTRIKE_PI_HTTP_TIMEOUT_MS?.trim();
+  if (!raw) return DEFAULT_HTTP_STREAM_TIMEOUT_MS;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_HTTP_STREAM_TIMEOUT_MS;
+  return Math.min(MAX_HTTP_STREAM_TIMEOUT_MS, Math.max(MIN_HTTP_STREAM_TIMEOUT_MS, Math.trunc(parsed)));
+}
 const DEFAULT_PUBLIC_DNS_SERVERS = ["223.5.5.5", "119.29.29.29", "1.1.1.1"];
 // OpenSSL 3.5+/4.x sends a >1.6KB post-quantum (X25519MLKEM768) TLS 1.3 ClientHello
 // that fragments across TCP segments and triggers deterministic ECONNRESET on many
@@ -418,7 +429,8 @@ function createUndiciOriginDispatcher(origin: URL | string, options: Pool.Option
 }
 
 function getDispatcherForProfile(profile: TransportProfile, proxy: ProxySettings): Dispatcher {
-  const key = `${profile.id}|${proxy.httpProxy ?? ""}|${proxy.httpsProxy ?? ""}|${proxy.noProxy ?? ""}`;
+  const streamTimeoutMs = resolveHttpStreamTimeoutMs();
+  const key = `${profile.id}|${streamTimeoutMs}|${proxy.httpProxy ?? ""}|${proxy.httpsProxy ?? ""}|${proxy.noProxy ?? ""}`;
   const existing = dispatcherCache.get(key);
   if (existing) return existing;
 
@@ -455,8 +467,8 @@ function getDispatcherForProfile(profile: TransportProfile, proxy: ProxySettings
     allowH2: profile.allowH2,
     proxyTunnel: true,
     connectTimeout: CONNECT_TIMEOUT_MS,
-    headersTimeout: 180_000,
-    bodyTimeout: 180_000,
+    headersTimeout: streamTimeoutMs,
+    bodyTimeout: streamTimeoutMs,
     httpProxy: proxy.httpProxy,
     httpsProxy: proxy.httpsProxy,
     ...(proxy.noProxy !== undefined ? { noProxy: proxy.noProxy } : {}),

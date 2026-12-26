@@ -123,3 +123,23 @@ func TestPiStoreOmissionDoesNotChangeOtherAPIs(t *testing.T) {
 		}
 	}
 }
+
+func TestPiSupportsFinishReasonCompatibility(t *testing.T) {
+	fields := map[string]interface{}{"supports_finish_reason": false}
+	oa := config.OpenAIConfig{
+		BaseURL:   "https://gateway.example/v1",
+		Provider:  "openai_compatible",
+		Model:     "fixture",
+		Reasoning: config.OpenAIReasoningConfig{ExtraRequestFields: fields},
+	}
+	model := piModelConfig(oa, nil, "")
+	if got, ok := model.Compat["supportsFinishReason"]; !ok || got != false {
+		t.Fatalf("expected supportsFinishReason=false in compat, got %v", model.Compat)
+	}
+	if _, leaked := model.ExtraFields["supports_finish_reason"]; leaked {
+		t.Fatalf("supports_finish_reason must not leak to outbound ExtraFields: %v", model.ExtraFields)
+	}
+	if _, preserved := fields["supports_finish_reason"]; !preserved {
+		t.Fatal("source channel ExtraRequestFields map was mutated")
+	}
+}

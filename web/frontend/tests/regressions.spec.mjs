@@ -151,6 +151,48 @@ test('chat warns when the stream closes before completion', async ({ page, mockA
     expect(mockApi.writes().map(({ method, path }) => ({ method, path }))).toEqual([{ method: 'POST', path: '/api/agent/stream' }]);
 });
 
+test('chat seamlessly reconnects via task-events when SSE drops while backend task is still running', async ({ page, mockApi }) => {
+    const conversation = mockEmptyConversation(mockApi);
+    let taskActive = false;
+    mockApi.respond('GET', '/api/agent-loop/tasks', () => ({
+        json: { tasks: taskActive ? [{ runId: 'run-live-1', conversationId: conversation.id, status: 'running' }] : [] }
+    }));
+    mockApi.respond('POST', '/api/agent/stream', () => {
+        taskActive = true;
+        return {
+            contentType: 'text/event-stream; charset=utf-8',
+            body: [
+                `data: ${JSON.stringify({ type: 'conversation', data: { conversationId: conversation.id } })}`,
+                `data: ${JSON.stringify({ type: 'response_start', data: { conversationId: conversation.id } })}`,
+                `data: ${JSON.stringify({ type: 'response_delta', message: '前半段输出，', data: { accumulated: '前半段输出，' } })}`
+            ].join('\n\n') + '\n\n'
+        };
+    });
+    const finalText = '前半段输出，重连后完整收尾。';
+    mockApi.respond('GET', '/api/agent-loop/task-events', () => {
+        taskActive = false;
+        conversation.messages = [
+            { id: 'u-rec-1', role: 'user', content: '执行长任务。', createdAt: STAMP },
+            { id: 'a-rec-1', role: 'assistant', content: finalText, createdAt: STAMP }
+        ];
+        return {
+            contentType: 'text/event-stream; charset=utf-8',
+            body: [
+                `data: ${JSON.stringify({ type: 'response_delta', message: '重连后完整收尾。', data: { accumulated: finalText } })}`,
+                `data: ${JSON.stringify({ type: 'response', message: finalText, data: { conversationId: conversation.id, messageId: 'a-rec-1', finalizable: true } })}`,
+                `data: ${JSON.stringify({ type: 'done', data: { conversationId: conversation.id } })}`
+            ].join('\n\n') + '\n\n'
+        };
+    });
+
+    const main = await visit(page, `chat?conversation=${conversation.id}`);
+    await main.getByRole('textbox', { name: label('chat.composerLabel', '对话内容') }).fill('执行长任务。');
+    await main.getByRole('button', { name: /发送$/ }).click();
+    await expect(main.getByText(finalText, { exact: true })).toBeVisible();
+    await expect(page.getByText(label('chat.streamEndedWithoutDone', '连接提前结束'), { exact: true })).toHaveCount(0);
+    expect(mockApi.calls('GET', '/api/agent-loop/task-events').length).toBe(1);
+});
+
 test('chat retains unpersisted stream errors and clears stale generating status text', async ({ page, mockApi }) => {
     mockApi.respond('GET', '/api/agent-loop/tasks', { json: { tasks: [] } });
     mockApi.respond('POST', '/api/agent/stream', { status: 503, json: { error: '上游模型网关 503 不可用' } });

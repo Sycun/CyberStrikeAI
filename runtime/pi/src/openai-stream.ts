@@ -55,12 +55,15 @@ export function withOpenAITextStreamCompatibility(upstream: typeof fetch): typeo
         if (!choice) return ""; // Trailing usage-only event.
         if (choice.index !== 0) unsafe = true;
         // Vendor-native reasons may carry truncation/filtering information even
-        // when the OpenAI finish_reason is absent. Do not replace that meaning.
-        if (choice.error || choice.native_finish_reason != null) unsafe = true;
+        // when the OpenAI finish_reason is absent. Ignore empty-string placeholders.
+        const hasNativeFinishReason = choice.native_finish_reason != null &&
+          (typeof choice.native_finish_reason !== "string" || choice.native_finish_reason.trim() !== "");
+        if (choice.error || hasNativeFinishReason) unsafe = true;
         if (choice.finish_reason) hasFinish = true;
         const delta = choice.delta;
         if (!delta || typeof delta !== "object" || choice.message) unsafe = true;
-        if (delta?.tool_calls != null || delta?.function_call != null || delta?.refusal) unsafe = true;
+        const hasToolCalls = Array.isArray(delta?.tool_calls) ? delta.tool_calls.length > 0 : delta?.tool_calls != null;
+        if (hasToolCalls || delta?.function_call != null || delta?.refusal) unsafe = true;
         if (delta?.content != null && typeof delta.content !== "string") unsafe = true;
         if (typeof delta?.content === "string" && delta.content.trim()) hasText = true;
       } catch {

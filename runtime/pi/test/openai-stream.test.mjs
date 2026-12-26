@@ -40,12 +40,13 @@ async function answer(body, chunkSize = 0) {
 
 test("DONE-only text completion survives fragmented UTF-8, SSE fields and all line endings", async () => {
   const body = ": heartbeat\n\nevent: message\nid: ignored\n" + text +
+    'data: {"id":"fixture","choices":[{"index":0,"delta":{"content":"！","tool_calls":[]},"finish_reason":null,"native_finish_reason":""}]}\n\n' +
     'data: {"choices":[],\ndata: "usage":{"prompt_tokens":5,"completion_tokens":3}}\n\n' + done;
   for (const ending of ["\n", "\r\n", "\r"]) {
     for (const size of [0, 1, 7]) {
       const result = await answer(body.replaceAll("\n", ending), size);
       assert.equal(result.stopReason, "stop", result.errorMessage);
-      assert.equal(result.content[0].text, "你好🌍");
+      assert.equal(result.content[0].text, "你好🌍！");
       assert.equal(result.usage.totalTokens, 8);
     }
   }

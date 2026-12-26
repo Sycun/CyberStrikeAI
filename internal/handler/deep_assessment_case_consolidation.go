@@ -118,8 +118,8 @@ func (h *AgentHandler) ConsolidateDeepAssessmentFindings(c *gin.Context) {
 	}
 
 	ctx := multiagent.WithControlLimits(c.Request.Context(), multiagent.ControlLimits{
-		IdleTimeout:    2 * time.Minute,
-		MaxDuration:    12 * time.Minute,
+		IdleTimeout:    5 * time.Minute,
+		MaxDuration:    15 * time.Minute,
 		SegmentSeconds: 360,
 		WrapupTurns:    3,
 	})

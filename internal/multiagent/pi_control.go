@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	DefaultControlIdleTimeout    = 4 * time.Minute
-	DefaultControlMaxDuration    = 20 * time.Minute
+	DefaultControlIdleTimeout    = 5 * time.Minute
+	DefaultControlMaxDuration    = 25 * time.Minute
 	DefaultControlSegmentSeconds = 480
 	DefaultControlWrapupTurns    = 3
 	DefaultControlMaxTurns       = 16
