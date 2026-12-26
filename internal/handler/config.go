@@ -1614,6 +1614,9 @@ func (h *ConfigHandler) testOpenAI(c *gin.Context, req TestOpenAIRequest) {
 			{"role": "user", "content": "Hi"},
 		},
 		maxTokensField: 5,
+		// Some OpenAI-compatible gateways stream by default when "stream" is
+		// omitted; the probe parses a single JSON body, so ask for one explicitly.
+		"stream": false,
 	}
 
 	// OpenAI-compatible 通道使用内部客户端；Claude 通道在下方直接使用 Agent agenticclaude。
@@ -2482,16 +2485,13 @@ func (h *ConfigHandler) saveConfigWithStorage(patch *config.StorageConfig) error
 			toolsDir = filepath.Join(configDir, toolsDir)
 		}
 
+		// 文件名不一定与工具 name 一致（如 query-execution-result.yaml 声明 name: query_execution_result），按文件内的 name 定位。
+		toolFiles := config.ToolFilesByName(toolsDir)
 		for _, tool := range h.config.Security.Tools {
-			toolFile := filepath.Join(toolsDir, tool.Name+".yaml")
-			// 检查文件是否存在
-			if _, err := os.Stat(toolFile); os.IsNotExist(err) {
-				// 尝试.yml扩展名
-				toolFile = filepath.Join(toolsDir, tool.Name+".yml")
-				if _, err := os.Stat(toolFile); os.IsNotExist(err) {
-					h.logger.Warn("工具配置文件不存在", zap.String("tool", tool.Name))
-					continue
-				}
+			toolFile, ok := toolFiles[tool.Name]
+			if !ok {
+				h.logger.Warn("工具配置文件不存在", zap.String("tool", tool.Name))
+				continue
 			}
 
 			toolDoc, err := loadYAMLDocument(toolFile)

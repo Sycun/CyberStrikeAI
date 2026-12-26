@@ -138,6 +138,7 @@ func (h *ConfigHandler) runVisionImageProbe(c *gin.Context, runtime config.Agent
 			},
 		},
 		model.OutputLimitField(): 64,
+		"stream":                 false,
 	}
 	tmpCfg := model
 	tmpCfg.BaseURL = baseURL
