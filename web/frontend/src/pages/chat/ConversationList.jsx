@@ -11,6 +11,7 @@ import { ErrorBanner } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { formatProjectOptionLabel } from '../../lib/project-options';
 import { formatDateTime } from '../../lib/format';
+import { AnimatePresence, DURATION, EASE_OUT, motion } from '../../lib/motion';
 import { useConversationDownload } from './conversation-markdown';
 import { FINAL_TASK_STATUSES } from './ActiveTasksBar';
 
@@ -450,67 +451,79 @@ export default function ConversationList({
                     />
                 </div>
             </div>
-            {batchMode && (
-                <div className="chat-batch-bar">
-                    <Checkbox
-                        className="chat-batch-select-all"
-                        checked={allSelected}
-                        indeterminate={partiallySelected}
-                        disabled={loading || !list.length || Boolean(batchBusy)}
-                        onChange={event => setSelectedIds(event.target.checked ? list.map(item => item.id) : [])}
+            <AnimatePresence initial={false}>
+                {batchMode && (
+                    <motion.div
+                        key="chat-batch-bar"
+                        className="chat-batch-bar-wrap"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+                        style={{ overflow: 'hidden', flexShrink: 0 }}
                     >
-                        {t('chat.selectPage', null, '全选本页')}
-                    </Checkbox>
-                    <Text size="small">{t('chat.selectedCount', null, '已选')} {selectedIds.length}</Text>
-                    <div className="chat-batch-actions">
-                        {canWrite && archiveFilter !== 'archived' && canWriteProject && onBatchArchive && (
-                            <Button
-                                size="small"
-                                type="primary"
-                                loading={batchBusy === 'summarize'}
-                                disabled={!selectedIds.length || Boolean(batchBusy)}
-                                onClick={() => submitBatch({ archived: true, summarize: true })}
+                        <div className="chat-batch-bar">
+                            <Checkbox
+                                className="chat-batch-select-all"
+                                checked={allSelected}
+                                indeterminate={partiallySelected}
+                                disabled={loading || !list.length || Boolean(batchBusy)}
+                                onChange={event => setSelectedIds(event.target.checked ? list.map(item => item.id) : [])}
                             >
-                                {t('chat.batchSummarizeArchive', null, '总结并归档')}
-                            </Button>
-                        )}
-                        {canWrite && archiveFilter !== 'archived' && onBatchArchive && (
-                            <Button
-                                size="small"
-                                loading={batchBusy === 'archive'}
-                                disabled={!selectedIds.length || Boolean(batchBusy)}
-                                onClick={() => submitBatch({ archived: true, summarize: false })}
-                            >
-                                {t('chat.batchArchive', null, '批量归档')}
-                            </Button>
-                        )}
-                        {canWrite && archiveFilter === 'archived' && onBatchArchive && (
-                            <Button
-                                size="small"
-                                loading={batchBusy === 'restore'}
-                                disabled={!selectedIds.length || Boolean(batchBusy)}
-                                onClick={() => submitBatch({ archived: false, summarize: false })}
-                            >
-                                {t('chat.batchRestore', null, '批量恢复')}
-                            </Button>
-                        )}
-                        {canDelete && (
-                            <Button
-                                size="small"
-                                type="danger"
-                                disabled={!selectedIds.length || Boolean(batchBusy)}
-                                onClick={async () => {
-                                    await onBatchDelete(selectedIds);
-                                    setSelectedIds([]);
-                                    setBatchMode(false);
-                                }}
-                            >
-                                {t('chat.batchDelete', null, '批量删除')}
-                            </Button>
-                        )}
-                    </div>
-                </div>
-            )}
+                                {t('chat.selectPage', null, '全选本页')}
+                            </Checkbox>
+                            <Text size="small">{t('chat.selectedCount', null, '已选')} {selectedIds.length}</Text>
+                            <div className="chat-batch-actions">
+                                {canWrite && archiveFilter !== 'archived' && canWriteProject && onBatchArchive && (
+                                    <Button
+                                        size="small"
+                                        type="primary"
+                                        loading={batchBusy === 'summarize'}
+                                        disabled={!selectedIds.length || Boolean(batchBusy)}
+                                        onClick={() => submitBatch({ archived: true, summarize: true })}
+                                    >
+                                        {t('chat.batchSummarizeArchive', null, '总结并归档')}
+                                    </Button>
+                                )}
+                                {canWrite && archiveFilter !== 'archived' && onBatchArchive && (
+                                    <Button
+                                        size="small"
+                                        loading={batchBusy === 'archive'}
+                                        disabled={!selectedIds.length || Boolean(batchBusy)}
+                                        onClick={() => submitBatch({ archived: true, summarize: false })}
+                                    >
+                                        {t('chat.batchArchive', null, '批量归档')}
+                                    </Button>
+                                )}
+                                {canWrite && archiveFilter === 'archived' && onBatchArchive && (
+                                    <Button
+                                        size="small"
+                                        loading={batchBusy === 'restore'}
+                                        disabled={!selectedIds.length || Boolean(batchBusy)}
+                                        onClick={() => submitBatch({ archived: false, summarize: false })}
+                                    >
+                                        {t('chat.batchRestore', null, '批量恢复')}
+                                    </Button>
+                                )}
+                                {canDelete && (
+                                    <Button
+                                        size="small"
+                                        type="danger"
+                                        disabled={!selectedIds.length || Boolean(batchBusy)}
+                                        onClick={async () => {
+                                            await onBatchDelete(selectedIds);
+                                            setSelectedIds([]);
+                                            setBatchMode(false);
+                                        }}
+                                    >
+                                        {t('chat.batchDelete', null, '批量删除')}
+                                    </Button>
+                                )}
+                            </div>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
             <div className="chat-conv-list">
                 <ErrorBanner error={error} onRetry={onRetry} />
                 {!groups.length && !loading && !error && (
@@ -559,8 +572,21 @@ export default function ConversationList({
                                 <span className="chat-conv-group-count">{group.total}</span>
                                 <IconChevronDown aria-hidden="true" className="chat-conv-group-chevron" />
                             </button>
-                            <div id={contentId} className="chat-conv-group-content" hidden={!expanded}>
-                                {expanded && groupContents}
+                            <div id={contentId} className="chat-conv-group-content">
+                                <AnimatePresence initial={false}>
+                                    {expanded && (
+                                        <motion.div
+                                            key="expanded-content"
+                                            initial={{ height: 0, opacity: 0 }}
+                                            animate={{ height: 'auto', opacity: 1 }}
+                                            exit={{ height: 0, opacity: 0 }}
+                                            transition={{ duration: DURATION.normal, ease: EASE_OUT }}
+                                            style={{ overflow: 'hidden' }}
+                                        >
+                                            {groupContents}
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
                             </div>
                         </div>
                     );

@@ -9,6 +9,7 @@ import {
 } from '../../components/ui';
 import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
+import { AnimatePresence, AnimatedNumber, DURATION, SPRING_PANEL, motion } from '../../lib/motion';
 import ContextBlocks from './blocks';
 import {
     approvalDeadlineText, formatHitlTime, modeLabel, normalizeMode,
@@ -195,7 +196,7 @@ export default function PendingPanel({ canWrite, onCountChange, refreshKey = 0 }
                     onChange={value => { setSearchInput(value); setPage(1); }}
                 />
                 <Text type="tertiary" size="small">
-                    {t('hitl.pendingTitle', null, '待审批请求')} · {total}
+                    {t('hitl.pendingTitle', null, '待审批请求')} · <AnimatedNumber value={total} />
                 </Text>
             </div>
 
@@ -214,17 +215,27 @@ export default function PendingPanel({ canWrite, onCountChange, refreshKey = 0 }
             )}
 
             <div className="hitl-pending-list">
-                {items.map(item => (
-                    <PendingItem
-                        key={item.id}
-                        item={item}
-                        canWrite={canWrite}
-                        onDone={() => {
-                            if (items.length <= 1 && page > 1) setPage(page - 1);
-                            else list.reload();
-                        }}
-                    />
-                ))}
+                <AnimatePresence initial={false}>
+                    {items.map(item => (
+                        <motion.div
+                            key={item.id}
+                            layout="position"
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.98, transition: { duration: DURATION.fast } }}
+                            transition={SPRING_PANEL}
+                        >
+                            <PendingItem
+                                item={item}
+                                canWrite={canWrite}
+                                onDone={() => {
+                                    if (items.length <= 1 && page > 1) setPage(page - 1);
+                                    else list.reload();
+                                }}
+                            />
+                        </motion.div>
+                    ))}
+                </AnimatePresence>
             </div>
 
             {total > 0 && (

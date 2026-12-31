@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Input, Spin, Tag, Tree, Typography } from '@douyinfe/semi-ui';
 import { IconFolderOpen, IconSearch } from '@douyinfe/semi-icons';
+import { PaneResizer, useResizableWidth } from '../../components/PaneResizer';
 import { SEVERITY_CODES, severityText } from './shared';
 
 const { Text } = Typography;
@@ -40,6 +41,11 @@ function treeNode(t, node) {
 
 export function GroupNavigator({ t, mode, groups, selection, loading, search, onSearch, onSelect }) {
     const [keyword, setKeyword] = useState(search);
+    const pane = useResizableWidth('csai-vuln-group-width', {
+        defaultWidth: 245,
+        minWidth: 215,
+        maxWidth: 440
+    });
     const isTask = mode === 'task';
     const heading = t(isTask ? 'vulnerabilityPage.viewTask' : 'vulnerabilityPage.viewHost');
     const searchLabel = t(isTask ? 'vulnerabilityPage.taskSearch' : 'vulnerabilityPage.hostSearch');
@@ -59,7 +65,19 @@ export function GroupNavigator({ t, mode, groups, selection, loading, search, on
     }, [keyword, search, onSearch]);
 
     return (
-        <aside className="vulnerability-group-sidebar" aria-label={heading}>
+        <aside
+            className="vulnerability-group-sidebar"
+            aria-label={heading}
+            style={{ '--vuln-group-width': `${pane.width}px` }}
+        >
+            <PaneResizer
+                className="vulnerability-group-resizer"
+                width={pane.width}
+                minWidth={pane.minWidth}
+                maxWidth={pane.maxWidth}
+                onResize={pane.setWidth}
+                onReset={pane.resetWidth}
+            />
             <Text strong>{heading}</Text>
             <Input
                 prefix={<IconSearch />}

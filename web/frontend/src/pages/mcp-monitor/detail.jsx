@@ -5,6 +5,7 @@ import { CopyButton, ErrorBanner, JsonViewer, KeyValueList } from '../../compone
 import { api } from '../../lib/http';
 import { useT } from '../../lib/i18n';
 import { formatDateTime } from '../../lib/format';
+import { DURATION, EASE_OUT, motion } from '../../lib/motion';
 import { executionDurationMs, formatDurationMs, isRunning, statusLabel, toolDisplayName } from './utils';
 import { ExecutionStatusTag } from './executions';
 
@@ -42,7 +43,13 @@ export default function ExecutionDetail({ executionId, onClose, canWrite, onCanc
             )}
             <ErrorBanner error={error} onRetry={reload} />
             {exec && (
-                <div className="mcp-monitor-detail">
+                <motion.div
+                    key={exec.id || executionId}
+                    className="mcp-monitor-detail"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+                >
                     <KeyValueList
                         columns={2}
                         items={[
@@ -121,7 +128,7 @@ export default function ExecutionDetail({ executionId, onClose, canWrite, onCanc
                     <div className="mcp-monitor-detail-footnote">
                         {statusLabel(t, exec.status)} · {t('mcpMonitor.statsFromAllTools', null, '全部工具累计')}
                     </div>
-                </div>
+                </motion.div>
             )}
         </SideSheet>
     );

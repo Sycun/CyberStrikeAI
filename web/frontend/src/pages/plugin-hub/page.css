@@ -19,12 +19,19 @@
     border-radius: 10px;
     border: 1px solid var(--semi-color-border);
     background: var(--semi-color-bg-2);
-    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    transition:
+        border-color var(--cs-duration-fast) var(--cs-ease-out),
+        box-shadow var(--cs-duration-normal) var(--cs-ease-out),
+        transform var(--cs-duration-normal) var(--cs-ease-out);
 }
 
 .cs-ph-card:hover {
     border-color: var(--semi-color-primary);
-    box-shadow: var(--semi-shadow-elevated);
+    box-shadow: var(--cs-card-hover-shadow);
+    transform: translateY(-1.5px);
+}
+@media (hover: none), (pointer: coarse) {
+    .cs-ph-card:hover { transform: none; }
 }
 
 .cs-ph-card-head {

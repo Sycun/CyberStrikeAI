@@ -8,6 +8,7 @@ import { useT } from '../../lib/i18n';
 import {
     ErrorBanner, PageHeader, SectionCard, confirmAction, toastError, toastSuccess
 } from '../../components/ui';
+import { arrayMove } from '../../components/SortableTable';
 import RuleEditor from './RuleEditor';
 import RuleList from './RuleList';
 import { TestDrawer } from './TestPanel';
@@ -112,6 +113,13 @@ export default function ToolGuardPage() {
         update({ rules });
     };
 
+    const reorderRules = (fromIndex, toIndex) => {
+        if (fromIndex < 0 || toIndex < 0 || fromIndex >= config.rules.length || toIndex >= config.rules.length || fromIndex === toIndex) {
+            return;
+        }
+        update({ rules: arrayMove(config.rules, fromIndex, toIndex) });
+    };
+
     const save = async () => {
         if (!canWrite || busy || !dirty) return;
         if (!etag) {
@@ -208,7 +216,7 @@ export default function ToolGuardPage() {
                         {ruleCount >= MAX_RULES && <Text type="warning" size="small">{t('toolGuard.tooManyRules')}</Text>}
                         <RuleList rules={config.rules} saved={saved.rules} canWrite={canWrite} disabled={busy}
                             onToggle={(index, enabled) => replaceRule(index, { ...config.rules[index], enabled })}
-                            onMove={moveRule} onEdit={editRule} onDelete={deleteRule} />
+                            onMove={moveRule} onReorder={reorderRules} onEdit={editRule} onDelete={deleteRule} />
                     </SectionCard>
 
                     {editor && <RuleEditor initial={editor.rule} adding={editor.index === ruleCount}

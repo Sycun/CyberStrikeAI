@@ -10,6 +10,7 @@ import { useI18n, useT } from '../../lib/i18n';
 import { useInterval, useResource } from '../../components/hooks';
 import { PageHeader, SectionCard, StatGrid, ErrorBanner, SeverityTag } from '../../components/ui';
 import { formatDateTime, formatNumber, formatPercent } from '../../lib/format';
+import { AnimatedNumber, NumberFlowGroup } from '../../lib/motion';
 import VulnerabilityOverview, { asCount, displayCount, severityCount } from './vulnerability-overview';
 import './page.css';
 
@@ -337,19 +338,23 @@ export default function DashboardPage() {
                         bodyClassName="dashboard-capability-body"
                         title={t('dashboard.capability', null, '能力与运行态')}
                     >
-                        <List
-                            className="dashboard-capabilities"
-                            split={false}
-                            dataSource={capability}
-                            renderItem={item => (
-                                <List.Item key={item.id}>
-                                    <Button block theme="borderless" type="tertiary" className="dashboard-capability" onClick={() => navigate(item.page)}>
-                                        <span>{item.label}</span>
-                                        <span className="dashboard-capability-value">{capabilities.loading ? '…' : displayCount(item.value)}</span>
-                                    </Button>
-                                </List.Item>
-                            )}
-                        />
+                        <NumberFlowGroup>
+                            <List
+                                className="dashboard-capabilities"
+                                split={false}
+                                dataSource={capability}
+                                renderItem={item => (
+                                    <List.Item key={item.id}>
+                                        <Button block theme="borderless" type="tertiary" className="dashboard-capability" onClick={() => navigate(item.page)}>
+                                            <span>{item.label}</span>
+                                            <span className="dashboard-capability-value">
+                                                {capabilities.loading && !extra ? '…' : <AnimatedNumber value={displayCount(item.value)} />}
+                                            </span>
+                                        </Button>
+                                    </List.Item>
+                                )}
+                            />
+                        </NumberFlowGroup>
                     </SectionCard>
                 </div>
             </div>
@@ -404,14 +409,16 @@ function ProjectSummary({ summary, loading, onOpen }) {
     ];
     return (
         <div>
-            <dl className="dashboard-project-totals">
-                {totals.map(([label, value]) => (
-                    <div key={label}>
-                        <dt>{label}</dt>
-                        <dd>{loading ? '…' : displayCount(value)}</dd>
-                    </div>
-                ))}
-            </dl>
+            <NumberFlowGroup>
+                <dl className="dashboard-project-totals">
+                    {totals.map(([label, value]) => (
+                        <div key={label}>
+                            <dt>{label}</dt>
+                            <dd>{loading && !summary ? '…' : <AnimatedNumber value={displayCount(value)} />}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </NumberFlowGroup>
             <List
                 className="dashboard-list dashboard-feed"
                 loading={loading}

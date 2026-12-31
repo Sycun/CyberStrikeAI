@@ -530,6 +530,7 @@ export default function VulnerabilitiesPage() {
                         <VulnTable
                             t={t}
                             data={listData?.vulnerabilities}
+                            activeId={detailId}
                             projectNames={projectNames}
                             loading={list.loading}
                             page={page}
@@ -555,20 +556,32 @@ export default function VulnerabilitiesPage() {
                 </div>
             </SectionCard>
 
-            <DetailDrawer
-                visible={Boolean(detailId)}
-                vulnId={detailId}
-                refreshKey={detailVersion}
-                onClose={closeDetail}
-                onOpenVuln={openDetail}
-                onEdit={openEditor}
-                onArchive={handleArchive}
-                onDelete={handleDelete}
-                canWrite={canWrite}
-                canDelete={canDelete}
-                t={t}
-                projectNames={projectNames}
-            />
+            {(() => {
+                const rows = listData?.vulnerabilities || [];
+                const idx = detailId ? rows.findIndex(item => item.id === detailId) : -1;
+                const prevId = idx > 0 ? rows[idx - 1]?.id : '';
+                const nextId = idx >= 0 && idx < rows.length - 1 ? rows[idx + 1]?.id : '';
+                const positionLabel = idx >= 0 ? `${idx + 1} / ${rows.length}` : '';
+                return (
+                    <DetailDrawer
+                        visible={Boolean(detailId)}
+                        vulnId={detailId}
+                        prevId={prevId}
+                        nextId={nextId}
+                        positionLabel={positionLabel}
+                        refreshKey={detailVersion}
+                        onClose={closeDetail}
+                        onOpenVuln={openDetail}
+                        onEdit={openEditor}
+                        onArchive={handleArchive}
+                        onDelete={handleDelete}
+                        canWrite={canWrite}
+                        canDelete={canDelete}
+                        t={t}
+                        projectNames={projectNames}
+                    />
+                );
+            })()}
 
             <EditModal
                 visible={editor.visible}

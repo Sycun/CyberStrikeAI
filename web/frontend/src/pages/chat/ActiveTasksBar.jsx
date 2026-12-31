@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Button, Tag } from '@douyinfe/semi-ui';
 import { formatTime } from '../../lib/format';
 import { useI18n } from '../../lib/i18n';
+import { AnimatePresence, DURATION, SPRING_PANEL, motion } from '../../lib/motion';
 
 export const FINAL_TASK_STATUSES = new Set([
     'failed',
@@ -71,72 +72,79 @@ export default function ActiveTasksBar({
             role="region"
             aria-label={t('dashboard.runningTasks', null, '运行中任务')}
         >
-            {sortedTasks.map((task, index) => {
-                const taskConvId = String(task?.conversationId || '').trim();
-                const statusKey = String(task?.status || 'running').toLowerCase();
-                const statusMeta = TASK_STATUS_META[statusKey] || TASK_STATUS_META.running;
-                const statusLabel = t(statusMeta.key, null, statusMeta.fallback);
-                const isFinal = FINAL_TASK_STATUSES.has(statusKey);
-                const isCancelling = statusKey === 'cancelling' || Boolean(taskConvId && stoppingIds?.has(taskConvId));
-                const isCurrent = Boolean(taskConvId && taskConvId === currentConversationId);
-                const displayTitle = resolveTaskTitle(task, currentConversationId, currentConversationTitle, t);
-                const formattedTime = formatTime(task?.startedAt, lang);
-                const timeLabel = formattedTime === '—' ? '' : formattedTime;
-                const viewHint = taskConvId
-                    ? `${t('tasks.viewConversation', null, '查看对话')}：${displayTitle}`
-                    : displayTitle;
+            <AnimatePresence initial={false}>
+                {sortedTasks.map((task, index) => {
+                    const taskConvId = String(task?.conversationId || '').trim();
+                    const statusKey = String(task?.status || 'running').toLowerCase();
+                    const statusMeta = TASK_STATUS_META[statusKey] || TASK_STATUS_META.running;
+                    const statusLabel = t(statusMeta.key, null, statusMeta.fallback);
+                    const isFinal = FINAL_TASK_STATUSES.has(statusKey);
+                    const isCancelling = statusKey === 'cancelling' || Boolean(taskConvId && stoppingIds?.has(taskConvId));
+                    const isCurrent = Boolean(taskConvId && taskConvId === currentConversationId);
+                    const displayTitle = resolveTaskTitle(task, currentConversationId, currentConversationTitle, t);
+                    const formattedTime = formatTime(task?.startedAt, lang);
+                    const timeLabel = formattedTime === '—' ? '' : formattedTime;
+                    const viewHint = taskConvId
+                        ? `${t('tasks.viewConversation', null, '查看对话')}：${displayTitle}`
+                        : displayTitle;
 
-                return (
-                    <div
-                        key={task?.runId || `${taskConvId || 'task'}-${index}`}
-                        className={`chat-active-task${isCurrent ? ' is-current' : ''}${taskConvId ? ' is-clickable' : ''}`}
-                        data-conversation-id={taskConvId || undefined}
-                        onClick={event => {
-                            if (!taskConvId) return;
-                            if (event.target.closest('.chat-active-task-stop') || event.target.closest('.chat-active-task-main')) {
-                                return;
-                            }
-                            onSelect?.(taskConvId);
-                        }}
-                    >
-                        <button
-                            type="button"
-                            className="chat-active-task-main"
-                            disabled={!taskConvId}
-                            title={viewHint}
-                            onClick={() => taskConvId && onSelect?.(taskConvId)}
+                    return (
+                        <motion.div
+                            layout="position"
+                            initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.96, transition: { duration: DURATION.fast } }}
+                            transition={SPRING_PANEL}
+                            key={task?.runId || `${taskConvId || 'task'}-${index}`}
+                            className={`chat-active-task${isCurrent ? ' is-current' : ''}${taskConvId ? ' is-clickable' : ''}`}
+                            data-conversation-id={taskConvId || undefined}
+                            onClick={event => {
+                                if (!taskConvId) return;
+                                if (event.target.closest('.chat-active-task-stop') || event.target.closest('.chat-active-task-main')) {
+                                    return;
+                                }
+                                onSelect?.(taskConvId);
+                            }}
                         >
-                            <Tag
-                                size="small"
-                                shape="circle"
-                                color={statusMeta.color}
-                                type="light"
-                                className="chat-active-task-status"
+                            <button
+                                type="button"
+                                className="chat-active-task-main"
+                                disabled={!taskConvId}
+                                title={viewHint}
+                                onClick={() => taskConvId && onSelect?.(taskConvId)}
                             >
-                                {statusLabel}
-                            </Tag>
-                            <span className="chat-active-task-title">{displayTitle}</span>
-                        </button>
-                        <div className="chat-active-task-actions">
-                            {timeLabel ? <span className="chat-active-task-time">{timeLabel}</span> : null}
-                            {!isFinal && (
-                                <Button
+                                <Tag
                                     size="small"
-                                    type="danger"
-                                    theme="light"
-                                    className="chat-active-task-stop"
-                                    disabled={!canStop || !taskConvId || isCancelling}
-                                    onClick={() => taskConvId && onStop?.(taskConvId)}
+                                    shape="circle"
+                                    color={statusMeta.color}
+                                    type="light"
+                                    className="chat-active-task-status"
                                 >
-                                    {isCancelling
-                                        ? t('tasks.cancelling', null, '取消中...')
-                                        : t('tasks.stopTask', null, '停止任务')}
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                );
-            })}
+                                    {statusLabel}
+                                </Tag>
+                                <span className="chat-active-task-title">{displayTitle}</span>
+                            </button>
+                            <div className="chat-active-task-actions">
+                                {timeLabel ? <span className="chat-active-task-time">{timeLabel}</span> : null}
+                                {!isFinal && (
+                                    <Button
+                                        size="small"
+                                        type="danger"
+                                        theme="light"
+                                        className="chat-active-task-stop"
+                                        disabled={!canStop || !taskConvId || isCancelling}
+                                        onClick={() => taskConvId && onStop?.(taskConvId)}
+                                    >
+                                        {isCancelling
+                                            ? t('tasks.cancelling', null, '取消中...')
+                                            : t('tasks.stopTask', null, '停止任务')}
+                                    </Button>
+                                )}
+                            </div>
+                        </motion.div>
+                    );
+                })}
+            </AnimatePresence>
         </div>
     );
 }

@@ -18,7 +18,7 @@ export function ExecutionStatusTag({ status }) {
 }
 
 export default function ExecutionTable({
-    data, loading, error, page, pageSize, status, toolInput,
+    data, activeId, loading, error, page, pageSize, status, toolInput,
     selected, onQuery, onPageChange, onRefresh, onOpenDetail, onCancel, onDelete,
     onSelectionChange, canWrite, canDelete
 }) {
@@ -108,6 +108,7 @@ export default function ExecutionTable({
                 columns={columns}
                 dataSource={executions}
                 rowKey="id"
+                activeRowKey={activeId}
                 loading={loading}
                 pagination={pagination}
                 onRefresh={onRefresh}

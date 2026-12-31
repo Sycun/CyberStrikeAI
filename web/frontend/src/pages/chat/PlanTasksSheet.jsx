@@ -1,6 +1,7 @@
 import { Button, Empty, Progress, SideSheet, Tag, Typography } from '@douyinfe/semi-ui';
 import { IconRefresh } from '@douyinfe/semi-icons';
 import { useT } from '../../lib/i18n';
+import { AnimatePresence, DURATION, SPRING_PANEL, motion } from '../../lib/motion';
 
 const { Text } = Typography;
 
@@ -43,20 +44,30 @@ function PlanTasksPanel({ plan, loading, onRefresh }) {
                 />
             )}
             <div className="chat-plan-list">
-                {tasks.map((task, index) => {
-                    const status = String(task.status || 'pending').toLowerCase();
-                    const meta = TASK_STATUS[status] || TASK_STATUS.pending;
-                    return (
-                        <div className={`chat-plan-item ${status === 'in_progress' ? 'is-active' : ''}`} key={task.id || index}>
-                            <div className="chat-plan-item-head">
-                                <span className="chat-plan-index">{index + 1}</span>
-                                <span className="chat-plan-subject">{task.subject || task.activeForm || '—'}</span>
-                                <Tag size="small" color={meta.color} shape="circle">{t(meta.key)}</Tag>
-                            </div>
-                            {task.description && <div className="chat-plan-desc">{task.description}</div>}
-                        </div>
-                    );
-                })}
+                <AnimatePresence initial={false}>
+                    {tasks.map((task, index) => {
+                        const status = String(task.status || 'pending').toLowerCase();
+                        const meta = TASK_STATUS[status] || TASK_STATUS.pending;
+                        return (
+                            <motion.div
+                                layout="position"
+                                initial={{ opacity: 0, y: 4 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, scale: 0.98, transition: { duration: DURATION.fast } }}
+                                transition={SPRING_PANEL}
+                                className={`chat-plan-item ${status === 'in_progress' ? 'is-active' : ''}`}
+                                key={task.id || index}
+                            >
+                                <div className="chat-plan-item-head">
+                                    <span className="chat-plan-index">{index + 1}</span>
+                                    <span className="chat-plan-subject">{task.subject || task.activeForm || '—'}</span>
+                                    <Tag size="small" color={meta.color} shape="circle">{t(meta.key)}</Tag>
+                                </div>
+                                {task.description && <div className="chat-plan-desc">{task.description}</div>}
+                            </motion.div>
+                        );
+                    })}
+                </AnimatePresence>
             </div>
         </div>
     );

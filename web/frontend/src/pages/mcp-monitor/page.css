@@ -58,7 +58,7 @@
     flex-direction: column;
     justify-content: flex-end;
     overflow: hidden;
-    transition: background .15s ease;
+    transition: background var(--cs-duration-fast) var(--cs-ease-out);
 }
 .mcp-monitor-timeline-slot:hover .mcp-monitor-timeline-bar { background: var(--semi-color-primary-light-default); }
 .mcp-monitor-timeline-seg { display: block; width: 100%; }

@@ -246,6 +246,7 @@ export default function McpMonitorPage() {
             >
                 <ExecutionTable
                     data={list.data}
+                    activeId={detailId}
                     loading={list.loading}
                     error={list.error}
                     page={page}

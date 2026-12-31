@@ -82,7 +82,14 @@
     border: 1px solid rgba(148, 163, 184, 0.24);
     border-radius: 6px;
     cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    transition:
+        background-color var(--cs-duration-fast) var(--cs-ease-out),
+        border-color var(--cs-duration-fast) var(--cs-ease-out),
+        color var(--cs-duration-fast) var(--cs-ease-out),
+        transform var(--cs-duration-instant) var(--cs-ease-out);
+}
+.cs-xterm-btn:active:not(:disabled) {
+    transform: scale(0.975);
 }
 
 .cs-xterm-btn:hover:not(:disabled) {

@@ -79,7 +79,23 @@
     "noStream": "服务端未返回流式响应",
     "noSheet": "工作簿没有工作表",
     "tooManyRows": "数据不能超过 {{count}} 行",
-    "readSessionFailed": "读取会话失败:"
+    "readSessionFailed": "读取会话失败:",
+    "resizeSidebar": "拖动调整栏宽（双击重置）",
+    "prevRecord": "上一条",
+    "nextRecord": "下一条"
+  },
+  "commandPalette": {
+    "trigger": "快速跳转…",
+    "placeholder": "搜索页面、项目、近期对话或快捷操作…",
+    "groupActions": "快捷操作",
+    "groupPages": "页面导航",
+    "groupConversations": "近期对话",
+    "groupProjects": "近期项目",
+    "toggleTheme": "切换明暗主题",
+    "empty": "未找到匹配项",
+    "hintNavigate": "↑↓ 选择",
+    "hintOpen": "↵ 打开",
+    "current": "当前"
   },
   "header": {
     "title": "CyberStrikeAI",
@@ -1384,6 +1400,7 @@
     "order": "顺序",
     "moveUp": "上移",
     "moveDown": "下移",
+    "dragReorder": "拖拽排序",
     "matchType": "匹配方式",
     "matchValue": "匹配内容",
     "preset": "内置",

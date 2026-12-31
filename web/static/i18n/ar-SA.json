@@ -79,7 +79,23 @@
     "noStream": "لم يُرجع الخادم تدفقًا للبيانات.",
     "noSheet": "لا يحتوي المصنف على أوراق عمل.",
     "tooManyRows": "الحد الأقصى لصفوف البيانات هو {{count}}.",
-    "readSessionFailed": "فشل قراءة الجلسة:"
+    "readSessionFailed": "فشل قراءة الجلسة:",
+    "resizeSidebar": "اسحب لتغيير عرض اللوحة (نقر مزدوج لإعادة الضبط)",
+    "prevRecord": "السجل السابق",
+    "nextRecord": "السجل التالي"
+  },
+  "commandPalette": {
+    "trigger": "انتقال سريع…",
+    "placeholder": "ابحث في الصفحات أو المشاريع أو المحادثات أو الإجراءات…",
+    "groupActions": "إجراءات سريعة",
+    "groupPages": "الصفحات",
+    "groupConversations": "المحادثات الأخيرة",
+    "groupProjects": "المشاريع الأخيرة",
+    "toggleTheme": "تبديل المظهر الفاتح / الداكن",
+    "empty": "لا توجد نتائج مطابقة",
+    "hintNavigate": "↑↓ اختيار",
+    "hintOpen": "↵ فتح",
+    "current": "الحالية"
   },
   "header": {
     "title": "CyberStrikeAI",
@@ -1384,6 +1400,7 @@
     "order": "الترتيب",
     "moveUp": "نقل لأعلى",
     "moveDown": "نقل لأسفل",
+    "dragReorder": "اسحب لإعادة الترتيب",
     "matchType": "نوع المطابقة",
     "matchValue": "نص المطابقة",
     "preset": "مدمج",

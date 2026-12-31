@@ -6,6 +6,7 @@ import LoginPage from './layout/LoginPage';
 import { useAuth } from './lib/auth';
 import { isStaleChunkError, reloadOnceForStaleChunk } from './lib/chunk-reload';
 import { useT } from './lib/i18n';
+import { PageTransition } from './lib/motion';
 import { findPage } from './lib/nav';
 import { PAGES } from './pages/registry';
 
@@ -107,7 +108,9 @@ function PageHost() {
     return (
         <PageErrorBoundary resetKey={`${location.pathname}${location.search}`} t={t}>
             <Suspense fallback={<Loading />}>
-                <Component />
+                <PageTransition pageKey={pageId} workspace={pageId === 'chat'}>
+                    <Component />
+                </PageTransition>
             </Suspense>
         </PageErrorBoundary>
     );

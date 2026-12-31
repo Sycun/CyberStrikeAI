@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Banner, Button, Popover, Select, Tag, TextArea, Tooltip, Typography } from '@douyinfe/semi-ui';
 import { IconArrowUp, IconChevronDown, IconDesktop, IconFolder, IconPaperclip, IconPlus, IconShield, IconStop, IconApartment, IconUser } from '@douyinfe/semi-icons';
 import { useT } from '../../lib/i18n';
+import { AnimatePresence, DURATION, EASE_OUT, SPRING_SNAPPY, motion } from '../../lib/motion';
 import { activeProjectOptions } from '../../lib/project-options';
 import { modelChannelName } from '../../lib/model-channel';
 import { ModelSettings } from './ChatSettings';
@@ -313,40 +314,62 @@ export default function Composer({
                     />
                     {list.length > 0 && (
                         <div className="chat-file-list">
-                            {list.map(file => (
-                                <Tag
-                                    key={file.id}
-                                    className={`chat-file-chip ${file.error ? 'is-error' : ''} ${file.uploading ? 'is-uploading' : ''}`}
-                                    size="large"
-                                    color={file.error ? 'red' : (file.uploading ? 'amber' : 'blue')}
-                                    closable
-                                    onClose={() => onRemoveAttachment(file.id)}
-                                >
-                                    <IconPaperclip size="small" />
-                                    <span className="chat-file-name" title={file.fileName}>{file.fileName}</span>
-                                    <span className="chat-file-state">
-                                        {file.uploading ? t('chat.uploadInProgress') : (file.error ? t('chat.uploadErrorLabel') : t('chat.uploadComplete'))}
-                                    </span>
-                                </Tag>
-                            ))}
+                            <AnimatePresence initial={false}>
+                                {list.map(file => (
+                                    <motion.span
+                                        key={file.id}
+                                        layout="position"
+                                        initial={{ opacity: 0, scale: 0.9, y: 4 }}
+                                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                                        exit={{ opacity: 0, scale: 0.88, transition: { duration: DURATION.fast } }}
+                                        transition={SPRING_SNAPPY}
+                                        style={{ display: 'inline-flex', maxWidth: '100%' }}
+                                    >
+                                        <Tag
+                                            className={`chat-file-chip ${file.error ? 'is-error' : ''} ${file.uploading ? 'is-uploading' : ''}`}
+                                            size="large"
+                                            color={file.error ? 'red' : (file.uploading ? 'amber' : 'blue')}
+                                            closable
+                                            onClose={() => onRemoveAttachment(file.id)}
+                                        >
+                                            <IconPaperclip size="small" />
+                                            <span className="chat-file-name" title={file.fileName}>{file.fileName}</span>
+                                            <span className="chat-file-state">
+                                                {file.uploading ? t('chat.uploadInProgress') : (file.error ? t('chat.uploadErrorLabel') : t('chat.uploadComplete'))}
+                                            </span>
+                                        </Tag>
+                                    </motion.span>
+                                ))}
+                            </AnimatePresence>
                         </div>
                     )}
-                    {hasImageAttachment && canReadConfig && !model.config.loading && model.vision?.nativeMode !== 'enabled' && (
-                        <div className={`chat-image-vision-tip${model.vision?.ready ? ' is-ready' : ''}`}>
-                            <span>
-                                {model.vision?.ready
-                                    ? t('chat.visionOn', { model: model.vision.model })
-                                    : t('chat.visionTip')}
-                            </span>
-                            <button
-                                type="button"
-                                className="chat-vision-entry-link"
-                                onClick={() => navigate('/settings?section=models&focus=vision')}
+                    <AnimatePresence initial={false}>
+                        {hasImageAttachment && canReadConfig && !model.config.loading && model.vision?.nativeMode !== 'enabled' && (
+                            <motion.div
+                                key="vision-tip"
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: 'auto' }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+                                style={{ overflow: 'hidden' }}
                             >
-                                {model.vision?.ready ? t('chat.changeVision') : t('chat.enableVision')}
-                            </button>
-                        </div>
-                    )}
+                                <div className={`chat-image-vision-tip${model.vision?.ready ? ' is-ready' : ''}`}>
+                                    <span>
+                                        {model.vision?.ready
+                                            ? t('chat.visionOn', { model: model.vision.model })
+                                            : t('chat.visionTip')}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="chat-vision-entry-link"
+                                        onClick={() => navigate('/settings?section=models&focus=vision')}
+                                    >
+                                        {model.vision?.ready ? t('chat.changeVision') : t('chat.enableVision')}
+                                    </button>
+                                </div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
                     <TextArea
                         className="chat-textarea"
                         borderless
@@ -403,38 +426,69 @@ export default function Composer({
                                     <IconChevronDown size="small" />
                                 </Button>
                             </Popover>
-                            {isBtwDraft && (
-                                <Tooltip content={t('sideQuestion.composerHint')}>
-                                    <Button
-                                        theme="solid"
-                                        type="primary"
-                                        onClick={() => onSendSideQuestion(value)}
+                            <AnimatePresence initial={false}>
+                                {isBtwDraft && (
+                                    <motion.span
+                                        key="btw-btn"
+                                        initial={{ opacity: 0, scale: 0.88 }}
+                                        animate={{ opacity: 1, scale: 1 }}
+                                        exit={{ opacity: 0, scale: 0.88 }}
+                                        transition={SPRING_SNAPPY}
+                                        style={{ display: 'inline-flex' }}
                                     >
-                                        /btw
-                                    </Button>
-                                </Tooltip>
-                            )}
-                            {sending ? (
-                                <Button
-                                    type="danger"
-                                    className="chat-composer-send"
-                                    icon={<IconStop />}
-                                    aria-label={t('chat.stop', null, '停止')}
-                                    onClick={onStop}
-                                    disabled={!canStop}
-                                />
-                            ) : (
-                                <Tooltip content={t('chat.sendHint', null, 'Enter 发送 · Shift+Enter 换行')}>
-                                    <Button
-                                        theme="solid"
-                                        className="chat-composer-send"
-                                        icon={<IconArrowUp />}
-                                        aria-label={t('chat.send', null, '发送')}
-                                        disabled={blocked || checkingRun || roleDisabled || uploadingCount > 0}
-                                        onClick={onSend}
-                                    />
-                                </Tooltip>
-                            )}
+                                        <Tooltip content={t('sideQuestion.composerHint')}>
+                                            <Button
+                                                theme="solid"
+                                                type="primary"
+                                                onClick={() => onSendSideQuestion(value)}
+                                            >
+                                                /btw
+                                            </Button>
+                                        </Tooltip>
+                                    </motion.span>
+                                )}
+                            </AnimatePresence>
+                            <AnimatePresence mode="wait" initial={false}>
+                                {sending ? (
+                                    <motion.span
+                                        key="stop-btn"
+                                        initial={{ opacity: 0, scale: 0.78 }}
+                                        animate={{ opacity: 1, scale: 1 }}
+                                        exit={{ opacity: 0, scale: 0.78 }}
+                                        transition={{ duration: 0.12, ease: EASE_OUT }}
+                                        style={{ display: 'inline-flex' }}
+                                    >
+                                        <Button
+                                            type="danger"
+                                            className="chat-composer-send is-stopping"
+                                            icon={<IconStop />}
+                                            aria-label={t('chat.stop', null, '停止')}
+                                            onClick={onStop}
+                                            disabled={!canStop}
+                                        />
+                                    </motion.span>
+                                ) : (
+                                    <motion.span
+                                        key="send-btn"
+                                        initial={{ opacity: 0, scale: 0.78 }}
+                                        animate={{ opacity: 1, scale: 1 }}
+                                        exit={{ opacity: 0, scale: 0.78 }}
+                                        transition={{ duration: 0.12, ease: EASE_OUT }}
+                                        style={{ display: 'inline-flex' }}
+                                    >
+                                        <Tooltip content={t('chat.sendHint', null, 'Enter 发送 · Shift+Enter 换行')}>
+                                            <Button
+                                                theme="solid"
+                                                className="chat-composer-send"
+                                                icon={<IconArrowUp />}
+                                                aria-label={t('chat.send', null, '发送')}
+                                                disabled={blocked || checkingRun || roleDisabled || uploadingCount > 0}
+                                                onClick={onSend}
+                                            />
+                                        </Tooltip>
+                                    </motion.span>
+                                )}
+                            </AnimatePresence>
                         </div>
                     </div>
                     {uploadingCount > 0 && (

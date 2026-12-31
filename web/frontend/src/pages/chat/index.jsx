@@ -13,6 +13,7 @@ import { toastError, toastSuccess, toastWarning } from '../../components/ui';
 import ProjectFormModal from '../projects/project-form';
 import ArchiveLedgerDrawer from '../../features/conversation-archive/ArchiveLedgerDrawer';
 import AgentTerminalDrawer, { useAgentTerminalSessions } from '../../components/AgentTerminalDrawer';
+import { PaneResizer, useResizableWidth } from '../../components/PaneResizer';
 import SideQuestionDrawer, { stripBtwPrefix } from '../../components/SideQuestionDrawer';
 import ActiveTasksBar, { FINAL_TASK_STATUSES } from './ActiveTasksBar';
 import ChatHeader from './ChatHeader';
@@ -890,6 +891,11 @@ export default function Page() {
         conversationId ? loadDetail(conversationId, { force: true }) : null
     ), [conversationId, loadDetail]);
     const [terminalDrawer, setTerminalDrawer] = useState({ open: false, sessionId: '' });
+    const sidebarPane = useResizableWidth('csai-chat-sidebar-width', {
+        defaultWidth: 272,
+        minWidth: 220,
+        maxWidth: 460
+    });
     const termSessions = useAgentTerminalSessions({
         conversationId,
         enabled: Boolean(conversationId),
@@ -898,7 +904,18 @@ export default function Page() {
 
     return (
         <div className="chat-page">
-            {!narrow && <aside className="chat-sidebar">{sidebar}</aside>}
+            {!narrow && (
+                <aside className="chat-sidebar" style={{ '--chat-sidebar-width': `${sidebarPane.width}px` }}>
+                    {sidebar}
+                    <PaneResizer
+                        width={sidebarPane.width}
+                        minWidth={sidebarPane.minWidth}
+                        maxWidth={sidebarPane.maxWidth}
+                        onResize={sidebarPane.setWidth}
+                        onReset={sidebarPane.resetWidth}
+                    />
+                </aside>
+            )}
             <section className="chat-main">
                 <ChatHeader
                     projectName={conversationProjectName}

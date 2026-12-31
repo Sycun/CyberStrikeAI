@@ -1,6 +1,6 @@
 import { Button, Space, Switch, Tag } from '@douyinfe/semi-ui';
 import { IconArrowDown, IconArrowUp, IconDelete, IconEdit, IconEyeOpened } from '@douyinfe/semi-icons';
-import { DataTable } from '../../components/ui';
+import { SortableDataTable, SortableDragHandle } from '../../components/SortableTable';
 import { useT } from '../../lib/i18n';
 import { ruleName } from './utils';
 import { describePattern } from './patterns';
@@ -9,7 +9,7 @@ function RowAction({ label, name, ...props }) {
     return <Button size="small" type="tertiary" theme="borderless" title={label} aria-label={`${label} ${name}`} {...props} />;
 }
 
-export default function RuleList({ rules, saved, canWrite, disabled, onToggle, onEdit, onMove, onDelete }) {
+export default function RuleList({ rules, saved, canWrite, disabled, onToggle, onEdit, onMove, onReorder, onDelete }) {
     const t = useT();
     const original = new Map(saved.map(rule => [rule.id, rule]));
     const rows = rules.map((rule, index) => {
@@ -22,10 +22,21 @@ export default function RuleList({ rules, saved, canWrite, disabled, onToggle, o
             modified: before && JSON.stringify(before) !== JSON.stringify(rule)
         };
     });
+    const canDrag = Boolean(canWrite && onReorder);
     const columns = [
         {
-            title: t('toolGuard.order'), dataIndex: 'index', width: 68, align: 'center',
-            render: index => <span className="tool-guard-order">{String(index + 1).padStart(2, '0')}</span>
+            title: t('toolGuard.order'), dataIndex: 'index', width: canDrag ? 84 : 68, align: 'center',
+            render: (index, row) => (
+                <span className="tool-guard-order-cell">
+                    {canDrag && (
+                        <SortableDragHandle
+                            label={`${t('toolGuard.dragReorder')} ${row.name}`}
+                            disabled={disabled || rules.length <= 1}
+                        />
+                    )}
+                    <span className="tool-guard-order">{String(index + 1).padStart(2, '0')}</span>
+                </span>
+            )
         },
         {
             title: t('toolGuard.ruleName'), dataIndex: 'name', width: '22%',
@@ -75,7 +86,16 @@ export default function RuleList({ rules, saved, canWrite, disabled, onToggle, o
         }
     ];
     return (
-        <DataTable className="tool-guard-list" dataSource={rows} columns={columns}
-            tableLayout="fixed" pagination={false} emptyText={t('toolGuard.emptyRules')} />
+        <SortableDataTable
+            className="tool-guard-list"
+            dataSource={rows}
+            columns={columns}
+            sortable={canDrag}
+            disabled={disabled || rules.length <= 1}
+            onReorder={onReorder}
+            tableLayout="fixed"
+            pagination={false}
+            emptyText={t('toolGuard.emptyRules')}
+        />
     );
 }

@@ -324,6 +324,7 @@ export default function TasksPage() {
                         columns={columns}
                         dataSource={queues}
                         rowKey="id"
+                        activeRowKey={selectedId}
                         loading={list.loading}
                         emptyText={statusFilter !== 'all' || keyword
                             ? t('tasks.noMatchingTasks', null, '当前没有符合条件的任务')

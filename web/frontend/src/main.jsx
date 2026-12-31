@@ -16,6 +16,7 @@ import arSA from '@douyinfe/semi-ui/lib/es/locale/source/ar';
 import App from './App';
 import { AuthProvider } from './lib/auth';
 import { I18nProvider, useI18n } from './lib/i18n';
+import { MotionProvider } from './lib/motion';
 import { ThemeProvider } from './lib/theme';
 import './styles/app.css';
 
@@ -25,11 +26,13 @@ function Shell() {
     const { lang } = useI18n();
     const rtl = lang === 'ar-SA';
     const content = (
-        <AuthProvider>
-            <HashRouter>
-                <App />
-            </HashRouter>
-        </AuthProvider>
+        <MotionProvider>
+            <AuthProvider>
+                <HashRouter>
+                    <App />
+                </HashRouter>
+            </AuthProvider>
+        </MotionProvider>
     );
     // Semi wraps its children in a div only in RTL. Match that shape in LTR
     // so changing direction preserves the router, form drafts and filters.

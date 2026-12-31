@@ -28,7 +28,7 @@ function SourceCell({ record }) {
 }
 
 export default function VulnTable({
-    t, data, projectNames, loading, page, pageSize, total, selection, onSelectionChange,
+    t, data, activeId, projectNames, loading, page, pageSize, total, selection, onSelectionChange,
     onOpen, onEdit, onArchive, onDelete, onDownload, sort, onSort, canWrite, canDelete,
     onPageChange, onPageSizeChange, toolbar, onRefresh
 }) {
@@ -168,6 +168,7 @@ export default function VulnTable({
             dataSource={Array.isArray(data) ? data : []}
             loading={loading}
             rowKey="id"
+            activeRowKey={activeId}
             toolbar={tableToolbar}
             onRefresh={onRefresh}
             emptyText={t('vulnerabilityPage.noRecords', null, '暂无漏洞记录')}

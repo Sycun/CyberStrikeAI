@@ -93,7 +93,13 @@
     cursor: pointer;
     text-align: left;
     color: inherit;
-    transition: border-color 0.15s ease, background-color 0.15s ease;
+    transition:
+        border-color var(--cs-duration-fast) var(--cs-ease-out),
+        background-color var(--cs-duration-fast) var(--cs-ease-out),
+        transform var(--cs-duration-instant) var(--cs-ease-out);
+}
+.c2-session-item:active {
+    transform: scale(0.99);
 }
 
 .c2-session-item:hover {
@@ -309,7 +315,13 @@
 
 button.c2-hero-chip {
     cursor: pointer;
-    transition: border-color 0.15s ease, background-color 0.15s ease;
+    transition:
+        border-color var(--cs-duration-fast) var(--cs-ease-out),
+        background-color var(--cs-duration-fast) var(--cs-ease-out),
+        transform var(--cs-duration-instant) var(--cs-ease-out);
+}
+button.c2-hero-chip:active {
+    transform: scale(0.97);
 }
 
 button.c2-hero-chip:hover {

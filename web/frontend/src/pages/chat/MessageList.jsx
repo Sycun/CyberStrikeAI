@@ -5,6 +5,7 @@ import { IconArrowDown, IconComment, IconDelete, IconRefresh, IconUser } from '@
 import { CopyButton, ErrorBanner } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { formatDateTime } from '../../lib/format';
+import { AnimatePresence, DURATION, EASE_OUT, SPRING_PANEL, SPRING_SNAPPY, motion } from '../../lib/motion';
 import TurnBody from './TurnBody';
 import { LIVE_STATUS_META, buildHistoryBlocks } from './stream';
 
@@ -22,7 +23,12 @@ function textFingerprint(value) {
 function ChatWelcome() {
     const t = useT();
     return (
-        <div className="chat-welcome">
+        <motion.div
+            className="chat-welcome"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: DURATION.normal, ease: EASE_OUT }}
+        >
             <Empty
                 image={<span className="chat-welcome-mark" aria-hidden="true"><IconComment size="extra-large" /></span>}
                 title={t('chat.welcomeHeading', null, '让安全探索，从对话开始')}
@@ -32,7 +38,7 @@ function ChatWelcome() {
                     </Paragraph>
                 )}
             />
-        </div>
+        </motion.div>
     );
 }
 
@@ -105,7 +111,12 @@ function LiveRow({ live, onOpenTerminalSession }) {
     const meta = LIVE_STATUS_META[live.status] || LIVE_STATUS_META.streaming;
     const elapsed = useElapsed(live.startedAt, live.endedAt, live.status === 'streaming');
     return (
-        <div className="chat-msg chat-msg-assistant chat-msg-live">
+        <motion.div
+            className="chat-msg chat-msg-assistant chat-msg-live"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={SPRING_PANEL}
+        >
             <Avatar size="small" color="blue" className="chat-avatar">AI</Avatar>
             <div className="chat-bubble">
                 <div className="chat-bubble-head">
@@ -129,7 +140,7 @@ function LiveRow({ live, onOpenTerminalSession }) {
                     <div className="chat-live-notice">{t('chat.incompleteReply')}</div>
                 )}
             </div>
-        </div>
+        </motion.div>
     );
 }
 
@@ -276,21 +287,32 @@ export default function MessageList({
                     </Button>
                 )}
             </div>
-            {!atBottom && (
-                <Button
-                    className="chat-scroll-bottom"
-                    icon={<IconArrowDown />}
-                    size="small"
-                    theme="solid"
-                    onClick={() => {
-                        stickRef.current = true;
-                        setAtBottom(true);
-                        scrollToBottom(true);
-                    }}
-                >
-                    {t('chat.returnToLatest', null, '回到底部')}
-                </Button>
-            )}
+            <AnimatePresence>
+                {!atBottom && (
+                    <motion.div
+                        key="scroll-bottom"
+                        className="chat-scroll-bottom-anchor"
+                        initial={{ opacity: 0, y: 10, scale: 0.92 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 8, scale: 0.92 }}
+                        transition={SPRING_SNAPPY}
+                    >
+                        <Button
+                            className="chat-scroll-bottom"
+                            icon={<IconArrowDown />}
+                            size="small"
+                            theme="solid"
+                            onClick={() => {
+                                stickRef.current = true;
+                                setAtBottom(true);
+                                scrollToBottom(true);
+                            }}
+                        >
+                            {t('chat.returnToLatest', null, '回到底部')}
+                        </Button>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 }

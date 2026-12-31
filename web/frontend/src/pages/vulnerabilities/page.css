@@ -40,12 +40,14 @@
 
 .vulnerability-group-layout {
     display: grid;
-    grid-template-columns: minmax(215px, 245px) minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
     gap: 16px;
 }
 
 .vulnerability-group-sidebar {
+    position: relative;
+    width: var(--vuln-group-width, 245px);
     display: grid;
     gap: 10px;
     min-width: 0;
@@ -54,6 +56,7 @@
     border: 1px solid var(--semi-color-border);
     border-radius: var(--semi-border-radius-medium);
 }
+.vulnerability-group-resizer { inset-inline-end: -9px; }
 
 .vulnerability-group-scroll {
     overflow: auto;
@@ -280,6 +283,20 @@
     gap: 4px;
     min-width: 0;
 }
+.vulnerability-drawer-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+.vulnerability-drawer-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+}
 
 .vulnerability-drawer-title-text {
     font-size: 15px;
@@ -415,6 +432,8 @@
 
 @media (max-width: 960px) {
     .vulnerability-group-layout { grid-template-columns: minmax(0, 1fr); }
+    .vulnerability-group-sidebar { width: 100%; }
+    .vulnerability-group-resizer { display: none; }
     .vulnerability-group-scroll { min-height: 46px; max-height: 210px; }
     .vulnerability-filter-select,
     .vulnerability-filter-select--wide { width: calc(50% - 4px); }

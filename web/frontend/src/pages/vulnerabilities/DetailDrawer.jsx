@@ -4,9 +4,10 @@ import { useAuth } from '../../lib/auth';
 import { useT } from '../../lib/i18n';
 import { useNavigate } from 'react-router-dom';
 import { Button, Collapse, Radio, RadioGroup, SideSheet, Space, Spin, Tabs, Tag, Timeline, Typography } from '@douyinfe/semi-ui';
-import { IconDelete, IconEdit, IconPlay, IconRefresh } from '@douyinfe/semi-icons';
+import { IconChevronDown, IconChevronUp, IconDelete, IconEdit, IconPlay, IconRefresh } from '@douyinfe/semi-icons';
 import { api, downloadFile } from '../../lib/http';
 import { formatDateTime } from '../../lib/format';
+import { DURATION, EASE_OUT, motion } from '../../lib/motion';
 import { useResource } from '../../components/hooks';
 import {
     CopyButton, ErrorBanner, KeyValueList, MarkdownView, SeverityTag, StatusTag, toastError, toastSuccess
@@ -85,7 +86,7 @@ function Narrative({ title, content, code }) {
 }
 
 export default function DetailDrawer({
-    visible, vulnId, refreshKey, onClose, onEdit, onArchive, onDelete, onOpenVuln,
+    visible, vulnId, prevId = '', nextId = '', positionLabel = '', refreshKey, onClose, onEdit, onArchive, onDelete, onOpenVuln,
     canWrite, canDelete, t, projectNames
 }) {
     const navigate = useNavigate();
@@ -211,8 +212,33 @@ export default function DetailDrawer({
             width={720}
             title={(
                 <div className="vulnerability-drawer-title">
-                    <span className="vulnerability-drawer-title-text" title={vuln?.title}>
-                        {vuln?.title || t('vulnerabilityPage.inspectorTitle', null, '漏洞工作台')}
+                    <span className="vulnerability-drawer-title-row">
+                        <span className="vulnerability-drawer-title-text" title={vuln?.title}>
+                            {vuln?.title || t('vulnerabilityPage.inspectorTitle', null, '漏洞工作台')}
+                        </span>
+                        {(prevId || nextId || positionLabel) && (
+                            <span className="vulnerability-drawer-stepper">
+                                {positionLabel && <Text type="tertiary" size="small">{positionLabel}</Text>}
+                                <Button
+                                    size="small"
+                                    theme="borderless"
+                                    icon={<IconChevronUp />}
+                                    disabled={!prevId}
+                                    aria-label={t('common.prevRecord', null, '上一条')}
+                                    title={t('common.prevRecord', null, '上一条')}
+                                    onClick={() => prevId && onOpenVuln(prevId)}
+                                />
+                                <Button
+                                    size="small"
+                                    theme="borderless"
+                                    icon={<IconChevronDown />}
+                                    disabled={!nextId}
+                                    aria-label={t('common.nextRecord', null, '下一条')}
+                                    title={t('common.nextRecord', null, '下一条')}
+                                    onClick={() => nextId && onOpenVuln(nextId)}
+                                />
+                            </span>
+                        )}
                     </span>
                     {vuln && (
                         <span className="vulnerability-drawer-meta">
@@ -288,7 +314,13 @@ export default function DetailDrawer({
                 <div className="vulnerability-drawer-loading"><Spin size="large" /></div>
             )}
             {vuln && (
-                <Tabs type="line" activeKey={tab} onChange={key => setTab(key)}>
+                <motion.div
+                    key={vuln.id || vulnId}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+                >
+                    <Tabs type="line" activeKey={tab} onChange={key => setTab(key)}>
                     <Tabs.TabPane tab={t('vulnerabilityPage.inspector_overview', null, '概览')} itemKey="overview">
                         <KeyValueList items={overviewItems} columns={2} />
                         {vuln.fingerprint ? (
@@ -470,6 +502,7 @@ export default function DetailDrawer({
                         </div>
                     </Tabs.TabPane>
                 </Tabs>
+                </motion.div>
             )}
             <RetestModal visible={retestOpen} vuln={vuln} onClose={() => setRetestOpen(false)} />
         </SideSheet>

@@ -4,6 +4,7 @@ import { Drawer, ErrorBanner } from '../../components/ui';
 import { api } from '../../lib/http';
 import { formatDateTime } from '../../lib/format';
 import { useT } from '../../lib/i18n';
+import { DURATION, EASE_OUT, motion } from '../../lib/motion';
 
 export default function ProgressQuestions({ id }) {
     const t = useT();
@@ -62,13 +63,20 @@ export default function ProgressQuestions({ id }) {
                 <Typography.Paragraph type="tertiary">{t('deepAssessments.progressQuestions.hint', null, '只读问答。模型根据提问时的测评记录回答，离开本次测评页面后清空对话。')}</Typography.Paragraph>
                 <div role="log" aria-label={t('deepAssessments.progressQuestions.logAria', null, '问答记录')} aria-live="polite">
                     {turns.map((turn, index) => (
-                        <section className="assessment-question-turn" key={index} ref={index === turns.length - 1 ? latest : undefined}>
+                        <motion.section
+                            className="assessment-question-turn"
+                            key={index}
+                            ref={index === turns.length - 1 ? latest : undefined}
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: DURATION.normal, ease: EASE_OUT }}
+                        >
                             <Typography.Text strong>{t('deepAssessments.progressQuestions.you', null, '你')}</Typography.Text>
                             <p>{turn.question}</p>
                             <Typography.Text strong>{t('deepAssessments.progressQuestions.model', null, '模型')}</Typography.Text>
                             <p>{turn.answer}</p>
                             <Typography.Text size="small" type="tertiary">{t('deepAssessments.progressQuestions.updatedAt', { time: formatDateTime(turn.updated) }, `任务更新于 ${formatDateTime(turn.updated)}`)}</Typography.Text>
-                        </section>
+                        </motion.section>
                     ))}
                     {pending ? <Typography.Text type="tertiary">{t('deepAssessments.progressQuestions.pending', null, '正在读取进展并生成回答…')}</Typography.Text> : null}
                 </div>

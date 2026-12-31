@@ -3,6 +3,7 @@
  * 通过 body[theme-mode] 驱动 Semi Design 暗色变量，同时同步 html[data-theme]。
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 const STORAGE_KEY = 'cyberstrike-theme';
 const OPTIONS = ['system', 'light', 'dark'];
@@ -55,16 +56,37 @@ export function ThemeProvider({ children }) {
 
     useEffect(() => { document.body?.setAttribute('theme-mode', theme === 'dark' ? 'dark' : 'light'); }, [theme]);
 
+    const runThemeTransition = useCallback((nextPreference) => {
+        const nextResolved = resolveTheme(nextPreference);
+        const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (
+            !reduced
+            && nextResolved !== theme
+            && typeof document !== 'undefined'
+            && typeof document.startViewTransition === 'function'
+        ) {
+            try {
+                document.startViewTransition(() => {
+                    flushSync(() => {
+                        setPreferenceState(nextPreference);
+                    });
+                });
+                return;
+            } catch {
+                /* 降级为常规同步切换 */
+            }
+        }
+        setPreferenceState(nextPreference);
+    }, [theme]);
+
     const setPreference = useCallback(next => {
-        if (OPTIONS.includes(next)) setPreferenceState(next);
-    }, []);
+        if (OPTIONS.includes(next)) runThemeTransition(next);
+    }, [runThemeTransition]);
 
     const toggle = useCallback(() => {
-        setPreferenceState(current => {
-            const resolved = resolveTheme(current);
-            return resolved === 'dark' ? 'light' : 'dark';
-        });
-    }, []);
+        const resolved = resolveTheme(preference);
+        runThemeTransition(resolved === 'dark' ? 'light' : 'dark');
+    }, [preference, runThemeTransition]);
 
     const value = useMemo(() => ({ preference, theme, setPreference, toggle }), [preference, theme, setPreference, toggle]);
     return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

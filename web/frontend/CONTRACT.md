@@ -15,10 +15,11 @@ import { IconPlus, IconRefresh, IconSearch, IconDelete, IconEdit } from '@douyin
 ```
 
 路由：`react-router-dom` v7（`useNavigate`、`useSearchParams`、`useParams`、`Link`）。
+动效与交互：统一走 `src/lib/motion.jsx`（底层封装 `motion` 与 `@number-flow/react`）与拖拽排序 `@dnd-kit/core` + `@dnd-kit/sortable` + `@dnd-kit/utilities`，禁止各页私自写散乱弹簧/时长参数。
 图形：`cytoscape`（仅 deep-assessments / projects 需要）。终端：`@xterm/xterm` + `@xterm/addon-fit`。
 Markdown：统一用 `MarkdownView`，不要自己引 marked/dompurify。
 
-不要新增 npm 依赖，不要直接 `fetch`，不要写 `window.xxx` 全局，不要操作 DOM 查询（`document.getElementById`）。
+不要私自新增其他 npm 依赖，不要直接 `fetch`，不要写 `window.xxx` 全局，不要操作 DOM 查询（`document.getElementById`）。
 
 ## 公共模块
 

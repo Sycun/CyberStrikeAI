@@ -132,7 +132,7 @@
     padding: 8px 12px;
     border-bottom: 1px solid var(--semi-color-border);
     cursor: pointer;
-    transition: background 0.12s ease;
+    transition: background var(--cs-duration-fast) var(--cs-ease-out);
 }
 
 .cs-role-tool-item:last-child {

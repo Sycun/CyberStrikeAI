@@ -12,6 +12,7 @@ import { useTheme } from '../lib/theme';
 import { NAV_SECTIONS, NAV_TREE, findPage } from '../lib/nav';
 import { api } from '../lib/http';
 import { Drawer, toastError, toastSuccess } from '../components/ui';
+import CommandPalette, { CommandPaletteTrigger } from '../components/CommandPalette';
 import RobotAlerts from '../components/RobotAlerts';
 import { formatDateTime } from '../lib/format';
 import { useInterval } from '../components/hooks';
@@ -354,6 +355,7 @@ export default function AppLayout() {
     const mobile = useIsMobile();
     const [collapsed, setCollapsed] = useState(() => localStorage.getItem('csai-nav-collapsed') === '1');
     const [drawerOpen, setDrawerOpen] = useState(false);
+    const [paletteOpen, setPaletteOpen] = useState(false);
     const [openKeys, setOpenKeys] = useState([]);
 
     const segments = location.pathname.replace(/^\//, '').split('/');
@@ -370,6 +372,22 @@ export default function AppLayout() {
     useEffect(() => {
         document.title = `${page ? t(page.i18n, null, page.fallback) : t('navGroups.workbench')} · CyberStrikeAI`;
     }, [page, t]);
+
+    useEffect(() => {
+        const onKeyDown = event => {
+            if (event.defaultPrevented || event.shiftKey || event.altKey) return;
+            if (event.key?.toLowerCase() !== 'k') return;
+            const isCmdK = event.metaKey && !event.ctrlKey;
+            const isCtrlK = event.ctrlKey && !event.metaKey;
+            if (!isCmdK && !isCtrlK) return;
+            // 保留 WebShell / C2 / Agent 终端内 Ctrl+K 原生行尾剪切
+            if (isCtrlK && event.target?.closest?.('.xterm')) return;
+            event.preventDefault();
+            setPaletteOpen(current => !current);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, []);
 
     const onSelect = ({ itemKey }) => {
         const search = location.search;
@@ -407,6 +425,7 @@ export default function AppLayout() {
                     </span>
                 )}
             </Button>
+            <CommandPaletteTrigger compact={compact} onOpen={() => { setDrawerOpen(false); setPaletteOpen(true); }} />
             <div className="cs-nav-scroll">
                 {NAV_SECTIONS.map(section => {
                     const items = navItems.filter(item => section.pages.includes(item.itemKey));
@@ -493,6 +512,12 @@ export default function AppLayout() {
                     <Outlet context={{ navigate, pageId, mobile }} />
                 </main>
             </div>
+            <CommandPalette
+                open={paletteOpen}
+                onClose={() => setPaletteOpen(false)}
+                navigate={navigate}
+                currentPageId={pageId}
+            />
         </div>
     );
 }

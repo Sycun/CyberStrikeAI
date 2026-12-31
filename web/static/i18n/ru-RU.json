@@ -79,7 +79,23 @@
     "noStream": "Сервер не вернул поток данных.",
     "noSheet": "В книге нет листов.",
     "tooManyRows": "Допустимое число строк данных не более {{count}}.",
-    "readSessionFailed": "Не удалось прочитать сессию:"
+    "readSessionFailed": "Не удалось прочитать сессию:",
+    "resizeSidebar": "Потяните для изменения ширины (двойной клик — сброс)",
+    "prevRecord": "Предыдущая запись",
+    "nextRecord": "Следующая запись"
+  },
+  "commandPalette": {
+    "trigger": "Быстрый переход…",
+    "placeholder": "Поиск страниц, проектов, диалогов или действий…",
+    "groupActions": "Быстрые действия",
+    "groupPages": "Страницы",
+    "groupConversations": "Недавние диалоги",
+    "groupProjects": "Недавние проекты",
+    "toggleTheme": "Переключить светлую / тёмную тему",
+    "empty": "Ничего не найдено",
+    "hintNavigate": "↑↓ Выбор",
+    "hintOpen": "↵ Открыть",
+    "current": "Текущая"
   },
   "header": {
     "title": "CyberStrikeAI",
@@ -1384,6 +1400,7 @@
     "order": "№",
     "moveUp": "Вверх",
     "moveDown": "Вниз",
+    "dragReorder": "Перетащить для сортировки",
     "matchType": "Тип поиска",
     "matchValue": "Значение",
     "preset": "Встроенный",

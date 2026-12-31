@@ -8,11 +8,12 @@ import {
 } from '@douyinfe/semi-ui';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { IconChevronDown, IconChevronUp, IconCopy, IconInbox, IconRefresh } from '@douyinfe/semi-icons';
+import { IconChevronDown, IconChevronUp, IconCopy, IconInbox, IconRefresh, IconTick } from '@douyinfe/semi-icons';
 import { translate } from '../lib/messages.js';
 import { useT } from '../lib/i18n';
 import { SEVERITY_LABEL, SEVERITY_ORDER, severityColor, statusColor } from '../lib/format';
 import { errorMessage } from '../lib/http';
+import { AnimatedNumber, DURATION, EASE_OUT, NumberFlowGroup, motion } from '../lib/motion';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -57,24 +58,32 @@ export function SectionCard({ title, description, extra, children, className = '
 
 export function StatGrid({ metrics, columns = 4 }) {
     return (
-        <div className="cs-stat-grid" style={{ '--cs-stat-columns': columns }}>
-            {metrics.map(metric => (
-                <StatCard key={metric.id || metric.label} {...metric} />
-            ))}
-        </div>
+        <NumberFlowGroup>
+            <div className="cs-stat-grid" style={{ '--cs-stat-columns': columns }}>
+                {metrics.map(metric => (
+                    <StatCard key={metric.id || metric.label} {...metric} />
+                ))}
+            </div>
+        </NumberFlowGroup>
     );
 }
 
 export function StatCard({ label, value, valueTitle, detail, tone, severity, icon, onClick, pressed, loading = false }) {
+    // 首次加载展示骨架屏；已有数据后点击“刷新”保留已挂载的 NumberFlow，确保旧值平滑滚向新值而不闪烁卸载
+    const hasLoadedRef = useRef(!loading);
+    if (!loading) hasLoadedRef.current = true;
+    const showSkeleton = loading && !hasLoadedRef.current;
+    const refreshing = loading && hasLoadedRef.current;
+
     const content = (
         <>
             <span className="cs-stat-head">
                 <Text type="tertiary" className="cs-stat-label">{label}</Text>
                 {icon && <span className={`cs-stat-icon ${tone ? `tone-${tone}` : ''}`} aria-hidden="true">{icon}</span>}
             </span>
-            <Skeleton loading={loading} placeholder={<Skeleton.Title style={{ width: '60%', height: 36, margin: '8px 0' }} />}>
-                <span className={`cs-stat-value ${tone ? `tone-${tone}` : ''}`} title={valueTitle}>
-                    {value ?? '—'}
+            <Skeleton loading={showSkeleton} placeholder={<Skeleton.Title style={{ width: '60%', height: 36, margin: '8px 0' }} />}>
+                <span className={`cs-stat-value ${tone ? `tone-${tone}` : ''}${refreshing ? ' is-refreshing' : ''}`} title={valueTitle}>
+                    <AnimatedNumber value={value ?? '—'} />
                 </span>
             </Skeleton>
             {detail && <span className="cs-stat-detail">{detail}</span>}
@@ -97,10 +106,24 @@ export function StatCard({ label, value, valueTitle, detail, tone, severity, ico
 }
 
 export function DataTable({
-    columns, dataSource, rowKey = 'id', loading, pagination, emptyText, onRefresh,
-    toolbar, size = 'default', className = '', ...rest
+    columns, dataSource, rowKey = 'id', activeRowKey, loading, pagination, emptyText, onRefresh,
+    toolbar, size = 'default', className = '', onRow, ...rest
 }) {
     const t = useT();
+    const hasActive = activeRowKey !== undefined && activeRowKey !== null && activeRowKey !== '';
+    const resolveKey = typeof rowKey === 'function' ? rowKey : item => item?.[rowKey];
+    const mergedOnRow = hasActive || onRow
+        ? (record, index) => {
+            const base = onRow?.(record, index) || {};
+            const isActive = hasActive && String(resolveKey(record, index)) === String(activeRowKey);
+            if (!isActive) return base;
+            return {
+                ...base,
+                'data-active-row': 'true',
+                className: [base.className, 'cs-table-row-active'].filter(Boolean).join(' ')
+            };
+        }
+        : undefined;
     const mergedPagination = pagination === false ? false : {
         pageSize: 10,
         showSizeChanger: true,
@@ -128,6 +151,7 @@ export function DataTable({
                     loading={loading}
                     pagination={mergedPagination}
                     size={size}
+                    onRow={mergedOnRow}
                     empty={<Empty image={<IconInbox size="extra-large" />} title={emptyText || t('common.noData', null, '暂无数据')} description={null} className="cs-table-empty" />}
                     {...rest}
                 />
@@ -140,16 +164,22 @@ export function ErrorBanner({ error, onRetry }) {
     const t = useT();
     if (!error) return null;
     return (
-        <Banner
-            type="danger"
-            bordered
-            closeIcon={null}
-            className="cs-error-banner"
-            description={<Space wrap>
-                <span>{errorMessage(error, t('common.loadFailed', null, '加载失败'))}</span>
-                {onRetry && <Button size="small" onClick={onRetry}>{t('common.refresh', null, '刷新')}</Button>}
-            </Space>}
-        />
+        <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+        >
+            <Banner
+                type="danger"
+                bordered
+                closeIcon={null}
+                className="cs-error-banner"
+                description={<Space wrap>
+                    <span>{errorMessage(error, t('common.loadFailed', null, '加载失败'))}</span>
+                    {onRetry && <Button size="small" onClick={onRetry}>{t('common.refresh', null, '刷新')}</Button>}
+                </Space>}
+            />
+        </motion.div>
     );
 }
 
@@ -181,15 +211,21 @@ export function StatusTag({ status, label, size = 'small' }) {
 
 export function CopyButton({ text, label, size = 'default', theme = 'borderless' }) {
     const t = useT();
+    const [copied, setCopied] = useState(false);
+    const timerRef = useRef(null);
+    useEffect(() => () => clearTimeout(timerRef.current), []);
     return (
         <Button
             size={size}
             theme={theme}
-            icon={<IconCopy />}
+            icon={copied ? <IconTick style={{ color: 'var(--semi-color-success)' }} /> : <IconCopy />}
             aria-label={label || t('common.copy', null, '复制')}
             onClick={async () => {
                 try {
                     await navigator.clipboard.writeText(String(text ?? ''));
+                    setCopied(true);
+                    clearTimeout(timerRef.current);
+                    timerRef.current = setTimeout(() => setCopied(false), 1400);
                     toastSuccess(t('common.copied', null, '已复制'));
                 } catch (error) {
                     toastError(error, t('common.copyFailed', null, '复制失败'));
@@ -259,7 +295,7 @@ const DRAWER_FOCUSABLE = 'a[href], button, input, select, textarea, iframe, [tab
 
 export function Drawer({
     title, visible, onCancel, width = 560, footer, children, className, closeOnEsc = true, mask = true, maskClosable = true,
-    onOk, formId, okText, cancelText, okButtonProps, cancelButtonProps, confirmLoading, ...rest
+    onOk, formId, okText, cancelText, okButtonProps, cancelButtonProps, confirmLoading, contentKey, ...rest
 }) {
     const t = useT();
     const dialogRef = useRef(null);
@@ -363,7 +399,17 @@ export function Drawer({
             {...rest}
         >
             <span hidden ref={focusDialog} />
-            {children}
+            {contentKey !== undefined && contentKey !== null && contentKey !== '' ? (
+                <motion.div
+                    key={String(contentKey)}
+                    className="cs-drawer-content-switch"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+                >
+                    {children}
+                </motion.div>
+            ) : children}
         </SideSheet>
     );
 }

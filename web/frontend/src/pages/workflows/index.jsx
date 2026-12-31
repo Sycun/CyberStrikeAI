@@ -264,6 +264,7 @@ export default function WorkflowsPage() {
                         columns={columns}
                         dataSource={filtered}
                         rowKey="id"
+                        activeRowKey={selectedId}
                         loading={overview.loading}
                         pagination={{ pageSize: 10 }}
                         emptyText={t('workflows.emptyList', null, '暂无工作流')}

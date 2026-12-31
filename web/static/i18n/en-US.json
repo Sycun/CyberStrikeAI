@@ -79,7 +79,23 @@
     "noStream": "The server did not return a response stream.",
     "noSheet": "The workbook has no worksheets.",
     "tooManyRows": "The file can contain at most {{count}} data rows.",
-    "readSessionFailed": "Failed to read session:"
+    "readSessionFailed": "Failed to read session:",
+    "resizeSidebar": "Drag to resize panel (double-click to reset)",
+    "prevRecord": "Previous item",
+    "nextRecord": "Next item"
+  },
+  "commandPalette": {
+    "trigger": "Quick jump…",
+    "placeholder": "Search pages, projects, conversations, or actions…",
+    "groupActions": "Quick actions",
+    "groupPages": "Pages",
+    "groupConversations": "Recent chats",
+    "groupProjects": "Recent projects",
+    "toggleTheme": "Toggle light / dark theme",
+    "empty": "No matching results",
+    "hintNavigate": "↑↓ Select",
+    "hintOpen": "↵ Open",
+    "current": "Current"
   },
   "header": {
     "title": "CyberStrikeAI",
@@ -1384,6 +1400,7 @@
     "order": "Order",
     "moveUp": "Move up",
     "moveDown": "Move down",
+    "dragReorder": "Drag to reorder",
     "matchType": "Match type",
     "matchValue": "Match value",
     "preset": "Built-in",

@@ -6,6 +6,7 @@ import { extractTerminalSessionId } from '../../components/AgentTerminalDrawer';
 import { api, errorMessage } from '../../lib/http';
 import { formatNumber } from '../../lib/format';
 import { useI18n } from '../../lib/i18n';
+import { DURATION, EASE_OUT, motion } from '../../lib/motion';
 import {
     extractProcessDetailArgs,
     extractProcessDetailResult,
@@ -284,6 +285,19 @@ function EventLog({ events }) {
     );
 }
 
+function StreamStep({ streaming, children }) {
+    if (!streaming) return children;
+    return (
+        <motion.div
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: DURATION.fast, ease: EASE_OUT }}
+        >
+            {children}
+        </motion.div>
+    );
+}
+
 const TurnBody = memo(function TurnBody({
     text,
     blocks,
@@ -302,24 +316,42 @@ const TurnBody = memo(function TurnBody({
         <div className="chat-turn-body">
             {list.map(block => {
                 if (block.kind === 'reasoning') {
-                    return <ReasoningBlock key={block.id} block={block} defaultOpen={openReasoning} />;
+                    return (
+                        <StreamStep key={block.id} streaming={streaming}>
+                            <ReasoningBlock block={block} defaultOpen={openReasoning} />
+                        </StreamStep>
+                    );
                 }
                 if (block.kind === 'tool') {
                     toolIndex += 1;
-                    return <ToolBlock key={block.id} block={block} index={toolIndex} total={toolCount} onOpenTerminalSession={onOpenTerminalSession} />;
+                    return (
+                        <StreamStep key={block.id} streaming={streaming}>
+                            <ToolBlock block={block} index={toolIndex} total={toolCount} onOpenTerminalSession={onOpenTerminalSession} />
+                        </StreamStep>
+                    );
                 }
                 if (block.kind === 'iteration') {
                     return (
-                        <div className="chat-iteration" key={block.id}>
-                            <span className="chat-iteration-label">{block.title}</span>
-                        </div>
+                        <StreamStep key={block.id} streaming={streaming}>
+                            <div className="chat-iteration">
+                                <span className="chat-iteration-label">{block.title}</span>
+                            </div>
+                        </StreamStep>
                     );
                 }
                 if (block.kind === 'note') {
-                    return <NoteBlock key={block.id} block={block} />;
+                    return (
+                        <StreamStep key={block.id} streaming={streaming}>
+                            <NoteBlock block={block} />
+                        </StreamStep>
+                    );
                 }
                 if (block.kind === 'usage') {
-                    return <UsageSummaryBlock key={block.id} data={block.data} />;
+                    return (
+                        <StreamStep key={block.id} streaming={streaming}>
+                            <UsageSummaryBlock data={block.data} />
+                        </StreamStep>
+                    );
                 }
                 return null;
             })}
