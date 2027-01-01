@@ -313,7 +313,7 @@ export default function ASMScanPage() {
                 onCancel={() => { setCreateOpen(false); setCreatePrefill(null); }}
                 onCreated={created => {
                     tasksRes.reload({ silent: true });
-                    setTab('tasks');
+                    if (activeTab !== 'tasks') setTab('tasks');
                     if (created?.local_task_id) openTaskDetail(created.local_task_id);
                 }}
             />

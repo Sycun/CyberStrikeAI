@@ -152,6 +152,7 @@ function makeReads(session) {
         '/api/mcp-tokens': { tokens: [] },
         '/api/mcp-tokens/audit': { items: [] },
         '/api/config/tools': { tools: [], total: 0, page: 1, page_size: 20 },
+        '/api/config/compliance/redline': { enabled: true, legal_confirmed_at: '', confirmed_by: '' },
         '/api/config': { ai: { default_channel: '', channels: {} }, tools: [], knowledge: { enabled: false }, c2: { enabled: false } },
         '/api/tool-guard': { enabled: true, rules: [] },
         '/api/webshell/connections': { connections: [], total: 0 },

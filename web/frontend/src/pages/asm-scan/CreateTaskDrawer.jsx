@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     Banner, Button, Input, InputNumber, Radio, RadioGroup, Select, Space, Spin, Switch, Tag, TextArea, Typography
 } from '@douyinfe/semi-ui';
@@ -98,6 +98,11 @@ const DEFAULT_SCOPESENTRY_OPTIONS = {
 
 export default function CreateTaskDrawer({ visible, resources, initialResourceId, initialPrefill, projects, roles, onGoAddResource, onCancel, onCreated }) {
     const t = useT();
+    const mountedRef = useRef(true);
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => { mountedRef.current = false; };
+    }, []);
     const { hasPermission } = useAuth();
     const canUseAgent = hasPermission('agent:execute') && hasPermission('chat:write');
 
@@ -335,12 +340,18 @@ export default function CreateTaskDrawer({ visible, resources, initialResourceId
             };
             const created = await asmApi.createTask(resourceId, payload);
             toastSuccess(t('asmScan.create.submitted', null, 'ASM 扫描任务已提交'));
-            onCreated?.(created);
-            onCancel?.();
+            if (mountedRef.current) {
+                onCreated?.(created);
+                onCancel?.();
+            }
         } catch (err) {
-            toastError(err, t('asmScan.create.createFailed', null, '创建 ASM 扫描任务失败'));
+            if (mountedRef.current) {
+                toastError(err, t('asmScan.create.createFailed', null, '创建 ASM 扫描任务失败'));
+            }
         } finally {
-            setSubmitting(false);
+            if (mountedRef.current) {
+                setSubmitting(false);
+            }
         }
     };
 

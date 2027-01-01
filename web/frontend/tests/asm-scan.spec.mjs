@@ -281,6 +281,7 @@ test('asm-scan: LunaFox resource workflow options, task dispatch, and asset-libr
     await createDialog.getByRole('button', { name: '提交扫描任务' }).click();
 
     await expect.poll(() => createdTaskBody).not.toBeNull();
+    await expect(createDialog).toBeHidden();
     expect(createdTaskBody.target).toBe('lunafox.example.org');
     expect(createdTaskBody.options.scan_workflow).toBe('default');
     expect(createdTaskBody.options.input_source).toBe('scanSnapshot');

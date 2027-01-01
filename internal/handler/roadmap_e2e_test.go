@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -145,6 +146,9 @@ func TestUnifiedRoadmapE2E_LivePTYTakeoverReceiptAndCapabilityLadder(t *testing.
 	defer srv.Close()
 
 	// 4. Start a real persistent PTY session as the Agent for step-pty-1.
+	if runtime.GOOS == "windows" {
+		t.Skip("persistent PTY terminal sessions require a Unix/macOS/Linux host")
+	}
 	startRes, err := termsession.Default().Open(context.Background(), termsession.OpenRequest{
 		ConversationID: conv.ID,
 		ProjectID:      proj.ID,

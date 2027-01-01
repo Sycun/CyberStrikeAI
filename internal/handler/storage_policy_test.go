@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -124,7 +125,10 @@ func TestStoragePolicyPatchAndReload(t *testing.T) {
 	}
 	for _, f := range []string{h.configPath, h.configPath + ".backup"} {
 		info, err := os.Stat(f)
-		if err != nil || info.Mode().Perm() != 0600 {
+		if err != nil {
+			t.Fatalf("stat %s: %v", f, err)
+		}
+		if runtime.GOOS != "windows" && info.Mode().Perm() != 0600 {
 			t.Fatal("unexpected permissions")
 		}
 	}

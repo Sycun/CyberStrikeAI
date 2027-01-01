@@ -2,9 +2,30 @@ package deepassessment
 
 import (
 	"context"
+	"errors"
 	"sync/atomic"
 	"testing"
+	"time"
 )
+
+func retryControlOnConflict(t *testing.T, s *Store, taskID string, op func(revision int64) error) {
+	t.Helper()
+	var err error
+	for attempt := 0; attempt < 20; attempt++ {
+		current, getErr := s.Get(taskID)
+		if getErr != nil {
+			t.Fatal(getErr)
+		}
+		err = op(current.Revision)
+		if !errors.Is(err, ErrConflict) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestIntentPauseAndResumeDoNotCancelSibling(t *testing.T) {
 	s, task := fixture(t)
@@ -35,20 +56,19 @@ func TestIntentPauseAndResumeDoNotCancelSibling(t *testing.T) {
 	if current.Status != "running" || current.Step("two").Status != "running" || !current.Step("one").UserPaused {
 		t.Fatal(current)
 	}
-	if err := e.ControlStep(task.ID, "two", "priority", "", 1, current.Revision); err != nil {
-		t.Fatal(err)
-	}
-	current, _ = s.Get(task.ID)
-	if err := e.ControlStep(task.ID, "one", "resume", "", 0, current.Revision); err != nil {
-		t.Fatal(err)
-	}
+	retryControlOnConflict(t, s, task.ID, func(rev int64) error {
+		return e.ControlStep(task.ID, "two", "priority", "", 1, rev)
+	})
+	retryControlOnConflict(t, s, task.ID, func(rev int64) error {
+		return e.ControlStep(task.ID, "one", "resume", "", 0, rev)
+	})
 	current = await(t, s, task.ID, func(v *Task) bool { return one.Load() == 2 })
 	if two.Load() != 1 || current.Step("two").Priority != 1 {
 		t.Fatal("sibling was restarted", current)
 	}
-	if err := e.Stop(task.ID, current.Revision, false); err != nil {
-		t.Fatal(err)
-	}
+	retryControlOnConflict(t, s, task.ID, func(rev int64) error {
+		return e.Stop(task.ID, rev, false)
+	})
 	await(t, s, task.ID, func(v *Task) bool { return v.Status == "paused" })
 }
 
