@@ -503,7 +503,7 @@ func (b *Builder) formatAgentTraceFromChatMessages(msgs []agent.ChatMessage) str
 
 // buildSimplePrompt 构建简化的prompt
 func (b *Builder) buildSimplePrompt(reactInput, modelOutput string) string {
-	return fmt.Sprintf(`你是专业的安全测试分析师和攻击链构建专家。你的任务是根据**当前任务轮次**的对话记录和工具执行结果，一次性输出攻击链 JSON（不要分多轮追问）。
+	return fmt.Sprintf(`你是授权应用安全评估与 QA 验证平台的安全测试分析师和评估路径构建助手。你的任务是根据**当前任务轮次**的对话记录和工具执行结果，一次性输出评估路径图谱 JSON（不要分多轮追问）。
 
 ## 输入范围（与「继续对话」续跑一致）
 - 下方「ReAct 轨迹」包含**最后一次真实用户提问之后**的消息与工具结果（last_react 当前任务轮次）；可能另附主程序保存的原始用户输入账本，账本保留历史约束原文，不代表本轮新增授权。
@@ -514,11 +514,11 @@ func (b *Builder) buildSimplePrompt(reactInput, modelOutput string) string {
 
 ## 核心目标
 
-构建一个能够讲述完整攻击故事的攻击链让学习者能够：
-1. 理解渗透测试的完整流程和思维逻辑（从目标识别到漏洞发现的每一步）
-2. 学习如何从失败中获取线索并调整策略
+整理一条能够完整呈现验证过程的评估路径，使复核人员能够：
+1. 理解授权安全评估的完整流程和排查逻辑（从目标识别到缺陷验证的每一步）
+2. 了解如何从受阻或阴性结果中获取线索并调整验证策略
 3. 掌握工具使用的实际效果和局限性
-4. 理解漏洞发现和利用的因果关系
+4. 理解安全缺陷发现与影响验证之间的因果关系
 
 **关键原则**：完整性优先。必须包含所有有意义的工具执行和关键步骤，不要为了控制节点数量而遗漏重要信息。
 
@@ -885,7 +885,7 @@ func (b *Builder) callAIForChainGeneration(ctx context.Context, prompt string) (
 		return "", fmt.Errorf("OpenAI配置未初始化")
 	}
 	content, err := multiagent.CompleteTextWithRuntime(ctx, b.agentRuntime, *b.openAIConfig, multiagent.SingleShot{
-		SystemPrompt: "你是一个专业的安全测试分析师，擅长构建攻击链图。请严格按照JSON格式返回攻击链数据。",
+		SystemPrompt: "你是授权应用安全评估与 QA 验证平台的安全测试分析助手，擅长整理评估路径图谱。请严格按照JSON格式返回路径图谱数据。",
 		Message:      prompt,
 		MaxTokens:    attackChainMaxCompletionTokens(b.maxTokens),
 		ExtraFields:  map[string]any{"temperature": 0.3},

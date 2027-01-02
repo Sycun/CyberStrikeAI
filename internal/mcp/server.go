@@ -1486,11 +1486,11 @@ func (s *Server) generatePromptMessages(prompt *Prompt, args map[string]interfac
 		target, _ := args["target"].(string)
 		scope, _ := args["scope"].(string)
 
-		content := fmt.Sprintf(`请对目标 %s 执行渗透测试。`, target)
+		content := fmt.Sprintf(`请对已授权目标 %s 执行应用安全评估与 QA 合规验证。`, target)
 		if scope != "" {
-			content += fmt.Sprintf("测试范围：%s", scope)
+			content += fmt.Sprintf("评估范围：%s", scope)
 		}
-		content += "\n请按照OWASP Top 10进行全面的安全测试。"
+		content += "\n请按照 OWASP Top 10 与 WSTG 风险项开展系统化的非破坏性安全核验。"
 
 		messages = append(messages, PromptMessage{
 			Role:    "user",

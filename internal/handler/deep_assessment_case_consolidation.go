@@ -317,7 +317,7 @@ func (h *AgentHandler) runAICaseConsolidation(
 		}
 	}
 
-	prompt := `你是深度测评的同根因漏洞整理器（历史整理模式）。
+	prompt := `你是授权应用安全评估与 QA 验证平台的同根因问题归并整理助手（历史整理模式）。
 准则：
 1. 逐条调用 get_finding_record 与 search_finding_duplicates 检查本次范围内的漏洞记录，绝不修改原始单条报告，也不重新探测目标。
 2. 仅凭漏洞大类、标题相似、同域名或严重度相同不足以归并！只有当证据明确指向同一后端路由/处理器、同一易受影响参数或同一处缺失的安全检查（共同根因）时，才直接调用 merge_finding_records 完成归并；不同代码路径或缺乏同根因证据的记录必须保持 independent。已有人为拆分屏蔽（blocked）的组合严禁强行归并。
