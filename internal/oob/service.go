@@ -212,10 +212,10 @@ func (s *Service) Status() map[string]any {
 		}
 	}
 	return map[string]any{
-		"enabled":              cfg.Enabled,
-		"mode":                 mode,
-		"http_listen_addr":     httpAddr,
-		"dns_listen_addr":      dnsAddr,
+		"enabled":               cfg.Enabled,
+		"mode":                  mode,
+		"http_listen_addr":      httpAddr,
+		"dns_listen_addr":       dnsAddr,
 		"dns_domain":            cfg.PublicDomain,
 		"http_base_url":         cfg.PublicHTTPBaseURL,
 		"interactsh_configured": strings.TrimSpace(cfg.InteractshServerURL) != "",

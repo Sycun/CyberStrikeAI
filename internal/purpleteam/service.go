@@ -33,7 +33,7 @@ var cveIDPattern = regexp.MustCompile(`(?i)^CVE-\d{4}-\d{4,7}$`)
 
 type AlertInput struct {
 	ProjectID   string    `json:"project_id,omitempty"`
-	Source      string    `json:"source"`       // waf | edr | siem | ids
+	Source      string    `json:"source"` // waf | edr | siem | ids
 	RuleID      string    `json:"rule_id"`
 	RuleName    string    `json:"rule_name"`
 	Severity    string    `json:"severity"`
@@ -61,15 +61,15 @@ type DefenseAlert struct {
 }
 
 type CorrelationReport struct {
-	ProjectID           string         `json:"project_id,omitempty"`
-	WindowSeconds       int            `json:"window_seconds"`
-	TotalHTTPExchanges  int            `json:"total_http_exchanges"`
-	BlockedAlerts       int            `json:"blocked_alerts"`
-	DetectedAlerts      int            `json:"detected_alerts"`
-	MatchedOperations   int            `json:"matched_operations"`
-	UnmatchedAlerts     int            `json:"unmatched_alerts"`
-	MedianDwellTimeMS   int64          `json:"median_dwell_time_ms"`
-	CorrelatedAlerts    []DefenseAlert `json:"correlated_alerts"`
+	ProjectID          string         `json:"project_id,omitempty"`
+	WindowSeconds      int            `json:"window_seconds"`
+	TotalHTTPExchanges int            `json:"total_http_exchanges"`
+	BlockedAlerts      int            `json:"blocked_alerts"`
+	DetectedAlerts     int            `json:"detected_alerts"`
+	MatchedOperations  int            `json:"matched_operations"`
+	UnmatchedAlerts    int            `json:"unmatched_alerts"`
+	MedianDwellTimeMS  int64          `json:"median_dwell_time_ms"`
+	CorrelatedAlerts   []DefenseAlert `json:"correlated_alerts"`
 }
 
 type CVEValidationInput struct {

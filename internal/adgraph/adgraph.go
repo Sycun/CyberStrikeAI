@@ -30,13 +30,13 @@ var highPrivilegeEdgeKinds = map[string]bool{
 }
 
 type Node struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Kind        string `json:"kind"` // User | Group | Computer | GPO | OU | CertTemplate
-	HighValue   bool   `json:"high_value,omitempty"`
-	Unconstrained bool `json:"unconstrained_delegation,omitempty"`
-	DontReqPreauth bool `json:"asrep_roastable_config,omitempty"`
-	HasSPN      bool   `json:"kerberoastable_spn,omitempty"`
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	Kind           string `json:"kind"` // User | Group | Computer | GPO | OU | CertTemplate
+	HighValue      bool   `json:"high_value,omitempty"`
+	Unconstrained  bool   `json:"unconstrained_delegation,omitempty"`
+	DontReqPreauth bool   `json:"asrep_roastable_config,omitempty"`
+	HasSPN         bool   `json:"kerberoastable_spn,omitempty"`
 }
 
 type Edge struct {

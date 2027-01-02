@@ -26,21 +26,21 @@ func sameAIChannelEndpointOrigin(a, b string) bool {
 // AIChannelUpdate creates, edits, or deletes one channel without replacing other channels.
 // An empty ID selects the legacy openai configuration when there are no channels.
 type AIChannelUpdate struct {
-	ChannelID           string  `json:"channel_id"`
-	Create              bool    `json:"create,omitempty"`
-	Delete              bool    `json:"delete,omitempty"`
-	MakeDefault         bool    `json:"make_default,omitempty"`
-	Name                *string `json:"name,omitempty"`
-	Provider            *string `json:"provider,omitempty"`
-	BaseURL             *string `json:"base_url,omitempty"`
-	APIKey              *string `json:"api_key,omitempty"`
-	Model               *string `json:"model,omitempty"`
-	ImageInput          *string `json:"image_input,omitempty"`
-	Tier                *string `json:"tier,omitempty"`
-	TierPriority        *int    `json:"tier_priority,omitempty"`
-	ContextProfile      *string `json:"context_profile,omitempty"`
-	ContextWindow       *int    `json:"context_window,omitempty"`
-	MaxTotalTokens      *int    `json:"max_total_tokens,omitempty"`
+	ChannelID           string                      `json:"channel_id"`
+	Create              bool                        `json:"create,omitempty"`
+	Delete              bool                        `json:"delete,omitempty"`
+	MakeDefault         bool                        `json:"make_default,omitempty"`
+	Name                *string                     `json:"name,omitempty"`
+	Provider            *string                     `json:"provider,omitempty"`
+	BaseURL             *string                     `json:"base_url,omitempty"`
+	APIKey              *string                     `json:"api_key,omitempty"`
+	Model               *string                     `json:"model,omitempty"`
+	ImageInput          *string                     `json:"image_input,omitempty"`
+	Tier                *string                     `json:"tier,omitempty"`
+	TierPriority        *int                        `json:"tier_priority,omitempty"`
+	ContextProfile      *string                     `json:"context_profile,omitempty"`
+	ContextWindow       *int                        `json:"context_window,omitempty"`
+	MaxTotalTokens      *int                        `json:"max_total_tokens,omitempty"`
 	MaxCompletionTokens *int                        `json:"max_completion_tokens,omitempty"`
 	CacheAffinity       *config.CacheAffinityConfig `json:"cache_affinity,omitempty"`
 	// Omitted leaves the current headers alone, an explicit {} clears them.

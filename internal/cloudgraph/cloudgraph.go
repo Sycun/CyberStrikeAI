@@ -35,11 +35,11 @@ type Edge struct {
 }
 
 type EscalationPath struct {
-	Platform string   `json:"platform"`
-	Principal string  `json:"principal"`
-	Target   string   `json:"target"`
-	Hops     int      `json:"hops"`
-	Steps    []string `json:"steps"`
+	Platform  string   `json:"platform"`
+	Principal string   `json:"principal"`
+	Target    string   `json:"target"`
+	Hops      int      `json:"hops"`
+	Steps     []string `json:"steps"`
 }
 
 type Graph struct {

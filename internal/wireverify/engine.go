@@ -39,13 +39,13 @@ type RequestTemplate struct {
 }
 
 type ObservedExchange struct {
-	EvidenceID  string      `json:"evidence_id,omitempty"`
-	Status      int         `json:"status"`
-	ContentType string      `json:"content_type,omitempty"`
-	Headers     http.Header `json:"-"`
-	Body        string      `json:"-"`
+	EvidenceID  string          `json:"evidence_id,omitempty"`
+	Status      int             `json:"status"`
+	ContentType string          `json:"content_type,omitempty"`
+	Headers     http.Header     `json:"-"`
+	Body        string          `json:"-"`
 	NormWords   map[string]bool `json:"-"`
-	DurationMS  int64       `json:"duration_ms"`
+	DurationMS  int64           `json:"duration_ms"`
 }
 
 type Engine struct {
@@ -632,12 +632,12 @@ func (e *Engine) InspectJWTOIDC(ctx context.Context, projID, convID string, tpl 
 			var meta map[string]any
 			_ = json.Unmarshal([]byte(obs.Body), &meta)
 			oidcInfo = map[string]any{
-				"checked":                         true,
-				"status":                          obs.Status,
-				"issuer":                          meta["issuer"],
-				"jwks_uri":                        meta["jwks_uri"],
-				"id_token_signing_alg_values":     meta["id_token_signing_alg_values_supported"],
-				"evidence_id":                     obs.EvidenceID,
+				"checked":                     true,
+				"status":                      obs.Status,
+				"issuer":                      meta["issuer"],
+				"jwks_uri":                    meta["jwks_uri"],
+				"id_token_signing_alg_values": meta["id_token_signing_alg_values_supported"],
+				"evidence_id":                 obs.EvidenceID,
 			}
 		}
 	}

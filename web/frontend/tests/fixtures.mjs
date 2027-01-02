@@ -119,6 +119,7 @@ function makeReads(session) {
         [`/api/vulnerabilities/${VULNERABILITY.id}/context`]: { vulnerability: VULNERABILITY, history: [], members: [], assets: [] },
         [`/api/vulnerabilities/${VULNERABILITY.id}`]: VULNERABILITY,
         '/api/batch-tasks': { queues: [], total: 0, page: 1 },
+        '/api/tasks/unified': { items: [] },
         '/api/monitor/stats': monitor,
         '/api/monitor': { ...monitor, executions: [], total: 0, page: 1, retentionDays: 30 },
         '/api/monitor/calls-timeline': { points: [], summary: { totalCalls: 10, peak: 0 } },
@@ -174,14 +175,17 @@ function makeReads(session) {
         '/api/terminal-sessions': { sessions: [] },
         [`/api/conversations/${CONVERSATION.id}`]: CONVERSATION,
         [`/api/conversations/${CONVERSATION.id}/plan-tasks`]: { tasks: [], total: 0, completed: 0, running: false },
+        [`/api/conversations/${CONVERSATION.id}/task-links`]: { items: [] },
         '/api/deep-assessments': { tasks: [ASSESSMENT], has_more: false },
         [`/api/deep-assessments/${ASSESSMENT.id}`]: { task: ASSESSMENT, intent_counts: {}, step_total: 0 },
+        [`/api/tasks/deep_assessment/${ASSESSMENT.id}/conversations`]: { items: [] },
         [`/api/deep-assessments/${ASSESSMENT.id}/coverage`]: EMPTY_COVERAGE,
         [`/api/deep-assessments/${ASSESSMENT.id}/ledger`]: EMPTY_LEDGER,
         [`/api/deep-assessments/${ASSESSMENT.id}/credentials`]: { credentials: [] },
         [`/api/deep-assessments/${ASSESSMENT.id}/surface-items`]: { items: [], has_more: false },
         '/api/deep-assessments/options': { models: [], roles: [], projects: [PROJECT] },
         '/api/plugins/catalog': { items: [], hidden_builtins: 0 },
+        '/api/plugins/catalog/updates': { items: [] },
         '/api/plugins/installs': { items: [] },
         '/api/plugins/llm/channels': { channels: [], default_channel: '' },
         '/api/assets': { assets: [], total: 0, page: 1, page_size: 20 },
@@ -249,6 +253,7 @@ class MockApi {
         this.respond('POST', '/api/agent/stream', () => {
             this.reads.set(`/api/conversations/${STREAM_ID}`, conversation);
             this.reads.set(`/api/conversations/${STREAM_ID}/plan-tasks`, { tasks: [], total: 0, completed: 0, running: false });
+            this.reads.set(`/api/conversations/${STREAM_ID}/task-links`, { items: [] });
             this.reads.set('/api/conversations', url => conversationListFixture([conversation, CONVERSATION], url));
             const events = [
                 { type: 'conversation', data: { conversationId: STREAM_ID } },
@@ -288,6 +293,8 @@ class MockApi {
             } else if (method === 'GET' && this.reads.has(url.pathname)) {
                 const value = this.reads.get(url.pathname);
                 response = { json: typeof value === 'function' ? value(url) : value };
+            } else if (method === 'GET' && (/^\/api\/conversations\/[^/]+\/task-links$/.test(url.pathname) || /^\/api\/tasks\/[^/]+\/[^/]+\/conversations$/.test(url.pathname))) {
+                response = { json: { items: [] } };
             } else {
                 this.unexpected.push(`Unregistered API (not forwarded): ${key}${url.search}`);
                 response = { status: 501, json: { error: `Missing Playwright fixture: ${key}` } };

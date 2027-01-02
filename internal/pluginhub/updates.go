@@ -27,11 +27,11 @@ type CatalogUpdateInfo struct {
 }
 
 type catalogUpdateCache struct {
-	mu          sync.Mutex
-	checkedAt   time.Time
-	items       map[string]CatalogUpdateInfo
-	apiBaseURL  string
-	httpClient  *http.Client
+	mu         sync.Mutex
+	checkedAt  time.Time
+	items      map[string]CatalogUpdateInfo
+	apiBaseURL string
+	httpClient *http.Client
 }
 
 var globalUpdateCache = &catalogUpdateCache{

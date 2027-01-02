@@ -28,12 +28,12 @@ type PoCParameter struct {
 }
 
 type PoCExpected struct {
-	StatusCode    int      `json:"status_code"`
-	ContentType   string   `json:"content_type,omitempty"`
-	LocationPref  string   `json:"location_prefix,omitempty"`
-	MinBodyBytes  int      `json:"min_body_bytes,omitempty"`
-	BodyContains  []string `json:"body_contains,omitempty"`
-	BodyExcludes  []string `json:"body_excludes,omitempty"`
+	StatusCode   int      `json:"status_code"`
+	ContentType  string   `json:"content_type,omitempty"`
+	LocationPref string   `json:"location_prefix,omitempty"`
+	MinBodyBytes int      `json:"min_body_bytes,omitempty"`
+	BodyContains []string `json:"body_contains,omitempty"`
+	BodyExcludes []string `json:"body_excludes,omitempty"`
 }
 
 type PoCStep struct {

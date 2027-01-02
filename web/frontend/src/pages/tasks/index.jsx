@@ -32,7 +32,7 @@ export default function TasksPage() {
 
     const [params, setParams] = useSearchParams();
     const selectedId = params.get('id') || '';
-    const tab = params.get('tab') || (selectedId ? 'queues' : 'unified');
+    const tab = params.get('tab') || 'queues';
 
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
@@ -76,7 +76,7 @@ export default function TasksPage() {
     }, [params, setParams]);
 
     useEffect(() => {
-        if (!['unified', 'queues', 'live'].includes(tab)) navigate(undefined, 'unified');
+        if (!['queues', 'unified', 'live'].includes(tab)) navigate(undefined, 'queues');
     }, [tab, navigate]);
 
     const refresh = () => setRev(value => value + 1);
@@ -325,8 +325,8 @@ export default function TasksPage() {
                 activeKey={tab}
                 onChange={key => navigate(undefined, key)}
                 tabList={[
-                    { itemKey: 'unified', tab: t('taskCenter.unifiedTabTitle', null, '全局派单总览') },
                     { itemKey: 'queues', tab: t('tasks.batchQueueTitle', null, '批量任务队列') },
+                    { itemKey: 'unified', tab: t('taskCenter.unifiedTabTitle', null, '全局派单总览') },
                     { itemKey: 'live', tab: t('tasks.liveTab') }
                 ]}
                 className="task-tabs"

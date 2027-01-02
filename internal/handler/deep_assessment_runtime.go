@@ -1595,6 +1595,7 @@ func (r *deepAssessmentRuntime) trackStepActivity(task, step string, event agent
 	control.activity = deepassessment.SessionActivity{Stage: stage, Tool: tool, UpdatedAt: time.Now().UTC()}
 	control.activityMu.Unlock()
 }
+
 // ResolveAssessmentSessionByConversation looks up (assessmentID, stepID) for an active worker conversation.
 func (h *AgentHandler) ResolveAssessmentSessionByConversation(convID string) (string, string) {
 	if h == nil || h.db == nil || strings.TrimSpace(convID) == "" {

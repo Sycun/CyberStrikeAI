@@ -94,11 +94,11 @@ type Symbol struct {
 }
 
 type CallEdge struct {
-	Caller   string `json:"caller"`
-	Callee   string `json:"callee"`
-	File     string `json:"file"`
-	Line     int    `json:"line"`
-	Snippet  string `json:"snippet"`
+	Caller  string `json:"caller"`
+	Callee  string `json:"callee"`
+	File    string `json:"file"`
+	Line    int    `json:"line"`
+	Snippet string `json:"snippet"`
 }
 
 type RouteBinding struct {
@@ -110,15 +110,15 @@ type RouteBinding struct {
 }
 
 type DataflowPath struct {
-	Category     string   `json:"category"`
-	EntrySymbol  string   `json:"entry_symbol"`
-	EntryFile    string   `json:"entry_file"`
-	EntryLine    int      `json:"entry_line"`
-	SinkSymbol   string   `json:"sink_symbol"`
-	SinkFile     string   `json:"sink_file"`
-	SinkLine     int      `json:"sink_line"`
-	CallChain    []string `json:"call_chain"`
-	SinkPreview  string   `json:"sink_preview"`
+	Category    string   `json:"category"`
+	EntrySymbol string   `json:"entry_symbol"`
+	EntryFile   string   `json:"entry_file"`
+	EntryLine   int      `json:"entry_line"`
+	SinkSymbol  string   `json:"sink_symbol"`
+	SinkFile    string   `json:"sink_file"`
+	SinkLine    int      `json:"sink_line"`
+	CallChain   []string `json:"call_chain"`
+	SinkPreview string   `json:"sink_preview"`
 }
 
 type Index struct {
@@ -127,7 +127,7 @@ type Index struct {
 	ByName  map[string][]Symbol
 	Calls   []CallEdge
 	Routes  []RouteBinding
-	sources map[string]Symbol   // symbolName -> source location
+	sources map[string]Symbol // symbolName -> source location
 	sinks   []sinkSite
 }
 
