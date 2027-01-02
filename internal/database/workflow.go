@@ -474,6 +474,39 @@ func (db *DB) ListWorkflowRunsAwaitingHITLFiltered(conversationID string, limit 
 	return out, rows.Err()
 }
 
+// ListRecentWorkflowRuns returns recent workflow runs with optional project and status filtering.
+func (db *DB) ListRecentWorkflowRuns(projectID, status string, limit int) ([]*WorkflowRun, error) {
+	if limit <= 0 {
+		limit = 30
+	}
+	query := `SELECT ` + workflowRunColumns + ` FROM workflow_runs WHERE 1=1`
+	var args []any
+	if pid := strings.TrimSpace(projectID); pid != "" {
+		query += ` AND project_id = ?`
+		args = append(args, pid)
+	}
+	if st := strings.TrimSpace(status); st != "" && st != "all" {
+		query += ` AND status = ?`
+		args = append(args, st)
+	}
+	query += ` ORDER BY started_at DESC LIMIT ?`
+	args = append(args, limit)
+	rows, err := db.Query(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("查询工作流运行列表失败: %w", err)
+	}
+	defer rows.Close()
+	var out []*WorkflowRun
+	for rows.Next() {
+		row, err := scanWorkflowRun(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
 func nullString(v string) interface{} {
 	v = strings.TrimSpace(v)
 	if v == "" {

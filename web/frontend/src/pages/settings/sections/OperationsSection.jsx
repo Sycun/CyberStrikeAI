@@ -18,6 +18,8 @@ export default function OperationsSection() {
     const [redlineBusy, setRedlineBusy] = useState(false);
     const [redlineModalOpen, setRedlineModalOpen] = useState(false);
     const [legalChecks, setLegalChecks] = useState({ laws: false, auth: false, liability: false });
+    const [oobStatus, setOobStatus] = useState(null);
+    const [oobBusy, setOobBusy] = useState(false);
     useEffect(() => { if (resource.data) setForm(resource.data); }, [resource.data]);
     if (!canRead) return <PermissionBanner permission="config:read" />;
     if (resource.loading) return <LoadingBlock />;
@@ -33,6 +35,8 @@ export default function OperationsSection() {
         return next;
     });
     const sandbox = (key, value) => setForm(prev => ({ ...prev, sandbox: { ...prev.sandbox, [key]: value } }));
+    const updateOob = (key, value) => setForm(prev => ({ ...prev, oob: { ...(prev.oob || {}), [key]: value } }));
+    const updatePurple = (key, value) => setForm(prev => ({ ...prev, purple_team: { ...(prev.purple_team || {}), [key]: value } }));
     const save = async () => {
         setBusy(true); setError(null);
         try {
@@ -49,7 +53,8 @@ export default function OperationsSection() {
         ['script_review', t('operations.scriptReview', null, '审批时审查脚本快照')],
         ['allow_private_http', t('operations.allowPrivateHttp', null, '允许 HTTP 请求工具访问私网目标')],
         ['asset_enrich_enabled', t('operations.assetEnrichEnabled')],
-        ['asset_enrich_http_probe', t('operations.assetEnrichHttpProbe')]
+        ['asset_enrich_http_probe', t('operations.assetEnrichHttpProbe')],
+        ['clean_room_retest', t('operations.cleanRoomRetest', null, '默认采用净室盲测复验（剥离历史推理偏见）')]
     ];
     const redlineEnabled = redlineRes.data ? Boolean(redlineRes.data.enabled) : true;
     const handleToggleRedline = async nextEnabled => {
@@ -186,6 +191,166 @@ export default function OperationsSection() {
             </Typography.Paragraph>
         </SectionCard>
         <SectionCard
+            title={t('operations.phase3Title', null, '被动流量情报、带外回调（OOB）与紫队遥测')}
+            description={t('operations.phase3Desc', null, '所有执行入口共享：被动流量线索提取与登录锁定熔断、双模带外验证监听器，以及 SIEM/WAF 告警回流关联。')}
+        >
+            <Space wrap spacing={24}>
+                <Space>
+                    <Switch
+                        aria-label={t('operations.trafficIntelEnabled', null, '启用被动流量情报提取与登录熔断')}
+                        checked={form.traffic_intel_enabled !== false}
+                        disabled={locked}
+                        onChange={v => update('traffic_intel_enabled', Boolean(v))}
+                    />
+                    <Typography.Text>{t('operations.trafficIntelEnabled', null, '启用被动流量情报提取与登录熔断')}</Typography.Text>
+                </Space>
+                <Space>
+                    <Switch
+                        aria-label={t('operations.oobEnabled', null, '启用带外回调验证引擎（OOB）')}
+                        checked={Boolean(form.oob?.enabled)}
+                        disabled={locked}
+                        onChange={v => updateOob('enabled', Boolean(v))}
+                    />
+                    <Typography.Text>{t('operations.oobEnabled', null, '启用带外回调验证引擎（OOB）')}</Typography.Text>
+                </Space>
+                <Space>
+                    <Switch
+                        aria-label={t('operations.purpleTeamEnabled', null, '启用紫队防御告警关联')}
+                        checked={Boolean(form.purple_team?.enabled)}
+                        disabled={locked}
+                        onChange={v => updatePurple('enabled', Boolean(v))}
+                    />
+                    <Typography.Text>{t('operations.purpleTeamEnabled', null, '启用紫队防御告警关联')}</Typography.Text>
+                </Space>
+            </Space>
+
+            <div className="settings-vision-grid" style={{ marginTop: 16 }}>
+                <label className="settings-field">
+                    {t('operations.loginGuardMaxFailures', null, '同端点连续登录失败熔断阈值')}
+                    <Input
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={String(form.login_guard_max_failures || 5)}
+                        disabled={locked}
+                        onChange={v => update('login_guard_max_failures', Number(v))}
+                    />
+                </label>
+                <label className="settings-field">
+                    {t('operations.oobHttpAddr', null, '内置 OOB HTTP 监听地址')}
+                    <Input
+                        value={form.oob?.http_listen_addr || ''}
+                        disabled={locked}
+                        placeholder="0.0.0.0:8998"
+                        onChange={v => updateOob('http_listen_addr', v)}
+                    />
+                </label>
+                <label className="settings-field">
+                    {t('operations.oobDnsAddr', null, '内置 OOB DNS 监听地址')}
+                    <Input
+                        value={form.oob?.dns_listen_addr || ''}
+                        disabled={locked}
+                        placeholder="0.0.0.0:8853"
+                        onChange={v => updateOob('dns_listen_addr', v)}
+                    />
+                </label>
+                <label className="settings-field">
+                    {t('operations.oobPublicDomain', null, 'OOB 公网回调域名')}
+                    <Input
+                        value={form.oob?.public_domain || ''}
+                        disabled={locked}
+                        placeholder="oob.example.com"
+                        onChange={v => updateOob('public_domain', v)}
+                    />
+                </label>
+                <label className="settings-field">
+                    {t('operations.oobPublicHttpUrl', null, 'OOB 公网 HTTP 基址')}
+                    <Input
+                        value={form.oob?.public_http_base_url || ''}
+                        disabled={locked}
+                        placeholder="http://oob.example.com:8998"
+                        onChange={v => updateOob('public_http_base_url', v)}
+                    />
+                </label>
+                <label className="settings-field">
+                    {t('operations.oobInteractshUrl', null, '外部自建 Interactsh 服务地址（可选）')}
+                    <Input
+                        value={form.oob?.interactsh_server_url || ''}
+                        disabled={locked}
+                        placeholder="https://oast.internal.example"
+                        onChange={v => updateOob('interactsh_server_url', v)}
+                    />
+                </label>
+                <label className="settings-field">
+                    {t('operations.oobInteractshToken', null, 'Interactsh 访问凭据（可选）')}
+                    <Input
+                        mode="password"
+                        autoComplete="new-password"
+                        value={form.oob?.interactsh_token || ''}
+                        disabled={locked}
+                        onChange={v => updateOob('interactsh_token', v)}
+                    />
+                </label>
+                <label className="settings-field">
+                    {t('operations.purpleWindowSec', null, '紫队告警关联时间窗（秒）')}
+                    <Input
+                        type="number"
+                        min={10}
+                        max={3600}
+                        value={String(form.purple_team?.correlation_window_seconds || 180)}
+                        disabled={locked}
+                        onChange={v => updatePurple('correlation_window_seconds', Number(v))}
+                    />
+                </label>
+                <label className="settings-field">
+                    {t('operations.otelEndpoint', null, 'OpenTelemetry OTLP 导出端点（可选）')}
+                    <Input
+                        value={form.otel_endpoint || ''}
+                        disabled={locked}
+                        placeholder="http://127.0.0.1:4318/v1/traces"
+                        onChange={v => update('otel_endpoint', v)}
+                    />
+                </label>
+            </div>
+
+            <Space wrap style={{ marginTop: 12 }}>
+                <Button
+                    loading={oobBusy}
+                    onClick={async () => {
+                        setOobBusy(true);
+                        setError(null);
+                        try {
+                            setOobStatus(await api.get('/oob/status'));
+                        } catch (e) {
+                            setError(e);
+                        } finally {
+                            setOobBusy(false);
+                        }
+                    }}
+                >
+                    {t('operations.checkOobStatus', null, '检查 OOB 回调监听器状态')}
+                </Button>
+                {oobStatus && (
+                    <Space wrap spacing={6}>
+                        <Tag color={oobStatus.enabled ? 'green' : 'grey'}>
+                            {oobStatus.enabled
+                                ? t('operations.oobStateActive', null, 'OOB 已启用')
+                                : t('operations.oobStateDisabled', null, 'OOB 未启用')}
+                        </Tag>
+                        {oobStatus.http_listen_addr && (
+                            <Tag color="cyan">{`HTTP: ${oobStatus.http_listen_addr}`}</Tag>
+                        )}
+                        {oobStatus.dns_listen_addr && (
+                            <Tag color="purple">{`DNS: ${oobStatus.dns_listen_addr}`}</Tag>
+                        )}
+                        {oobStatus.interactsh_configured && (
+                            <Tag color="blue">{t('operations.oobInteractshReady', null, '外部 Interactsh 已配置')}</Tag>
+                        )}
+                    </Space>
+                )}
+            </Space>
+        </SectionCard>
+        <SectionCard
             title={t('operations.sandboxTitle', null, '任务容器')}
             description={t('operations.sandboxDesc', null, 'Pi 使用原生工具及 operations 接口；命令在独立非 root Docker 容器内执行，关闭后沿用现有进程治理。')}
         >
@@ -202,6 +367,15 @@ export default function OperationsSection() {
                         onChange={v => sandbox('egress_mitm_enabled', v)}
                     />
                     <Typography.Text>{t('operations.sandboxMitmEnabled')}</Typography.Text>
+                </Space>
+                <Space>
+                    <Switch
+                        aria-label={t('operations.sandboxLandlockEnabled', null, '启用 Linux Landlock 最小文件系统基线')}
+                        checked={!!form.sandbox?.landlock_enabled}
+                        disabled={locked}
+                        onChange={v => sandbox('landlock_enabled', v)}
+                    />
+                    <Typography.Text>{t('operations.sandboxLandlockEnabled', null, '启用 Linux Landlock 最小文件系统基线')}</Typography.Text>
                 </Space>
             </Space>
             {form.sandbox?.egress_mitm_enabled && (

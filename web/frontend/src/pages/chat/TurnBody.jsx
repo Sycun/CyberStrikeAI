@@ -306,7 +306,9 @@ const TurnBody = memo(function TurnBody({
     streaming = false,
     openReasoning = false,
     isAssistant = false,
-    onOpenTerminalSession
+    onOpenTerminalSession,
+    linkedTasksByKey = null,
+    onTaskUpdated
 }) {
     const { t } = useI18n();
     const list = Array.isArray(blocks) ? blocks : [];
@@ -355,9 +357,15 @@ const TurnBody = memo(function TurnBody({
                     );
                 }
                 if (block.kind === 'task_card') {
+                    const taskKey = `${block.task?.task_kind || 'deep_assessment'}:${block.task?.task_id || ''}`;
+                    const hydratedTask = (linkedTasksByKey && linkedTasksByKey.get(taskKey)) || block.task;
                     return (
                         <StreamStep key={block.id} streaming={streaming}>
-                            <TaskDispatchCard task={block.task} conversationId={block.conversationId} />
+                            <TaskDispatchCard
+                                task={hydratedTask}
+                                conversationId={block.conversationId}
+                                onUpdated={onTaskUpdated}
+                            />
                         </StreamStep>
                     );
                 }

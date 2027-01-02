@@ -41,7 +41,8 @@ type AIChannelUpdate struct {
 	ContextProfile      *string `json:"context_profile,omitempty"`
 	ContextWindow       *int    `json:"context_window,omitempty"`
 	MaxTotalTokens      *int    `json:"max_total_tokens,omitempty"`
-	MaxCompletionTokens *int    `json:"max_completion_tokens,omitempty"`
+	MaxCompletionTokens *int                        `json:"max_completion_tokens,omitempty"`
+	CacheAffinity       *config.CacheAffinityConfig `json:"cache_affinity,omitempty"`
 	// Omitted leaves the current headers alone, an explicit {} clears them.
 	Headers *map[string]string `json:"headers,omitempty"`
 }
@@ -146,7 +147,9 @@ func (u AIChannelUpdate) merge(cfg *config.Config) (*config.AIConfig, error) {
 	}
 	// Prevent credential exfiltration if BaseURL origin changes without supplying a fresh APIKey.
 	if !u.Create && stored.APIKey != "" && stored.APIKey != maskedSecret && !sameAIChannelEndpointOrigin(ch.BaseURL, stored.BaseURL) {
-		if u.APIKey == nil || strings.TrimSpace(*u.APIKey) == "" || strings.TrimSpace(*u.APIKey) == maskedSecret {
+		if u.APIKey == nil {
+			ch.APIKey = ""
+		} else if strings.TrimSpace(*u.APIKey) == "" || strings.TrimSpace(*u.APIKey) == maskedSecret {
 			return nil, fmt.Errorf("通道地址（BaseURL）已变更，为防止已保存凭据泄露，请重新填写 API Key")
 		}
 	}
@@ -196,6 +199,33 @@ func (u AIChannelUpdate) merge(cfg *config.Config) (*config.AIConfig, error) {
 			}
 			*field.target = *field.value
 		}
+	}
+	if u.CacheAffinity != nil {
+		ca := config.CacheAffinityConfig{
+			SessionHeaderMode:   strings.ToLower(strings.TrimSpace(u.CacheAffinity.SessionHeaderMode)),
+			SessionHeaderKey:    strings.TrimSpace(u.CacheAffinity.SessionHeaderKey),
+			SessionRecoveryMode: strings.ToLower(strings.TrimSpace(u.CacheAffinity.SessionRecoveryMode)),
+			PromptCacheKeyMode:  strings.ToLower(strings.TrimSpace(u.CacheAffinity.PromptCacheKeyMode)),
+		}
+		switch ca.SessionHeaderMode {
+		case "", "auto", "off", "custom":
+		default:
+			return nil, fmt.Errorf("session_header_mode 无效（仅支持 auto、off、custom 或留空）")
+		}
+		if ca.SessionHeaderMode == "custom" && ca.SessionHeaderKey == "" {
+			return nil, fmt.Errorf("自定义会话路由头模式下请填写 Header 名称")
+		}
+		switch ca.SessionRecoveryMode {
+		case "", "auto", "off":
+		default:
+			return nil, fmt.Errorf("session_recovery_mode 无效（仅支持 auto、off 或留空）")
+		}
+		switch ca.PromptCacheKeyMode {
+		case "", "auto", "off", "session":
+		default:
+			return nil, fmt.Errorf("prompt_cache_key_mode 无效（仅支持 auto、off、session 或留空）")
+		}
+		ch.CacheAffinity = ca
 	}
 	if u.MakeDefault {
 		ai.DefaultChannel = id

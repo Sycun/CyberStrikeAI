@@ -44,6 +44,12 @@ func (s ConversationLists) topLevelWhere(f conversation.ChatFilter) (string, []a
 }
 
 func (s ConversationLists) ChatRows(f conversation.ChatFilter, sortBy string, limit, offset int) ([]conversation.Summary, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
 	where, args := s.topLevelWhere(f)
 	orderClause := conversationOrderClause(sortBy, "c")
 	args = append(args, limit, offset)
@@ -98,6 +104,12 @@ func (s ConversationLists) CheckProject(id string) error {
 }
 
 func (s ConversationLists) ProjectRows(id, archived string, limit, offset int) ([]conversation.Summary, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	if offset < 0 {
+		offset = 0
+	}
 	f := conversation.ChatFilter{ProjectID: id, Archived: archived, Scope: RBACScopeAll}
 	return s.ChatRows(f, "updated_at", limit, offset)
 }

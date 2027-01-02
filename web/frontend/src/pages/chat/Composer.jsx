@@ -71,13 +71,15 @@ export default function Composer({
             : null),
         [agentProfile, mode, profilesList]
     );
-    const modeOptions = useMemo(() => {
-        const baseModes = [
-            {
-                value: 'dispatch',
-                title: t('chat.agentModeDispatch', null, '指挥官派单（总控推荐）'),
-                description: t('chat.agentModeDispatchHint', null, '对话仅做态势研判、范围核对与立项派单，耗时扫描统一交由后台任务执行')
-            },
+    const modeGroups = useMemo(() => {
+        const dispatchItem = {
+            value: 'dispatch',
+            title: t('chat.agentModeDispatch', null, '总控派单（默认）'),
+            badge: t('chat.modeBadgeDefault', null, '默认'),
+            badgeColor: 'cyan',
+            description: t('chat.agentModeDispatchHint', null, '对话聚焦研判、定界与任务编排，耗时测试统一派发至后台引擎持久化执行')
+        };
+        const directModes = [
             {
                 value: 'single',
                 title: t('chat.agentModePiSingle', null, '单代理（直连执行）'),
@@ -99,35 +101,30 @@ export default function Composer({
                 description: t('chat.agentModeSupervisorHint', null, '专家路由场景：监督者通过 transfer 动态分派多个专业子代理')
             }
         ];
-        const toOption = ({ value, title, description }) => ({
-            value,
-            title,
-            label: (
-                <span className="chat-mode-option">
-                    <span>{title}</span>
-                    {description ? <span className="chat-mode-option-description">{description}</span> : null}
-                </span>
-            )
-        });
-        const items = [];
-        for (const base of baseModes) {
-            items.push(toOption(base));
-            if (onAgentProfileChange && base.value !== 'single' && base.value !== 'dispatch') {
-                for (const item of profilesList) {
-                    if (item.is_default || item.mode !== base.value) continue;
-                    const scope = Array.isArray(item.subagents) && item.subagents.length && item.mode !== 'plan_execute'
-                        ? t('agentProfiles.scoped', { count: item.subagents.length }, `限定 ${item.subagents.length} 个子智能体`)
-                        : '';
-                    items.push(toOption({
-                        value: `profile:${item.id}`,
-                        title: item.name || item.id,
-                        description: [scope, item.description].filter(Boolean).join(' · ')
-                    }));
-                }
+        const playbooks = [];
+        if (onAgentProfileChange) {
+            for (const item of profilesList) {
+                if (item.is_default || item.mode === 'single' || item.mode === 'dispatch') continue;
+                const scope = Array.isArray(item.subagents) && item.subagents.length && item.mode !== 'plan_execute'
+                    ? t('agentProfiles.scoped', { count: item.subagents.length }, `限定 ${item.subagents.length} 个子智能体`)
+                    : '';
+                playbooks.push({
+                    value: `profile:${item.id}`,
+                    title: item.name || item.id,
+                    badge: t('chat.modeBadgePlaybook', null, '剧本'),
+                    badgeColor: 'purple',
+                    description: [scope, item.description].filter(Boolean).join(' · ')
+                });
             }
         }
-        return items;
+        return { dispatchItem, directModes, playbooks };
     }, [onAgentProfileChange, profilesList, t]);
+    const selectedModeTitle = useMemo(() => {
+        if (activeProfile) return activeProfile.name || activeProfile.id;
+        if (mode === 'dispatch') return t('chat.agentModeDispatchShort', null, '总控派单');
+        const matched = modeGroups.directModes.find(item => item.value === mode);
+        return matched?.title || mode;
+    }, [activeProfile, mode, modeGroups.directModes, t]);
     const handleModeSelect = nextValue => {
         const raw = String(nextValue || '');
         if (raw.startsWith('profile:')) {
@@ -253,8 +250,7 @@ export default function Composer({
                         <span id={modeLabelId} hidden>{t('chat.agentModeSelectAria', null, '选择对话执行模式')}</span>
                         <Select
                             value={activeProfile ? `profile:${activeProfile.id}` : mode}
-                            optionList={modeOptions}
-                            renderSelectedItem={option => <span title={option.title}>{option.title}</span>}
+                            renderSelectedItem={() => <span title={selectedModeTitle}>{selectedModeTitle}</span>}
                             onChange={handleModeSelect}
                             prefix={activeProfile ? <IconApartment aria-hidden="true" /> : <IconDesktop aria-hidden="true" />}
                             className="chat-context-select chat-composer-mode"
@@ -264,7 +260,46 @@ export default function Composer({
                             position="topLeft"
                             aria-labelledby={modeLabelId}
                             disabled={busy || blocked}
-                        />
+                        >
+                            <Select.OptGroup label={t('chat.modeGroupDispatch', null, '总控调度')}>
+                                <Select.Option value={modeGroups.dispatchItem.value} title={modeGroups.dispatchItem.title}>
+                                    <span className="chat-mode-option" title={modeGroups.dispatchItem.description}>
+                                        <span className="chat-mode-option-head">
+                                            <span className="chat-mode-option-title">{modeGroups.dispatchItem.title}</span>
+                                            <Tag size="small" color={modeGroups.dispatchItem.badgeColor}>{modeGroups.dispatchItem.badge}</Tag>
+                                        </span>
+                                        <span className="chat-mode-option-description">{modeGroups.dispatchItem.description}</span>
+                                    </span>
+                                </Select.Option>
+                            </Select.OptGroup>
+                            <Select.OptGroup label={t('chat.modeGroupDirect', null, '对话内直连执行')}>
+                                {modeGroups.directModes.map(item => (
+                                    <Select.Option key={item.value} value={item.value} title={item.title}>
+                                        <span className="chat-mode-option" title={item.description}>
+                                            <span className="chat-mode-option-head">
+                                                <span className="chat-mode-option-title">{item.title}</span>
+                                            </span>
+                                            {item.description ? <span className="chat-mode-option-description">{item.description}</span> : null}
+                                        </span>
+                                    </Select.Option>
+                                ))}
+                            </Select.OptGroup>
+                            {modeGroups.playbooks.length > 0 && (
+                                <Select.OptGroup label={t('chat.modeGroupPlaybooks', null, '专项多代理剧本')}>
+                                    {modeGroups.playbooks.map(item => (
+                                        <Select.Option key={item.value} value={item.value} title={item.title}>
+                                            <span className="chat-mode-option" title={item.description}>
+                                                <span className="chat-mode-option-head">
+                                                    <span className="chat-mode-option-title">{item.title}</span>
+                                                    <Tag size="small" color={item.badgeColor}>{item.badge}</Tag>
+                                                </span>
+                                                {item.description ? <span className="chat-mode-option-description">{item.description}</span> : null}
+                                            </span>
+                                        </Select.Option>
+                                    ))}
+                                </Select.OptGroup>
+                            )}
+                        </Select>
                         <span className="chat-context-divider" aria-hidden="true" />
                         <span id={projectLabelId} hidden>{t('chat.chooseWorkspace', null, '选择会话工作区')}</span>
                         <Select

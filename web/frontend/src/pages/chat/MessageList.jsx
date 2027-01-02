@@ -57,7 +57,7 @@ function useElapsed(startedAt, endedAt, active) {
     return `${minutes}m${seconds % 60}s`;
 }
 
-const MessageRow = memo(function MessageRow({ message, canDelete, onDeleteTurn, onOpenTerminalSession }) {
+const MessageRow = memo(function MessageRow({ message, canDelete, onDeleteTurn, onOpenTerminalSession, linkedTasksByKey, onTaskUpdated }) {
     const t = useT();
     const isUser = message.role === 'user';
     const isSystem = message.role === 'system';
@@ -99,14 +99,24 @@ const MessageRow = memo(function MessageRow({ message, canDelete, onDeleteTurn, 
                     </span>
                 </div>
                 {content || blocks.length > 0
-                    ? <TurnBody text={content} blocks={blocks} events={null} isAssistant={!isUser} onOpenTerminalSession={onOpenTerminalSession} />
+                    ? (
+                        <TurnBody
+                            text={content}
+                            blocks={blocks}
+                            events={null}
+                            isAssistant={!isUser}
+                            onOpenTerminalSession={onOpenTerminalSession}
+                            linkedTasksByKey={linkedTasksByKey}
+                            onTaskUpdated={onTaskUpdated}
+                        />
+                    )
                     : <Text type="tertiary">—</Text>}
             </div>
         </div>
     );
 });
 
-function LiveRow({ live, onOpenTerminalSession }) {
+function LiveRow({ live, onOpenTerminalSession, linkedTasksByKey, onTaskUpdated }) {
     const t = useT();
     const meta = LIVE_STATUS_META[live.status] || LIVE_STATUS_META.streaming;
     const elapsed = useElapsed(live.startedAt, live.endedAt, live.status === 'streaming');
@@ -133,6 +143,8 @@ function LiveRow({ live, onOpenTerminalSession }) {
                     streaming={live.status === 'streaming'}
                     openReasoning={live.status === 'streaming'}
                     onOpenTerminalSession={onOpenTerminalSession}
+                    linkedTasksByKey={linkedTasksByKey}
+                    onTaskUpdated={onTaskUpdated}
                 />
                 {live.error && <div className="chat-live-error">{live.error}</div>}
                 {live.notice && <div className="chat-live-notice">{live.notice}</div>}
@@ -154,7 +166,9 @@ export default function MessageList({
     onRetry,
     canDelete,
     onDeleteTurn,
-    onOpenTerminalSession
+    onOpenTerminalSession,
+    linkedTasksByKey = null,
+    onTaskUpdated
 }) {
     const t = useT();
     const scrollRef = useRef(null);
@@ -278,9 +292,18 @@ export default function MessageList({
                         canDelete={canDelete}
                         onDeleteTurn={onDeleteTurn}
                         onOpenTerminalSession={onOpenTerminalSession}
+                        linkedTasksByKey={linkedTasksByKey}
+                        onTaskUpdated={onTaskUpdated}
                     />
                 ))}
-                {live && <LiveRow live={live} onOpenTerminalSession={onOpenTerminalSession} />}
+                {live && (
+                    <LiveRow
+                        live={live}
+                        onOpenTerminalSession={onOpenTerminalSession}
+                        linkedTasksByKey={linkedTasksByKey}
+                        onTaskUpdated={onTaskUpdated}
+                    />
+                )}
                 {error && !loading && (
                     <Button icon={<IconRefresh />} theme="borderless" onClick={onRetry} className="chat-retry-inline">
                         {t('common.refresh', null, '刷新')}

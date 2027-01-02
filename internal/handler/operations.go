@@ -189,12 +189,46 @@ func (h *ConfigHandler) RegisterOperationsRoutes(r *gin.RouterGroup) {
 	o.registerPhase3Routes(r)
 	o.registerPhase4Routes(r)
 }
-func (h *OperationsHandler) GetConfig(c *gin.Context) { c.JSON(200, h.Store.Config()) }
+func maskOperationsSecrets(cfg config.OperationsConfig) config.OperationsConfig {
+	if strings.TrimSpace(cfg.OOB.InteractshToken) != "" {
+		cfg.OOB.InteractshToken = maskedSecret
+	}
+	if strings.TrimSpace(cfg.PurpleTeam.WebhookSharedSecret) != "" {
+		cfg.PurpleTeam.WebhookSharedSecret = maskedSecret
+	}
+	if strings.TrimSpace(cfg.Sandbox.DockerProxyToken) != "" {
+		cfg.Sandbox.DockerProxyToken = maskedSecret
+	}
+	return cfg
+}
+
+func (h *OperationsHandler) GetConfig(c *gin.Context) {
+	c.JSON(200, maskOperationsSecrets(h.Store.Config()))
+}
+
 func (h *OperationsHandler) UpdateConfig(c *gin.Context) {
 	var next config.OperationsConfig
 	if c.ShouldBindJSON(&next) != nil {
 		c.JSON(400, gin.H{"error": "无效的能力配置"})
 		return
+	}
+	prev := h.Store.Config()
+	if next.OOB.InteractshToken == maskedSecret {
+		if prev.OOB.InteractshToken != "" && !sameAIChannelEndpointOrigin(next.OOB.InteractshServerURL, prev.OOB.InteractshServerURL) {
+			c.JSON(400, gin.H{"error": "Interactsh 地址已变更，请重新填写 Interactsh Token"})
+			return
+		}
+		next.OOB.InteractshToken = prev.OOB.InteractshToken
+	}
+	if next.PurpleTeam.WebhookSharedSecret == maskedSecret {
+		next.PurpleTeam.WebhookSharedSecret = prev.PurpleTeam.WebhookSharedSecret
+	}
+	if next.Sandbox.DockerProxyToken == maskedSecret {
+		if prev.Sandbox.DockerProxyToken != "" && !sameAIChannelEndpointOrigin(next.Sandbox.DockerProxyURL, prev.Sandbox.DockerProxyURL) {
+			c.JSON(400, gin.H{"error": "Docker 代理地址已变更，请重新填写代理凭据"})
+			return
+		}
+		next.Sandbox.DockerProxyToken = prev.Sandbox.DockerProxyToken
 	}
 	next = evidence.Normalize(next)
 	if e := evidence.Validate(next); e != nil {
@@ -212,7 +246,7 @@ func (h *OperationsHandler) UpdateConfig(c *gin.Context) {
 	h.reconfigurePhase3Engines(next)
 	h.RegisterTools()
 	h.record(c, "configure", "更新全局研究、记录与执行能力", nil)
-	c.JSON(200, next)
+	c.JSON(200, maskOperationsSecrets(next))
 }
 func (h *OperationsHandler) visible(c *gin.Context, r evidence.Record) bool {
 	s, ok := security.CurrentSession(c)

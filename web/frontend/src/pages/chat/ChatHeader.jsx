@@ -9,7 +9,7 @@ import { EvidencePanel } from '../evidence';
 const { Title } = Typography;
 
 const MODE_TAG = {
-    dispatch: { key: 'chat.agentModeDispatchShort', label: '指挥官派单', color: 'cyan' },
+    dispatch: { key: 'chat.agentModeDispatchShort', label: '总控派单', color: 'cyan' },
     single: { key: 'chat.agentModePiSingle', label: '单代理', color: 'blue' },
     deep: { key: 'chat.agentModeDeep', label: 'Deep', color: 'purple' },
     plan_execute: { key: 'chat.agentModePlanExecuteLabel', label: 'Plan-Execute', color: 'orange' },
@@ -53,11 +53,12 @@ export default function ChatHeader({
                                 size="small"
                                 theme="light"
                                 type="tertiary"
+                                className="chat-header-mode-switch"
                                 onClick={onQuickToggleMode}
                             >
                                 {mode === 'dispatch'
                                     ? t('chat.switchToDirectBtn', null, '切至直连执行')
-                                    : t('chat.switchToDispatchBtn', null, '切回指挥官派单')}
+                                    : t('chat.switchToDispatchBtn', null, '切回总控派单')}
                             </Button>
                         )}
                         {hitlCount > 0 && (
@@ -76,12 +77,13 @@ export default function ChatHeader({
                 )}
                 {conversationId && mode !== 'dispatch' && onPromoteToTask && (
                     <Button
+                        size="small"
                         theme="light"
                         type="primary"
                         loading={promotingTask}
                         onClick={onPromoteToTask}
                     >
-                        {t('chat.promoteToTaskBtn', null, '升级为后台任务')}
+                        {t('chat.promoteToTaskBtn', null, '转为后台任务')}
                     </Button>
                 )}
                 {conversationId && conversation && canWrite && canWriteProject && onOpenLedger && (

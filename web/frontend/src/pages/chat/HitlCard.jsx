@@ -74,17 +74,17 @@ export default function HitlCard({ item, busy, readOnly, onApprove, onReject, on
                 {data.conversationId && <Text type="tertiary" size="small">{t('chat.review.conversation', { id: String(data.conversationId).slice(0, 8) })}</Text>}
             </div>
             {(data.effectiveCommand || data.primaryTarget) && (
-                <div className="chat-hitl-effective-box" style={{ marginBottom: 8, padding: '6px 10px', borderRadius: 6, background: 'var(--semi-color-fill-0)' }}>
+                <div className="chat-hitl-effective-box">
                     {data.primaryTarget && (
-                        <div>
+                        <div className="chat-hitl-effective-row">
                             <Text type="tertiary" size="small">{t('chat.review.targetLabel', null, '作用目标')}: </Text>
                             <Text code size="small">{data.primaryTarget}</Text>
                         </div>
                     )}
                     {data.effectiveCommand && (
-                        <div style={{ marginTop: data.primaryTarget ? 4 : 0 }}>
+                        <div className="chat-hitl-effective-cmd">
                             <Text type="tertiary" size="small">{t('chat.review.effectiveCommand', null, '实际执行命令')}: </Text>
-                            <pre className="chat-pre" style={{ margin: '4px 0 0' }}>{data.effectiveCommand}</pre>
+                            <pre className="chat-pre">{data.effectiveCommand}</pre>
                         </div>
                     )}
                 </div>

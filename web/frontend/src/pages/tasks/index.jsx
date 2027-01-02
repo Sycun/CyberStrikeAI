@@ -16,6 +16,7 @@ import { formatDateTime } from '../../lib/format';
 import QueueFormModal from './queue-form';
 import QueueDetailDrawer from './queue-detail';
 import LiveTasks from './live-tasks';
+import UnifiedTasksTab from './UnifiedTasksTab';
 import {
     QUEUE_STATUS_FILTERS, agentModeLabel, errText, errorProp, queueStats, queueStatusView
 } from './helpers';
@@ -31,7 +32,7 @@ export default function TasksPage() {
 
     const [params, setParams] = useSearchParams();
     const selectedId = params.get('id') || '';
-    const tab = params.get('tab') || 'queues';
+    const tab = params.get('tab') || (selectedId ? 'queues' : 'unified');
 
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
@@ -42,6 +43,7 @@ export default function TasksPage() {
     const [rev, setRev] = useState(0);
 
     const overview = useResource(() => api.get('/batch-tasks', { limit: 100, page: 1 }), [rev]);
+    const unifiedOverview = useResource(() => api.get('/tasks/unified'), [rev], { skip: tab !== 'unified' });
 
     const list = useResource(() => api.get('/batch-tasks', {
         limit: pageSize,
@@ -74,7 +76,7 @@ export default function TasksPage() {
     }, [params, setParams]);
 
     useEffect(() => {
-        if (tab !== 'queues' && tab !== 'live') navigate(undefined, 'queues');
+        if (!['unified', 'queues', 'live'].includes(tab)) navigate(undefined, 'unified');
     }, [tab, navigate]);
 
     const refresh = () => setRev(value => value + 1);
@@ -146,24 +148,57 @@ export default function TasksPage() {
         }
     });
 
-    const metrics = [
-        { id: 'queues', label: t('tasks.batchQueueTitle', null, '批量任务队列'), value: overviewTotals.queues, loading: overview.loading },
-        {
-            id: 'running',
-            label: t('tasks.runningLabel', null, '执行中'),
-            value: overviewTotals.running,
-            tone: overviewTotals.running ? 'success' : undefined,
-            loading: overview.loading
-        },
-        { id: 'pending', label: t('tasks.pendingLabel', null, '待执行'), value: overviewTotals.pendingTasks, loading: overview.loading },
-        {
-            id: 'failed',
-            label: t('tasks.failedLabel', null, '失败'),
-            value: overviewTotals.failedTasks,
-            tone: overviewTotals.failedTasks ? 'danger' : undefined,
-            loading: overview.loading
+    const unifiedItems = Array.isArray(unifiedOverview.data?.items) ? unifiedOverview.data.items : [];
+    const unifiedTotals = useMemo(() => {
+        let running = 0;
+        let pending = 0;
+        let vulns = 0;
+        for (const item of unifiedItems) {
+            const st = String(item?.status || '').toLowerCase();
+            if (['running', 'planning', 'reviewing', 'recovering'].includes(st)) running += 1;
+            if (['draft', 'pending', 'queued', 'paused', 'waiting_progress', 'waiting_window'].includes(st)) pending += 1;
+            vulns += Number(item?.total_vuln_count || 0);
         }
-    ];
+        return { total: unifiedItems.length, running, pending, vulns };
+    }, [unifiedItems]);
+
+    const metrics = tab === 'unified'
+        ? [
+            { id: 'all-tasks', label: t('taskCenter.statAllTasks', null, '后台任务总数'), value: unifiedTotals.total, loading: unifiedOverview.loading },
+            {
+                id: 'running',
+                label: t('tasks.runningLabel', null, '执行中'),
+                value: unifiedTotals.running,
+                tone: unifiedTotals.running ? 'success' : undefined,
+                loading: unifiedOverview.loading
+            },
+            { id: 'pending', label: t('taskCenter.statPendingOrDraft', null, '待启动 / 排队'), value: unifiedTotals.pending, loading: unifiedOverview.loading },
+            {
+                id: 'vulns',
+                label: t('taskCenter.statTotalVulns', null, '累计发现漏洞'),
+                value: unifiedTotals.vulns,
+                tone: unifiedTotals.vulns ? 'warning' : undefined,
+                loading: unifiedOverview.loading
+            }
+        ]
+        : [
+            { id: 'queues', label: t('tasks.batchQueueTitle', null, '批量任务队列'), value: overviewTotals.queues, loading: overview.loading },
+            {
+                id: 'running',
+                label: t('tasks.runningLabel', null, '执行中'),
+                value: overviewTotals.running,
+                tone: overviewTotals.running ? 'success' : undefined,
+                loading: overview.loading
+            },
+            { id: 'pending', label: t('tasks.pendingLabel', null, '待执行'), value: overviewTotals.pendingTasks, loading: overview.loading },
+            {
+                id: 'failed',
+                label: t('tasks.failedLabel', null, '失败'),
+                value: overviewTotals.failedTasks,
+                tone: overviewTotals.failedTasks ? 'danger' : undefined,
+                loading: overview.loading
+            }
+        ];
 
     const columns = [
         {
@@ -290,13 +325,16 @@ export default function TasksPage() {
                 activeKey={tab}
                 onChange={key => navigate(undefined, key)}
                 tabList={[
+                    { itemKey: 'unified', tab: t('taskCenter.unifiedTabTitle', null, '全局派单总览') },
                     { itemKey: 'queues', tab: t('tasks.batchQueueTitle', null, '批量任务队列') },
                     { itemKey: 'live', tab: t('tasks.liveTab') }
                 ]}
                 className="task-tabs"
             />
 
-            {tab === 'live' ? (
+            {tab === 'unified' ? (
+                <UnifiedTasksTab rev={rev} onRefreshParent={refresh} />
+            ) : tab === 'live' ? (
                 <LiveTasks />
             ) : (
                 <SectionCard

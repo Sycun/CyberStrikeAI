@@ -150,9 +150,10 @@ export default function DetailDrawer({
                 update_status: false
             });
             setReplayResult(res);
-            toastSuccess(t('vulnerabilityPage.verifyReplayDoneToast', { verdict: res?.verdict || 'done' }, `零 LLM 确定性复验完成：${res?.verdict || ''}`));
+            const verdictLabel = t(`vulnerabilityPage.replayVerdict_${res?.verdict}`, null, res?.verdict || '');
+            toastSuccess(t('vulnerabilityPage.verifyReplayDoneToast', { verdict: verdictLabel }, `确定性报文复验完成：${verdictLabel}`));
         } catch (err) {
-            toastError(err, t('vulnerabilityPage.verifyReplayFailed', null, '执行零 LLM 复验失败'));
+            toastError(err, t('vulnerabilityPage.verifyReplayFailed', null, '执行确定性报文复验失败'));
         } finally {
             setPocBusy('');
         }
@@ -421,58 +422,63 @@ export default function DetailDrawer({
                     </Tabs.TabPane>
 
                     <Tabs.TabPane tab={t('vulnerabilityPage.inspector_evidence', null, '复现与证据')} itemKey="evidence">
-                        <Section title={t('vulnerabilityPage.pocBundleTitle', null, '确定性 PoC 证据包与零 LLM 复验')}>
-                            <Space wrap spacing={8}>
-                                <Button
-                                    size="small"
-                                    theme="solid"
-                                    type="primary"
-                                    icon={<IconPlay />}
-                                    loading={pocBusy === 'replay'}
-                                    onClick={handleVerifyReplay}
-                                >
-                                    {t('vulnerabilityPage.verifyReplayBtn', null, '一键零 LLM 确定性复验')}
-                                </Button>
-                                <Button size="small" icon={<IconDownload />} loading={pocBusy === 'dl-py'} onClick={() => handleDownloadPocBundle('py')}>
-                                    repro.py
-                                </Button>
-                                <Button size="small" icon={<IconDownload />} loading={pocBusy === 'dl-sh'} onClick={() => handleDownloadPocBundle('sh')}>
-                                    repro.sh
-                                </Button>
-                                <Button size="small" icon={<IconDownload />} loading={pocBusy === 'dl-zip'} onClick={() => handleDownloadPocBundle('zip')}>
-                                    {t('vulnerabilityPage.pocZipBtn', null, 'PoC 完整包 (.zip)')}
-                                </Button>
-                            </Space>
-                            {requiredPocParams.length > 0 && (
-                                <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                                    <Text type="warning" size="small">
-                                        {t('vulnerabilityPage.pocParamsPrompt', null, '该证据包已参数化脱敏鉴权凭据，请在下方临时填入（仅用于当次内存重放，不落盘）：')}
-                                    </Text>
-                                    {requiredPocParams.map(param => (
-                                        <Input
-                                            key={param.name}
-                                            size="small"
-                                            mode="password"
-                                            addonBefore={param.name}
-                                            placeholder={param.description || param.location || param.name}
-                                            value={replayParams[param.name] || ''}
-                                            onChange={val => setReplayParams(prev => ({ ...prev, [param.name]: val }))}
-                                        />
-                                    ))}
-                                </div>
-                            )}
-                            {replayResult && (
-                                <div style={{ marginTop: 10 }}>
-                                    <Space spacing={8} wrap>
-                                        <Tag color={replayResult.verdict === 'reproduced' ? 'red' : replayResult.verdict === 'not_reproduced' ? 'green' : 'amber'}>
-                                            {t(`vulnerabilityPage.replayVerdict_${replayResult.verdict}`, null, replayResult.verdict)}
-                                        </Tag>
-                                        {replayResult.probe_status ? <Text size="small">{`HTTP ${replayResult.probe_status}`}</Text> : null}
-                                        {replayResult.duration_ms ? <Text type="tertiary" size="small">{`${replayResult.duration_ms} ms`}</Text> : null}
-                                    </Space>
-                                    {replayResult.summary ? <pre className="vulnerability-code" style={{ marginTop: 6 }}>{replayResult.summary}</pre> : null}
-                                </div>
-                            )}
+                        <Section
+                            title={t('vulnerabilityPage.pocBundleTitle', null, 'PoC 证据包与确定性报文复验')}
+                            extra={<Text type="tertiary" size="small">{t('vulnerabilityPage.verifyReplayHint', null, '按原始证据基线与断言重放，不消耗模型 Token')}</Text>}
+                        >
+                            <div className="vulnerability-poc-panel">
+                                <Space wrap spacing={8}>
+                                    <Button
+                                        size="small"
+                                        theme="solid"
+                                        type="primary"
+                                        icon={<IconPlay />}
+                                        loading={pocBusy === 'replay'}
+                                        onClick={handleVerifyReplay}
+                                    >
+                                        {t('vulnerabilityPage.verifyReplayBtn', null, '确定性报文复验')}
+                                    </Button>
+                                    <Button size="small" icon={<IconDownload />} loading={pocBusy === 'dl-py'} onClick={() => handleDownloadPocBundle('py')}>
+                                        repro.py
+                                    </Button>
+                                    <Button size="small" icon={<IconDownload />} loading={pocBusy === 'dl-sh'} onClick={() => handleDownloadPocBundle('sh')}>
+                                        repro.sh
+                                    </Button>
+                                    <Button size="small" icon={<IconDownload />} loading={pocBusy === 'dl-zip'} onClick={() => handleDownloadPocBundle('zip')}>
+                                        {t('vulnerabilityPage.pocZipBtn', null, 'PoC 完整包 (.zip)')}
+                                    </Button>
+                                </Space>
+                                {requiredPocParams.length > 0 && (
+                                    <div className="vulnerability-poc-params">
+                                        <Text type="warning" size="small">
+                                            {t('vulnerabilityPage.pocParamsPrompt', null, '该证据包已参数化脱敏鉴权凭据，请在下方临时填入（仅用于当次内存重放，不落盘）：')}
+                                        </Text>
+                                        {requiredPocParams.map(param => (
+                                            <Input
+                                                key={param.name}
+                                                size="small"
+                                                mode="password"
+                                                addonBefore={param.name}
+                                                placeholder={param.description || param.location || param.name}
+                                                value={replayParams[param.name] || ''}
+                                                onChange={val => setReplayParams(prev => ({ ...prev, [param.name]: val }))}
+                                            />
+                                        ))}
+                                    </div>
+                                )}
+                                {replayResult && (
+                                    <div className="vulnerability-replay-verdict">
+                                        <Space spacing={8} wrap>
+                                            <Tag color={replayResult.verdict === 'reproduced' ? 'red' : replayResult.verdict === 'not_reproduced' ? 'green' : 'amber'}>
+                                                {t(`vulnerabilityPage.replayVerdict_${replayResult.verdict}`, null, replayResult.verdict)}
+                                            </Tag>
+                                            {replayResult.probe_status ? <Text size="small">{`HTTP ${replayResult.probe_status}`}</Text> : null}
+                                            {replayResult.duration_ms ? <Text type="tertiary" size="small">{`${replayResult.duration_ms} ms`}</Text> : null}
+                                        </Space>
+                                        {replayResult.summary ? <pre className="vulnerability-code vulnerability-replay-code">{replayResult.summary}</pre> : null}
+                                    </div>
+                                )}
+                            </div>
                         </Section>
                         <Narrative title={t('vulnerabilityPage.detailPreconditions', null, '前置条件')} content={vuln.preconditions} />
                         <Narrative title={t('vulnerabilityPage.detailReproductionSteps', null, '复现步骤')} content={vuln.reproduction_steps} />

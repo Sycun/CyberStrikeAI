@@ -55,9 +55,9 @@ func taskJumpRoute(kind, id string) string {
 	case "deep_assessment":
 		return "#/deep-assessments?id=" + id
 	case "batch_queue":
-		return "#/tasks?queue=" + id
+		return "#/tasks?id=" + id + "&tab=queues"
 	case "workflow":
-		return "#/workflows?run=" + id
+		return "#/workflows?tab=runs&run=" + id
 	case "asm_scan":
 		return "#/asm-scan?task=" + id
 	default:
@@ -165,6 +165,7 @@ func (h *AgentHandler) hydrateUnifiedTask(ctx context.Context, principal authctx
 				}
 			} else if wf, wfErr := h.db.GetWorkflowDefinition(taskID); wfErr == nil && wf != nil {
 				out.Title = wf.Name
+				out.JumpRoute = "#/workflows?id=" + wf.ID
 				if out.Status == "" || out.Status == "unknown" {
 					out.Status = "draft"
 				}
@@ -991,6 +992,18 @@ func (h *AgentHandler) ListUnifiedTasksAPI(c *gin.Context) {
 					continue
 				}
 				items = append(items, h.hydrateUnifiedTask(c.Request.Context(), principal, "batch_queue", q.ID, nil))
+			}
+		}
+	}
+	if (kindFilter == "" || kindFilter == "workflow") && security.SessionHasPermission(c, "workflow:read") && h.db != nil {
+		kw := strings.ToLower(strings.TrimSpace(c.Query("keyword")))
+		if runs, err := h.db.ListRecentWorkflowRuns(projectFilter, c.Query("status"), 30); err == nil {
+			for _, r := range runs {
+				view := h.hydrateUnifiedTask(c.Request.Context(), principal, "workflow", r.ID, nil)
+				if kw != "" && !strings.Contains(strings.ToLower(view.Title+" "+view.TaskID), kw) {
+					continue
+				}
+				items = append(items, view)
 			}
 		}
 	}

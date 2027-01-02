@@ -354,6 +354,83 @@
     word-break: break-word;
 }
 
+.vulnerability-poc-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--semi-color-border);
+    border-radius: var(--semi-border-radius-medium);
+    background: var(--semi-color-bg-1);
+}
+.vulnerability-poc-params {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--semi-color-warning-light-active);
+    background: var(--semi-color-warning-light-default);
+}
+.vulnerability-replay-verdict {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+.vulnerability-poc-panel .vulnerability-replay-verdict { margin-bottom: 0; }
+.vulnerability-replay-code { margin-top: 2px; }
+
+.vulnerability-retest-head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 12px;
+}
+.vulnerability-retest-modes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+.vulnerability-retest-modes-label { display: block; }
+.vulnerability-retest-radio-group.semi-radioGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+}
+.vulnerability-retest-mode-card {
+    display: block;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--semi-color-border);
+    background: var(--semi-color-bg-1);
+    cursor: pointer;
+    transition: border-color var(--cs-duration-fast) var(--cs-ease-out), background-color var(--cs-duration-fast) var(--cs-ease-out);
+}
+.vulnerability-retest-mode-card:hover { border-color: var(--semi-color-primary-hover); }
+.vulnerability-retest-mode-card.is-active {
+    border-color: var(--semi-color-primary);
+    background: var(--semi-color-primary-light-default);
+}
+.vulnerability-retest-mode-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.vulnerability-retest-mode-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--semi-color-text-0);
+}
+.vulnerability-retest-mode-desc {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--semi-color-text-2);
+}
+.vulnerability-retest-banner { margin-bottom: 10px; }
+
 .vulnerability-history-item {
     display: flex;
     flex-direction: column;

@@ -100,6 +100,17 @@ func Resolve(rawBaseURL, provider, logicalSessionID string, opts config.CacheAff
 			out.Platform = "volcengine_ark"
 			autoBodyKey = true
 			out.MatchedDefault = true
+		case host == "qianfan.baidubce.com" && strings.HasPrefix(cleanPath, "/v2/") && !isClaude:
+			out.Platform = "baidu_qianfan"
+			autoBodyKey = true
+			out.MatchedDefault = true
+		case host == "dashscope.aliyuncs.com" && strings.HasPrefix(cleanPath, "/compatible-mode/") && !isClaude:
+			out.Platform = "alibaba_dashscope"
+			autoBodyKey = true
+			out.MatchedDefault = true
+		case host == "api.deepseek.com" && !isClaude:
+			out.Platform = "deepseek"
+			out.MatchedDefault = true
 		case host == "api.openai.com" && strings.HasPrefix(cleanPath, "/v1/") && !isClaude:
 			out.Platform = "openai"
 		}

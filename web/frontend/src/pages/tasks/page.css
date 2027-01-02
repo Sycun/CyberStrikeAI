@@ -7,6 +7,15 @@
     gap: 8px;
     margin-bottom: 10px;
 }
+.task-toolbar-search { width: 280px; max-width: 100%; }
+.task-toolbar-select { width: 170px; max-width: 100%; }
+.task-unified-title-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-width: 0;
+}
 
 .task-tabs { margin-bottom: 12px; }
 

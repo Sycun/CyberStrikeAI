@@ -68,6 +68,7 @@ function channelValues(channel) {
     let provider = channel.provider || 'openai_compatible';
     if (provider === 'openai') provider = 'openai_compatible';
     if (provider === 'anthropic') provider = 'claude';
+    const ca = channel.cache_affinity || {};
     return {
         name: channel.name || '',
         provider,
@@ -81,6 +82,10 @@ function channelValues(channel) {
         max_completion_tokens: channel.max_completion_tokens || 0,
         tier: channel.tier || '',
         tier_priority: channel.tier_priority || 0,
+        ca_session_header_mode: ca.session_header_mode || '',
+        ca_session_header_key: ca.session_header_key || '',
+        ca_session_recovery_mode: ca.session_recovery_mode || '',
+        ca_prompt_cache_key_mode: ca.prompt_cache_key_mode || '',
         headers: channelHeaderRows(channel.headers)
     };
 }
@@ -271,6 +276,8 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState(null);
     const [applyPending, setApplyPending] = useState(false);
+    const [cachePreview, setCachePreview] = useState(null);
+    const [cachePreviewBusy, setCachePreviewBusy] = useState(false);
     const locked = !canWrite || saving || busy === 'list' || busy === 'delete';
     const visionChannelId = normalizeModelChannelId(config.vision?.channel_id);
     const savedFailoverList = Array.isArray(config.multi_agent?.model_failover_channels)
@@ -325,6 +332,7 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
         setListedDefaults(null);
         setSelectedId(id);
         setState(EMPTY_PROBE);
+        setCachePreview(null);
         if (!applyPending) setSaveError(null);
     };
 
@@ -381,12 +389,25 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
             return;
         }
         const changes = { ...draft };
+        if (Object.hasOwn(changes, 'base_url') && !Object.hasOwn(changes, 'api_key') && form.api_key === '********') {
+            changes.api_key = '********';
+        }
         if (draft.headers) changes.headers = headers;
         for (const [key] of TOKEN_LIMITS) {
             if (Object.hasOwn(changes, key)) changes[key] = numberValue(form[key]);
         }
         if (Object.hasOwn(changes, 'tier_priority')) {
             changes.tier_priority = numberValue(form.tier_priority);
+        }
+        const caKeys = ['ca_session_header_mode', 'ca_session_header_key', 'ca_session_recovery_mode', 'ca_prompt_cache_key_mode'];
+        if (caKeys.some(k => Object.hasOwn(changes, k))) {
+            for (const k of caKeys) delete changes[k];
+            changes.cache_affinity = {
+                session_header_mode: form.ca_session_header_mode || '',
+                session_header_key: form.ca_session_header_mode === 'custom' ? (form.ca_session_header_key || '').trim() : '',
+                session_recovery_mode: form.ca_session_recovery_mode || '',
+                prompt_cache_key_mode: form.ca_prompt_cache_key_mode || ''
+            };
         }
 
         const updateWindow = creating || Object.keys(draft).some(key => key !== 'headers');
@@ -981,6 +1002,126 @@ export default function ProbePanel({ config, canWrite, reloadConfig }) {
             )}
 
             <Collapse className="settings-audit-model">
+                <Collapse.Panel itemKey="cache-affinity" header={(
+                    <Space wrap spacing={8}>
+                        <Text strong>{t('settingsProbe.cacheAffinityTitle', null, 'Prompt Cache 会话亲和性策略')}</Text>
+                        <Text type="tertiary" size="small">
+                            {form.ca_session_header_mode === 'off' && form.ca_prompt_cache_key_mode === 'off'
+                                ? t('common.disabled', null, '未启用')
+                                : t('settingsProbe.cacheAffinityAutoSummary', null, '按推理网关平台自动适配')}
+                        </Text>
+                    </Space>
+                )}>
+                    <div className="settings-probe-card">
+                        <Hint>
+                            {t(
+                                'settingsProbe.cacheAffinityHint',
+                                null,
+                                '自动识别百度千帆、OpenCode、百炼、火山方舟、DeepSeek 等网关，按会话派生匿名路由摘要（HMAC-SHA256，不泄露会话原文）提升长上下文前缀缓存命中率，并在会话绑定失效时自动轮转恢复。'
+                            )}
+                        </Hint>
+                        <div className="settings-probe-inline">
+                            <label className="settings-field">
+                                <Text type="tertiary" size="small">{t('settingsProbe.cacheHeaderMode', null, '粘性会话路由头')}</Text>
+                                <Select
+                                    value={form.ca_session_header_mode || ''}
+                                    onChange={value => { setCachePreview(null); update('ca_session_header_mode', value); }}
+                                    disabled={locked}
+                                    optionList={[
+                                        { value: '', label: t('settingsProbe.cacheModeAuto', null, '自动识别网关（推荐）') },
+                                        { value: 'custom', label: t('settingsProbe.cacheModeCustomHeader', null, '自定义请求头名称') },
+                                        { value: 'off', label: t('settingsProbe.cacheModeOff', null, '关闭') }
+                                    ]}
+                                    style={{ width: '100%' }}
+                                />
+                            </label>
+                            {form.ca_session_header_mode === 'custom' && (
+                                <label className="settings-field">
+                                    <Text type="tertiary" size="small">{t('settingsProbe.cacheCustomHeaderKey', null, '自定义路由头名称')}</Text>
+                                    <Input
+                                        value={form.ca_session_header_key || ''}
+                                        onChange={value => { setCachePreview(null); update('ca_session_header_key', value); }}
+                                        readOnly={locked}
+                                        placeholder="x-session-affinity"
+                                    />
+                                </label>
+                            )}
+                            <label className="settings-field">
+                                <Text type="tertiary" size="small">{t('settingsProbe.cacheBodyKeyMode', null, '请求体 prompt_cache_key')}</Text>
+                                <Select
+                                    value={form.ca_prompt_cache_key_mode || ''}
+                                    onChange={value => { setCachePreview(null); update('ca_prompt_cache_key_mode', value); }}
+                                    disabled={locked}
+                                    optionList={[
+                                        { value: '', label: t('settingsProbe.cacheModeAuto', null, '自动识别网关（推荐）') },
+                                        { value: 'session', label: t('settingsProbe.cacheBodyAlways', null, '始终注入会话缓存键') },
+                                        { value: 'off', label: t('settingsProbe.cacheModeOff', null, '关闭') }
+                                    ]}
+                                    style={{ width: '100%' }}
+                                />
+                            </label>
+                            <label className="settings-field">
+                                <Text type="tertiary" size="small">{t('settingsProbe.cacheRecoveryMode', null, '会话绑定失效自动恢复')}</Text>
+                                <Select
+                                    value={form.ca_session_recovery_mode || ''}
+                                    onChange={value => { setCachePreview(null); update('ca_session_recovery_mode', value); }}
+                                    disabled={locked}
+                                    optionList={[
+                                        { value: '', label: t('settingsProbe.cacheModeAutoRecover', null, '自动轮转恢复（推荐）') },
+                                        { value: 'off', label: t('settingsProbe.cacheModeOff', null, '关闭') }
+                                    ]}
+                                    style={{ width: '100%' }}
+                                />
+                            </label>
+                        </div>
+                        <Space wrap>
+                            <Button
+                                size="small"
+                                loading={cachePreviewBusy}
+                                onClick={async () => {
+                                    setCachePreviewBusy(true);
+                                    try {
+                                        const res = await api.post('/config/ai/cache-policy-preview', {
+                                            base_url: form.base_url,
+                                            provider: form.provider,
+                                            cache_affinity: {
+                                                session_header_mode: form.ca_session_header_mode || '',
+                                                session_header_key: form.ca_session_header_mode === 'custom' ? (form.ca_session_header_key || '').trim() : '',
+                                                session_recovery_mode: form.ca_session_recovery_mode || '',
+                                                prompt_cache_key_mode: form.ca_prompt_cache_key_mode || ''
+                                            }
+                                        });
+                                        setCachePreview(res);
+                                    } catch (err) {
+                                        setSaveError(err);
+                                    } finally {
+                                        setCachePreviewBusy(false);
+                                    }
+                                }}
+                            >
+                                {t('settingsProbe.previewCachePolicyBtn', null, '预览当前通道生效策略')}
+                            </Button>
+                            {cachePreview && (
+                                <Space wrap spacing={6}>
+                                    <Tag size="small" color="indigo">{`${t('settingsProbe.cachePlatform', null, '识别平台')}: ${cachePreview.platform || 'generic'}`}</Tag>
+                                    <Tag size="small" color={cachePreview.session_header_name ? 'green' : 'grey'}>
+                                        {cachePreview.session_header_name
+                                            ? `${t('settingsProbe.cacheHeaderActive', null, '路由头')}: ${cachePreview.session_header_name}`
+                                            : t('settingsProbe.cacheHeaderNone', null, '不注入路由头')}
+                                    </Tag>
+                                    <Tag size="small" color={cachePreview.send_prompt_cache_key ? 'cyan' : 'grey'}>
+                                        {cachePreview.send_prompt_cache_key
+                                            ? 'prompt_cache_key: ON'
+                                            : 'prompt_cache_key: OFF'}
+                                    </Tag>
+                                    {cachePreview.allow_410001_recovery && (
+                                        <Tag size="small" color="purple">{t('settingsProbe.cacheAutoRecoverOn', null, '过期会话自动轮转')}</Tag>
+                                    )}
+                                </Space>
+                            )}
+                        </Space>
+                    </div>
+                </Collapse.Panel>
                 <Collapse.Panel itemKey="failover-models" header={(
                     <Space wrap spacing={8}>
                         <Text strong>{t('settingsBasic.piModelFailoverChannels', null, '备用模型故障切换链')}</Text>

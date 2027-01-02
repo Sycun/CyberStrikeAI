@@ -1,7 +1,7 @@
 /** 对话工作台：会话列表、消息区、流式发送、审批和执行计划。 */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Button, Collapse, Progress, SideSheet, Typography } from '@douyinfe/semi-ui';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Button, Collapse, Progress, SideSheet, Tag, Typography } from '@douyinfe/semi-ui';
 
 import { api } from '../../lib/http';
 import { useAuth } from '../../lib/auth';
@@ -23,7 +23,7 @@ import MessageList from './MessageList';
 import Composer, { AGENT_MODES } from './Composer';
 import HitlDock from './HitlDock';
 import PlanTasksSheet from './PlanTasksSheet';
-import TaskDispatchCard from './TaskDispatchCard';
+import TaskDispatchCard, { TASK_KIND_META, TASK_STATUS_COLOR, resolveTaskWorkbenchRoute } from './TaskDispatchCard';
 import { useAgentRun } from './useAgentRun';
 import { useConversationActions } from './useConversationActions';
 import { useModelPreferences } from './useModelPreferences';
@@ -63,6 +63,7 @@ function useMediaQuery(query) {
 
 export default function Page() {
     const t = useT();
+    const routerNavigate = useNavigate();
     const { hasPermission } = useAuth();
     const canWrite = hasPermission('chat:write');
     const canCreateProject = hasPermission('project:write');
@@ -155,8 +156,20 @@ export default function Page() {
         () => (Array.isArray(taskLinksRes.data?.items) ? taskLinksRes.data.items : []),
         [taskLinksRes.data]
     );
+    const linkedTasksByKey = useMemo(() => {
+        const map = new Map();
+        for (const item of linkedTasks) {
+            if (item?.task_id) map.set(`${item.task_kind || 'deep_assessment'}:${item.task_id}`, item);
+        }
+        return map;
+    }, [linkedTasks]);
+    const [taskStripExpanded, setTaskStripExpanded] = useState(false);
+    useEffect(() => { setTaskStripExpanded(false); }, [conversationId]);
     const reloadTaskLinks = useRef(taskLinksRes.reload);
     useEffect(() => { reloadTaskLinks.current = taskLinksRes.reload; }, [taskLinksRes.reload]);
+    const handleLinkedTaskUpdated = useCallback(() => {
+        reloadTaskLinks.current?.({ silent: true, force: true });
+    }, []);
 
     const handleQuickToggleMode = useCallback(() => {
         if (mode === 'dispatch') {
@@ -173,10 +186,10 @@ export default function Page() {
         setPromotingTask(true);
         try {
             await api.post(`/conversations/${encodeURIComponent(conversationId)}/promote-to-task`, { auto_start: false });
-            toastSuccess(t('chat.promotedToTaskToast', null, '已提炼会话上下文并生成后台深度测评任务草稿'));
+            toastSuccess(t('chat.promotedToTaskToast', null, '已提炼当前会话上下文并生成深度测评草稿'));
             reloadTaskLinks.current?.({ silent: true, force: true });
         } catch (err) {
-            toastError(err, t('chat.promoteToTaskFailed', null, '升级为后台任务失败'));
+            toastError(err, t('chat.promoteToTaskFailed', null, '转为后台任务失败'));
         } finally {
             setPromotingTask(false);
         }
@@ -944,6 +957,35 @@ export default function Page() {
         pollMs: 6000
     });
 
+    const inlineTaskKeys = useMemo(() => {
+        const set = new Set();
+        const msgs = Array.isArray(detail.messages) ? detail.messages : [];
+        for (const msg of msgs) {
+            const details = Array.isArray(msg?.processDetails) ? msg.processDetails : [];
+            for (const d of details) {
+                if (d?.eventType === 'task_card') {
+                    const obj = d?.data?.task || d?.data;
+                    if (obj?.task_id) set.add(`${obj.task_kind || 'deep_assessment'}:${obj.task_id}`);
+                }
+            }
+        }
+        const liveBlocks = Array.isArray(live?.blocks) ? live.blocks : [];
+        for (const b of liveBlocks) {
+            if (b?.kind === 'task_card' && b?.task?.task_id) {
+                set.add(`${b.task.task_kind || 'deep_assessment'}:${b.task.task_id}`);
+            }
+        }
+        return set;
+    }, [detail.messages, live?.blocks]);
+    const unpinnedInlineTasks = useMemo(
+        () => linkedTasks.filter(item => inlineTaskKeys.has(`${item.task_kind || 'deep_assessment'}:${item.task_id}`)),
+        [inlineTaskKeys, linkedTasks]
+    );
+    const standaloneLinkedTasks = useMemo(
+        () => linkedTasks.filter(item => !inlineTaskKeys.has(`${item.task_kind || 'deep_assessment'}:${item.task_id}`)),
+        [inlineTaskKeys, linkedTasks]
+    );
+
     return (
         <div className="chat-page">
             {!narrow && (
@@ -1001,15 +1043,54 @@ export default function Page() {
                         onStop={stopTask}
                     />
                     {conversationId && linkedTasks.length > 0 && (
-                        <div className="chat-linked-tasks-strip" style={{ padding: '4px 16px 0' }}>
-                            {linkedTasks.map(item => (
-                                <TaskDispatchCard
-                                    key={`${item.task_kind}-${item.task_id}`}
-                                    task={item}
-                                    conversationId={conversationId}
-                                    onUpdated={() => reloadTaskLinks.current?.({ silent: true, force: true })}
-                                />
-                            ))}
+                        <div className="chat-linked-tasks-strip">
+                            <div className="chat-linked-tasks-inner">
+                                {unpinnedInlineTasks.length > 0 && (
+                                    <div className="chat-linked-tasks-summary">
+                                        <span className="chat-linked-tasks-summary-label">
+                                            {t('taskCenter.linkedTasksCount', { count: linkedTasks.length }, `关联后台任务 (${linkedTasks.length})`)}
+                                        </span>
+                                        <div className="chat-linked-tasks-pills">
+                                            {unpinnedInlineTasks.map(item => {
+                                                const kind = item.task_kind || 'deep_assessment';
+                                                const status = String(item.status || 'draft').toLowerCase();
+                                                const kindMeta = TASK_KIND_META[kind] || TASK_KIND_META.deep_assessment;
+                                                return (
+                                                    <button
+                                                        key={`pill-${kind}-${item.task_id}`}
+                                                        type="button"
+                                                        className="chat-linked-task-pill"
+                                                        onClick={() => routerNavigate(resolveTaskWorkbenchRoute(kind, item.task_id, status))}
+                                                        title={`${t(kindMeta.key, null, kindMeta.fallback)} · ${item.title || item.task_id}`}
+                                                    >
+                                                        <Tag size="small" color={TASK_STATUS_COLOR[status] || 'blue'} shape="circle">
+                                                            {t(`taskCenter.status_${status}`, null, status)}
+                                                        </Tag>
+                                                        <span className="chat-linked-task-pill-title">{item.title || item.task_id}</span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="chat-link-btn"
+                                            onClick={() => setTaskStripExpanded(prev => !prev)}
+                                        >
+                                            {taskStripExpanded
+                                                ? t('taskCenter.collapseCards', null, '收起卡片')
+                                                : t('taskCenter.expandCards', null, '展开操控')}
+                                        </button>
+                                    </div>
+                                )}
+                                {(taskStripExpanded ? linkedTasks : standaloneLinkedTasks).map(item => (
+                                    <TaskDispatchCard
+                                        key={`${item.task_kind}-${item.task_id}`}
+                                        task={item}
+                                        conversationId={conversationId}
+                                        onUpdated={handleLinkedTaskUpdated}
+                                    />
+                                ))}
+                            </div>
                         </div>
                     )}
                     <MessageList
@@ -1023,6 +1104,8 @@ export default function Page() {
                         canDelete={canDelete}
                         onDeleteTurn={deleteTurn}
                         onOpenTerminalSession={sid => setTerminalDrawer({ open: true, sessionId: sid || '' })}
+                        linkedTasksByKey={linkedTasksByKey}
+                        onTaskUpdated={handleLinkedTaskUpdated}
                     />
                     {plan.running && plan.total > 0 && (
                         <div className="chat-plan-strip">

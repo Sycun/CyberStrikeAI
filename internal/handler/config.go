@@ -2791,6 +2791,35 @@ func updateAIConfig(doc *yaml.Node, cfg config.AIConfig) error {
 		if len(rn.Content) == 0 {
 			removeKeyFromMap(channelNode, "reasoning")
 		}
+		ca := ch.CacheAffinity
+		if strings.TrimSpace(ca.SessionHeaderMode) != "" ||
+			strings.TrimSpace(ca.SessionHeaderKey) != "" ||
+			strings.TrimSpace(ca.SessionRecoveryMode) != "" ||
+			strings.TrimSpace(ca.PromptCacheKeyMode) != "" {
+			caNode := ensureMap(channelNode, "cache_affinity")
+			if v := strings.TrimSpace(ca.SessionHeaderMode); v != "" {
+				setStringInMap(caNode, "session_header_mode", v)
+			} else {
+				removeKeyFromMap(caNode, "session_header_mode")
+			}
+			if v := strings.TrimSpace(ca.SessionHeaderKey); v != "" {
+				setStringInMap(caNode, "session_header_key", v)
+			} else {
+				removeKeyFromMap(caNode, "session_header_key")
+			}
+			if v := strings.TrimSpace(ca.SessionRecoveryMode); v != "" {
+				setStringInMap(caNode, "session_recovery_mode", v)
+			} else {
+				removeKeyFromMap(caNode, "session_recovery_mode")
+			}
+			if v := strings.TrimSpace(ca.PromptCacheKeyMode); v != "" {
+				setStringInMap(caNode, "prompt_cache_key_mode", v)
+			} else {
+				removeKeyFromMap(caNode, "prompt_cache_key_mode")
+			}
+		} else {
+			removeKeyFromMap(channelNode, "cache_affinity")
+		}
 	}
 	return nil
 }
