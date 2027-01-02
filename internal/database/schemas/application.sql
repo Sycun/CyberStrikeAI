@@ -269,9 +269,12 @@ CREATE TABLE conversations (
     model_profile TEXT NOT NULL DEFAULT '',
     pinned_profile_sha256 TEXT NOT NULL DEFAULT '',
     pinned_profile_json TEXT NOT NULL DEFAULT '',
+    parent_task_kind TEXT NOT NULL DEFAULT '',
+    parent_task_id TEXT NOT NULL DEFAULT '',
     archived INTEGER NOT NULL DEFAULT 0,
     archived_at DATETIME
 );
+CREATE INDEX IF NOT EXISTS idx_conversations_parent_task ON conversations(parent_task_kind, parent_task_id, updated_at DESC);
 
 CREATE TABLE hitl_conversation_configs (
     conversation_id TEXT PRIMARY KEY,
@@ -615,6 +618,10 @@ CREATE TABLE vulnerabilities (
     project_id TEXT,
     owner_user_id TEXT,
     fingerprint TEXT NOT NULL DEFAULT '',
+    cvss_vector TEXT NOT NULL DEFAULT '',
+    cvss_score REAL NOT NULL DEFAULT 0,
+    cwe_id TEXT NOT NULL DEFAULT '',
+    evidence_grade TEXT NOT NULL DEFAULT '',
     FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE SET NULL
 );
 
@@ -1796,4 +1803,149 @@ CREATE TABLE IF NOT EXISTS side_question_requests (
     completed_at DATETIME
 );
 CREATE INDEX IF NOT EXISTS idx_side_question_requests_scope ON side_question_requests(scope_key, ordinal DESC);
+
+-- 全局统一任务调度关联（对话 <-> 深度测评 / 批量队列 / 工作流 / ASM 测绘）
+CREATE TABLE IF NOT EXISTS conversation_task_links (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL,
+    message_id TEXT NOT NULL DEFAULT '',
+    task_kind TEXT NOT NULL CHECK(task_kind IN ('deep_assessment','batch_queue','workflow','asm_scan')),
+    task_id TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    status_hint TEXT NOT NULL DEFAULT 'draft',
+    auto_start INTEGER NOT NULL DEFAULT 0,
+    seed_first_intent INTEGER NOT NULL DEFAULT 1,
+    draft_payload_json TEXT NOT NULL DEFAULT '{}',
+    promoted_from_direct INTEGER NOT NULL DEFAULT 0,
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(conversation_id, task_kind, task_id)
+);
+CREATE INDEX IF NOT EXISTS idx_conv_task_links_conv ON conversation_task_links(conversation_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_conv_task_links_task ON conversation_task_links(task_kind, task_id);
+
+-- 利用链深度阶梯与变体阻断门禁 (0->6 台阶 + >=3 变体阻断收口)
+CREATE TABLE IF NOT EXISTS exploit_depth_chains (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL DEFAULT '',
+    conversation_id TEXT NOT NULL DEFAULT '',
+    assessment_id TEXT NOT NULL DEFAULT '',
+    vulnerability_id TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL,
+    target TEXT NOT NULL DEFAULT '',
+    vuln_class TEXT NOT NULL DEFAULT '',
+    current_stage INTEGER NOT NULL DEFAULT 0,
+    target_stage INTEGER NOT NULL DEFAULT 3,
+    status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','exploited','blocked','stopped')),
+    close_reason TEXT NOT NULL DEFAULT '',
+    owner_user_id TEXT NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_exploit_depth_chains_scope ON exploit_depth_chains(project_id, conversation_id, assessment_id, status);
+
+CREATE TABLE IF NOT EXISTS exploit_depth_attempts (
+    id TEXT PRIMARY KEY,
+    chain_id TEXT NOT NULL,
+    stage INTEGER NOT NULL DEFAULT 0,
+    variant_category TEXT NOT NULL,
+    payload_summary TEXT NOT NULL DEFAULT '',
+    evidence_id TEXT NOT NULL DEFAULT '',
+    verdict TEXT NOT NULL CHECK(verdict IN ('exploited','blocked','inconclusive')),
+    note TEXT NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (chain_id) REFERENCES exploit_depth_chains(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_exploit_depth_attempts_chain ON exploit_depth_attempts(chain_id, stage, created_at ASC);
+
+-- 内置多协议 OOB (HTTP + UDP/TCP DNS + 外部 Interactsh 双模) 令牌与回调归因
+CREATE TABLE IF NOT EXISTS oob_tokens (
+    token TEXT PRIMARY KEY,
+    owner_user_id TEXT NOT NULL DEFAULT '',
+    project_id TEXT NOT NULL DEFAULT '',
+    conversation_id TEXT NOT NULL DEFAULT '',
+    assessment_id TEXT NOT NULL DEFAULT '',
+    step_id TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    dns_domain TEXT NOT NULL DEFAULT '',
+    http_url TEXT NOT NULL DEFAULT '',
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_oob_tokens_scope ON oob_tokens(conversation_id, assessment_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_oob_tokens_expires ON oob_tokens(expires_at);
+
+CREATE TABLE IF NOT EXISTS oob_hits (
+    id TEXT PRIMARY KEY,
+    token TEXT NOT NULL,
+    protocol TEXT NOT NULL,
+    remote_addr TEXT NOT NULL DEFAULT '',
+    qname_or_path TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    evidence_id TEXT NOT NULL DEFAULT '',
+    observed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (token) REFERENCES oob_tokens(token) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_oob_hits_token ON oob_hits(token, observed_at DESC);
+
+-- 流量被动智能线索 (越权缺口 / 生产者-消费者 BOLA / AI-MCP 面 / 蜜罐与状态异常)
+CREATE TABLE IF NOT EXISTS traffic_passive_leads (
+    id TEXT PRIMARY KEY,
+    dedup_key TEXT NOT NULL UNIQUE,
+    owner_user_id TEXT NOT NULL DEFAULT '',
+    project_id TEXT NOT NULL DEFAULT '',
+    conversation_id TEXT NOT NULL DEFAULT '',
+    assessment_id TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL,
+    severity_hint TEXT NOT NULL DEFAULT 'medium',
+    host TEXT NOT NULL DEFAULT '',
+    endpoint TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL,
+    detail_json TEXT NOT NULL DEFAULT '{}',
+    evidence_ids_json TEXT NOT NULL DEFAULT '[]',
+    consumed_by_planner INTEGER NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_traffic_passive_leads_scope ON traffic_passive_leads(project_id, conversation_id, assessment_id, created_at DESC);
+
+-- 紫队防御效能评估 (SIEM/EDR/WAF 告警遥测 & ATT&CK 关联 + CVE 防御侧验证)
+CREATE TABLE IF NOT EXISTS purple_team_alerts (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL DEFAULT '',
+    source_system TEXT NOT NULL,
+    alert_id TEXT NOT NULL DEFAULT '',
+    rule_name TEXT NOT NULL,
+    attack_technique TEXT NOT NULL DEFAULT '',
+    disposition TEXT NOT NULL DEFAULT 'detected' CHECK(disposition IN ('blocked','detected','missed','informational')),
+    target_host TEXT NOT NULL DEFAULT '',
+    target_url TEXT NOT NULL DEFAULT '',
+    source_ip TEXT NOT NULL DEFAULT '',
+    matched_evidence_id TEXT NOT NULL DEFAULT '',
+    matched_execution_id TEXT NOT NULL DEFAULT '',
+    matched_assessment_id TEXT NOT NULL DEFAULT '',
+    dwell_time_ms INTEGER NOT NULL DEFAULT 0,
+    raw_payload_json TEXT NOT NULL DEFAULT '{}',
+    observed_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_purple_team_alerts_project ON purple_team_alerts(project_id, observed_at DESC);
+
+CREATE TABLE IF NOT EXISTS cve_validation_runs (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL DEFAULT '',
+    owner_user_id TEXT NOT NULL DEFAULT '',
+    cve_id TEXT NOT NULL,
+    target_url TEXT NOT NULL,
+    probe_method TEXT NOT NULL DEFAULT 'GET',
+    probe_token TEXT NOT NULL DEFAULT '',
+    http_status INTEGER NOT NULL DEFAULT 0,
+    evidence_id TEXT NOT NULL DEFAULT '',
+    control_disposition TEXT NOT NULL DEFAULT 'uncorrelated' CHECK(control_disposition IN ('blocked','detected','missed','uncorrelated')),
+    matched_alert_id TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_cve_validation_runs_project ON cve_validation_runs(project_id, created_at DESC);
 

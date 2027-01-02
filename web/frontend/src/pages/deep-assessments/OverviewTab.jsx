@@ -1,5 +1,6 @@
 /** 概览：统计、目标与验收要求、事件时间线。 */
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../../lib/http';
 import { Button, Empty, Space, Switch, Tag, Timeline, Typography } from '@douyinfe/semi-ui';
 import { useT } from '../../lib/i18n';
@@ -49,6 +50,37 @@ function CollectionNote({ id }) {
         <Text type="tertiary">
             {t('deepAssessments.overviewTab.collectionNote', { name: info.name, total, observed }, `本次范围 ${info.name}：可见资产 ${total} 个，已确认观察 ${observed} 个。项目历史观察和逐项验收分开统计，缺证据的必验项保持未完成。`)}
         </Text>
+    );
+}
+
+function TriggeredConversationsCard({ taskId }) {
+    const t = useT();
+    const navigate = useNavigate();
+    const [items, setItems] = useState([]);
+    useEffect(() => {
+        if (!taskId) return undefined;
+        let cancelled = false;
+        api.get(`/tasks/deep_assessment/${encodeURIComponent(taskId)}/conversations`)
+            .then(res => { if (!cancelled) setItems(Array.isArray(res?.items) ? res.items : []); })
+            .catch(() => { if (!cancelled) setItems([]); });
+        return () => { cancelled = true; };
+    }, [taskId]);
+    if (!items.length) return null;
+    return (
+        <SectionCard title={`${t('deepAssessments.linkedConversationsTitle', null, '关联执行子会话')} (${items.length})`}>
+            <Space wrap spacing={8}>
+                {items.slice(0, 20).map(conv => (
+                    <Button
+                        key={conv.id}
+                        size="small"
+                        theme="light"
+                        onClick={() => navigate(`/chat?conversation=${encodeURIComponent(conv.id)}`)}
+                    >
+                        {conv.title || conv.id.slice(0, 8)}
+                    </Button>
+                ))}
+            </Space>
+        </SectionCard>
     );
 }
 
@@ -189,6 +221,8 @@ export default function OverviewTab({
             </SectionCard>
 
             <PlannerLedgerCard key={`ledger-${task.id}`} id={task.id} reloadToken={reloadToken} />
+
+            <TriggeredConversationsCard taskId={task.id} />
 
             <CoverageLedger key={task.id} id={task.id} reloadToken={reloadToken} onView={() => onGoTab?.('acceptance')} />
 

@@ -11,7 +11,7 @@ import { reasoningSummary } from './useModelPreferences';
 
 const { Text } = Typography;
 
-export const AGENT_MODES = ['single', 'deep', 'plan_execute', 'supervisor'];
+export const AGENT_MODES = ['dispatch', 'single', 'deep', 'plan_execute', 'supervisor'];
 const CREATE_PROJECT = '__create_project__';
 
 export default function Composer({
@@ -66,7 +66,7 @@ export default function Composer({
         [agentProfiles]
     );
     const activeProfile = useMemo(
-        () => (mode !== 'single' && agentProfile
+        () => (mode !== 'single' && mode !== 'dispatch' && agentProfile
             ? profilesList.find(item => item.id === agentProfile && !item.is_default && item.mode === mode) || null
             : null),
         [agentProfile, mode, profilesList]
@@ -74,9 +74,14 @@ export default function Composer({
     const modeOptions = useMemo(() => {
         const baseModes = [
             {
+                value: 'dispatch',
+                title: t('chat.agentModeDispatch', null, '指挥官派单（总控推荐）'),
+                description: t('chat.agentModeDispatchHint', null, '对话仅做态势研判、范围核对与立项派单，耗时扫描统一交由后台任务执行')
+            },
+            {
                 value: 'single',
-                title: t('chat.agentModePiSingle', null, '单代理'),
-                description: t('chat.agentModePiSingleHint', null, '使用设置中选择的 Pi 或兼容运行时执行单代理任务')
+                title: t('chat.agentModePiSingle', null, '单代理（直连执行）'),
+                description: t('chat.agentModePiSingleHint', null, '使用设置中选择的 Pi 或兼容运行时直接执行单代理工具任务')
             },
             {
                 value: 'deep',
@@ -107,7 +112,7 @@ export default function Composer({
         const items = [];
         for (const base of baseModes) {
             items.push(toOption(base));
-            if (onAgentProfileChange && base.value !== 'single') {
+            if (onAgentProfileChange && base.value !== 'single' && base.value !== 'dispatch') {
                 for (const item of profilesList) {
                     if (item.is_default || item.mode !== base.value) continue;
                     const scope = Array.isArray(item.subagents) && item.subagents.length && item.mode !== 'plan_execute'

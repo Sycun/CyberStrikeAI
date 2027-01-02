@@ -91,11 +91,13 @@ type Record struct {
 	Payload    *Payload    `json:"payload,omitempty"`
 }
 type Store struct {
-	lastPurge atomic.Int64
-	db        *sql.DB
-	key       []byte
-	mu        sync.RWMutex
-	cfg       config.OperationsConfig
+	lastPurge   atomic.Int64
+	db          *sql.DB
+	key         []byte
+	mu          sync.RWMutex
+	cfg         config.OperationsConfig
+	observersMu sync.RWMutex
+	observers   []func(Record, Payload)
 }
 
 var current atomic.Pointer[Store]
@@ -172,6 +174,14 @@ func Validate(c config.OperationsConfig) error {
 		return errors.New("Docker Engine API 版本格式无效（示例: 1.44）")
 	}
 	return nil
+}
+func (s *Store) OnRecord(fn func(Record, Payload)) {
+	if s == nil || fn == nil {
+		return
+	}
+	s.observersMu.Lock()
+	s.observers = append(s.observers, fn)
+	s.observersMu.Unlock()
 }
 func (s *Store) Configure(c config.OperationsConfig) {
 	s.mu.Lock()
@@ -291,6 +301,19 @@ func (s *Store) saveInternal(ctx context.Context, r Record, p Payload, requireEn
 	sealed := gcm.Seal(nonce, nonce, data, []byte(r.ID))
 	_, err = s.db.ExecContext(ctx, `INSERT INTO operation_evidence(id,owner_id,project_id,conversation_id,execution_id,kind,source,method,url,status,duration_ms,truncated,sha256,created_at,payload,provenance) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		r.ID, r.OwnerID, r.ProjectID, r.ConversationID, r.ExecutionID, r.Kind, r.Source, r.Method, r.URL, r.Status, r.DurationMS, r.Truncated, r.SHA256, r.CreatedAt, sealed, string(provJSON))
+	if err == nil {
+		s.observersMu.RLock()
+		hooks := make([]func(Record, Payload), len(s.observers))
+		copy(hooks, s.observers)
+		s.observersMu.RUnlock()
+		if len(hooks) > 0 {
+			recCopy := r
+			payCopy := p
+			for _, fn := range hooks {
+				go fn(recCopy, payCopy)
+			}
+		}
+	}
 	return r.ID, err
 }
 

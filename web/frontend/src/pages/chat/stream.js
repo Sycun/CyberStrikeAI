@@ -358,6 +358,23 @@ export function applyStreamEvent(state, event) {
         case 'agent_usage_summary':
             state.blocks.push({ kind: 'usage', id: nextKey(state, 'usage'), data });
             break;
+        case 'task_card': {
+            const taskObj = asObject(data.task) || data;
+            if (taskObj && taskObj.task_id) {
+                const existing = state.blocks.find(b => b.kind === 'task_card' && b.task?.task_id === taskObj.task_id);
+                if (existing) {
+                    existing.task = taskObj;
+                } else {
+                    state.blocks.push({
+                        kind: 'task_card',
+                        id: nextKey(state, 'taskcard'),
+                        task: taskObj,
+                        conversationId: str(data.conversationId || state.conversationId)
+                    });
+                }
+            }
+            break;
+        }
         case 'user_interrupt_continue':
             pushNote(state, { title: translate('chat.userInterruptContinueTitle', null, '⏸️ 用户中断并继续'), message: str(event.message), tone: 'info', data });
             break;
@@ -538,6 +555,18 @@ export function buildHistoryBlocks(message) {
             case 'agent_usage_summary':
                 blocks.push({ kind: 'usage', id: key('usage'), data });
                 break;
+            case 'task_card': {
+                const taskObj = asObject(data.task) || data;
+                if (taskObj && taskObj.task_id) {
+                    blocks.push({
+                        kind: 'task_card',
+                        id: key('taskcard'),
+                        task: taskObj,
+                        conversationId: str(data.conversationId || detail?.conversationId)
+                    });
+                }
+                break;
+            }
             case 'progress':
                 // 心跳/进度文案不入时间线，避免历史回放噪音。
                 break;

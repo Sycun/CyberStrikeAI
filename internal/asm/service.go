@@ -496,6 +496,11 @@ func (s *Service) UpdateResource(id string, input UpdateResourceInput) (Resource
 	if _, ready := s.adapters[provider]; !ready {
 		return ResourceView{}, fmt.Errorf("%s 适配器尚未完成", providerDisplayName(provider))
 	}
+	if item.SecretCiphertext != "" && !sameASMEndpointOrigin(baseURL, item.BaseURL) {
+		if input.Credential == nil || strings.TrimSpace(*input.Credential) == "" {
+			return ResourceView{}, fmt.Errorf("ASM 地址已变更，为防止已保存凭据外泄，请重新填写凭据")
+		}
+	}
 	item.Name, item.Provider, item.BaseURL, item.Username, item.AuthType = name, provider, baseURL, username, authType
 	if input.VerifyTLS != nil {
 		item.VerifyTLS = *input.VerifyTLS
@@ -520,6 +525,20 @@ func (s *Service) UpdateResource(id string, input UpdateResourceInput) (Resource
 		return ResourceView{}, err
 	}
 	return s.resourceView(item), nil
+}
+
+func sameASMEndpointOrigin(a, b string) bool {
+	na := strings.TrimRight(strings.TrimSpace(a), "/")
+	nb := strings.TrimRight(strings.TrimSpace(b), "/")
+	if strings.EqualFold(na, nb) {
+		return true
+	}
+	ua, errA := url.Parse(na)
+	ub, errB := url.Parse(nb)
+	if errA != nil || errB != nil || ua.Host == "" || ub.Host == "" {
+		return false
+	}
+	return strings.EqualFold(ua.Scheme, ub.Scheme) && strings.EqualFold(ua.Host, ub.Host)
 }
 
 func (s *Service) DeleteResource(id string) error {

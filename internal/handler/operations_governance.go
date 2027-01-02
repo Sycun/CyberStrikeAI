@@ -141,6 +141,7 @@ func (h *OperationsHandler) Health(c *gin.Context) {
 	sbStatus := sandbox.Default().Status(ctx)
 	sbStatus["network_mode"] = opsCfg.Sandbox.Network
 	sbStatus["image"] = opsCfg.Sandbox.Image
+	sbStatus["landlock"] = sandbox.ProbeLandlockStatus(opsCfg.Sandbox.LandlockEnabled)
 	sbStatus["host_bypass_note"] = "Go 宿主内置网络工具（http_request / web_fetch / web_search）、独立外部 MCP 服务与受限宿主机 pi_native_grep 不经过容器网络命名空间"
 
 	govSnap := project.NoiseGovernorSnapshot{Hosts: []project.HostNoiseStatus{}}
@@ -308,7 +309,19 @@ func (h *OperationsHandler) Health(c *gin.Context) {
 		"pty_sessions":       termsession.Default().Stats(),
 		"noise_governor":     govSnap,
 		"external_mcp_trust": extTrust,
-		"entry_matrix":       matrix,
+		"oob": func() any {
+			if h.OOB != nil {
+				return h.OOB.Status()
+			}
+			return map[string]any{"enabled": false}
+		}(),
+		"otel": func() any {
+			if h.Telemetry != nil {
+				return h.Telemetry.Status()
+			}
+			return map[string]any{"enabled": false}
+		}(),
+		"entry_matrix": matrix,
 	})
 }
 

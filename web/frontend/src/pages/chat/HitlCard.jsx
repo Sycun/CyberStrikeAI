@@ -22,13 +22,24 @@ function parseHitlItem(item) {
     const args = payload.argumentsObj && typeof payload.argumentsObj === 'object'
         ? payload.argumentsObj
         : (payload.arguments || null);
+    const effectiveCommand = String(
+        payload.effectiveCommand
+        || payload.effective_command
+        || (args && typeof args === 'object' ? (args.command || args.cmd || '') : '')
+        || ''
+    ).trim();
+    const primaryTarget = args && typeof args === 'object'
+        ? String(args.target || args.url || args.host || args.domain || args.path || '').trim()
+        : '';
     return {
         ...item,
         payload,
         interruptId: String(item.id || item.interruptId || ''),
         toolName: String(item.toolName || payload.toolName || ''),
         mode: String(item.mode || payload.mode || 'approval').toLowerCase(),
-        args
+        args,
+        effectiveCommand,
+        primaryTarget
     };
 }
 
@@ -62,6 +73,22 @@ export default function HitlCard({ item, busy, readOnly, onApprove, onReject, on
                 {data.expiresAt && <Text type="tertiary" size="small">{t('chat.review.expires', { date: formatDateTime(data.expiresAt) })}</Text>}
                 {data.conversationId && <Text type="tertiary" size="small">{t('chat.review.conversation', { id: String(data.conversationId).slice(0, 8) })}</Text>}
             </div>
+            {(data.effectiveCommand || data.primaryTarget) && (
+                <div className="chat-hitl-effective-box" style={{ marginBottom: 8, padding: '6px 10px', borderRadius: 6, background: 'var(--semi-color-fill-0)' }}>
+                    {data.primaryTarget && (
+                        <div>
+                            <Text type="tertiary" size="small">{t('chat.review.targetLabel', null, '作用目标')}: </Text>
+                            <Text code size="small">{data.primaryTarget}</Text>
+                        </div>
+                    )}
+                    {data.effectiveCommand && (
+                        <div style={{ marginTop: data.primaryTarget ? 4 : 0 }}>
+                            <Text type="tertiary" size="small">{t('chat.review.effectiveCommand', null, '实际执行命令')}: </Text>
+                            <pre className="chat-pre" style={{ margin: '4px 0 0' }}>{data.effectiveCommand}</pre>
+                        </div>
+                    )}
+                </div>
+            )}
             {argsText && (
                 <Collapse className="chat-block-collapse">
                     <Collapse.Panel itemKey="1" header={<span className="chat-block-title">{t('chat.review.arguments')}</span>}>

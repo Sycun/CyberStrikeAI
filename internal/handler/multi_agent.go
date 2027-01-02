@@ -24,18 +24,6 @@ func (h *AgentHandler) MultiAgentLoopStream(c *gin.Context) {
 	c.Header("Content-Type", "text/event-stream; charset=utf-8")
 	c.Header("Cache-Control", "no-cache")
 	c.Header("Connection", "keep-alive")
-	if h.config == nil || !h.config.MultiAgent.Enabled {
-		ev := StreamEvent{Type: "error", Message: "多代理未启用，请在设置或 config.yaml 中开启 multi_agent.enabled"}
-		b, _ := json.Marshal(ev)
-		fmt.Fprintf(c.Writer, "data: %s\n\n", b)
-		done := StreamEvent{Type: "done", Message: ""}
-		db, _ := json.Marshal(done)
-		fmt.Fprintf(c.Writer, "data: %s\n\n", db)
-		if flusher, ok := c.Writer.(http.Flusher); ok {
-			flusher.Flush()
-		}
-		return
-	}
 
 	var req ChatRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -46,6 +34,20 @@ func (h *AgentHandler) MultiAgentLoopStream(c *gin.Context) {
 		db, _ := json.Marshal(done)
 		fmt.Fprintf(c.Writer, "data: %s\n\n", db)
 		c.Writer.Flush()
+		return
+	}
+	isDispatchReq := config.NormalizeMultiAgentOrchestration(req.Orchestration) == "dispatch" ||
+		(req.AgentProfile != nil && strings.EqualFold(strings.TrimSpace(*req.AgentProfile), "cyberstrike-dispatch"))
+	if h.config == nil || (!h.config.MultiAgent.Enabled && !isDispatchReq) {
+		ev := StreamEvent{Type: "error", Message: "多代理未启用，请在设置或 config.yaml 中开启 multi_agent.enabled"}
+		b, _ := json.Marshal(ev)
+		fmt.Fprintf(c.Writer, "data: %s\n\n", b)
+		done := StreamEvent{Type: "done", Message: ""}
+		db, _ := json.Marshal(done)
+		fmt.Fprintf(c.Writer, "data: %s\n\n", db)
+		if flusher, ok := c.Writer.(http.Flusher); ok {
+			flusher.Flush()
+		}
 		return
 	}
 
@@ -446,14 +448,15 @@ func (h *AgentHandler) MultiAgentLoopStream(c *gin.Context) {
 
 // MultiAgentLoop Agent DeepAgent 非流式对话（需 multi_agent.enabled）。
 func (h *AgentHandler) MultiAgentLoop(c *gin.Context) {
-	if h.config == nil || !h.config.MultiAgent.Enabled {
-		c.JSON(http.StatusNotFound, gin.H{"error": "多代理未启用，请在 config.yaml 中设置 multi_agent.enabled: true"})
-		return
-	}
-
 	var req ChatRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	isDispatchReq := config.NormalizeMultiAgentOrchestration(req.Orchestration) == "dispatch" ||
+		(req.AgentProfile != nil && strings.EqualFold(strings.TrimSpace(*req.AgentProfile), "cyberstrike-dispatch"))
+	if h.config == nil || (!h.config.MultiAgent.Enabled && !isDispatchReq) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "多代理未启用，请在 config.yaml 中设置 multi_agent.enabled: true"})
 		return
 	}
 

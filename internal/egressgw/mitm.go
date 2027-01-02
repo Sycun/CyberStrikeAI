@@ -462,6 +462,18 @@ func (g *Gateway) serveHTTPSMITM(
 	}
 }
 
+func canonicalHostOnly(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	if h, _, err := net.SplitHostPort(s); err == nil {
+		s = h
+	}
+	s = strings.Trim(s, "[]")
+	return strings.ToLower(strings.TrimSuffix(s, "."))
+}
+
 func (g *Gateway) forwardAndRecordHTTPTransaction(
 	ctx context.Context,
 	clientWriter io.Writer,
@@ -476,6 +488,14 @@ func (g *Gateway) forwardAndRecordHTTPTransaction(
 	resolvedProjID string,
 	isMITM bool,
 ) error {
+	if reqHost := canonicalHostOnly(req.Host); reqHost != "" {
+		if authHost := canonicalHostOnly(authority); authHost != "" && reqHost != authHost {
+			reason := "Host 请求头与已授权连接目标不一致 (" + reqHost + " != " + authHost + ")"
+			g.recordBlock(&g.blockedScope, reason)
+			writeHTTPProxyError(clientWriter, http.StatusMisdirectedRequest, reason)
+			return nil
+		}
+	}
 	start := time.Now()
 	captureHTTP := g.opts.Evidence != nil && (g.opts.Evidence.Enabled("http") || isMITM)
 	maxCap := 64 * 1024

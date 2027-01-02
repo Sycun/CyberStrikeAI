@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "CyberStrikeAI Dual-Jar Session & Traffic Companion",
+  "version": "1.0.0",
+  "description": "Synchronizes Normal & Incognito authenticated browser sessions to CyberStrikeAI RAM SessionVault and forwards scoped HTTP metadata.",
+  "incognito": "spanning",
+  "permissions": [
+    "cookies",
+    "webRequest",
+    "storage",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "CyberStrikeAI Companion",
+    "default_popup": "popup.html"
+  }
+}

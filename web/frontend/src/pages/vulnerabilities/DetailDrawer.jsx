@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../lib/auth';
 import { useT } from '../../lib/i18n';
 import { useNavigate } from 'react-router-dom';
-import { Button, Collapse, Radio, RadioGroup, SideSheet, Space, Spin, Tabs, Tag, Timeline, Typography } from '@douyinfe/semi-ui';
-import { IconChevronDown, IconChevronUp, IconDelete, IconEdit, IconPlay, IconRefresh } from '@douyinfe/semi-icons';
+import { Button, Collapse, Input, Radio, RadioGroup, SideSheet, Space, Spin, Tabs, Tag, Timeline, Typography } from '@douyinfe/semi-ui';
+import { IconChevronDown, IconChevronUp, IconDelete, IconDownload, IconEdit, IconPlay, IconRefresh } from '@douyinfe/semi-icons';
 import { api, downloadFile } from '../../lib/http';
 import { formatDateTime } from '../../lib/format';
 import { DURATION, EASE_OUT, motion } from '../../lib/motion';
@@ -97,6 +97,10 @@ export default function DetailDrawer({
     const [downloading, setDownloading] = useState(false);
     const [retestOpen, setRetestOpen] = useState(false);
     const [flywheelBusy, setFlywheelBusy] = useState('');
+    const [pocBusy, setPocBusy] = useState('');
+    const [replayParams, setReplayParams] = useState({});
+    const [requiredPocParams, setRequiredPocParams] = useState([]);
+    const [replayResult, setReplayResult] = useState(null);
 
     const context = useResource(
         () => api.get(`/vulnerabilities/${encodeURIComponent(vulnId)}/context`),
@@ -107,7 +111,52 @@ export default function DetailDrawer({
     useEffect(() => {
         setTab('overview');
         setFormat('docx');
+        setReplayResult(null);
+        setReplayParams({});
+        setRequiredPocParams([]);
     }, [vulnId]);
+
+    const handleDownloadPocBundle = async bundleFormat => {
+        if (!vuln || pocBusy) return;
+        setPocBusy(`dl-${bundleFormat}`);
+        try {
+            const name = await downloadFile(`/vulnerabilities/${encodeURIComponent(vuln.id)}/poc-bundle`, {
+                query: { format: bundleFormat }
+            });
+            toastSuccess(`${t('vulnerabilityPage.pocDownloadOk', null, 'PoC 证据包下载成功')}${name ? ` · ${name}` : ''}`);
+        } catch (err) {
+            toastError(err, t('vulnerabilityPage.pocDownloadFailed', null, '暂无已绑定的可重放 HTTP 证据包'));
+        } finally {
+            setPocBusy('');
+        }
+    };
+
+    const handleVerifyReplay = async () => {
+        if (!vuln || pocBusy) return;
+        setPocBusy('replay');
+        try {
+            if (requiredPocParams.length === 0) {
+                const bundleRes = await api.get(`/vulnerabilities/${encodeURIComponent(vuln.id)}/poc-bundle`, { format: 'json' }).catch(() => null);
+                const paramsList = Array.isArray(bundleRes?.parameters) ? bundleRes.parameters : [];
+                const missing = paramsList.filter(p => p?.required && !String(replayParams[p.name] || '').trim());
+                if (missing.length > 0) {
+                    setRequiredPocParams(paramsList);
+                    setPocBusy('');
+                    return;
+                }
+            }
+            const res = await api.post(`/vulnerabilities/${encodeURIComponent(vuln.id)}/verify-replay`, {
+                parameters: replayParams,
+                update_status: false
+            });
+            setReplayResult(res);
+            toastSuccess(t('vulnerabilityPage.verifyReplayDoneToast', { verdict: res?.verdict || 'done' }, `零 LLM 确定性复验完成：${res?.verdict || ''}`));
+        } catch (err) {
+            toastError(err, t('vulnerabilityPage.verifyReplayFailed', null, '执行零 LLM 复验失败'));
+        } finally {
+            setPocBusy('');
+        }
+    };
 
     // 只接受与当前 id 匹配的载荷，避免切换记录时闪现上一条详情。
     const payload = context.data?.vulnerability?.id === vulnId ? context.data : null;
@@ -177,6 +226,24 @@ export default function DetailDrawer({
             value: <StatusTag status={vuln.status} label={statusText(t, vuln.status)} />
         },
         vuln.type ? { label: t('vulnerabilityPage.detailType', null, '类型'), value: vuln.type } : null,
+        vuln.cwe_id ? { label: t('vulnerabilityPage.cweLabel', null, 'CWE 分类'), value: <Tag size="small" color="indigo">{vuln.cwe_id}</Tag> } : null,
+        Number(vuln.cvss_score) > 0 ? {
+            label: t('vulnerabilityPage.cvssLabel', null, 'CVSS 3.1'),
+            value: (
+                <Space spacing={6} wrap>
+                    <Tag size="small" color={Number(vuln.cvss_score) >= 7 ? 'red' : 'orange'}>{Number(vuln.cvss_score).toFixed(1)}</Tag>
+                    {vuln.cvss_vector ? <span className="vulnerability-inline-code">{vuln.cvss_vector}</span> : null}
+                </Space>
+            )
+        } : null,
+        vuln.evidence_grade ? {
+            label: t('vulnerabilityPage.evidenceGradeLabel', null, '证据等级'),
+            value: (
+                <Tag size="small" color={vuln.evidence_grade === 'oob_or_replay_confirmed' || vuln.evidence_grade === 'http_proof' ? 'green' : 'grey'}>
+                    {t(`vulnerabilityPage.evidenceGrade_${vuln.evidence_grade}`, null, vuln.evidence_grade)}
+                </Tag>
+            )
+        } : null,
         vuln.target ? { label: t('vulnerabilityPage.detailTarget', null, '目标'), value: <span className="vulnerability-inline-code">{vuln.target}</span> } : null,
         hostText(vuln) && hostText(vuln) !== vuln.target
             ? { label: t('vulnerabilityPage.detailHost', null, '宿主'), value: <span className="vulnerability-inline-code">{hostText(vuln)}</span> }
@@ -244,6 +311,13 @@ export default function DetailDrawer({
                         <span className="vulnerability-drawer-meta">
                             <SeverityTag severity={vuln.severity} />
                             <StatusTag status={vuln.status} label={statusText(t, vuln.status)} />
+                            {vuln.cwe_id ? <Tag size="small" color="indigo">{vuln.cwe_id}</Tag> : null}
+                            {Number(vuln.cvss_score) > 0 ? <Tag size="small" color={Number(vuln.cvss_score) >= 7 ? 'red' : 'orange'}>{`CVSS ${Number(vuln.cvss_score).toFixed(1)}`}</Tag> : null}
+                            {vuln.evidence_grade ? (
+                                <Tag size="small" color={vuln.evidence_grade === 'oob_or_replay_confirmed' || vuln.evidence_grade === 'http_proof' ? 'green' : 'grey'}>
+                                    {t(`vulnerabilityPage.evidenceGrade_${vuln.evidence_grade}`, null, vuln.evidence_grade)}
+                                </Tag>
+                            ) : null}
                             {vuln.archived && (
                                 <Tag size="small" color="grey">
                                     {vuln.project_archived
@@ -347,6 +421,59 @@ export default function DetailDrawer({
                     </Tabs.TabPane>
 
                     <Tabs.TabPane tab={t('vulnerabilityPage.inspector_evidence', null, '复现与证据')} itemKey="evidence">
+                        <Section title={t('vulnerabilityPage.pocBundleTitle', null, '确定性 PoC 证据包与零 LLM 复验')}>
+                            <Space wrap spacing={8}>
+                                <Button
+                                    size="small"
+                                    theme="solid"
+                                    type="primary"
+                                    icon={<IconPlay />}
+                                    loading={pocBusy === 'replay'}
+                                    onClick={handleVerifyReplay}
+                                >
+                                    {t('vulnerabilityPage.verifyReplayBtn', null, '一键零 LLM 确定性复验')}
+                                </Button>
+                                <Button size="small" icon={<IconDownload />} loading={pocBusy === 'dl-py'} onClick={() => handleDownloadPocBundle('py')}>
+                                    repro.py
+                                </Button>
+                                <Button size="small" icon={<IconDownload />} loading={pocBusy === 'dl-sh'} onClick={() => handleDownloadPocBundle('sh')}>
+                                    repro.sh
+                                </Button>
+                                <Button size="small" icon={<IconDownload />} loading={pocBusy === 'dl-zip'} onClick={() => handleDownloadPocBundle('zip')}>
+                                    {t('vulnerabilityPage.pocZipBtn', null, 'PoC 完整包 (.zip)')}
+                                </Button>
+                            </Space>
+                            {requiredPocParams.length > 0 && (
+                                <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                    <Text type="warning" size="small">
+                                        {t('vulnerabilityPage.pocParamsPrompt', null, '该证据包已参数化脱敏鉴权凭据，请在下方临时填入（仅用于当次内存重放，不落盘）：')}
+                                    </Text>
+                                    {requiredPocParams.map(param => (
+                                        <Input
+                                            key={param.name}
+                                            size="small"
+                                            mode="password"
+                                            addonBefore={param.name}
+                                            placeholder={param.description || param.location || param.name}
+                                            value={replayParams[param.name] || ''}
+                                            onChange={val => setReplayParams(prev => ({ ...prev, [param.name]: val }))}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                            {replayResult && (
+                                <div style={{ marginTop: 10 }}>
+                                    <Space spacing={8} wrap>
+                                        <Tag color={replayResult.verdict === 'reproduced' ? 'red' : replayResult.verdict === 'not_reproduced' ? 'green' : 'amber'}>
+                                            {t(`vulnerabilityPage.replayVerdict_${replayResult.verdict}`, null, replayResult.verdict)}
+                                        </Tag>
+                                        {replayResult.probe_status ? <Text size="small">{`HTTP ${replayResult.probe_status}`}</Text> : null}
+                                        {replayResult.duration_ms ? <Text type="tertiary" size="small">{`${replayResult.duration_ms} ms`}</Text> : null}
+                                    </Space>
+                                    {replayResult.summary ? <pre className="vulnerability-code" style={{ marginTop: 6 }}>{replayResult.summary}</pre> : null}
+                                </div>
+                            )}
+                        </Section>
                         <Narrative title={t('vulnerabilityPage.detailPreconditions', null, '前置条件')} content={vuln.preconditions} />
                         <Narrative title={t('vulnerabilityPage.detailReproductionSteps', null, '复现步骤')} content={vuln.reproduction_steps} />
                         <Narrative title={t('vulnerabilityPage.detailEvidence', null, '证据 / POC')} content={vuln.evidence} code />

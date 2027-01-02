@@ -31,11 +31,15 @@ const OrchestratorPlanExecuteMarkdownFilename = "orchestrator-plan-execute.md"
 // OrchestratorSupervisorMarkdownFilename supervisor 模式默认主代理专用 Markdown 文件名。
 const OrchestratorSupervisorMarkdownFilename = "orchestrator-supervisor.md"
 
+// OrchestratorDispatchMarkdownFilename dispatch（指挥官派单）模式默认主代理专用 Markdown 文件名。
+const OrchestratorDispatchMarkdownFilename = "orchestrator-dispatch.md"
+
 // 编排模式。
 const (
 	ModeDeep        = "deep"
 	ModePlanExecute = "plan_execute"
 	ModeSupervisor  = "supervisor"
+	ModeDispatch    = "dispatch"
 )
 
 // FrontMatter 对应 Markdown 文件头部字段（与文档示例一致）。
@@ -77,6 +81,7 @@ type MarkdownDirLoad struct {
 	Orchestrator            *OrchestratorMarkdown   // Deep 默认主代理
 	OrchestratorPlanExecute *OrchestratorMarkdown   // plan_execute 默认主代理
 	OrchestratorSupervisor  *OrchestratorMarkdown   // supervisor 默认主代理
+	OrchestratorDispatch    *OrchestratorMarkdown   // dispatch 指挥官模式默认主代理
 	Profiles                []*OrchestratorMarkdown // 全部有效主代理（编排配置），按文件名排序
 	FileEntries             []FileAgent             // 含主代理与所有子代理，供管理 API 列表
 	Warnings                []string                // 不影响运行的问题（解析失败、重复 ID、多个默认等）
@@ -102,6 +107,8 @@ func (l *MarkdownDirLoad) DefaultProfile(mode string) *OrchestratorMarkdown {
 		return nil
 	}
 	switch NormalizeOrchestratorMode(mode) {
+	case ModeDispatch:
+		return l.OrchestratorDispatch
 	case ModePlanExecute:
 		return l.OrchestratorPlanExecute
 	case ModeSupervisor:
@@ -115,6 +122,8 @@ func (l *MarkdownDirLoad) DefaultProfile(mode string) *OrchestratorMarkdown {
 // NormalizeOrchestratorMode 严格规范编排模式；空字符串或无法识别时返回 ""。
 func NormalizeOrchestratorMode(s string) string {
 	switch strings.TrimSpace(strings.ToLower(s)) {
+	case "dispatch", "auto", "commander":
+		return ModeDispatch
 	case "deep":
 		return ModeDeep
 	case "plan_execute", "plan-execute", "planexecute":
@@ -125,10 +134,12 @@ func NormalizeOrchestratorMode(s string) string {
 	return ""
 }
 
-// OrchestratorMarkdownKind 按固定文件名返回主代理类型：deep、plan_execute、supervisor；否则返回空。
+// OrchestratorMarkdownKind 按固定文件名返回主代理类型：dispatch、deep、plan_execute、supervisor；否则返回空。
 func OrchestratorMarkdownKind(filename string) string {
 	base := filepath.Base(strings.TrimSpace(filename))
 	switch {
+	case strings.EqualFold(base, OrchestratorDispatchMarkdownFilename):
+		return ModeDispatch
 	case strings.EqualFold(base, OrchestratorPlanExecuteMarkdownFilename):
 		return ModePlanExecute
 	case strings.EqualFold(base, OrchestratorSupervisorMarkdownFilename):
@@ -314,12 +325,13 @@ func normalizePlaybookPolicy(in *config.PlaybookPolicyConfig) *config.PlaybookPo
 		DefaultNoiseProfile: strings.ToLower(strings.TrimSpace(in.DefaultNoiseProfile)),
 		AcceptanceGateMode:  strings.ToLower(strings.TrimSpace(in.AcceptanceGateMode)),
 		DefaultModelProfile: config.NormalizeModelProfile(in.DefaultModelProfile),
+		ExploitDepthGate:    in.ExploitDepthGate,
 		PlannerDirective:    strings.TrimSpace(in.PlannerDirective),
 	}
 	if cp.DefaultModelProfile == "inherit" && strings.TrimSpace(in.DefaultModelProfile) == "" {
 		cp.DefaultModelProfile = ""
 	}
-	if cp.DefaultNoiseProfile == "" && cp.AcceptanceGateMode == "" && cp.DefaultModelProfile == "" && cp.PlannerDirective == "" {
+	if cp.DefaultNoiseProfile == "" && cp.AcceptanceGateMode == "" && cp.DefaultModelProfile == "" && !cp.ExploitDepthGate && cp.PlannerDirective == "" {
 		return nil
 	}
 	return &cp
@@ -565,7 +577,7 @@ func LoadMarkdownAgentsDir(dir string) (*MarkdownDirLoad, error) {
 		out.SubAgents = append(out.SubAgents, sub)
 		out.FileEntries = append(out.FileEntries, FileAgent{Filename: n, Config: sub})
 	}
-	for _, mode := range []string{ModeDeep, ModePlanExecute, ModeSupervisor} {
+	for _, mode := range []string{ModeDispatch, ModeDeep, ModePlanExecute, ModeSupervisor} {
 		def, problems := resolveDefaultProfile(out.Profiles, mode)
 		out.Warnings = append(out.Warnings, problems...)
 		if def == nil {
@@ -573,6 +585,8 @@ func LoadMarkdownAgentsDir(dir string) (*MarkdownDirLoad, error) {
 		}
 		def.IsDefault = true
 		switch mode {
+		case ModeDispatch:
+			out.OrchestratorDispatch = def
 		case ModeDeep:
 			out.Orchestrator = def
 		case ModePlanExecute:
@@ -637,7 +651,7 @@ func ValidateProfileSet(load *MarkdownDirLoad) error {
 		}
 		seen[key] = p.Filename
 	}
-	for _, mode := range []string{ModeDeep, ModePlanExecute, ModeSupervisor} {
+	for _, mode := range []string{ModeDispatch, ModeDeep, ModePlanExecute, ModeSupervisor} {
 		var defaults []string
 		for _, p := range load.Profiles {
 			if p.Mode == mode && (p.Fixed || p.Default) {

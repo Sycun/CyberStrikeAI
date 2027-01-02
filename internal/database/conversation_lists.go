@@ -1,9 +1,18 @@
 package database
 
-import "cyberstrike-ai/internal/conversation"
+import (
+	"database/sql"
+	"fmt"
+	"strings"
 
-// ConversationLists reuses the existing scoped SQLite queries for both history views.
+	"cyberstrike-ai/internal/conversation"
+)
+
+// ConversationLists reuses the existing scoped SQLite queries for history views,
+// hiding background task worker sub-sessions from the primary Chat sidebar.
 type ConversationLists struct{ DB *DB }
+
+const topLevelConversationClause = ` AND TRIM(COALESCE(c.parent_task_id, '')) = '' AND NOT EXISTS (SELECT 1 FROM deep_assessment_sessions das WHERE das.conversation_id = c.id)`
 
 func summaries(rows []*Conversation, err error) ([]conversation.Summary, error) {
 	if err != nil {
@@ -20,16 +29,67 @@ func summaries(rows []*Conversation, err error) ([]conversation.Summary, error) 
 	return out, nil
 }
 
+func (s ConversationLists) topLevelWhere(f conversation.ChatFilter) (string, []any) {
+	where := " WHERE 1 = 1" + topLevelConversationClause
+	var args []any
+	if strings.TrimSpace(f.Search) != "" {
+		pattern := "%" + f.Search + "%"
+		where += ` AND (c.title LIKE ? OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.content LIKE ?))`
+		args = append(args, pattern, pattern)
+	}
+	where, args = appendConversationProjectFilter(where, args, f.ProjectID, "c")
+	where, args = appendConversationArchiveFilter(where, args, resolveConversationArchiveFilter(f.Archived), "c")
+	where, args = appendConversationAccessFilter(where, args, f.UserID, f.Scope, "c")
+	return where, args
+}
+
 func (s ConversationLists) ChatRows(f conversation.ChatFilter, sortBy string, limit, offset int) ([]conversation.Summary, error) {
-	return summaries(s.DB.ListConversationsForAccess(limit, offset, f.Search, sortBy, f.ProjectID, f.UserID, f.Scope, f.Archived))
+	where, args := s.topLevelWhere(f)
+	orderClause := conversationOrderClause(sortBy, "c")
+	args = append(args, limit, offset)
+	rows, err := s.DB.Query(
+		`SELECT c.id, c.title, COALESCE(c.pinned, 0), COALESCE(c.archived, 0), c.archived_at, c.created_at, c.updated_at, c.project_id, c.role_name, c.agent_mode
+		 FROM conversations c`+where+` `+orderClause+` LIMIT ? OFFSET ?`,
+		args...,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("查询对话列表失败: %w", err)
+	}
+	defer rows.Close()
+	return summaries(scanConversationRows(rows))
 }
 
 func (s ConversationLists) ChatCount(f conversation.ChatFilter) (int, error) {
-	return s.DB.CountConversationsForAccess(f.Search, f.ProjectID, f.UserID, f.Scope, f.Archived)
+	where, args := s.topLevelWhere(f)
+	var count int
+	if err := s.DB.QueryRow(`SELECT COUNT(*) FROM conversations c`+where, args...).Scan(&count); err != nil {
+		return 0, fmt.Errorf("统计对话失败: %w", err)
+	}
+	return count, nil
 }
 
 func (s ConversationLists) ChatGroups(f conversation.ChatFilter) ([]conversation.ProjectGroup, error) {
-	return s.DB.ListConversationProjectGroups(f.Search, f.UserID, f.Scope, f.Archived)
+	fNoProj := f
+	fNoProj.ProjectID = ""
+	where, args := s.topLevelWhere(fNoProj)
+	rows, err := s.DB.Query(
+		`SELECT TRIM(COALESCE(c.project_id, '')), COUNT(*) FROM conversations c`+where+`
+		 GROUP BY 1 ORDER BY MAX(c.updated_at) DESC, 1`,
+		args...,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	groups := []conversation.ProjectGroup{}
+	for rows.Next() {
+		var g conversation.ProjectGroup
+		if err := rows.Scan(&g.ProjectID, &g.Total); err != nil {
+			return nil, err
+		}
+		groups = append(groups, g)
+	}
+	return groups, rows.Err()
 }
 
 func (s ConversationLists) CheckProject(id string) error {
@@ -38,9 +98,16 @@ func (s ConversationLists) CheckProject(id string) error {
 }
 
 func (s ConversationLists) ProjectRows(id, archived string, limit, offset int) ([]conversation.Summary, error) {
-	return summaries(s.DB.ListConversationsByProjectID(id, limit, offset, archived))
+	f := conversation.ChatFilter{ProjectID: id, Archived: archived, Scope: RBACScopeAll}
+	return s.ChatRows(f, "updated_at", limit, offset)
 }
 
 func (s ConversationLists) ProjectCount(id, archived string) (int, error) {
-	return s.DB.CountConversationsByProjectID(id, archived)
+	var count int
+	where, args := s.topLevelWhere(conversation.ChatFilter{ProjectID: id, Archived: archived, Scope: RBACScopeAll})
+	err := s.DB.QueryRow(`SELECT COUNT(*) FROM conversations c`+where, args...).Scan(&count)
+	if err == sql.ErrNoRows {
+		return 0, nil
+	}
+	return count, err
 }

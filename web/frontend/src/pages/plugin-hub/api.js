@@ -151,6 +151,8 @@ export function driverLabel(t, driver) {
 
 export const pluginApi = {
     listCatalog: () => api.get('/plugins/catalog'),
+    checkCatalogUpdates: (refresh = false) => api.get('/plugins/catalog/updates', refresh ? { refresh: '1' } : null),
+    upgradeCatalog: (id, revision = '') => api.post(`/plugins/catalog/${encodeURIComponent(id)}/upgrade`, revision ? { target_revision: revision } : {}),
     saveCatalog: body => api.post('/plugins/catalog', body),
     deleteCatalog: id => api.del(`/plugins/catalog/${encodeURIComponent(id)}`),
     restoreCatalog: () => api.post('/plugins/catalog/restore', {}),

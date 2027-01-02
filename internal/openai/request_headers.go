@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"cyberstrike-ai/internal/config"
+	"cyberstrike-ai/internal/llmpolicy"
 
 	"github.com/google/uuid"
 )
@@ -87,12 +88,22 @@ func ProbeSessionID(baseURL, fallback string) string {
 // ModelRequestHeaders renders a fresh map for both the HTTP and Pi adapters.
 // Never persist the per-request defaults or mutate a shared channel map.
 func ModelRequestHeaders(baseURL string, configured map[string]string, sessionID string) map[string]string {
+	return ModelRequestHeadersWithPolicy(baseURL, "", configured, sessionID, config.CacheAffinityConfig{})
+}
+
+// ModelRequestHeadersWithPolicy resolves both provider-specific Prompt Cache Affinity
+// sticky session headers and user-configured request headers without mutating shared maps.
+func ModelRequestHeadersWithPolicy(baseURL, provider string, configured map[string]string, sessionID string, affinity config.CacheAffinityConfig) map[string]string {
 	goService := isOpenCodeGo(baseURL)
-	if !goService && len(configured) == 0 {
+	sessionID = strings.TrimSpace(sessionID)
+	cachePol := llmpolicy.Resolve(baseURL, provider, sessionID, affinity)
+	if !goService && len(configured) == 0 && cachePol.SessionHeaderName == "" {
 		return nil
 	}
-	sessionID = strings.TrimSpace(sessionID)
-	out := make(map[string]string, len(configured)+2)
+	out := make(map[string]string, len(configured)+3)
+	if cachePol.SessionHeaderName != "" && cachePol.SessionHeaderValue != "" {
+		out[cachePol.SessionHeaderName] = cachePol.SessionHeaderValue
+	}
 	if goService {
 		if sessionID == "" {
 			// A standalone generation has no parent conversation.
@@ -137,7 +148,7 @@ func applyCustomHeaders(req *http.Request, cfg *config.OpenAIConfig) map[string]
 	if req == nil || req.Header == nil || req.URL == nil || cfg == nil {
 		return nil
 	}
-	headers := ModelRequestHeaders(req.URL.String(), cfg.Headers, SessionIDFromContext(req.Context()))
+	headers := ModelRequestHeadersWithPolicy(req.URL.String(), cfg.Provider, cfg.Headers, SessionIDFromContext(req.Context()), cfg.CacheAffinity)
 	for name, value := range headers {
 		req.Header.Set(name, value)
 	}

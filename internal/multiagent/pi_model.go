@@ -3,6 +3,7 @@ package multiagent
 import (
 	"cyberstrike-ai/internal/agentruntime"
 	"cyberstrike-ai/internal/config"
+	"cyberstrike-ai/internal/llmpolicy"
 	"cyberstrike-ai/internal/openai"
 	"cyberstrike-ai/internal/reasoning"
 	"maps"
@@ -54,7 +55,8 @@ func piModelConfig(oa config.OpenAIConfig, intent *reasoning.ClientIntent, conve
 		thinkingLevelMap = map[string]any{"off": rc.OffEffort}
 	}
 
-	headers := openai.ModelRequestHeaders(base, oa.Headers, conversationID)
+	headers := openai.ModelRequestHeadersWithPolicy(base, provider, oa.Headers, conversationID, oa.CacheAffinity)
+	cachePol := llmpolicy.Resolve(base, provider, conversationID, oa.CacheAffinity)
 	budget := oa.EffectiveMaxTotalTokens()
 	window := oa.EffectiveContextWindow()
 	if window <= 0 {
@@ -66,6 +68,14 @@ func piModelConfig(oa config.OpenAIConfig, intent *reasoning.ClientIntent, conve
 	}
 	if len(extra) > 0 {
 		extra = maps.Clone(extra)
+	}
+	if cachePol.SendPromptCacheKey && cachePol.PromptCacheKey != "" && (api == "openai-completions" || api == "openai-responses") {
+		if extra == nil {
+			extra = make(map[string]any, 1)
+		}
+		if _, exists := extra["prompt_cache_key"]; !exists {
+			extra["prompt_cache_key"] = cachePol.PromptCacheKey
+		}
 	}
 	compat := map[string]any{}
 	// Omission is opt-in: removing an explicit store:false globally could

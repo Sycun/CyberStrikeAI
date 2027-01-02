@@ -9,6 +9,7 @@ import { EvidencePanel } from '../evidence';
 const { Title } = Typography;
 
 const MODE_TAG = {
+    dispatch: { key: 'chat.agentModeDispatchShort', label: '指挥官派单', color: 'cyan' },
     single: { key: 'chat.agentModePiSingle', label: '单代理', color: 'blue' },
     deep: { key: 'chat.agentModeDeep', label: 'Deep', color: 'purple' },
     plan_execute: { key: 'chat.agentModePlanExecuteLabel', label: 'Plan-Execute', color: 'orange' },
@@ -18,7 +19,8 @@ const MODE_TAG = {
 export default function ChatHeader({
     conversation, mode, hitlCount, conversationId, narrow, onToggleSidebar, onRefresh, projectName,
     canWrite = false, canWriteProject = false, archivePending, onToggleArchive, onOpenLedger,
-    terminalCount = 0, totalTerminalCount = 0, takeoverCount = 0, onOpenTerminals, onOpenSideQuestion
+    terminalCount = 0, totalTerminalCount = 0, takeoverCount = 0, onOpenTerminals, onOpenSideQuestion,
+    onQuickToggleMode, onPromoteToTask, promotingTask = false
 }) {
     const t = useT();
     const { hasPermission } = useAuth();
@@ -46,6 +48,18 @@ export default function ChatHeader({
                         {conversation?.archived && <Tag size="small" color="grey">{t('chat.archivedTag', null, '已归档')}</Tag>}
                         {conversation?.pinned && <Tag size="small" color="amber">{t('chat.pinned', null, '已置顶')}</Tag>}
                         <Tag size="small" color={modeTag.color}>{t(modeTag.key, null, modeTag.label)}</Tag>
+                        {onQuickToggleMode && (
+                            <Button
+                                size="small"
+                                theme="light"
+                                type="tertiary"
+                                onClick={onQuickToggleMode}
+                            >
+                                {mode === 'dispatch'
+                                    ? t('chat.switchToDirectBtn', null, '切至直连执行')
+                                    : t('chat.switchToDispatchBtn', null, '切回指挥官派单')}
+                            </Button>
+                        )}
                         {hitlCount > 0 && (
                             <Tag size="small" color="orange">
                                 {t('chat.pendingApprovals', { count: hitlCount }, `待审批 ${hitlCount}`)}
@@ -58,6 +72,16 @@ export default function ChatHeader({
                 {narrow && (
                     <Button icon={<IconMenu />} onClick={onToggleSidebar}>
                         {t('chat.conversations', null, '会话')}
+                    </Button>
+                )}
+                {conversationId && mode !== 'dispatch' && onPromoteToTask && (
+                    <Button
+                        theme="light"
+                        type="primary"
+                        loading={promotingTask}
+                        onClick={onPromoteToTask}
+                    >
+                        {t('chat.promoteToTaskBtn', null, '升级为后台任务')}
                     </Button>
                 )}
                 {conversationId && conversation && canWrite && canWriteProject && onOpenLedger && (

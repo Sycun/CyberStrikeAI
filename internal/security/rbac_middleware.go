@@ -79,6 +79,12 @@ func permissionAlternativesForRequest(method, path string) []string {
 	if strings.HasPrefix(path, "/side-questions/") {
 		return []string{"chat:read", "assessments:read"}
 	}
+	if (method == http.MethodGet || method == http.MethodHead) && (path == "/tasks/unified" || path == "/tasks/:kind/:id/conversations") {
+		return []string{"assessments:read", "tasks:read", "workflow:read", "mcp:read"}
+	}
+	if method == http.MethodPost && path == "/tasks/:kind/:id/steer" {
+		return []string{"assessments:write", "tasks:write", "workflow:execute", "mcp:write"}
+	}
 	if method != http.MethodGet && method != http.MethodHead {
 		return nil
 	}
@@ -147,8 +153,32 @@ func permissionForRequest(method, fullPath string) string {
 		return crudPermission(method, "tasks")
 	case path == "/usage/tokens":
 		return "dashboard:read"
-	case path == "/conversations/:id/side-questions":
+	case path == "/conversations/:id/side-questions", path == "/conversations/:id/task-links":
 		return "chat:read"
+	case path == "/conversations/:id/promote-to-task":
+		return "chat:read"
+	case path == "/tasks/unified", path == "/tasks/:kind/:id/conversations":
+		return "assessments:read"
+	case path == "/tasks/:kind/:id/steer":
+		return "assessments:write"
+	case strings.HasPrefix(path, "/traffic/sessions"):
+		return "agent:execute"
+	case strings.HasPrefix(path, "/traffic/leads"):
+		return "monitor:read"
+	case strings.HasPrefix(path, "/oob"):
+		if method == http.MethodGet || method == http.MethodHead {
+			return "monitor:read"
+		}
+		return "agent:execute"
+	case strings.HasPrefix(path, "/purple-team"):
+		if method == http.MethodGet || method == http.MethodHead {
+			return "monitor:read"
+		}
+		return "agent:execute"
+	case path == "/vulnerabilities/:id/poc-bundle":
+		return "vulnerability:read"
+	case path == "/vulnerabilities/:id/verify-replay":
+		return "vulnerability:read"
 	case strings.HasPrefix(path, "/side-questions/"):
 		return "chat:read"
 	case strings.HasPrefix(path, "/conversations"), strings.HasPrefix(path, "/messages"), strings.HasPrefix(path, "/process-details"):
@@ -161,6 +191,8 @@ func permissionForRequest(method, fullPath string) string {
 		}
 		return "notification:write"
 	case path == "/tool-guard/test" && method == http.MethodPost:
+		return "config:read"
+	case path == "/config/ai/cache-policy-preview" && method == http.MethodPost:
 		return "config:read"
 	case path == "/tool-guard":
 		return crudPermission(method, "config")
@@ -255,7 +287,7 @@ func pluginPermission(method, path string) string {
 	switch method {
 	case http.MethodGet:
 		switch path {
-		case "/plugins/catalog", "/plugins/schemas/:name", "/plugins/installs", "/plugins/installs/:id", "/plugins/llm/channels":
+		case "/plugins/catalog", "/plugins/catalog/updates", "/plugins/schemas/:name", "/plugins/installs", "/plugins/installs/:id", "/plugins/llm/channels":
 			return "plugins:read"
 		case "/plugins/install-plans/:id", "/plugins/runtime/probes", "/plugins/operations/:id", "/plugins/installs/:id/logs":
 			return "plugins:manage"
@@ -264,7 +296,7 @@ func pluginPermission(method, path string) string {
 		switch path {
 		case "/plugins/installs/:id/embed-sessions":
 			return "plugins:use"
-		case "/plugins/catalog", "/plugins/catalog/restore", "/plugins/imports/inspect", "/plugins/install-plans", "/plugins/installs", "/plugins/installs/:id/operations":
+		case "/plugins/catalog", "/plugins/catalog/restore", "/plugins/catalog/:id/upgrade", "/plugins/imports/inspect", "/plugins/install-plans", "/plugins/installs", "/plugins/installs/:id/operations":
 			return "plugins:manage"
 		}
 	case http.MethodDelete:

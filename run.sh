@@ -370,10 +370,10 @@ need_rebuild() {
         return 0  # needs build
     fi
     
-    # Check if source changed since last build
+    # Check if source or embedded SQL/YAML/JSON assets changed since last build
     if [ "$BINARY_NAME" -ot cmd/server/main.go ] || \
        [ "$BINARY_NAME" -ot go.mod ] || \
-       find internal cmd -name "*.go" -newer "$BINARY_NAME" 2>/dev/null | grep -q .; then
+       find internal cmd \( -name "*.go" -o -name "*.sql" -o -name "*.yaml" -o -name "*.json" \) -newer "$BINARY_NAME" 2>/dev/null | grep -q .; then
         return 0  # needs rebuild
     fi
     

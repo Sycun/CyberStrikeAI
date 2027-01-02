@@ -1255,7 +1255,9 @@
       "reviewer": "审批人：{{name}}",
       "expires": "到期：{{date}}",
       "conversation": "会话：{{id}}",
-      "arguments": "调用参数"
+      "arguments": "调用参数",
+      "targetLabel": "作用目标",
+      "effectiveCommand": "实际执行命令"
     },
     "truncatedNotice": "\n…（已截断，共 {{count}} 字符）",
     "streamGeneratingReply": "正在生成回复…",
@@ -1304,7 +1306,15 @@
     "batchSummarizedArchived": "已归档 {{count}} 个对话，沉淀新建 {{created}} / 更新 {{updated}} 条账本事实",
     "batchArchivePartial": "已完成 {{succeeded}} 个，{{failed}} 个失败",
     "archivedReadOnlyBanner": "该对话已归档，当前处于只读查阅状态；恢复对话后可继续发送新消息。",
-    "noArchivedConversations": "暂无已归档对话"
+    "noArchivedConversations": "暂无已归档对话",
+    "agentModeDispatch": "指挥官派单（总控推荐）",
+    "agentModeDispatchHint": "对话仅做态势研判、范围核对与立项派单，耗时扫描统一交由后台任务执行",
+    "agentModeDispatchShort": "指挥官派单",
+    "switchToDirectBtn": "切至直连执行",
+    "switchToDispatchBtn": "切回指挥官派单",
+    "promoteToTaskBtn": "升级为后台任务",
+    "promotedToTaskToast": "已提炼会话上下文并生成后台深度测评任务草稿",
+    "promoteToTaskFailed": "升级为后台任务失败"
   },
   "toolGuard": {
     "invalidTestResponse": "服务端返回的测试结果格式不正确",
@@ -3062,7 +3072,25 @@
     "qualityLineImpact": "影响：{{value}}",
     "qualityLineControlReachable": "对照组可达：{{value}}",
     "qualityLineMechanismInvalid": "机理已失效：{{value}}",
-    "qualityLineBlockedBy": "受阻：{{value}}"
+    "qualityLineBlockedBy": "受阻：{{value}}",
+    "cweLabel": "CWE 分类",
+    "cvssLabel": "CVSS 3.1",
+    "evidenceGradeLabel": "证据等级",
+    "evidenceGrade_oob_or_replay_confirmed": "OOB / 确定性重放证实",
+    "evidenceGrade_http_proof": "HTTP 原始报文实证",
+    "evidenceGrade_tool_stdout": "工具标准输出佐证",
+    "evidenceGrade_inference": "静态或推理分析",
+    "pocBundleTitle": "确定性 PoC 证据包与零 LLM 复验",
+    "verifyReplayBtn": "一键零 LLM 确定性复验",
+    "pocZipBtn": "PoC 完整包 (.zip)",
+    "pocParamsPrompt": "该证据包已参数化脱敏鉴权凭据，请在下方临时填入（仅用于当次内存重放，不落盘）：",
+    "pocDownloadOk": "PoC 证据包下载成功",
+    "pocDownloadFailed": "暂无已绑定的可重放 HTTP 证据包",
+    "verifyReplayDoneToast": "零 LLM 确定性复验完成：{{verdict}}",
+    "verifyReplayFailed": "执行零 LLM 复验失败",
+    "replayVerdict_reproduced": "仍可复现（未修复）",
+    "replayVerdict_not_reproduced": "未复现（疑似已修复）",
+    "replayVerdict_inconclusive": "证据不足需人工复核"
   },
   "tasksPage": {
     "statusPending": "待执行",
@@ -5391,7 +5419,11 @@
     "confirm": "确认并开始复测",
     "defaultPrompt": "请帮我对漏洞 {{vulnerability_id}} 进行验证，确认是否已修复。完成后更新该漏洞状态。",
     "guidanceHeading": "验证方式（来自漏洞记录的复测方式）：",
-    "promptRequired": "请输入复测提示词。"
+    "promptRequired": "请输入复测提示词。",
+    "modeLabel": "复测引擎模式",
+    "modeCleanRoom": "净室盲测复验（推荐：仅注入契约化靶点与证据，剥离历史推理偏见）",
+    "modeDeterministic": "零 LLM 确定性重放（直接重放已绑定 HTTP 证据包并比对基线断言，0 Token）",
+    "modeAiBranch": "完整历史分支复测（克隆原始对话完整历史继续多轮探索）"
   },
   "vulnerabilityDownload": {
     "title": "下载漏洞报告",
@@ -6440,7 +6472,8 @@
       "downloadFailed": "下载归档失败",
       "truncatedHint": "内容较长，仅预览前 64 KiB",
       "binaryNoPreview": "二进制文件不支持文本预览，请直接下载查看。"
-    }
+    },
+    "linkedConversationsTitle": "关联执行子会话"
   },
   "assessmentFindingLinks": {
     "source": "来源深度测评",
@@ -6695,7 +6728,14 @@
     "troubleshootStepsHeading": "### 请协助完成",
     "troubleshootStep1": "1. 根据错误码和日志定位失败根因（例如缺少 Docker / Compose / Git / Go / Node.js、dockerd 未启动、docker.sock 权限不足、端口或网络问题等）；",
     "troubleshootStep2": "2. 如果缺少运行环境或依赖，请直接帮我在宿主机上安装并配置就绪（涉及提权或系统改动时按审批确认）；",
-    "troubleshootStep3": "3. 验证宿主机依赖已恢复正常，并告诉我接下来回到「能力平台」直接点击重试/启动即可。"
+    "troubleshootStep3": "3. 验证宿主机依赖已恢复正常，并告诉我接下来回到「能力平台」直接点击重试/启动即可。",
+    "checkUpdatesBtn": "检查上游更新",
+    "updatesCheckedToast": "已完成上游 GitHub Release 版本巡检",
+    "updatesCheckFailed": "检查上游版本失败",
+    "upstreamUpdateBadge": "新版本 {{tag}}",
+    "upgradeCatalogBtn": "升级至 {{tag}}",
+    "catalogUpgradedToast": "已将「{{name}}」目录版本升级至 {{tag}}",
+    "catalogUpgradeFailed": "升级目录版本失败"
   },
   "webSearch": {
     "title": "联网搜索",
@@ -7662,5 +7702,36 @@
     "outcomeAllowed": "放行",
     "outcomeDenied": "拒绝",
     "auditDetail": "拒绝原因"
+  },
+  "taskCenter": {
+    "kindDeepAssessment": "自主深度测评",
+    "kindBatchQueue": "批量任务队列",
+    "kindWorkflow": "编排工作流",
+    "kindAsmScan": "ASM 资产测绘",
+    "status_draft": "草稿待启动",
+    "status_running": "执行中",
+    "status_planning": "规划中",
+    "status_reviewing": "验收中",
+    "status_paused": "已暂停",
+    "status_pending": "排队中",
+    "status_waiting_progress": "等待新进展",
+    "status_waiting_input": "待补充信息",
+    "status_blocked": "受阻",
+    "status_failed": "失败",
+    "status_completed": "已完成",
+    "status_cancelled": "已取消",
+    "promotedBadge": "对话升级任务",
+    "openWorkbench": "进入任务工作台",
+    "progress": "进度",
+    "vulnSummary": "发现漏洞 {{total}}（高危/严重 {{high}}）",
+    "confirmAndStart": "确认立项并启动后台执行",
+    "resumeTask": "继续执行",
+    "pauseTask": "暂停任务",
+    "guidancePlaceholder": "随时输入补充线索、测试重点或纠偏指令…",
+    "sendGuidance": "下发纠偏",
+    "startedToast": "后台任务已启动执行",
+    "pausedToast": "后台任务已暂停",
+    "guidanceSentToast": "补充方向已实时下发至任务引擎",
+    "steerFailed": "操作后台任务失败"
   }
 }

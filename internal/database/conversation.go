@@ -766,6 +766,8 @@ func normalizeConversationAgentMode(agentMode string) string {
 	agentMode = strings.ToLower(strings.TrimSpace(agentMode))
 	agentMode = strings.TrimPrefix(strings.ReplaceAll(agentMode, "-", "_"), "eino_")
 	switch agentMode {
+	case "dispatch", "auto", "commander":
+		return "dispatch"
 	case "deep", "plan_execute", "supervisor":
 		return agentMode
 	default:

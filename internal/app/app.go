@@ -26,6 +26,7 @@ import (
 	"cyberstrike-ai/internal/config"
 	"cyberstrike-ai/internal/database"
 	"cyberstrike-ai/internal/egressgw"
+	"cyberstrike-ai/internal/exploitgate"
 	"cyberstrike-ai/internal/flywheel"
 	"cyberstrike-ai/internal/handler"
 	"cyberstrike-ai/internal/hitl"
@@ -34,6 +35,7 @@ import (
 	"cyberstrike-ai/internal/mcp"
 	"cyberstrike-ai/internal/mcp/builtin"
 	"cyberstrike-ai/internal/monitor"
+	"cyberstrike-ai/internal/oob"
 	"cyberstrike-ai/internal/pluginhub"
 	"cyberstrike-ai/internal/project"
 	"cyberstrike-ai/internal/sandbox"
@@ -42,6 +44,7 @@ import (
 	"cyberstrike-ai/internal/security"
 	"cyberstrike-ai/internal/skillpackage"
 	"cyberstrike-ai/internal/storage"
+	"cyberstrike-ai/internal/telemetry"
 	"cyberstrike-ai/internal/termsession"
 	"cyberstrike-ai/internal/toolguard"
 
@@ -194,8 +197,9 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	// 注册工具
 	executor.RegisterTools(mcpServer)
 
-	// 注册漏洞记录工具
+	// 注册漏洞记录工具与利用链深度门禁
 	registerVulnerabilityTools(mcpServer, db, log.Logger)
+	exploitgate.NewService(db.DB).RegisterMCPTools(mcpServer)
 	registerAssetTools(mcpServer, db, log.Logger)
 	registerProjectScopeTools(mcpServer, db, log.Logger)
 	registerProjectFactTools(mcpServer, db, cfg, log.Logger)
@@ -516,6 +520,9 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	if err := configHandler.InitOperations(db); err != nil {
 		return nil, fmt.Errorf("initialize operations: %w", err)
 	}
+	if ops := configHandler.Operations(); ops != nil {
+		ops.SetOOBAssessmentHooks(agentHandler.ResolveAssessmentSessionByConversation, agentHandler.HandleAsyncOOBHit)
+	}
 	configHandler.SetToolGuard(toolGuard)
 	configHandler.SetAudit(auditSvc)
 	agentHandler.SetHitlToolWhitelistSaver(configHandler)
@@ -595,6 +602,9 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	wireFlywheelKnowledgeHooks(db, liveConfigGetter, knowledgeManager, knowledgeRetriever)
 	db.SetToolExecutionObserver(func(executionID, conversationID, assessmentID, toolName, status, resultText, errText string, durationMS int64) {
 		flywheelSvc.ObserveToolExecution(executionID, "", conversationID, assessmentID, toolName, status, resultText, errText, durationMS)
+		if exp := telemetry.Default(); exp != nil {
+			exp.RecordToolSpan(conversationID, assessmentID, toolName, status, durationMS)
+		}
 	})
 	db.SetVulnerabilityVerdictHook(func(findingID string) {
 		go func(fid string) {
@@ -781,6 +791,7 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 	// 设置漏洞工具注册器（内置工具，必须设置）
 	vulnerabilityRegistrar := func() error {
 		registerVulnerabilityTools(mcpServer, db, log.Logger)
+		exploitgate.NewService(db.DB).RegisterMCPTools(mcpServer)
 		registerAssetTools(mcpServer, db, log.Logger)
 		registerProjectScopeTools(mcpServer, db, log.Logger)
 		registerProjectFactTools(mcpServer, db, cfg, log.Logger)
@@ -802,9 +813,11 @@ func New(cfg *config.Config, log *logger.Logger, configPath, updateActivation st
 
 	handler.RegisterBatchTaskMCPTools(mcpServer, agentHandler, log.Logger)
 	handler.RegisterDeepAssessmentMCPTools(mcpServer, agentHandler, log.Logger)
+	handler.RegisterTaskCenterMCPTools(mcpServer, agentHandler, asmService, log.Logger)
 	batchTaskToolRegistrar := func() error {
 		handler.RegisterBatchTaskMCPTools(mcpServer, agentHandler, log.Logger)
 		handler.RegisterDeepAssessmentMCPTools(mcpServer, agentHandler, log.Logger)
+		handler.RegisterTaskCenterMCPTools(mcpServer, agentHandler, asmService, log.Logger)
 		return nil
 	}
 	configHandler.SetBatchTaskToolRegistrar(batchTaskToolRegistrar)
@@ -1106,6 +1119,9 @@ func (a *App) shutdown() {
 		}
 		if egw := egressgw.Default(); egw != nil {
 			_ = egw.Close()
+		}
+		if oobSvc := oob.Default(); oobSvc != nil {
+			oobSvc.Stop()
 		}
 		if sb := sandbox.Default(); sb != nil {
 			if err := sb.Close(); err != nil {
@@ -1492,6 +1508,11 @@ func setupRoutes(
 		protected.GET("/conversations/:id/side-questions", agentHandler.ListConversationSideQuestions)
 		protected.POST("/conversations/:id/side-questions", agentHandler.CreateConversationSideQuestion)
 		protected.DELETE("/conversations/:id/side-questions", agentHandler.ClearConversationSideQuestions)
+		protected.GET("/conversations/:id/task-links", agentHandler.ListConversationTaskLinksAPI)
+		protected.POST("/conversations/:id/promote-to-task", agentHandler.PromoteConversationToTaskAPI)
+		protected.GET("/tasks/unified", agentHandler.ListUnifiedTasksAPI)
+		protected.GET("/tasks/:kind/:id/conversations", agentHandler.ListTaskConversationsAPI)
+		protected.POST("/tasks/:kind/:id/steer", agentHandler.SteerUnifiedTaskAPI)
 		protected.GET("/side-questions/:requestId/events", agentHandler.StreamSideQuestionEvents)
 		protected.POST("/side-questions/:requestId/cancel", agentHandler.CancelSideQuestion)
 		protected.GET("/messages/:id/process-details", conversationHandler.GetMessageProcessDetails)
@@ -1546,6 +1567,7 @@ func setupRoutes(
 		protected.POST("/config/test-vision", configHandler.TestVision)
 		protected.POST("/config/test-embedding", configHandler.TestEmbedding)
 		protected.POST("/config/list-models", configHandler.ListModels)
+		protected.POST("/config/ai/cache-policy-preview", configHandler.PreviewCachePolicy)
 
 		// 系统更新（保持本安装自身源码最新：查看、检查、应用、进度、回滚、接入、更新源）
 		protected.GET("/system/update", updateHandler.GetStatus)
@@ -1807,6 +1829,8 @@ func setupRoutes(
 		protected.GET("/vulnerabilities/:id", vulnerabilityHandler.GetVulnerability)
 		protected.GET("/vulnerabilities/:id/context", vulnerabilityHandler.VulnerabilityContext)
 		protected.GET("/vulnerabilities/:id/download", vulnerabilityHandler.DownloadVulnerability)
+		protected.GET("/vulnerabilities/:id/poc-bundle", vulnerabilityHandler.ExportPoCBundle)
+		protected.POST("/vulnerabilities/:id/verify-replay", vulnerabilityHandler.VerifyVulnerabilityReplay)
 		protected.POST("/vulnerabilities", vulnerabilityHandler.CreateVulnerability)
 		protected.POST("/vulnerabilities/:id/retest", vulnerabilityHandler.CreateRetest)
 		protected.PUT("/vulnerabilities/:id", vulnerabilityHandler.UpdateVulnerability)

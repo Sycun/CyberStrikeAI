@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"cyberstrike-ai/internal/config"
 	"cyberstrike-ai/internal/database"
 	"cyberstrike-ai/internal/mcp"
 	"cyberstrike-ai/internal/security"
@@ -68,7 +69,9 @@ func (h *AgentHandler) submitAgentRunWithExecutor(c *gin.Context, multi bool, ex
 		c.JSON(500, gin.H{"error": "cannot read run receipt"})
 		return
 	}
-	if h.config == nil || (multi && !h.config.MultiAgent.Enabled) {
+	isDispatchReq := multi && (config.NormalizeMultiAgentOrchestration(req.Orchestration) == "dispatch" ||
+		(req.AgentProfile != nil && strings.EqualFold(strings.TrimSpace(*req.AgentProfile), "cyberstrike-dispatch")))
+	if h.config == nil || (multi && !h.config.MultiAgent.Enabled && !isDispatchReq) {
 		c.JSON(400, gin.H{"error": "agent mode unavailable"})
 		return
 	}

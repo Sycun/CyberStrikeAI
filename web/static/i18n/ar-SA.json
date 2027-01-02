@@ -1255,7 +1255,9 @@
       "reviewer": "المراجع · {{name}}",
       "expires": "تاريخ الانتهاء · {{date}}",
       "conversation": "المحادثة · {{id}}",
-      "arguments": "معاملات الطلب"
+      "arguments": "معاملات الطلب",
+      "targetLabel": "الهدف",
+      "effectiveCommand": "الأمر الفعلي"
     },
     "truncatedNotice": "\n… (مقطوع، إجمالي {{count}} حرفًا)",
     "streamGeneratingReply": "جارٍ إنشاء الرد…",
@@ -1304,7 +1306,15 @@
     "batchSummarizedArchived": "تمت أرشفة {{count}} محادثة؛ أُنشئ {{created}} وحُدِّث {{updated}} في السجل",
     "batchArchivePartial": "اكتمل {{succeeded}} وفشل {{failed}}",
     "archivedReadOnlyBanner": "هذه المحادثة مؤرشفة وللقراءة فقط. استعدها لإرسال رسائل جديدة.",
-    "noArchivedConversations": "لا توجد محادثات مؤرشفة"
+    "noArchivedConversations": "لا توجد محادثات مؤرشفة",
+    "agentModeDispatch": "وضع القائد وتفويض المهام (موصى به)",
+    "agentModeDispatchHint": "تركز المحادثة على التحليل وفحص النطاق وإطلاق المهام بينما تعمل الفحوصات في الخلفية",
+    "agentModeDispatchShort": "تفويض المهام",
+    "switchToDirectBtn": "التبديل للتنفيذ المباشر",
+    "switchToDispatchBtn": "العودة لوضع التفويض",
+    "promoteToTaskBtn": "ترقية إلى مهمة خلفية",
+    "promotedToTaskToast": "تم تحويل سياق المحادثة إلى مسودة تقييم عميق في الخلفية",
+    "promoteToTaskFailed": "فشلت ترقية المحادثة إلى مهمة خلفية"
   },
   "toolGuard": {
     "invalidTestResponse": "أعاد الخادم نتيجة اختبار غير صالحة",
@@ -2964,7 +2974,25 @@
     "qualityLineImpact": "التأثير: {{value}}",
     "qualityLineControlReachable": "إمكانية الوصول إلى المجموعة الضابطة: {{value}}",
     "qualityLineMechanismInvalid": "الآلية غير صالحة: {{value}}",
-    "qualityLineBlockedBy": "محجوب بواسطة: {{value}}"
+    "qualityLineBlockedBy": "محجوب بواسطة: {{value}}",
+    "cweLabel": "تصنيف CWE",
+    "cvssLabel": "CVSS 3.1",
+    "evidenceGradeLabel": "درجة الدليل",
+    "evidenceGrade_oob_or_replay_confirmed": "مؤكد عبر OOB / إعادة التشغيل",
+    "evidenceGrade_http_proof": "دليل HTTP خام",
+    "evidenceGrade_tool_stdout": "مخرجات الأداة",
+    "evidenceGrade_inference": "تحليل ثابت أو استنتاجي",
+    "pocBundleTitle": "حزمة PoC الحتمية وإعادة التحقق بدون LLM",
+    "verifyReplayBtn": "إعادة تحقق حتمية بدون LLM",
+    "pocZipBtn": "حزمة PoC (.zip)",
+    "pocParamsPrompt": "تم اكتشاف بيانات اعتماد مُعمّاة؛ أدخل القيم المؤقتة أدناه (في الذاكرة فقط):",
+    "pocDownloadOk": "تم تنزيل حزمة PoC",
+    "pocDownloadFailed": "لا يوجد دليل HTTP مرتبط قابل لإعادة التشغيل",
+    "verifyReplayDoneToast": "اكتملت إعادة التحقق بدون LLM: {{verdict}}",
+    "verifyReplayFailed": "فشلت إعادة التحقق بدون LLM",
+    "replayVerdict_reproduced": "قابلة لإعادة الإنتاج (غير معالجة)",
+    "replayVerdict_not_reproduced": "غير قابلة لإعادة الإنتاج (يُرجح إصلاحها)",
+    "replayVerdict_inconclusive": "غير حاسمة (تتطلب مراجعة يدوية)"
   },
   "tasksPage": {
     "statusPending": "معلّقة",
@@ -5650,7 +5678,8 @@
       "downloadFailed": "فشل تنزيل الأرشيف",
       "truncatedHint": "تم اقتصار المعاينة على أول 64 كيلوبايت",
       "binaryNoPreview": "لا يمكن معاينة الملف الثنائي كنص؛ يرجى تنزيله للفحص."
-    }
+    },
+    "linkedConversationsTitle": "جلسات التنفيذ الفرعية المرتبطة"
   },
   "vulnerabilityRetest": {
     "startFailed": "لم يُرسَل إعادة الاختبار. مُوجّهه محفوظ في الفرع؛ عُد إليه للمتابعة.",
@@ -5662,7 +5691,11 @@
     "confirm": "تأكيد وبدء إعادة الاختبار",
     "defaultPrompt": "يُرجى التحقّق مما إذا كانت الثغرة {{vulnerability_id}} قد أُصلحت. حدّث حالتها عند اكتمال التحقّق.",
     "guidanceHeading": "طريقة التحقّق (من ملاحظات إعادة اختبار النتيجة):",
-    "promptRequired": "أدخل مُوجّه إعادة اختبار."
+    "promptRequired": "أدخل مُوجّه إعادة اختبار.",
+    "modeLabel": "وضع محرك إعادة الفحص",
+    "modeCleanRoom": "إعادة فحص الغرفة النظيفة (موصى به: الهدف والدليل الخام فقط دون تحيز الاستنتاج السابق)",
+    "modeDeterministic": "إعادة تشغيل حتمية بدون LLM (مقارنة HTTP مباشرة مع خط الأساس، 0 رمز)",
+    "modeAiBranch": "إعادة فحص بفرع السجل الكامل (نسخ سجل المحادثة بالكامل)"
   },
   "settingsProbe": {
     "customHeaders": "ترويسات طلب مخصصة",
@@ -6099,7 +6132,14 @@
     "troubleshootStepsHeading": "### يرجى المساعدة في إكمال ما يلي",
     "troubleshootStep1": "1. حدّد السبب الجذري من رمز الخطأ والسجلات (مثل غياب Docker / Compose / Git / Go / Node.js أو عدم تشغيل dockerd أو عدم كفاية صلاحيات docker.sock أو مشكلات المنافذ أو الشبكة)؛",
     "troubleshootStep2": "2. إذا كانت بيئة التشغيل أو الاعتماديات مفقودة، فيرجى تثبيتها وإعدادها مباشرة على المضيف (أي رفع صلاحيات أو تغييرات في النظام تتم بعد الموافقة)؛",
-    "troubleshootStep3": "3. تحقّق من عودة اعتماديات المضيف إلى العمل وأخبرني بأنه يمكنني العودة إلى «منصة القدرات» والضغط مباشرة على إعادة المحاولة/تشغيل."
+    "troubleshootStep3": "3. تحقّق من عودة اعتماديات المضيف إلى العمل وأخبرني بأنه يمكنني العودة إلى «منصة القدرات» والضغط مباشرة على إعادة المحاولة/تشغيل.",
+    "checkUpdatesBtn": "التحقق من تحديثات المصدر",
+    "updatesCheckedToast": "تم فحص إصدارات GitHub المحدثة",
+    "updatesCheckFailed": "فشل التحقق من التحديثات",
+    "upstreamUpdateBadge": "إصدار جديد {{tag}}",
+    "upgradeCatalogBtn": "الترقية إلى {{tag}}",
+    "catalogUpgradedToast": "تمت ترقية «{{name}}» في الدليل إلى {{tag}}",
+    "catalogUpgradeFailed": "فشلت ترقية إدخال الدليل"
   },
   "operations": {
     "saved": "تم حفظ الإعدادات العامة",
@@ -7662,5 +7702,36 @@
     "outcomeAllowed": "مسموح",
     "outcomeDenied": "مرفوض",
     "auditDetail": "سبب الرفض"
+  },
+  "taskCenter": {
+    "kindDeepAssessment": "تقييم عميق مستقل",
+    "kindBatchQueue": "قائمة مهام دفعية",
+    "kindWorkflow": "سير عمل منسق",
+    "kindAsmScan": "مسح أصول ASM",
+    "status_draft": "مسودة",
+    "status_running": "قيد التنفيذ",
+    "status_planning": "قيد التخطيط",
+    "status_reviewing": "قيد المراجعة",
+    "status_paused": "متوقف مؤقتاً",
+    "status_pending": "في الانتظار",
+    "status_waiting_progress": "بانتظار تقدم جديد",
+    "status_waiting_input": "بانتظار مدخلات",
+    "status_blocked": "محجوب",
+    "status_failed": "فشل",
+    "status_completed": "مكتمل",
+    "status_cancelled": "ملغى",
+    "promotedBadge": "مُرقّاة من المحادثة",
+    "openWorkbench": "فتح مساحة عمل المهمة",
+    "progress": "التقدم",
+    "vulnSummary": "الثغرات {{total}} (عالية/حرجة {{high}})",
+    "confirmAndStart": "تأكيد وبدء التنفيذ في الخلفية",
+    "resumeTask": "استئناف المهمة",
+    "pauseTask": "إيقاف مؤقت",
+    "guidancePlaceholder": "أدخل توجيهات إضافية أو تعديل مسار الفحص…",
+    "sendGuidance": "إرسال التوجيه",
+    "startedToast": "تم بدء المهمة في الخلفية",
+    "pausedToast": "تم إيقاف المهمة مؤقتاً",
+    "guidanceSentToast": "تم إرسال التوجيه إلى محرك المهمة",
+    "steerFailed": "فشل التحكم في المهمة"
   }
 }

@@ -32,8 +32,9 @@ func Entries() []Entry {
 		{
 			ID:           "artex",
 			Title:        "ARTEX",
-			Repository:   "https://github.com/RuoJi6/ARTEX",
-			Summary:      "AI 自主渗透测试平台（Go 后端 + Next.js 前端 + PostgreSQL），支持直接复用 CSAI 模型通道。",
+			Repository:   "https://github.com/BaaRai/ARTEX",
+			Revision:     "v0.7.3.1",
+			Summary:      "AI 自主渗透测试平台（Go 后端 + Next.js 前端 + PostgreSQL + 确定性验证与证据包），支持直接复用 CSAI 模型通道。",
 			Availability: "plan_available",
 			Builtin:      true,
 		},

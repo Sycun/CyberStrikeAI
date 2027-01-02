@@ -219,6 +219,13 @@ func (r *deepAssessmentRuntime) effectiveTaskModelProfile(t *deepassessment.Task
 	return modeltier.EffectiveModelProfile(t.ModelProfile, t.PlaybookDefaultModelProfile(), projPref)
 }
 
+func inferAssessmentStepTierForTask(_ *deepassessment.Task, step deepassessment.Step) string {
+	if step.StalledSegments >= 2 {
+		return modeltier.TierHigh
+	}
+	return inferAssessmentStepTier(step)
+}
+
 func inferAssessmentStepTier(step deepassessment.Step) string {
 	if step.Priority > 0 && step.Priority <= 25 {
 		return modeltier.TierHigh

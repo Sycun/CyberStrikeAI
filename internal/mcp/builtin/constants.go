@@ -8,6 +8,7 @@ const (
 	ToolListVulnerabilities       = "list_vulnerabilities"
 	ToolGetVulnerability          = "get_vulnerability"
 	ToolUpdateVulnerabilityStatus = "update_vulnerability_status"
+	ToolVerifyVulnerabilityReplay = "verify_vulnerability_replay"
 
 	// 资产管理工具
 	ToolCreateAsset       = "create_asset"
@@ -42,7 +43,7 @@ const (
 	ToolRestoreProjectFact   = "restore_project_fact"
 	ToolProjectCredentials   = "project_credentials"
 
-	// 全局联网搜索
+	// 全局联网研究与 HTTP 证据库
 	ToolWebSearch          = "web_search"
 	ToolWebFetch           = "web_fetch"
 	ToolHTTPRequest        = "http_request"
@@ -99,6 +100,13 @@ const (
 	ToolDeepAssessmentCreate = "deep_assessment_create"
 	ToolDeepAssessmentSteer  = "deep_assessment_steer"
 
+	// 全局统一任务调度中枢（指挥官派单、进度观察、工作流与遥控）
+	ToolTaskDispatch = "task_dispatch"
+	ToolTaskStatus   = "task_status"
+	ToolTaskSteer    = "task_steer"
+	ToolWorkflowList = "workflow_list"
+	ToolWorkflowRun  = "workflow_run"
+
 	// C2 工具集（合并同类项，8 个统一工具）
 	ToolC2Listener   = "c2_listener"    // 监听器管理（create/start/stop/list/get/update/delete）
 	ToolC2Session    = "c2_session"     // 会话管理（list/get/set_sleep/kill/delete）
@@ -108,181 +116,285 @@ const (
 	ToolC2Event      = "c2_event"       // 事件查询
 	ToolC2Profile    = "c2_profile"     // Malleable Profile 管理（list/get/create/update/delete）
 	ToolC2File       = "c2_file"        // 文件管理（list/get_result）
+
+	// 原生 Go 确定性协议与注入验证套件（支持凭据盲复用与双发基线降噪）
+	ToolVerifySQLi        = "verify_sqli"
+	ToolVerifyTiming      = "verify_timing"
+	ToolRaceHTTP          = "race_http"
+	ToolAuthMatrix        = "auth_matrix"
+	ToolDiffIdentity      = "diff_identity"
+	ToolParamMine         = "param_mine"
+	ToolProbeBodyContract = "probe_body_contract"
+	ToolBatchProbe        = "batch_probe"
+	ToolVerifyGraphQL     = "verify_graphql"
+	ToolVerifyJWTOIDC     = "verify_jwt_oidc"
+	ToolDesyncProbe       = "desync_probe"
+	ToolWAFDifferential   = "waf_differential"
+
+	// 内置多协议 OOB 回调、RAM-Only 浏览器会话库与流量被动智能
+	ToolOOBProbe         = "oob_probe"
+	ToolOOBCheck         = "oob_check"
+	ToolBrowserSessions  = "browser_sessions"
+	ToolListTrafficLeads = "list_traffic_leads"
+
+	// 利用链深度阶梯与 >=3 变体阻断收口门禁
+	ToolExploitChainOpen    = "exploit_chain_open"
+	ToolExploitChainAttempt = "exploit_chain_attempt"
+	ToolExploitChainClose   = "exploit_chain_close"
+	ToolExploitChainList    = "exploit_chain_list"
+
+	// 纯 Go 离线静态分析图引擎（代码审计 / AD 域渗透 / 云与 K8s IAM / 二进制 / Android APK）
+	ToolCodeSearchSymbols    = "code_search_symbols"
+	ToolCodeCallers          = "code_callers"
+	ToolCodeCallees          = "code_callees"
+	ToolCodeRouteHandler     = "code_route_handler"
+	ToolCodeTaintPaths       = "code_taint_paths"
+	ToolIngestADSurface      = "ingest_ad_surface"
+	ToolADAttackPaths        = "ad_attack_paths"
+	ToolIngestCloudSurface   = "ingest_cloud_surface"
+	ToolCloudAttackPaths     = "cloud_attack_paths"
+	ToolIngestBinarySurface  = "ingest_binary_surface"
+	ToolIngestAndroidSurface = "ingest_android_surface"
+
+	// 紫队防御效能遥测关联与 CVE 驱动防御验证
+	ToolCorrelateDefenseTelemetry = "correlate_defense_telemetry"
+	ToolValidateCVEControl        = "validate_cve_control"
 )
+
+var allBuiltinTools = []string{
+	ToolRecordVulnerability,
+	ToolListVulnerabilities,
+	ToolGetVulnerability,
+	ToolUpdateVulnerabilityStatus,
+	ToolVerifyVulnerabilityReplay,
+	ToolCreateAsset,
+	ToolGetAsset,
+	ToolQueryAssets,
+	ToolUpdateAsset,
+	ToolDeleteAsset,
+	ToolCompleteAssetScan,
+	ToolASMListResources,
+	ToolASMTestConnection,
+	ToolASMGetTaskProfile,
+	ToolASMListTaskOptions,
+	ToolASMCreateTemplate,
+	ToolASMCreateTask,
+	ToolASMListTasks,
+	ToolASMGetTask,
+	ToolASMListAssets,
+	ToolASMStopTask,
+	ToolASMManageTask,
+	ToolASMImportAssets,
+	ToolASMImportVulnerabilities,
+	ToolGetProjectScope,
+	ToolUpsertProjectFact,
+	ToolGetProjectFact,
+	ToolListProjectFacts,
+	ToolSearchProjectFacts,
+	ToolDeprecateProjectFact,
+	ToolRestoreProjectFact,
+	ToolProjectCredentials,
+	ToolListKnowledgeRiskTypes,
+	ToolListKnowledgeItems,
+	ToolGetKnowledgeItem,
+	ToolSearchKnowledgeBase,
+	ToolLookupSecurityTaxonomy,
+	ToolAnalyzeImage,
+	ToolWebSearch,
+	ToolWebFetch,
+	ToolHTTPRequest,
+	ToolSearchHTTPEvidence,
+	ToolReadHTTPEvidence,
+	ToolBindHTTPEvidence,
+	ToolGetToolExecution,
+	ToolWaitToolExecution,
+	ToolCancelToolExecution,
+	ToolWebshellExec,
+	ToolWebshellFileList,
+	ToolWebshellFileRead,
+	ToolWebshellFileWrite,
+	ToolManageWebshellList,
+	ToolManageWebshellAdd,
+	ToolManageWebshellUpdate,
+	ToolManageWebshellDelete,
+	ToolManageWebshellTest,
+	ToolBatchTaskList,
+	ToolBatchTaskGet,
+	ToolBatchTaskCreate,
+	ToolBatchTaskStart,
+	ToolBatchTaskRerun,
+	ToolBatchTaskPause,
+	ToolBatchTaskDelete,
+	ToolBatchTaskUpdateMetadata,
+	ToolBatchTaskUpdateSchedule,
+	ToolBatchTaskScheduleEnabled,
+	ToolBatchTaskAdd,
+	ToolBatchTaskUpdate,
+	ToolBatchTaskRemove,
+	ToolDeepAssessmentList,
+	ToolDeepAssessmentReview,
+	ToolDeepAssessmentCreate,
+	ToolDeepAssessmentSteer,
+	ToolTaskDispatch,
+	ToolTaskStatus,
+	ToolTaskSteer,
+	ToolWorkflowList,
+	ToolWorkflowRun,
+	ToolC2Listener,
+	ToolC2Session,
+	ToolC2Task,
+	ToolC2TaskManage,
+	ToolC2Payload,
+	ToolC2Event,
+	ToolC2Profile,
+	ToolC2File,
+	ToolVerifySQLi,
+	ToolVerifyTiming,
+	ToolRaceHTTP,
+	ToolAuthMatrix,
+	ToolDiffIdentity,
+	ToolParamMine,
+	ToolProbeBodyContract,
+	ToolBatchProbe,
+	ToolVerifyGraphQL,
+	ToolVerifyJWTOIDC,
+	ToolDesyncProbe,
+	ToolWAFDifferential,
+	ToolOOBProbe,
+	ToolOOBCheck,
+	ToolBrowserSessions,
+	ToolListTrafficLeads,
+	ToolExploitChainOpen,
+	ToolExploitChainAttempt,
+	ToolExploitChainClose,
+	ToolExploitChainList,
+	ToolCodeSearchSymbols,
+	ToolCodeCallers,
+	ToolCodeCallees,
+	ToolCodeRouteHandler,
+	ToolCodeTaintPaths,
+	ToolIngestADSurface,
+	ToolADAttackPaths,
+	ToolIngestCloudSurface,
+	ToolCloudAttackPaths,
+	ToolIngestBinarySurface,
+	ToolIngestAndroidSurface,
+	ToolCorrelateDefenseTelemetry,
+	ToolValidateCVEControl,
+}
+
+var builtinToolSet = func() map[string]bool {
+	m := make(map[string]bool, len(allBuiltinTools))
+	for _, t := range allBuiltinTools {
+		m[t] = true
+	}
+	return m
+}()
 
 // IsBuiltinTool 检查工具名称是否是内置工具
 func IsBuiltinTool(toolName string) bool {
-	switch toolName {
-	case ToolRecordVulnerability,
+	return builtinToolSet[toolName]
+}
+
+// GetAllBuiltinTools 返回所有内置工具名称列表（副本）
+func GetAllBuiltinTools() []string {
+	out := make([]string, len(allBuiltinTools))
+	copy(out, allBuiltinTools)
+	return out
+}
+
+// GetCoreBuiltinTools 返回开启 tool_search 时默认常驻可见的高频核心内置工具集合；
+// 其余低频专项套件（ASM / C2 / WebShell / Batch / 确定性验证器 / 离线图引擎 / 紫队）
+// 由 Pi 原生 tool_search 按需发现解锁，单轮可节省 45+ KB Schema Token。
+func GetCoreBuiltinTools() []string {
+	return []string{
+		ToolGetProjectScope,
+		ToolQueryAssets,
+		ToolCreateAsset,
 		ToolListVulnerabilities,
 		ToolGetVulnerability,
-		ToolUpdateVulnerabilityStatus,
-		ToolCreateAsset,
-		ToolGetAsset,
-		ToolQueryAssets,
-		ToolUpdateAsset,
-		ToolDeleteAsset,
-		ToolCompleteAssetScan,
-		ToolASMListResources,
-		ToolASMTestConnection,
-		ToolASMGetTaskProfile,
-		ToolASMListTaskOptions,
-		ToolASMCreateTemplate,
-		ToolASMCreateTask,
-		ToolASMListTasks,
-		ToolASMGetTask,
-		ToolASMListAssets,
-		ToolASMStopTask,
-		ToolASMManageTask,
-		ToolASMImportAssets,
-		ToolASMImportVulnerabilities,
-		ToolGetProjectScope,
+		ToolRecordVulnerability,
+		ToolVerifyVulnerabilityReplay,
 		ToolUpsertProjectFact,
-		ToolGetProjectFact,
 		ToolListProjectFacts,
 		ToolSearchProjectFacts,
-		ToolDeprecateProjectFact,
-		ToolRestoreProjectFact,
 		ToolProjectCredentials,
-		ToolListKnowledgeRiskTypes,
-		ToolListKnowledgeItems,
-		ToolGetKnowledgeItem,
-		ToolSearchKnowledgeBase,
-		ToolLookupSecurityTaxonomy,
-		ToolAnalyzeImage,
-		ToolWebSearch,
-		ToolWebFetch,
 		ToolHTTPRequest,
 		ToolSearchHTTPEvidence,
 		ToolReadHTTPEvidence,
 		ToolBindHTTPEvidence,
+		ToolListTrafficLeads,
+		ToolOOBProbe,
+		ToolOOBCheck,
+		ToolSearchKnowledgeBase,
+		ToolLookupSecurityTaxonomy,
+		ToolWebSearch,
+		ToolAnalyzeImage,
 		ToolGetToolExecution,
 		ToolWaitToolExecution,
-		ToolCancelToolExecution,
-		ToolWebshellExec,
-		ToolWebshellFileList,
-		ToolWebshellFileRead,
-		ToolWebshellFileWrite,
-		ToolManageWebshellList,
-		ToolManageWebshellAdd,
-		ToolManageWebshellUpdate,
-		ToolManageWebshellDelete,
-		ToolManageWebshellTest,
-		ToolBatchTaskList,
-		ToolBatchTaskGet,
-		ToolBatchTaskCreate,
-		ToolBatchTaskStart,
-		ToolBatchTaskRerun,
-		ToolBatchTaskPause,
-		ToolBatchTaskDelete,
-		ToolBatchTaskUpdateMetadata,
-		ToolBatchTaskUpdateSchedule,
-		ToolBatchTaskScheduleEnabled,
-		ToolBatchTaskAdd,
-		ToolBatchTaskUpdate,
-		ToolBatchTaskRemove,
-		ToolDeepAssessmentList,
-		ToolDeepAssessmentReview,
-		ToolDeepAssessmentCreate,
-		ToolDeepAssessmentSteer,
-		// C2 工具
-		ToolC2Listener,
-		ToolC2Session,
-		ToolC2Task,
-		ToolC2TaskManage,
-		ToolC2Payload,
-		ToolC2Event,
-		ToolC2Profile,
-		ToolC2File:
-		return true
-	default:
-		return false
 	}
 }
 
-// GetAllBuiltinTools 返回所有内置工具名称列表
-func GetAllBuiltinTools() []string {
-	return []string{
-		ToolRecordVulnerability,
+// GetDispatchModeAllowedTools 返回「指挥官派单模式（dispatch）」代码级允许暴露的全部工具集合。
+// 任何主动扫描、Shell/本地文件执行、直接渗透发包工具均在此白名单之外，由运行时硬性剥离。
+func GetDispatchModeAllowedTools() map[string]bool {
+	list := []string{
+		// 只读上下文、范围、资产、漏洞、证据与知识检索
+		ToolGetProjectScope,
+		ToolQueryAssets,
+		ToolGetAsset,
 		ToolListVulnerabilities,
 		ToolGetVulnerability,
-		ToolUpdateVulnerabilityStatus,
-		ToolCreateAsset,
-		ToolGetAsset,
-		ToolQueryAssets,
-		ToolUpdateAsset,
-		ToolDeleteAsset,
-		ToolCompleteAssetScan,
-		ToolASMListResources,
-		ToolASMTestConnection,
-		ToolASMGetTaskProfile,
-		ToolASMListTaskOptions,
-		ToolASMCreateTemplate,
-		ToolASMCreateTask,
-		ToolASMListTasks,
-		ToolASMGetTask,
-		ToolASMListAssets,
-		ToolASMStopTask,
-		ToolASMManageTask,
-		ToolASMImportAssets,
-		ToolASMImportVulnerabilities,
-		ToolGetProjectScope,
-		ToolUpsertProjectFact,
+		ToolSearchHTTPEvidence,
+		ToolReadHTTPEvidence,
+		ToolListTrafficLeads,
+		ToolBrowserSessions,
 		ToolGetProjectFact,
 		ToolListProjectFacts,
 		ToolSearchProjectFacts,
-		ToolDeprecateProjectFact,
-		ToolRestoreProjectFact,
-		ToolProjectCredentials,
 		ToolListKnowledgeRiskTypes,
 		ToolListKnowledgeItems,
 		ToolGetKnowledgeItem,
 		ToolSearchKnowledgeBase,
 		ToolLookupSecurityTaxonomy,
-		ToolAnalyzeImage,
 		ToolWebSearch,
-		ToolWebFetch,
-		ToolHTTPRequest,
-		ToolSearchHTTPEvidence,
-		ToolReadHTTPEvidence,
-		ToolBindHTTPEvidence,
-		ToolGetToolExecution,
-		ToolWaitToolExecution,
-		ToolCancelToolExecution,
-		ToolWebshellExec,
-		ToolWebshellFileList,
-		ToolWebshellFileRead,
-		ToolWebshellFileWrite,
-		ToolManageWebshellList,
-		ToolManageWebshellAdd,
-		ToolManageWebshellUpdate,
-		ToolManageWebshellDelete,
-		ToolManageWebshellTest,
+		ToolAnalyzeImage,
+		ToolCorrelateDefenseTelemetry,
+		// 全局统一任务调度中枢与四大任务引擎管理
+		ToolTaskDispatch,
+		ToolTaskStatus,
+		ToolTaskSteer,
+		ToolDeepAssessmentList,
+		ToolDeepAssessmentReview,
+		ToolDeepAssessmentCreate,
+		ToolDeepAssessmentSteer,
 		ToolBatchTaskList,
 		ToolBatchTaskGet,
 		ToolBatchTaskCreate,
 		ToolBatchTaskStart,
 		ToolBatchTaskRerun,
 		ToolBatchTaskPause,
-		ToolBatchTaskDelete,
 		ToolBatchTaskUpdateMetadata,
 		ToolBatchTaskUpdateSchedule,
 		ToolBatchTaskScheduleEnabled,
 		ToolBatchTaskAdd,
 		ToolBatchTaskUpdate,
-		ToolBatchTaskRemove,
-		ToolDeepAssessmentList,
-		ToolDeepAssessmentReview,
-		ToolDeepAssessmentCreate,
-		ToolDeepAssessmentSteer,
-		// C2 工具
-		ToolC2Listener,
-		ToolC2Session,
-		ToolC2Task,
-		ToolC2TaskManage,
-		ToolC2Payload,
-		ToolC2Event,
-		ToolC2Profile,
-		ToolC2File,
+		ToolWorkflowList,
+		ToolWorkflowRun,
+		ToolASMListResources,
+		ToolASMGetTaskProfile,
+		ToolASMListTaskOptions,
+		ToolASMCreateTask,
+		ToolASMListTasks,
+		ToolASMGetTask,
+		ToolASMListAssets,
+		ToolASMStopTask,
+		ToolASMImportAssets,
+		ToolASMImportVulnerabilities,
 	}
+	m := make(map[string]bool, len(list))
+	for _, name := range list {
+		m[name] = true
+	}
+	return m
 }

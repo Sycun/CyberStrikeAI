@@ -13,6 +13,7 @@ import {
     prettyJson,
     truncateText
 } from './stream';
+import TaskDispatchCard from './TaskDispatchCard';
 
 const { Text } = Typography;
 
@@ -350,6 +351,13 @@ const TurnBody = memo(function TurnBody({
                     return (
                         <StreamStep key={block.id} streaming={streaming}>
                             <UsageSummaryBlock data={block.data} />
+                        </StreamStep>
+                    );
+                }
+                if (block.kind === 'task_card') {
+                    return (
+                        <StreamStep key={block.id} streaming={streaming}>
+                            <TaskDispatchCard task={block.task} conversationId={block.conversationId} />
                         </StreamStep>
                     );
                 }

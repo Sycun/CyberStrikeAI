@@ -23,6 +23,7 @@ import MessageList from './MessageList';
 import Composer, { AGENT_MODES } from './Composer';
 import HitlDock from './HitlDock';
 import PlanTasksSheet from './PlanTasksSheet';
+import TaskDispatchCard from './TaskDispatchCard';
 import { useAgentRun } from './useAgentRun';
 import { useConversationActions } from './useConversationActions';
 import { useModelPreferences } from './useModelPreferences';
@@ -91,8 +92,10 @@ export default function Page() {
     const [newProjectId, setNewProjectId] = useState('');
     const [projectSaving, setProjectSaving] = useState(false);
     const [projectFormOpen, setProjectFormOpen] = useState(false);
-    const [storedMode, setStoredMode] = useLocalStorage(MODE_STORAGE_KEY, 'single');
-    const mode = AGENT_MODES.includes(storedMode) ? storedMode : 'single';
+    const [storedMode, setStoredMode] = useLocalStorage(MODE_STORAGE_KEY, 'dispatch');
+    const mode = AGENT_MODES.includes(storedMode) ? storedMode : 'dispatch';
+    const [lastDirectMode, setLastDirectMode] = useLocalStorage('csai-chat-last-direct-mode', 'deep');
+    const [promotingTask, setPromotingTask] = useState(false);
     const [storedRole, setStoredRole] = useLocalStorage(ROLE_STORAGE_KEY, '');
     const [roleDrafts, setRoleDrafts] = useState(() => new Map());
     const [storedProfile, setStoredProfile] = useLocalStorage(PROFILE_STORAGE_KEY, '');
@@ -140,6 +143,44 @@ export default function Page() {
         () => (canReadTasks && Array.isArray(activeTask.data?.tasks) ? activeTask.data.tasks : []),
         [activeTask.data, canReadTasks]
     );
+    const taskLinksRes = useResource(
+        async ({ signal } = {}) => {
+            if (!conversationId) return { items: [] };
+            return api.get(`/conversations/${encodeURIComponent(conversationId)}/task-links`, null, { signal });
+        },
+        [conversationId],
+        { skip: !conversationId }
+    );
+    const linkedTasks = useMemo(
+        () => (Array.isArray(taskLinksRes.data?.items) ? taskLinksRes.data.items : []),
+        [taskLinksRes.data]
+    );
+    const reloadTaskLinks = useRef(taskLinksRes.reload);
+    useEffect(() => { reloadTaskLinks.current = taskLinksRes.reload; }, [taskLinksRes.reload]);
+
+    const handleQuickToggleMode = useCallback(() => {
+        if (mode === 'dispatch') {
+            const target = AGENT_MODES.includes(lastDirectMode) && lastDirectMode !== 'dispatch' ? lastDirectMode : 'deep';
+            setStoredMode(target);
+        } else {
+            setLastDirectMode(mode);
+            setStoredMode('dispatch');
+        }
+    }, [lastDirectMode, mode, setLastDirectMode, setStoredMode]);
+
+    const handlePromoteToTask = useCallback(async () => {
+        if (!conversationId || promotingTask) return;
+        setPromotingTask(true);
+        try {
+            await api.post(`/conversations/${encodeURIComponent(conversationId)}/promote-to-task`, { auto_start: false });
+            toastSuccess(t('chat.promotedToTaskToast', null, '已提炼会话上下文并生成后台深度测评任务草稿'));
+            reloadTaskLinks.current?.({ silent: true, force: true });
+        } catch (err) {
+            toastError(err, t('chat.promoteToTaskFailed', null, '升级为后台任务失败'));
+        } finally {
+            setPromotingTask(false);
+        }
+    }, [conversationId, promotingTask, t]);
     const backgroundRunning = Boolean(
         canReadTasks
         && conversationId
@@ -326,6 +367,7 @@ export default function Page() {
     const settleRun = useCallback(() => {
         reloadActiveTasks.current?.({ silent: true, force: true });
         reloadConversations.current?.({ silent: true });
+        reloadTaskLinks.current?.({ silent: true, force: true });
         refreshHitl();
         refreshPlan();
     }, [refreshHitl, refreshPlan]);
@@ -935,9 +977,13 @@ export default function Page() {
                     takeoverCount={termSessions.takeoverCount}
                     onOpenTerminals={() => setTerminalDrawer({ open: true, sessionId: '' })}
                     onOpenSideQuestion={conversationId ? () => setSideQuestion({ open: true, initialQuestion: '' }) : undefined}
+                    onQuickToggleMode={canExecute ? handleQuickToggleMode : undefined}
+                    onPromoteToTask={canWrite && hasPermission('assessments:write') ? handlePromoteToTask : undefined}
+                    promotingTask={promotingTask}
                     onRefresh={() => {
                         reloadActiveTasks.current?.({ silent: true, force: true });
                         reloadConversations.current?.();
+                        reloadTaskLinks.current?.({ silent: true, force: true });
                         if (conversationId) loadDetail(conversationId);
                         refreshHitl();
                         refreshPlan();
@@ -954,6 +1000,18 @@ export default function Page() {
                         onSelect={selectConversation}
                         onStop={stopTask}
                     />
+                    {conversationId && linkedTasks.length > 0 && (
+                        <div className="chat-linked-tasks-strip" style={{ padding: '4px 16px 0' }}>
+                            {linkedTasks.map(item => (
+                                <TaskDispatchCard
+                                    key={`${item.task_kind}-${item.task_id}`}
+                                    task={item}
+                                    conversationId={conversationId}
+                                    onUpdated={() => reloadTaskLinks.current?.({ silent: true, force: true })}
+                                />
+                            ))}
+                        </div>
+                    )}
                     <MessageList
                         conversationId={conversationId}
                         messages={detail.messages}
@@ -1021,7 +1079,11 @@ export default function Page() {
                         canWrite={canWrite}
                         canExecute={canExecute}
                         mode={mode}
-                        onModeChange={value => setStoredMode(AGENT_MODES.includes(value) ? value : 'single')}
+                        onModeChange={value => {
+                            const nextMode = AGENT_MODES.includes(value) ? value : 'dispatch';
+                            if (nextMode !== 'dispatch') setLastDirectMode(nextMode);
+                            setStoredMode(nextMode);
+                        }}
                         agentProfile={agentProfile}
                         agentProfiles={agentProfiles}
                         onAgentProfileChange={changeProfile}

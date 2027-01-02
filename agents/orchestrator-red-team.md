@@ -20,6 +20,7 @@ playbook_policy:
   default_noise_profile: quiet
   acceptance_gate_mode: objective_first
   default_model_profile: eco
+  exploit_depth_gate: true
   planner_directive: |
     采用低噪安全演练（OPSEC 优先）策略：严禁高并发全端口盲扫与大字典无差别枚举；优先被动测绘、精准指纹与高确定性单点验证，达成指定演练核验目标（Objective）并独立复核后立即停止额外范围扩展，补充清理与回滚清单（cleanup-rollback）。
 ---

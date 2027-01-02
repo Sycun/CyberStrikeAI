@@ -3,10 +3,25 @@ package handler
 import (
 	"fmt"
 	"maps"
+	"net/url"
 	"strings"
 
 	"cyberstrike-ai/internal/config"
 )
+
+func sameAIChannelEndpointOrigin(a, b string) bool {
+	na := strings.TrimRight(strings.TrimSpace(a), "/")
+	nb := strings.TrimRight(strings.TrimSpace(b), "/")
+	if strings.EqualFold(na, nb) {
+		return true
+	}
+	ua, errA := url.Parse(na)
+	ub, errB := url.Parse(nb)
+	if errA != nil || errB != nil || ua.Host == "" || ub.Host == "" {
+		return false
+	}
+	return strings.EqualFold(ua.Scheme, ub.Scheme) && strings.EqualFold(ua.Host, ub.Host)
+}
 
 // AIChannelUpdate creates, edits, or deletes one channel without replacing other channels.
 // An empty ID selects the legacy openai configuration when there are no channels.
@@ -127,6 +142,12 @@ func (u AIChannelUpdate) merge(cfg *config.Config) (*config.AIConfig, error) {
 	} {
 		if field.value != nil {
 			*field.target = strings.TrimSpace(*field.value)
+		}
+	}
+	// Prevent credential exfiltration if BaseURL origin changes without supplying a fresh APIKey.
+	if !u.Create && stored.APIKey != "" && stored.APIKey != maskedSecret && !sameAIChannelEndpointOrigin(ch.BaseURL, stored.BaseURL) {
+		if u.APIKey == nil || strings.TrimSpace(*u.APIKey) == "" || strings.TrimSpace(*u.APIKey) == maskedSecret {
+			return nil, fmt.Errorf("通道地址（BaseURL）已变更，为防止已保存凭据泄露，请重新填写 API Key")
 		}
 	}
 	// Compare the resolved API key, including when migrating the legacy

@@ -23,6 +23,7 @@ import (
 	"cyberstrike-ai/internal/mcp"
 	"cyberstrike-ai/internal/modeltier"
 	"cyberstrike-ai/internal/multiagent"
+	"cyberstrike-ai/internal/oob"
 	"cyberstrike-ai/internal/project"
 	"cyberstrike-ai/internal/promptguard"
 	"cyberstrike-ai/internal/security"
@@ -797,7 +798,7 @@ func (r *deepAssessmentRuntime) Run(ctx context.Context, t *deepassessment.Task,
 	if err != nil {
 		return out, err
 	}
-	candidates, err := r.candidateConfigurationsForTier(t, inferAssessmentStepTier(step))
+	candidates, err := r.candidateConfigurationsForTier(t, inferAssessmentStepTierForTask(t, step))
 	if err != nil {
 		return out, err
 	}
@@ -817,6 +818,9 @@ func (r *deepAssessmentRuntime) Run(ctx context.Context, t *deepassessment.Task,
 		meta.ProjectID = t.ProjectID
 		meta.RoleName = t.Role
 		conv, err = h.db.CreateConversation(deepassessment.Clip(t.Name+" · "+step.Title, 100), meta)
+		if err == nil && conv != nil {
+			_ = h.db.SetConversationParentTask(conv.ID, "deep_assessment", t.ID)
+		}
 		if err != nil {
 			return out, err
 		}
@@ -1591,6 +1595,50 @@ func (r *deepAssessmentRuntime) trackStepActivity(task, step string, event agent
 	control.activity = deepassessment.SessionActivity{Stage: stage, Tool: tool, UpdatedAt: time.Now().UTC()}
 	control.activityMu.Unlock()
 }
+// ResolveAssessmentSessionByConversation looks up (assessmentID, stepID) for an active worker conversation.
+func (h *AgentHandler) ResolveAssessmentSessionByConversation(convID string) (string, string) {
+	if h == nil || h.db == nil || strings.TrimSpace(convID) == "" {
+		return "", ""
+	}
+	var taskID, stepID string
+	_ = h.db.QueryRow(`SELECT task_id, step_id FROM deep_assessment_sessions WHERE conversation_id = ? ORDER BY rowid DESC LIMIT 1`, strings.TrimSpace(convID)).
+		Scan(&taskID, &stepID)
+	return taskID, stepID
+}
+
+// HandleAsyncOOBHit notifies any live conversation SSE stream and wakes waiting Deep Assessment tasks
+// when an asynchronous Out-of-Band HTTP or DNS callback arrives.
+func (h *AgentHandler) HandleAsyncOOBHit(tok oob.TokenRecord, hit oob.HitRecord) {
+	if h == nil {
+		return
+	}
+	notice := fmt.Sprintf("[OOB 带外回调命中] token=%s protocol=%s source=%s target=%s summary=%s",
+		tok.Token, hit.Protocol, hit.RemoteAddr, hit.QNameOrPath, hit.Summary)
+	if tok.ConversationID != "" {
+		h.publishProgressToTaskEventBus(tok.ConversationID, "progress", notice, map[string]interface{}{
+			"oob_hit": hit,
+			"token":   tok.Token,
+		})
+	}
+	if tok.AssessmentID != "" && h.deepAssessments != nil && h.deepAssessments.Store != nil {
+		var targetRev int64
+		var executorID string
+		var shouldRestart bool
+		_ = h.deepAssessments.Store.Change(tok.AssessmentID, tok.StepID, "oob_callback_hit", notice, func(t *deepassessment.Task) error {
+			t.Guidance = append(t.Guidance, notice)
+			executorID = t.ExecutorID
+			if t.Status == "waiting_progress" || t.Status == "paused" {
+				shouldRestart = true
+				targetRev = t.Revision + 1
+			}
+			return nil
+		})
+		if shouldRestart && executorID != "" {
+			_ = h.deepAssessments.Start(tok.AssessmentID, executorID, targetRev)
+		}
+	}
+}
+
 func (r *deepAssessmentRuntime) sessionActivity(task string) map[string]deepassessment.SessionActivity {
 	out := map[string]deepassessment.SessionActivity{}
 	r.controls.Range(func(key, value any) bool {

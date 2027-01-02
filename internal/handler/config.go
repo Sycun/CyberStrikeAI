@@ -388,6 +388,8 @@ func (h *ConfigHandler) GetConfig(c *gin.Context) {
 	failoverChannels := append([]string{}, h.config.MultiAgent.Runtime.ModelFailoverChannels...)
 	multiPub := config.MultiAgentPublic{
 		Enabled:                      h.config.MultiAgent.Enabled,
+		DefaultChatMode:              h.config.MultiAgent.DefaultChatMode,
+		DispatchAutoStart:            h.config.MultiAgent.DispatchAutoStart,
 		RobotDefaultAgentMode:        config.NormalizeRobotAgentMode(h.config.MultiAgent),
 		BatchUseMultiAgent:           h.config.MultiAgent.BatchUseMultiAgent,
 		SubAgentCount:                len(yamlSubAgents),

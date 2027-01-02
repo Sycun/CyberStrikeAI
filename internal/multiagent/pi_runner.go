@@ -43,6 +43,7 @@ type piRun struct {
 	reasoning                                         *reasoning.ClientIntent
 	child                                             bool
 	maxTurns                                          int
+	noLocalTools                                      bool
 	fallbackOverride                                  []config.OpenAIConfig
 	extraTools                                        []agentruntime.Tool
 	extraExecute                                      agentruntime.ToolExecutor
@@ -174,7 +175,8 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 		}
 	}
 	mode = profileMode
-	if mode != "plan_execute" {
+	isDispatch := mode == "dispatch"
+	if !isDispatch && mode != "plan_execute" {
 		scoped, missing, scopeErr := scopeSubAgentsToProfile(subs, profile)
 		if scopeErr != nil {
 			return nil, scopeErr
@@ -188,10 +190,12 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 	if mode == "plan_execute" {
 		subs = []config.MultiAgentSubConfig{{ID: "executor", Description: "Execute one concrete plan step and return observed evidence", Instruction: ag.SystemInstruction(), RoleTools: roleTools}}
 	}
-	if len(subs) == 0 && !ma.WithoutGeneralSubAgent && mode != "supervisor" && !scopedByProfile {
+	if isDispatch {
+		subs = nil
+	} else if len(subs) == 0 && !ma.WithoutGeneralSubAgent && mode != "supervisor" && !scopedByProfile {
 		subs = []config.MultiAgentSubConfig{{ID: "general", Description: "General task specialist", Instruction: ag.SystemInstruction(), RoleTools: roleTools}}
 	}
-	if len(subs) == 0 {
+	if !isDispatch && len(subs) == 0 {
 		return nil, fmt.Errorf("Pi %s requires at least one configured sub-agent", mode)
 	}
 	registry := map[string]config.MultiAgentSubConfig{}
@@ -234,7 +238,15 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 	}
 	prompt := project.AppendSystemPromptBlock(instruction, extra)
 	prompt = project.AppendVisionImageAnalysisIfReady(prompt, mainCfg.VisionReady())
-	prompt += "\n\nAvailable specialists:\n" + strings.Join(catalog, "\n") + "\nUse task to delegate a concrete objective. Each child receives only the tools permitted for it and this conversation. Verify evidence before reporting completion."
+	if isDispatch {
+		if mainCfg.MultiAgent.DispatchAutoStart {
+			prompt += "\n\n[Dispatch Policy] Platform trust-mode auto_start is ENABLED: set auto_start=true when dispatching in-scope tasks unless the user explicitly asks for a draft."
+		} else {
+			prompt += "\n\n[Dispatch Policy] Default draft-preview mode is ACTIVE: keep auto_start=false (with seed_first_intent=true) so the operator can review and click Start on the task card, unless the user explicitly commands immediate execution."
+		}
+	} else {
+		prompt += "\n\nAvailable specialists:\n" + strings.Join(catalog, "\n") + "\nUse task to delegate a concrete objective. Each child receives only the tools permitted for it and this conversation. Verify evidence before reporting completion."
+	}
 	if mode == "plan_execute" {
 		prompt += "\nCreate a concrete plan using the available task-board tools or a concise plan in text. Delegate one step at a time to executor using task, examine the result, update the plan, and replan when evidence requires it. Finish with the verified deliverable."
 	}
@@ -247,15 +259,21 @@ func runPiMulti(ctx context.Context, cfg *config.Config, ma *config.MultiAgentCo
 		sessionKey = mode + ":" + profile.AgentName
 	}
 	main := &piRun{cfg: mainCfg, ag: ag, db: db, projectID: projectID, conversationID: conversationID, agentID: "main", systemPrompt: prompt, systemPromptPrefix: instruction, history: history, roleTools: roleTools, progress: progress, reasoning: intent, sessionKey: sessionKey, maxTurns: resolveMaxIterations(mainCfg, orchestratorMaxIterations), fallbackOverride: mainFallbacks}
+	if isDispatch {
+		main.noLocalTools = true
+		main.catalogAllow = builtin.GetDispatchModeAllowedTools()
+	}
 	str := map[string]any{"type": "string"}
-	main.extraTools = []agentruntime.Tool{
-		{Name: "task", Description: "Delegate a concrete task to a named specialist and return its evidence-backed result", Parameters: piToolSchema(map[string]any{"subagent_type": str, "description": str}, "subagent_type", "description")},
-		{Name: "write_todos", Description: "Record/update the execution plan (replaces the whole list). Items left pending or in_progress when you finish keep the run from completing; mark each item completed once done and drop items you abandon.", Parameters: piToolSchema(map[string]any{"todos": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"content": str, "status": map[string]any{"type": "string", "enum": []string{"pending", "in_progress", "completed"}}}, "required": []string{"content", "status"}}}}, "todos")},
+	if !isDispatch {
+		main.extraTools = []agentruntime.Tool{
+			{Name: "task", Description: "Delegate a concrete task to a named specialist and return its evidence-backed result", Parameters: piToolSchema(map[string]any{"subagent_type": str, "description": str}, "subagent_type", "description")},
+			{Name: "write_todos", Description: "Record/update the execution plan (replaces the whole list). Items left pending or in_progress when you finish keep the run from completing; mark each item completed once done and drop items you abandon.", Parameters: piToolSchema(map[string]any{"todos": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"content": str, "status": map[string]any{"type": "string", "enum": []string{"pending", "in_progress", "completed"}}}, "required": []string{"content", "status"}}}}, "todos")},
+		}
 	}
 	var idsMu sync.Mutex
 	var childIDs []string
 	var deliverable string
-	if ma.WithoutWriteTodos {
+	if !isDispatch && ma.WithoutWriteTodos {
 		main.extraTools = main.extraTools[:1]
 	}
 	planLimitReached := false
@@ -403,9 +421,14 @@ func (r *piRun) run(ctx context.Context, message string) (*RunResult, error) {
 	slices.SortFunc(defs, func(a, b agent.Tool) int {
 		return strings.Compare(a.Function.Name, b.Function.Name)
 	})
-	localDefs, localNames, err := r.piLocalCatalog(ctx)
-	if err != nil {
-		return nil, err
+	var localDefs []agentruntime.Tool
+	localNames := map[string]bool{}
+	if !r.noLocalTools {
+		var err error
+		localDefs, localNames, err = r.piLocalCatalog(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 	allowed := map[string]bool{}
 	tools := make([]agentruntime.Tool, 0, len(defs)+len(r.extraTools))
@@ -516,7 +539,11 @@ func (r *piRun) run(ctx context.Context, message string) (*RunResult, error) {
 		}
 	}
 	if options.Native == nil && r.cfg.MultiAgent.Runtime.ToolSearchIncludeBuiltinsEffective() {
-		req.AlwaysVisibleTools = append(req.AlwaysVisibleTools, builtin.GetAllBuiltinTools()...)
+		if req.ToolSearch && r.cfg.MultiAgent.Runtime.ToolSearchIncludeBuiltins == nil {
+			req.AlwaysVisibleTools = append(req.AlwaysVisibleTools, builtin.GetCoreBuiltinTools()...)
+		} else {
+			req.AlwaysVisibleTools = append(req.AlwaysVisibleTools, builtin.GetAllBuiltinTools()...)
+		}
 	}
 	visibleCount := r.cfg.MultiAgent.Runtime.ToolSearchAlwaysVisible
 	if visibleCount <= 0 {

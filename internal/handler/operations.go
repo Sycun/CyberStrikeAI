@@ -8,32 +8,64 @@ import (
 	"strconv"
 	"strings"
 
+	"cyberstrike-ai/internal/adgraph"
+	"cyberstrike-ai/internal/androidintel"
 	"cyberstrike-ai/internal/assetenrich"
 	"cyberstrike-ai/internal/audit"
+	"cyberstrike-ai/internal/binaryintel"
+	"cyberstrike-ai/internal/cloudgraph"
+	"cyberstrike-ai/internal/codegraph"
 	"cyberstrike-ai/internal/config"
 	"cyberstrike-ai/internal/database"
 	"cyberstrike-ai/internal/egressgw"
 	"cyberstrike-ai/internal/evidence"
 	"cyberstrike-ai/internal/mcp"
+	"cyberstrike-ai/internal/oob"
 	"cyberstrike-ai/internal/project"
+	"cyberstrike-ai/internal/purpleteam"
 	"cyberstrike-ai/internal/sandbox"
 	"cyberstrike-ai/internal/security"
+	"cyberstrike-ai/internal/sessionvault"
+	"cyberstrike-ai/internal/telemetry"
+	"cyberstrike-ai/internal/trafficintel"
 	"cyberstrike-ai/internal/webresearch"
+	"cyberstrike-ai/internal/wireverify"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 )
 
+type configPurpleTeamAlias = config.PurpleTeamConfig
+
 type OperationsHandler struct {
-	Store       *evidence.Store
-	Research    *webresearch.Service
-	Governor    *project.NoiseGovernor
-	Egress      *egressgw.Gateway
-	Enrich      *assetenrich.Engine
-	ExternalMCP *mcp.ExternalMCPManager
-	DB          *database.DB
-	Config      *ConfigHandler
+	Store             *evidence.Store
+	Research          *webresearch.Service
+	Governor          *project.NoiseGovernor
+	Egress            *egressgw.Gateway
+	Enrich            *assetenrich.Engine
+	Vault             *sessionvault.Vault
+	OOB               *oob.Service
+	TrafficIntel      *trafficintel.Engine
+	WireVerify        *wireverify.Engine
+	Telemetry         *telemetry.Exporter
+	CodeGraph         *codegraph.Service
+	ADGraph           *adgraph.Service
+	CloudGraph        *cloudgraph.Service
+	BinaryIntel       *binaryintel.Service
+	AndroidIntel      *androidintel.Service
+	PurpleTeam        *purpleteam.Service
+	oobAssessResolver func(convID string) (string, string)
+	ExternalMCP       *mcp.ExternalMCPManager
+	DB                *database.DB
+	Config            *ConfigHandler
+}
+
+func (h *ConfigHandler) Operations() *OperationsHandler {
+	if h == nil {
+		return nil
+	}
+	return h.operations
 }
 
 func (h *ConfigHandler) SetExternalMCPManager(mgr *mcp.ExternalMCPManager) {
@@ -122,6 +154,8 @@ func (h *ConfigHandler) InitOperations(db *database.DB) error {
 	}
 	h.operations = ops
 	evidence.SetDefault(store)
+	ops.initPhase3Engines()
+	ops.initPhase4Engines()
 	ops.RegisterTools()
 	_, _ = store.Purge(context.Background())
 	return nil
@@ -129,6 +163,8 @@ func (h *ConfigHandler) InitOperations(db *database.DB) error {
 func (h *OperationsHandler) RegisterTools() {
 	h.Research.Register(h.Config.mcpServer)
 	h.registerEvidenceTools()
+	h.registerPhase3Tools()
+	h.registerPhase4Tools()
 }
 func (h *ConfigHandler) RegisterOperationsRoutes(r *gin.RouterGroup) {
 	if h.operations == nil {
@@ -150,6 +186,8 @@ func (h *ConfigHandler) RegisterOperationsRoutes(r *gin.RouterGroup) {
 	r.POST("/evidence/import", o.Import)
 	r.POST("/evidence/:id/bind", o.Bind)
 	r.DELETE("/evidence/:id", o.Delete)
+	o.registerPhase3Routes(r)
+	o.registerPhase4Routes(r)
 }
 func (h *OperationsHandler) GetConfig(c *gin.Context) { c.JSON(200, h.Store.Config()) }
 func (h *OperationsHandler) UpdateConfig(c *gin.Context) {
@@ -171,6 +209,7 @@ func (h *OperationsHandler) UpdateConfig(c *gin.Context) {
 	}
 	h.Config.config.Operations = next
 	h.Store.Configure(next)
+	h.reconfigurePhase3Engines(next)
 	h.RegisterTools()
 	h.record(c, "configure", "更新全局研究、记录与执行能力", nil)
 	c.JSON(200, next)
@@ -315,6 +354,12 @@ func (h *OperationsHandler) Send(c *gin.Context) {
 	if scopeErr := project.EvaluateProjectScope(h.DB, c.Request.Context(), id.ProjectID, id.ConversationID, "http_request", map[string]any{"url": req.URL}); scopeErr != nil {
 		c.JSON(403, gin.H{"error": scopeErr.Error()})
 		return
+	}
+	if h.TrafficIntel != nil {
+		if guardErr := h.TrafficIntel.CheckLoginGuard(id.ProjectID, req.URL, req.Method); guardErr != nil {
+			c.JSON(429, gin.H{"error": guardErr.Error()})
+			return
+		}
 	}
 	ctx := evidence.WithIdentity(c.Request.Context(), id)
 	out, e := h.Research.Send(ctx, req.Request, false)

@@ -17,6 +17,7 @@ playbook_policy:
   default_noise_profile: balanced
   acceptance_gate_mode: objective_first
   default_model_profile: eco
+  exploit_depth_gate: true
   planner_directive: |
     采用高危风险专项评估策略：优先收敛高价值业务接口、认证授权边界、服务端请求与反序列化风险、核心数据越权与多步业务逻辑缺陷；跳过纯信息级 Header/Banner 凑数问题，一旦验证到高影响缺陷须完成五维对照组复现与最小化影响证明。
 ---

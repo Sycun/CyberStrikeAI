@@ -186,8 +186,110 @@ func mcpToolAuthorizer(db *database.DB) func(context.Context, string, map[string
 				return authorizeProjectScopeReadTool(ctx, principal, db, args)
 			}
 			return nil
-		case builtin.ToolAnalyzeImage, builtin.ToolWebSearch, builtin.ToolWebFetch, builtin.ToolHTTPRequest, builtin.ToolSearchHTTPEvidence, builtin.ToolReadHTTPEvidence, builtin.ToolBindHTTPEvidence:
+		case builtin.ToolAnalyzeImage, builtin.ToolWebSearch, builtin.ToolWebFetch, builtin.ToolHTTPRequest, builtin.ToolSearchHTTPEvidence, builtin.ToolReadHTTPEvidence, builtin.ToolBindHTTPEvidence,
+			builtin.ToolVerifySQLi, builtin.ToolVerifyTiming, builtin.ToolRaceHTTP, builtin.ToolAuthMatrix, builtin.ToolDiffIdentity,
+			builtin.ToolParamMine, builtin.ToolProbeBodyContract, builtin.ToolBatchProbe, builtin.ToolVerifyGraphQL, builtin.ToolVerifyJWTOIDC,
+			builtin.ToolDesyncProbe, builtin.ToolWAFDifferential,
+			builtin.ToolOOBProbe, builtin.ToolOOBCheck, builtin.ToolBrowserSessions, builtin.ToolListTrafficLeads,
+			builtin.ToolExploitChainOpen, builtin.ToolExploitChainAttempt, builtin.ToolExploitChainClose, builtin.ToolExploitChainList,
+			builtin.ToolCodeSearchSymbols, builtin.ToolCodeCallers, builtin.ToolCodeCallees, builtin.ToolCodeRouteHandler, builtin.ToolCodeTaintPaths,
+			builtin.ToolIngestADSurface, builtin.ToolADAttackPaths, builtin.ToolIngestCloudSurface, builtin.ToolCloudAttackPaths,
+			builtin.ToolIngestBinarySurface, builtin.ToolIngestAndroidSurface:
 			return require("agent:execute")
+		case builtin.ToolVerifyVulnerabilityReplay:
+			if err := require("vulnerability:read"); err != nil {
+				return err
+			}
+			if err := require("agent:execute"); err != nil {
+				return err
+			}
+			id := mcpAuthorizationString(args, "vulnerability_id")
+			if id == "" {
+				id = mcpAuthorizationString(args, "id")
+			}
+			if id == "" || db == nil || !db.UserCanAccessResource(principal.UserID, principal.ScopeFor("vulnerability:read"), "vulnerability", id) {
+				return fmt.Errorf("no access to vulnerability %s", id)
+			}
+			return authorizeMCPProjectResourceBoundary(ctx, db, "vulnerability", id)
+		case builtin.ToolCorrelateDefenseTelemetry:
+			return require("monitor:read")
+		case builtin.ToolValidateCVEControl:
+			if err := require("agent:execute"); err != nil {
+				return err
+			}
+			return authorizeOptionalProjectRef(ctx, principal, db, args, "project:read")
+		case builtin.ToolWorkflowList:
+			return require("workflow:read")
+		case builtin.ToolWorkflowRun:
+			if err := require("workflow:execute"); err != nil {
+				return err
+			}
+			return authctx.ConsumeMCPTokenTaskQuota(ctx)
+		case builtin.ToolTaskStatus:
+			kind := strings.ToLower(strings.TrimSpace(mcpAuthorizationString(args, "task_kind")))
+			switch kind {
+			case "batch_queue":
+				return require("tasks:read")
+			case "workflow":
+				return require("workflow:read")
+			case "asm_scan":
+				return require("mcp:external:execute")
+			case "deep_assessment":
+				return require("assessments:read")
+			default:
+				if principal.HasPermission("assessments:read") || principal.HasPermission("tasks:read") || principal.HasPermission("workflow:read") {
+					return nil
+				}
+				return fmt.Errorf("missing task read permission")
+			}
+		case builtin.ToolTaskDispatch:
+			kind := strings.ToLower(strings.TrimSpace(mcpAuthorizationString(args, "task_kind")))
+			switch kind {
+			case "", "deep_assessment":
+				if err := require("assessments:write"); err != nil {
+					return err
+				}
+			case "batch_queue":
+				if err := require("tasks:write"); err != nil {
+					return err
+				}
+			case "workflow":
+				if err := require("workflow:execute"); err != nil {
+					return err
+				}
+			case "asm_scan":
+				if err := require("mcp:external:execute"); err != nil {
+					return err
+				}
+			default:
+				return fmt.Errorf("unsupported task_kind %s", kind)
+			}
+			if autoStart, _ := args["auto_start"].(bool); autoStart {
+				if err := require("agent:execute"); err != nil {
+					return err
+				}
+			}
+			if err := authorizeOptionalProjectRef(ctx, principal, db, args, "project:read"); err != nil {
+				return err
+			}
+			return authctx.ConsumeMCPTokenTaskQuota(ctx)
+		case builtin.ToolTaskSteer:
+			kind := strings.ToLower(strings.TrimSpace(mcpAuthorizationString(args, "task_kind")))
+			switch kind {
+			case "", "deep_assessment":
+				if err := resource("assessments:write", "deep_assessment", "task_id"); err != nil {
+					return err
+				}
+				return require("agent:execute")
+			case "batch_queue":
+				return resource("tasks:write", "batch_task", "task_id")
+			case "asm_scan":
+				return require("mcp:external:execute")
+			case "workflow":
+				return require("workflow:execute")
+			default:
+				return fmt.Errorf("unsupported task_kind %s", kind)
+			}
 		case builtin.ToolASMListResources, builtin.ToolASMTestConnection,
 			builtin.ToolASMGetTaskProfile, builtin.ToolASMListTaskOptions,
 			builtin.ToolASMCreateTemplate, builtin.ToolASMCreateTask, builtin.ToolASMListTasks,

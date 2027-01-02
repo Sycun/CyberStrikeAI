@@ -237,10 +237,52 @@ export function CopyButton({ text, label, size = 'default', theme = 'borderless'
     );
 }
 
+function blockExternalTrackingImages(sanitizedHtml) {
+    if (!sanitizedHtml || typeof DOMParser === 'undefined' || !sanitizedHtml.includes('<img')) {
+        return sanitizedHtml;
+    }
+    try {
+        const doc = new DOMParser().parseFromString(sanitizedHtml, 'text/html');
+        const currentOrigin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
+        let mutated = false;
+        doc.querySelectorAll('img').forEach(img => {
+            const rawSrc = (img.getAttribute('src') || '').trim();
+            if (!rawSrc) return;
+            const lower = rawSrc.toLowerCase();
+            if (lower.startsWith('data:') || lower.startsWith('blob:') || rawSrc.startsWith('/')) {
+                return;
+            }
+            let isExternal = lower.startsWith('http://') || lower.startsWith('https://') || rawSrc.startsWith('//');
+            if (isExternal && currentOrigin) {
+                try {
+                    const parsed = new URL(rawSrc, currentOrigin);
+                    if (parsed.origin === currentOrigin) isExternal = false;
+                } catch {
+                    isExternal = true;
+                }
+            }
+            if (isExternal) {
+                const anchor = doc.createElement('a');
+                anchor.setAttribute('href', rawSrc);
+                anchor.setAttribute('target', '_blank');
+                anchor.setAttribute('rel', 'noopener noreferrer');
+                const alt = (img.getAttribute('alt') || '').trim();
+                anchor.textContent = alt ? `[External Image: ${alt}]` : `[External Image: ${rawSrc}]`;
+                img.replaceWith(anchor);
+                mutated = true;
+            }
+        });
+        return mutated ? doc.body.innerHTML : sanitizedHtml;
+    } catch {
+        return sanitizedHtml;
+    }
+}
+
 export function MarkdownView({ content, className = '' }) {
     const html = useMemo(() => {
         const raw = marked.parse(String(content ?? ''), { breaks: true, gfm: true });
-        return DOMPurify.sanitize(raw, { ADD_ATTR: ['target', 'rel'] });
+        const clean = DOMPurify.sanitize(raw, { ADD_ATTR: ['target', 'rel'] });
+        return blockExternalTrackingImages(clean);
     }, [content]);
     return <div className={`cs-markdown ${className}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }

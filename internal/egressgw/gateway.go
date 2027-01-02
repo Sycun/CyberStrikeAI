@@ -302,12 +302,38 @@ func (g *Gateway) serveConn(conn net.Conn) {
 	g.handleHTTPProxy(conn, br)
 }
 
+var (
+	nat64WellKnownPrefix = netip.MustParsePrefix("64:ff9b::/96")
+	nat64LocalUsePrefix  = netip.MustParsePrefix("64:ff9b:1::/48")
+	sixToFourPrefix      = netip.MustParsePrefix("2002::/16")
+)
+
+func embeddedTransitionIPv4(addr netip.Addr) (netip.Addr, bool) {
+	if !addr.Is6() {
+		return netip.Addr{}, false
+	}
+	b := addr.As16()
+	if nat64WellKnownPrefix.Contains(addr) {
+		return netip.AddrFrom4([4]byte{b[12], b[13], b[14], b[15]}), true
+	}
+	if sixToFourPrefix.Contains(addr) {
+		return netip.AddrFrom4([4]byte{b[2], b[3], b[4], b[5]}), true
+	}
+	return netip.Addr{}, false
+}
+
 // isAlwaysForbiddenIP unconditionally blocks loopback, unspecified, multicast,
-// link-local, and cloud metadata (AWS/GCP/Azure 169.254.169.254, IPv6 fd00:ec2::254, Alibaba 100.100.100.200).
+// link-local, and cloud metadata (AWS/GCP/Azure 169.254.169.254, IPv6 fd00:ec2::254, Alibaba 100.100.100.200),
+// including IPv4 addresses embedded inside NAT64 (64:ff9b::/96) or 6to4 (2002::/16) transition prefixes.
 func isAlwaysForbiddenIP(ip netip.Addr) (string, bool) {
 	addr := ip.Unmap()
 	if !addr.IsValid() {
 		return "invalid IP", true
+	}
+	if v4, ok := embeddedTransitionIPv4(addr); ok {
+		if why, bad := isAlwaysForbiddenIP(v4); bad {
+			return "IPv6 transition (" + addr.String() + ") -> " + why, true
+		}
 	}
 	if addr.IsLoopback() || addr.IsUnspecified() || addr.IsMulticast() {
 		return "loopback/unspecified/multicast address " + addr.String(), true
@@ -325,7 +351,13 @@ func isAlwaysForbiddenIP(ip netip.Addr) (string, bool) {
 
 func isPrivateAddress(ip netip.Addr) bool {
 	addr := ip.Unmap()
-	return addr.IsPrivate()
+	if addr.IsPrivate() {
+		return true
+	}
+	if addr.Is6() && (nat64WellKnownPrefix.Contains(addr) || nat64LocalUsePrefix.Contains(addr) || sixToFourPrefix.Contains(addr)) {
+		return true
+	}
+	return false
 }
 
 // authorizeAndDial enforces all 5 layers (Auth -> TimeWindow -> Pre-DNS Scope -> Controlled DNS & Post-DNS IP Pinning -> NoiseGovernor)

@@ -238,8 +238,14 @@ type MultiAgentConfig struct {
 	// OrchestratorInstructionPlanExecute plan_execute 主代理（规划侧）系统提示；非空且 agents/orchestrator-plan-execute.md 正文为空或未存在时生效。不与 Deep 的 orchestrator_instruction 混用。
 	OrchestratorInstructionPlanExecute string `yaml:"orchestrator_instruction_plan_execute,omitempty" json:"orchestrator_instruction_plan_execute,omitempty"`
 	// OrchestratorInstructionSupervisor supervisor 主代理系统提示（transfer/exit 说明仍由运行追加）；非空且 agents/orchestrator-supervisor.md 正文为空或未存在时生效。
-	OrchestratorInstructionSupervisor string                `yaml:"orchestrator_instruction_supervisor,omitempty" json:"orchestrator_instruction_supervisor,omitempty"`
-	SubAgents                         []MultiAgentSubConfig `yaml:"sub_agents" json:"sub_agents"`
+	OrchestratorInstructionSupervisor string `yaml:"orchestrator_instruction_supervisor,omitempty" json:"orchestrator_instruction_supervisor,omitempty"`
+	// OrchestratorInstructionDispatch dispatch 指挥官模式默认系统提示；非空且 agents/orchestrator-dispatch.md 不存在时生效。
+	OrchestratorInstructionDispatch string `yaml:"orchestrator_instruction_dispatch,omitempty" json:"orchestrator_instruction_dispatch,omitempty"`
+	// DefaultChatMode 新建对话默认模式：dispatch（默认推荐，分析+立项派单）| single | deep | plan_execute | supervisor。
+	DefaultChatMode string `yaml:"default_chat_mode,omitempty" json:"default_chat_mode,omitempty"`
+	// DispatchAutoStart 信任模式下指挥官派单直接启动后台任务（默认 false：先生成草稿立项预览卡供用户点击确认执行）。
+	DispatchAutoStart bool                  `yaml:"dispatch_auto_start,omitempty" json:"dispatch_auto_start,omitempty"`
+	SubAgents         []MultiAgentSubConfig `yaml:"sub_agents" json:"sub_agents"`
 	// SubAgentUserContextMaxRunes caps user-context supplement for sub-agent task descriptions.
 	// 0 (default) preserves all user turns verbatim; >0 caps total runes; negative disables injection.
 	SubAgentUserContextMaxRunes int `yaml:"sub_agent_user_context_max_runes,omitempty" json:"sub_agent_user_context_max_runes,omitempty"`
@@ -510,6 +516,7 @@ type PlaybookPolicyConfig struct {
 	DefaultNoiseProfile string `yaml:"default_noise_profile,omitempty" json:"default_noise_profile,omitempty"` // "" | "off" | "quiet" | "balanced" | "aggressive"
 	AcceptanceGateMode  string `yaml:"acceptance_gate_mode,omitempty" json:"acceptance_gate_mode,omitempty"`   // ""/"full_coverage" | "objective_first"
 	DefaultModelProfile string `yaml:"default_model_profile,omitempty" json:"default_model_profile,omitempty"` // ""/"inherit" | "eco" | "max" | "test"
+	ExploitDepthGate    bool   `yaml:"exploit_depth_gate,omitempty" json:"exploit_depth_gate,omitempty"`       // 开启 0->6 利用链深度与 >=3 变体阻断收口门禁
 	PlannerDirective    string `yaml:"planner_directive,omitempty" json:"planner_directive,omitempty"`
 }
 
@@ -577,6 +584,8 @@ type MultiAgentSubConfig struct {
 // MultiAgentPublic 返回给前端的精简信息（不含子代理指令全文）。
 type MultiAgentPublic struct {
 	Enabled                               bool     `json:"enabled"`
+	DefaultChatMode                       string   `json:"default_chat_mode,omitempty"`
+	DispatchAutoStart                     bool     `json:"dispatch_auto_start"`
 	RobotDefaultAgentMode                 string   `json:"robot_default_agent_mode,omitempty"`
 	BatchUseMultiAgent                    bool     `json:"batch_use_multi_agent"`
 	SubAgentCount                         int      `json:"sub_agent_count"`
@@ -590,12 +599,14 @@ type MultiAgentPublic struct {
 	ToolSearchAlwaysVisibleEffectiveTools []string `json:"tool_search_always_visible_effective_tools,omitempty"`
 }
 
-// NormalizeAgentMode 解析代理模式（single | deep | plan_execute | supervisor）；空值默认 single。
+// NormalizeAgentMode 解析代理模式（single | dispatch | deep | plan_execute | supervisor）；空值默认 single。
 func NormalizeAgentMode(mode string) string {
 	s := strings.TrimPrefix(strings.TrimSpace(strings.ToLower(mode)), "eino_")
 	switch s {
 	case "", "single", "eino_single":
 		return "single"
+	case "dispatch", "auto", "commander":
+		return "dispatch"
 	case "deep":
 		return "deep"
 	case "plan_execute", "plan-execute", "planexecute", "pe":
@@ -612,10 +623,12 @@ func NormalizeRobotAgentMode(ma MultiAgentConfig) string {
 	return NormalizeAgentMode(ma.RobotDefaultAgentMode)
 }
 
-// NormalizeMultiAgentOrchestration 返回 deep、plan_execute 或 supervisor。
+// NormalizeMultiAgentOrchestration 返回 dispatch、deep、plan_execute 或 supervisor。
 func NormalizeMultiAgentOrchestration(s string) string {
 	v := strings.TrimSpace(strings.ToLower(s))
 	switch v {
+	case "dispatch", "auto", "commander":
+		return "dispatch"
 	case "plan_execute", "plan-execute", "planexecute", "pe":
 		return "plan_execute"
 	case "supervisor", "super", "sv":
@@ -932,6 +945,16 @@ type OpenAIConfig struct {
 	ContextProfile string `yaml:"context_profile,omitempty" json:"context_profile,omitempty"`
 	// Reasoning 控制 Agent ChatModel 的 thinking / reasoning_effort / output_config 等（Agent 单/多代理路径生效）。
 	Reasoning OpenAIReasoningConfig `yaml:"reasoning,omitempty" json:"reasoning,omitempty"`
+	// CacheAffinity 控制厂商级 Prompt Cache 亲和策略（会话路由头、请求体缓存键与过期绑定轮转）。
+	CacheAffinity CacheAffinityConfig `yaml:"cache_affinity,omitempty" json:"cache_affinity,omitempty"`
+}
+
+// CacheAffinityConfig configures endpoint-aware prompt cache affinity hints.
+type CacheAffinityConfig struct {
+	SessionHeaderMode   string `yaml:"session_header_mode,omitempty" json:"session_header_mode,omitempty"`     // off | auto | custom
+	SessionHeaderKey    string `yaml:"session_header_key,omitempty" json:"session_header_key,omitempty"`       // custom header name
+	SessionRecoveryMode string `yaml:"session_recovery_mode,omitempty" json:"session_recovery_mode,omitempty"` // off | auto
+	PromptCacheKeyMode  string `yaml:"prompt_cache_key_mode,omitempty" json:"prompt_cache_key_mode,omitempty"` // off | auto | session
 }
 
 // AIConfig stores first-class model channels. Runtime callers resolve a channel
@@ -956,6 +979,7 @@ type AIChannelConfig struct {
 	ContextWindow       int                   `yaml:"context_window,omitempty" json:"context_window,omitempty"`
 	ContextProfile      string                `yaml:"context_profile,omitempty" json:"context_profile,omitempty"`
 	Reasoning           OpenAIReasoningConfig `yaml:"reasoning,omitempty" json:"reasoning,omitempty"`
+	CacheAffinity       CacheAffinityConfig   `yaml:"cache_affinity,omitempty" json:"cache_affinity,omitempty"`
 }
 
 func (c AIChannelConfig) ToOpenAIConfig() OpenAIConfig {
@@ -975,6 +999,7 @@ func (c AIChannelConfig) ToOpenAIConfig() OpenAIConfig {
 		ContextWindow:       c.ContextWindow,
 		ContextProfile:      NormalizeContextProfile(c.ContextProfile),
 		Reasoning:           c.Reasoning,
+		CacheAffinity:       c.CacheAffinity,
 	}
 }
 
@@ -997,6 +1022,7 @@ func AIChannelFromOpenAI(id, name string, oa OpenAIConfig) AIChannelConfig {
 		ContextWindow:  oa.ContextWindow,
 		ContextProfile: oa.ContextProfile,
 		Reasoning:      oa.Reasoning,
+		CacheAffinity:  oa.CacheAffinity,
 	}
 }
 

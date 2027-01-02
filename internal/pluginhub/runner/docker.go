@@ -359,7 +359,7 @@ func (d *Docker) Start(ctx context.Context, spec Spec) (State, error) {
 	if err != nil || !state.Running {
 		return State{}, fmt.Errorf("Docker service has no verified loopback endpoint")
 	}
-	wait, cancel := context.WithTimeout(ctx, 15*time.Second)
+	wait, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	for state.CheckHealth(wait, spec.Declaration.Web) != nil {
 		select {

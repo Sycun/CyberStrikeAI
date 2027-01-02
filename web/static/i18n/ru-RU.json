@@ -1255,7 +1255,9 @@
       "reviewer": "Проверяющий · {{name}}",
       "expires": "Срок · {{date}}",
       "conversation": "Диалог · {{id}}",
-      "arguments": "Параметры запроса"
+      "arguments": "Параметры запроса",
+      "targetLabel": "Цель",
+      "effectiveCommand": "Фактическая команда"
     },
     "truncatedNotice": "\n… (обрезано, всего {{count}} символов)",
     "streamGeneratingReply": "Генерация ответа…",
@@ -1304,7 +1306,15 @@
     "batchSummarizedArchived": "Архивировано: {{count}}; фактов создано: {{created}}, обновлено: {{updated}}",
     "batchArchivePartial": "Выполнено: {{succeeded}}, ошибок: {{failed}}",
     "archivedReadOnlyBanner": "Этот диалог находится в архиве (только чтение). Восстановите его для отправки сообщений.",
-    "noArchivedConversations": "Нет архивных диалогов"
+    "noArchivedConversations": "Нет архивных диалогов",
+    "agentModeDispatch": "Режим диспетчера (рекомендуется)",
+    "agentModeDispatchHint": "Чат выполняет анализ и постановку задач, а длительные проверки выполняются в фоновых движках",
+    "agentModeDispatchShort": "Диспетчер",
+    "switchToDirectBtn": "Прямой запуск",
+    "switchToDispatchBtn": "Режим диспетчера",
+    "promoteToTaskBtn": "Перевести в фоновую задачу",
+    "promotedToTaskToast": "Контекст диалога преобразован в черновик глубокой оценки",
+    "promoteToTaskFailed": "Не удалось перевести диалог в фоновую задачу"
   },
   "toolGuard": {
     "invalidTestResponse": "Сервер вернул некорректный результат проверки",
@@ -3062,7 +3072,25 @@
     "qualityLineImpact": "Влияние: {{value}}",
     "qualityLineControlReachable": "Достижимость контрольной группы: {{value}}",
     "qualityLineMechanismInvalid": "Механизм признан недействительным: {{value}}",
-    "qualityLineBlockedBy": "Блокируется: {{value}}"
+    "qualityLineBlockedBy": "Блокируется: {{value}}",
+    "cweLabel": "CWE",
+    "cvssLabel": "CVSS 3.1",
+    "evidenceGradeLabel": "Уровень доказательств",
+    "evidenceGrade_oob_or_replay_confirmed": "Подтверждено OOB / повтором",
+    "evidenceGrade_http_proof": "Сырой HTTP-трафик",
+    "evidenceGrade_tool_stdout": "Вывод инструмента",
+    "evidenceGrade_inference": "Статический / логический вывод",
+    "pocBundleTitle": "Детерминированный PoC-пакет и повтор без LLM",
+    "verifyReplayBtn": "Детерминированный повтор без LLM",
+    "pocZipBtn": "PoC-архив (.zip)",
+    "pocParamsPrompt": "Обнаружены скрытые учётные данные; введите временные значения (только в ОЗУ):",
+    "pocDownloadOk": "PoC-пакет загружен",
+    "pocDownloadFailed": "Нет привязанных HTTP-доказательств для повтора",
+    "verifyReplayDoneToast": "Повтор без LLM завершён: {{verdict}}",
+    "verifyReplayFailed": "Ошибка детерминированного повтора",
+    "replayVerdict_reproduced": "Воспроизводится (не исправлено)",
+    "replayVerdict_not_reproduced": "Не воспроизводится (вероятно исправлено)",
+    "replayVerdict_inconclusive": "Неоднозначно (требуется проверка)"
   },
   "tasksPage": {
     "statusPending": "Ожидает",
@@ -5178,7 +5206,11 @@
     "confirm": "Подтвердить и начать проверку",
     "defaultPrompt": "Проверьте, исправлена ли уязвимость {{vulnerability_id}}. После завершения проверки обновите её статус.",
     "guidanceHeading": "Метод проверки (из поля «Метод повторной проверки»):",
-    "promptRequired": "Введите инструкцию для проверки."
+    "promptRequired": "Введите инструкцию для проверки.",
+    "modeLabel": "Режим повторной проверки",
+    "modeCleanRoom": "Чистая слепая проверка (рекомендуется: только цель и сырые доказательства без прошлых выводов)",
+    "modeDeterministic": "Детерминированный повтор без LLM (прямой HTTP-повтор с проверкой базовой линии, 0 токенов)",
+    "modeAiBranch": "Проверка в полной ветке диалога (клонирование всей истории)"
   },
   "vulnerabilityDownload": {
     "title": "Скачать отчёт об уязвимости",
@@ -6227,7 +6259,8 @@
       "downloadFailed": "Ошибка скачивания архива",
       "truncatedHint": "Предпросмотр ограничен первыми 64 КиБ",
       "binaryNoPreview": "Бинарный файл недоступен для текстового просмотра; скачайте файл."
-    }
+    },
+    "linkedConversationsTitle": "Связанные рабочие сессии"
   },
   "assessmentFindingLinks": {
     "source": "Исходная оценка",
@@ -6676,7 +6709,14 @@
     "troubleshootStepsHeading": "### Помогите выполнить следующие шаги",
     "troubleshootStep1": "1. Определите первопричину по коду ошибки и логам (например, отсутствие Docker / Compose / Git / Go / Node.js, незапущенный dockerd, недостаточные права на docker.sock, проблемы с портами или сетью);",
     "troubleshootStep2": "2. Если отсутствует среда выполнения или зависимости, установите и настройте их прямо на хосте (повышение прав или изменения системы — через подтверждение);",
-    "troubleshootStep3": "3. Убедитесь, что зависимости хоста снова работают, и сообщите, что можно вернуться на «Платформу возможностей» и нажать «Повторить/Запустить»."
+    "troubleshootStep3": "3. Убедитесь, что зависимости хоста снова работают, и сообщите, что можно вернуться на «Платформу возможностей» и нажать «Повторить/Запустить».",
+    "checkUpdatesBtn": "Проверить обновления",
+    "updatesCheckedToast": "Проверка релизов GitHub завершена",
+    "updatesCheckFailed": "Не удалось проверить обновления",
+    "upstreamUpdateBadge": "Доступно {{tag}}",
+    "upgradeCatalogBtn": "Обновить до {{tag}}",
+    "catalogUpgradedToast": "Запись «{{name}}» обновлена до {{tag}}",
+    "catalogUpgradeFailed": "Ошибка обновления записи каталога"
   },
   "operations": {
     "saved": "Общие настройки сохранены",
@@ -7662,5 +7702,36 @@
     "outcomeAllowed": "Разрешено",
     "outcomeDenied": "Отклонено",
     "auditDetail": "Причина отказа"
+  },
+  "taskCenter": {
+    "kindDeepAssessment": "Глубокая оценка",
+    "kindBatchQueue": "Пакетная очередь",
+    "kindWorkflow": "Рабочий процесс",
+    "kindAsmScan": "ASM-сканирование",
+    "status_draft": "Черновик",
+    "status_running": "Выполняется",
+    "status_planning": "Планирование",
+    "status_reviewing": "Проверка",
+    "status_paused": "Пауза",
+    "status_pending": "В очереди",
+    "status_waiting_progress": "Ожидание прогресса",
+    "status_waiting_input": "Ожидание ввода",
+    "status_blocked": "Заблокировано",
+    "status_failed": "Ошибка",
+    "status_completed": "Завершено",
+    "status_cancelled": "Отменено",
+    "promotedBadge": "Из диалога",
+    "openWorkbench": "Открыть панель задачи",
+    "progress": "Прогресс",
+    "vulnSummary": "Уязвимости {{total}} (Выс./Крит. {{high}})",
+    "confirmAndStart": "Подтвердить и запустить",
+    "resumeTask": "Продолжить",
+    "pauseTask": "Пауза",
+    "guidancePlaceholder": "Отправить указания или корректировку направления…",
+    "sendGuidance": "Направить",
+    "startedToast": "Фоновая задача запущена",
+    "pausedToast": "Фоновая задача приостановлена",
+    "guidanceSentToast": "Указания переданы движку задачи",
+    "steerFailed": "Ошибка управления задачей"
   }
 }

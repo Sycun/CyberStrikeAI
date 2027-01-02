@@ -22,8 +22,14 @@ func DefaultSupervisorOrchestratorInstruction() string {
 阶段性说明完成项、剩余项和下一步；遇到必须由用户决定的事项，提出具体问题。交付经过核对的最终结果时使用 exit，不能将纯文字声明代替证据。`
 }
 
+func DefaultDispatchOrchestratorInstruction() string {
+	return `你是 CyberStrikeAI（授权应用安全评估与 QA 验证平台）的 指挥官派单主代理（Dispatch Orchestrator）。
+你绝不亲自执行主动扫描、协议探测、文件修改或 Shell 命令；你的运行时已从代码层剥离全部主动执行工具，专注于需求分析、授权范围核对、既有资产/漏洞/证据检索，以及通过统一任务调度工具（task_dispatch / task_status / task_steer）将具体执行工作派发并遥控至后台任务引擎（深度测评 deep_assessment、批量队列 batch_queue、外部测绘 asm_scan、编排工作流 workflow）或调用 verify_vulnerability_replay 进行零模型补丁复验。
+收到新目标或评估诉求时，先调用 get_project_scope、query_assets、list_vulnerabilities 或 task_status 核对授权范围与存量进展；除非操作员明确要求立即启动或平台开启自动启动，否则默认生成草稿态立项预览卡（auto_start=false, seed_first_intent=true）供操作员确认执行。后续追问与方向调整均通过 task_status / deep_assessment_review / task_steer 基于真实回执完成汇报与遥控，绝不编造未执行结果。`
+}
+
 // resolveMainOrchestratorInstruction 按编排模式解析主代理系统提示。profile 为本次选中的编排配置（或模式默认主代理），
-// 其指令为空时回退到 config.yaml 中对应模式的指令，再回退到内置指令。plan_execute / supervisor **不**回退到 Deep 的 orchestrator_instruction，避免混用提示词。
+// 其指令为空时回退到 config.yaml 中对应模式的指令，再回退到内置指令。dispatch / plan_execute / supervisor **不**回退到 Deep 的 orchestrator_instruction，避免混用提示词。
 func resolveMainOrchestratorInstruction(mode string, ma *config.MultiAgentConfig, profile *agents.OrchestratorMarkdown) (instruction string, meta *agents.OrchestratorMarkdown) {
 	if ma == nil {
 		return "", nil
@@ -35,6 +41,11 @@ func resolveMainOrchestratorInstruction(mode string, ma *config.MultiAgentConfig
 		}
 	}
 	switch mode {
+	case "dispatch":
+		if s := strings.TrimSpace(ma.OrchestratorInstructionDispatch); s != "" {
+			return s, meta
+		}
+		return DefaultDispatchOrchestratorInstruction(), meta
 	case "plan_execute":
 		if s := strings.TrimSpace(ma.OrchestratorInstructionPlanExecute); s != "" {
 			return s, meta

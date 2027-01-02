@@ -1027,6 +1027,12 @@ func (h *AgentHandler) ProcessMessageForRobotAt(ctx context.Context, platform st
 	switch robotMode {
 	case "single":
 		return h.runRobotAgentSingleWithRetry(taskCtx, conversationID, finalMessage, agentHistoryMessages, roleTools, progressCallback, assistantMessageID, &taskStatus)
+	case "dispatch":
+		if h.config == nil {
+			taskStatus = "failed"
+			return "", conversationID, fmt.Errorf("配置未初始化")
+		}
+		return h.runRobotMultiAgentWithRetry(taskCtx, conversationID, finalMessage, "dispatch", agentHistoryMessages, roleTools, progressCallback, assistantMessageID, &taskStatus)
 	case "deep", "plan_execute", "supervisor":
 		if h.config == nil || !h.config.MultiAgent.Enabled {
 			taskStatus = "failed"

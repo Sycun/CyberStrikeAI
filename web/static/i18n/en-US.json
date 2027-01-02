@@ -1255,7 +1255,9 @@
       "reviewer": "Reviewer · {{name}}",
       "expires": "Expires · {{date}}",
       "conversation": "Conversation · {{id}}",
-      "arguments": "Request parameters"
+      "arguments": "Request parameters",
+      "targetLabel": "Target",
+      "effectiveCommand": "Effective Command"
     },
     "truncatedNotice": "\n… (truncated, {{count}} characters in total)",
     "streamGeneratingReply": "Generating reply…",
@@ -1304,7 +1306,15 @@
     "batchSummarizedArchived": "Archived {{count}} conversations; ledger facts created: {{created}}, updated: {{updated}}",
     "batchArchivePartial": "Completed {{succeeded}}, failed {{failed}}",
     "archivedReadOnlyBanner": "This conversation is archived and read-only. Restore it to send new messages.",
-    "noArchivedConversations": "No archived conversations"
+    "noArchivedConversations": "No archived conversations",
+    "agentModeDispatch": "Commander Dispatch (Recommended)",
+    "agentModeDispatchHint": "Chat focuses on triage, scope checks, and dispatching tasks while scans run in background engines",
+    "agentModeDispatchShort": "Dispatch",
+    "switchToDirectBtn": "Switch to Direct Run",
+    "switchToDispatchBtn": "Switch to Dispatch",
+    "promoteToTaskBtn": "Promote to Task",
+    "promotedToTaskToast": "Conversation context promoted into a background Deep Assessment draft",
+    "promoteToTaskFailed": "Failed to promote conversation to background task"
   },
   "toolGuard": {
     "invalidTestResponse": "The server returned an invalid test result",
@@ -3062,7 +3072,25 @@
     "qualityLineImpact": "Impact: {{value}}",
     "qualityLineControlReachable": "Control group reachable: {{value}}",
     "qualityLineMechanismInvalid": "Mechanism invalidated: {{value}}",
-    "qualityLineBlockedBy": "Blocked by: {{value}}"
+    "qualityLineBlockedBy": "Blocked by: {{value}}",
+    "cweLabel": "CWE",
+    "cvssLabel": "CVSS 3.1",
+    "evidenceGradeLabel": "Evidence Grade",
+    "evidenceGrade_oob_or_replay_confirmed": "OOB / Replay Confirmed",
+    "evidenceGrade_http_proof": "Raw HTTP Proof",
+    "evidenceGrade_tool_stdout": "Tool Output",
+    "evidenceGrade_inference": "Inference / Static",
+    "pocBundleTitle": "Deterministic PoC Bundle & Zero-LLM Replay",
+    "verifyReplayBtn": "Run Zero-LLM Replay",
+    "pocZipBtn": "PoC Bundle (.zip)",
+    "pocParamsPrompt": "Redacted credentials detected in bundle; enter ephemeral values below (RAM-only for this replay):",
+    "pocDownloadOk": "PoC bundle downloaded",
+    "pocDownloadFailed": "No replayable HTTP evidence bound yet",
+    "verifyReplayDoneToast": "Zero-LLM deterministic replay finished: {{verdict}}",
+    "verifyReplayFailed": "Zero-LLM replay failed",
+    "replayVerdict_reproduced": "Reproduced (Unpatched)",
+    "replayVerdict_not_reproduced": "Not Reproduced (Likely Fixed)",
+    "replayVerdict_inconclusive": "Inconclusive (Manual Review Needed)"
   },
   "tasksPage": {
     "statusPending": "Pending",
@@ -5391,7 +5419,11 @@
     "confirm": "Confirm and start retest",
     "defaultPrompt": "Please verify whether vulnerability {{vulnerability_id}} has been fixed. Update its status when verification is complete.",
     "guidanceHeading": "Verification method (from the finding's retest notes):",
-    "promptRequired": "Enter a retest prompt."
+    "promptRequired": "Enter a retest prompt.",
+    "modeLabel": "Retest Engine Mode",
+    "modeCleanRoom": "Clean-Room Blind Retest (Recommended: target & raw proof contract only, zero prior reasoning bias)",
+    "modeDeterministic": "Zero-LLM Deterministic Replay (Direct HTTP baseline + probe assertion check, 0 tokens)",
+    "modeAiBranch": "Full History Branch Retest (Clone full conversation history for multi-turn verification)"
   },
   "vulnerabilityDownload": {
     "title": "Download vulnerability report",
@@ -6440,7 +6472,8 @@
       "downloadFailed": "Failed to download archive",
       "truncatedHint": "Preview truncated to first 64 KiB",
       "binaryNoPreview": "Binary file cannot be previewed as text; download to inspect."
-    }
+    },
+    "linkedConversationsTitle": "Triggered Execution Conversations"
   },
   "assessmentFindingLinks": {
     "source": "Source assessment",
@@ -6695,7 +6728,14 @@
     "troubleshootStepsHeading": "### Please help with the following",
     "troubleshootStep1": "1. Locate the root cause from the error code and logs (for example missing Docker / Compose / Git / Go / Node.js, dockerd not running, insufficient docker.sock permissions, port or network issues);",
     "troubleshootStep2": "2. If the runtime environment or dependencies are missing, please install and configure them directly on the host (confirm any privilege escalation or system changes through approval);",
-    "troubleshootStep3": "3. Verify that the host dependencies are working again and tell me that I can go back to the Capability Platform and click Retry/Start directly."
+    "troubleshootStep3": "3. Verify that the host dependencies are working again and tell me that I can go back to the Capability Platform and click Retry/Start directly.",
+    "checkUpdatesBtn": "Check Upstream Updates",
+    "updatesCheckedToast": "Checked upstream GitHub Releases",
+    "updatesCheckFailed": "Failed to check upstream updates",
+    "upstreamUpdateBadge": "Update {{tag}}",
+    "upgradeCatalogBtn": "Upgrade to {{tag}}",
+    "catalogUpgradedToast": "Upgraded \"{{name}}\" catalog entry to {{tag}}",
+    "catalogUpgradeFailed": "Failed to upgrade catalog entry"
   },
   "webSearch": {
     "title": "Web search",
@@ -7662,5 +7702,36 @@
     "outcomeAllowed": "Allowed",
     "outcomeDenied": "Denied",
     "auditDetail": "Deny Reason"
+  },
+  "taskCenter": {
+    "kindDeepAssessment": "Deep Assessment",
+    "kindBatchQueue": "Batch Queue",
+    "kindWorkflow": "Workflow",
+    "kindAsmScan": "ASM Surface Scan",
+    "status_draft": "Draft",
+    "status_running": "Running",
+    "status_planning": "Planning",
+    "status_reviewing": "Reviewing",
+    "status_paused": "Paused",
+    "status_pending": "Pending",
+    "status_waiting_progress": "Waiting Progress",
+    "status_waiting_input": "Waiting Input",
+    "status_blocked": "Blocked",
+    "status_failed": "Failed",
+    "status_completed": "Completed",
+    "status_cancelled": "Cancelled",
+    "promotedBadge": "Promoted from Chat",
+    "openWorkbench": "Open Workbench",
+    "progress": "Progress",
+    "vulnSummary": "Findings {{total}} (High/Crit {{high}})",
+    "confirmAndStart": "Confirm & Start Background Task",
+    "resumeTask": "Resume Task",
+    "pauseTask": "Pause Task",
+    "guidancePlaceholder": "Send live guidance, new leads, or course correction…",
+    "sendGuidance": "Steer",
+    "startedToast": "Background task started",
+    "pausedToast": "Background task paused",
+    "guidanceSentToast": "Guidance delivered to task engine",
+    "steerFailed": "Task control request failed"
   }
 }

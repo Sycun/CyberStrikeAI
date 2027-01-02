@@ -54,8 +54,49 @@ export default function PluginHubPage() {
 
     const installsRes = useResource(() => pluginApi.listInstalls(), []);
     const catalogRes = useResource(() => pluginApi.listCatalog(), []);
+    const updatesRes = useResource(() => pluginApi.checkCatalogUpdates(false), [canManage], { skip: !canManage });
     const channelsRes = useResource(() => pluginApi.listLLMChannels(), []);
     const probesRes = useResource(() => pluginApi.probes('standard'), [], { skip: !canManage });
+    const [upgradingCatalogId, setUpgradingCatalogId] = useState('');
+    const [checkingUpdates, setCheckingUpdates] = useState(false);
+
+    const catalogUpdatesById = useMemo(() => {
+        const map = new Map();
+        const items = Array.isArray(updatesRes.data?.items) ? updatesRes.data.items : [];
+        for (const u of items) {
+            if (u?.id) map.set(u.id, u);
+        }
+        return map;
+    }, [updatesRes.data]);
+
+    const handleRefreshCatalogUpdates = async () => {
+        if (checkingUpdates) return;
+        setCheckingUpdates(true);
+        try {
+            const fresh = await pluginApi.checkCatalogUpdates(true);
+            updatesRes.setData(fresh);
+            toastSuccess(t('pluginHub.updatesCheckedToast', null, '已完成上游 GitHub Release 版本巡检'));
+        } catch (err) {
+            toastError(pluginErrorText(t, err, t('pluginHub.updatesCheckFailed', null, '检查上游版本失败')));
+        } finally {
+            setCheckingUpdates(false);
+        }
+    };
+
+    const handleUpgradeCatalogEntry = async (entry, latestTag) => {
+        if (upgradingCatalogId) return;
+        setUpgradingCatalogId(entry.id);
+        try {
+            await pluginApi.upgradeCatalog(entry.id, latestTag);
+            toastSuccess(t('pluginHub.catalogUpgradedToast', { name: entry.title || entry.id, tag: latestTag || 'latest' }, `已将「${entry.title || entry.id}」目录版本升级至 ${latestTag || '最新版'}`));
+            catalogRes.reload({ silent: true });
+            updatesRes.reload({ silent: true });
+        } catch (err) {
+            toastError(pluginErrorText(t, err, t('pluginHub.catalogUpgradeFailed', null, '升级目录版本失败')));
+        } finally {
+            setUpgradingCatalogId('');
+        }
+    };
 
     const installs = Array.isArray(installsRes.data?.items) ? installsRes.data.items : [];
     const catalogItems = Array.isArray(catalogRes.data?.items) ? catalogRes.data.items : [];
@@ -629,6 +670,9 @@ export default function PluginHubPage() {
                                     {t('pluginHub.marketManageHint', null, '点击「一键安装并进入」即可自动完成下载、启动、复用 CSAI 模型并打开应用页面；随时可一键返回 CSAI。')}
                                 </Text>
                                 <Space wrap>
+                                    <Button size="small" icon={<IconSync />} loading={checkingUpdates} onClick={handleRefreshCatalogUpdates}>
+                                        {t('pluginHub.checkUpdatesBtn', null, '检查上游更新')}
+                                    </Button>
                                     {hiddenBuiltins > 0 && (
                                         <Button size="small" icon={<IconRefresh />} loading={restoringCatalog} onClick={handleRestoreBuiltins}>
                                             {t('pluginHub.restoreBuiltins', { count: hiddenBuiltins }, `恢复默认精选 (${hiddenBuiltins})`)}
@@ -647,6 +691,8 @@ export default function PluginHubPage() {
                                 </Text>
                             ) : filteredCatalog.map(entry => {
                                 const existing = installs.find(i => i.plugin_id === entry.id);
+                                const updateInfo = catalogUpdatesById.get(entry.id);
+                                const hasUpstreamUpdate = Boolean((updateInfo?.update_available || updateInfo?.has_update) && updateInfo?.latest_tag);
                                 const oneClick = entry.availability === 'plan_available';
                                 const isReviewing = Boolean(reviewController && planDialog.entry.id === entry.id);
                                 const reviewLabel = isReviewing
@@ -660,10 +706,15 @@ export default function PluginHubPage() {
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                                             <div className="cs-ph-card-head">
                                                 <div>
-                                                    <Space spacing={6}>
+                                                    <Space spacing={6} wrap>
                                                         <Text strong size="normal">{entry.title}</Text>
                                                         {!entry.builtin && (
                                                             <Tag size="small" color="violet">{t('pluginHub.catalogCustomBadge', null, '自定义')}</Tag>
+                                                        )}
+                                                        {hasUpstreamUpdate && (
+                                                            <Tag size="small" color="amber">
+                                                                {t('pluginHub.upstreamUpdateBadge', { tag: updateInfo.latest_tag }, `新版本 ${updateInfo.latest_tag}`)}
+                                                            </Tag>
                                                         )}
                                                     </Space>
                                                     <div>
@@ -694,6 +745,18 @@ export default function PluginHubPage() {
                                                 <Text type="tertiary" size="small">{t('pluginHub.externalRepoHint', null, '代码保留在原作者仓库 · 自动复用模型')}</Text>
                                             )}
                                             <Space spacing={6}>
+                                                {canManage && hasUpstreamUpdate && (
+                                                    <Button
+                                                        size="small"
+                                                        theme="light"
+                                                        type="warning"
+                                                        icon={<IconSync />}
+                                                        loading={upgradingCatalogId === entry.id}
+                                                        onClick={() => handleUpgradeCatalogEntry(entry, updateInfo.latest_tag)}
+                                                    >
+                                                        {t('pluginHub.upgradeCatalogBtn', { tag: updateInfo.latest_tag }, `升级至 ${updateInfo.latest_tag}`)}
+                                                    </Button>
+                                                )}
                                                 {canManage && (
                                                     <Tooltip content={entry.builtin ? t('pluginHub.hideBuiltinTooltip', null, '从市场隐藏') : t('common.delete', null, '删除')}>
                                                         <Button

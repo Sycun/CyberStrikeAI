@@ -53,7 +53,9 @@ func (h *PluginHandler) Register(group *gin.RouterGroup) {
 		c.Next()
 	})
 	group.GET("/catalog", h.listCatalog)
+	group.GET("/catalog/updates", h.listCatalogUpdates)
 	group.POST("/catalog", h.saveCatalog)
+	group.POST("/catalog/:id/upgrade", h.upgradeCatalog)
 	group.DELETE("/catalog/:id", h.deleteCatalog)
 	group.POST("/catalog/restore", h.restoreCatalog)
 	group.GET("/schemas/:name", h.schema)
@@ -119,6 +121,87 @@ func (h *PluginHandler) listCatalog(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items, "hidden_builtins": hiddenBuiltins})
+}
+
+func (h *PluginHandler) listCatalogUpdates(c *gin.Context) {
+	force := c.Query("refresh") == "1" || strings.EqualFold(c.Query("refresh"), "true")
+	updates, err := h.hub.CheckCatalogUpdates(c.Request.Context(), force)
+	if err != nil {
+		pluginError(c, http.StatusInternalServerError, "plugin_storage_error")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"updates": updates})
+}
+
+func (h *PluginHandler) upgradeCatalog(c *gin.Context) {
+	catalogID := strings.TrimSpace(c.Param("id"))
+	var req struct {
+		InstallID string `json:"install_id"`
+		TargetTag string `json:"target_tag"`
+		Driver    string `json:"driver"`
+		Isolation string `json:"isolation"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	rawManifest, ok := h.hub.CatalogManifest(c.Request.Context(), catalogID)
+	if !ok {
+		pluginError(c, http.StatusNotFound, "plugin_catalog_not_found")
+		return
+	}
+	targetTag := strings.TrimSpace(req.TargetTag)
+	if targetTag == "" {
+		if updates, err := h.hub.CheckCatalogUpdates(c.Request.Context(), true); err == nil {
+			for _, u := range updates {
+				if u.ID == catalogID && u.LatestTag != "" {
+					targetTag = u.LatestTag
+					break
+				}
+			}
+		}
+	}
+	if targetTag == "" {
+		pluginError(c, http.StatusBadGateway, "plugin_upstream_release_unavailable")
+		return
+	}
+	var matchedEntry = pluginhub.CatalogInput{ID: catalogID}
+	_ = matchedEntry
+	entries, _, _ := h.hub.ListCatalog(c.Request.Context())
+	var catEntry = entries[0]
+	for _, e := range entries {
+		if e.ID == catalogID {
+			catEntry = e
+			break
+		}
+	}
+	rewritten := pluginhub.RewriteManifestForRelease(catEntry, rawManifest, targetTag)
+	decl, decErr := manifest.DecodeDeclaration(rewritten)
+	if decErr != nil {
+		pluginError(c, http.StatusUnprocessableEntity, "plugin_invalid_manifest")
+		return
+	}
+	session, _ := security.CurrentSession(c)
+	result, err := h.hub.CreatePlan(c.Request.Context(), pluginhub.PlanRequest{
+		Actor:     session.UserID,
+		InstallID: strings.TrimSpace(req.InstallID),
+		Manifest:  json.RawMessage(decl.Canonical),
+		Driver:    req.Driver,
+		Isolation: req.Isolation,
+	})
+	if err != nil {
+		pluginLifecycleError(c, err)
+		return
+	}
+	record := result.Record
+	if h.audit != nil {
+		h.audit.RecordOK(c, "plugins", "catalog_upgrade_plan", "Plugin catalog upgrade plan prepared", "plugin_plan", record.ID,
+			map[string]interface{}{"catalog_id": catalogID, "target_tag": targetTag})
+	}
+	response := pluginPlanResponse(record)
+	response["target_tag"] = targetTag
+	response["artifact_digest"], response["host_approved"] = result.ArtifactDigest, result.HostApproved
+	response["approval_policy"] = h.hub.ApprovalPolicy()
+	response["can_confirm"] = h.hub.CanConfirm(record.ManifestDigest, result.ArtifactDigest)
+	h.attachPlanDriverProbe(c.Request.Context(), record, response)
+	c.JSON(http.StatusCreated, response)
 }
 
 func (h *PluginHandler) saveCatalog(c *gin.Context) {
