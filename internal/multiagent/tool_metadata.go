@@ -4,13 +4,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"cyberstrike-ai/internal/mcp/builtin"
 )
 
 const toolSearchToolName = "tool_search"
 
-// HitlExemptMetaTools 为 HITL 内置免审批工具：包括编排/元工具，以及模型输出修复链路依赖的 write_file。
-// tool_search 必须免审批，否则其 HITL 拒绝结果与 Agent toolsearch 中间件不兼容（会硬崩 ChatModel）；
-// write_file 必须免审批，否则长脚本或请求体无法先安全落盘，模型输出修复链路会被再次阻塞。
+// HitlExemptMetaTools 为 HITL 内置免审批工具：包括编排/任务中枢元工具、纯平台内部只读查询工具、
+// 零外联离线静态图谱只读工具，以及模型输出修复链路依赖的 write_file。
+// 所有针对外部目标发包、执行本机命令、写入 WebShell/C2 或变更外部环境的主动工具均不在免审之列。
 var HitlExemptMetaTools = []string{
 	toolSearchToolName,
 	"skill",
@@ -23,8 +25,47 @@ var HitlExemptMetaTools = []string{
 	"TaskGet",
 	"TaskUpdate",
 	"TaskList",
-	"upsert_project_fact",
-	"get_project_fact",
+	builtin.ToolUpsertProjectFact,
+	builtin.ToolGetProjectFact,
+	builtin.ToolListProjectFacts,
+	builtin.ToolSearchProjectFacts,
+	builtin.ToolGetProjectScope,
+	builtin.ToolQueryAssets,
+	builtin.ToolGetAsset,
+	builtin.ToolListVulnerabilities,
+	builtin.ToolGetVulnerability,
+	builtin.ToolSearchHTTPEvidence,
+	builtin.ToolReadHTTPEvidence,
+	builtin.ToolListTrafficLeads,
+	builtin.ToolBrowserSessions,
+	builtin.ToolOOBCheck,
+	builtin.ToolCorrelateDefenseTelemetry,
+	builtin.ToolListKnowledgeRiskTypes,
+	builtin.ToolListKnowledgeItems,
+	builtin.ToolGetKnowledgeItem,
+	builtin.ToolSearchKnowledgeBase,
+	builtin.ToolLookupSecurityTaxonomy,
+	builtin.ToolTaskDispatch,
+	builtin.ToolTaskStatus,
+	builtin.ToolTaskSteer,
+	builtin.ToolWorkflowList,
+	builtin.ToolDeepAssessmentList,
+	builtin.ToolDeepAssessmentReview,
+	builtin.ToolBatchTaskList,
+	builtin.ToolBatchTaskGet,
+	builtin.ToolExploitChainList,
+	builtin.ToolDiffIdentity,
+	builtin.ToolCodeSearchSymbols,
+	builtin.ToolCodeCallers,
+	builtin.ToolCodeCallees,
+	builtin.ToolCodeRouteHandler,
+	builtin.ToolCodeTaintPaths,
+	builtin.ToolIngestADSurface,
+	builtin.ToolADAttackPaths,
+	builtin.ToolIngestCloudSurface,
+	builtin.ToolCloudAttackPaths,
+	builtin.ToolIngestBinarySurface,
+	builtin.ToolIngestAndroidSurface,
 }
 
 // IsToolSearchTool reports whether name is the Agent dynamictool tool_search meta-tool.
